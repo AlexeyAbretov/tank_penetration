@@ -5,10 +5,7 @@
 
 import Phaser from 'phaser';
 import { EnemyFactory } from '../entities/EnemyFactory';
-
-// Громкость по умолчанию, если игрок ещё не двигал ползунок.
-const DEFAULT_VOLUME = 0.45;
-const VOLUME_KEY = 'tank-penetration-music:v1';
+import { MusicVolume } from './MusicVolume';
 // Миллисекунды стыка. Короче — щелчок, длиннее — две темы звучат вместе.
 const FADE_MS = 600;
 
@@ -20,8 +17,7 @@ export class BattleMusic {
   private wave!: Track;
   private boss!: Track;
   private theme: Theme | null = null;
-  // 0 — тишина, 1 — как записан файл. Ползунок пишет это число в localStorage.
-  private level = readVolume();
+  private readonly gain = new MusicVolume();
 
   // Фабрика известна до сцены: по ней решается, босс это или обычный луп.
   // Звуковой менеджер появляется вместе со сценой, его ставит bind().
@@ -41,13 +37,12 @@ export class BattleMusic {
   }
 
   get volume(): number {
-    return this.level;
+    return this.gain.volume;
   }
 
   // Ползунок. Текущий луп сразу берёт новую громкость, второй трек гаснет.
   setVolume(level: number): void {
-    this.level = clamp01(level);
-    writeVolume(this.level);
+    this.gain.setVolume(level);
     this.applyVolume();
   }
 
@@ -56,7 +51,7 @@ export class BattleMusic {
     this.scene.tweens.killTweensOf([this.wave, this.boss]);
     const current = this.current();
     if (current) {
-      current.volume = this.level;
+      current.volume = this.gain.volume;
     }
     const other = current === this.boss ? this.wave : this.boss;
     if (other !== current && (other.isPlaying || other.isPaused)) {
@@ -126,7 +121,7 @@ export class BattleMusic {
     }
     this.scene.tweens.add({
       targets: next,
-      volume: this.level,
+      volume: this.gain.volume,
       duration: FADE_MS,
     });
     if (!previous || previous === next) {
@@ -155,32 +150,4 @@ export class BattleMusic {
     }
     return null;
   }
-}
-
-function readVolume(): number {
-  try {
-    const raw = localStorage.getItem(VOLUME_KEY);
-    if (raw === null) {
-      return DEFAULT_VOLUME;
-    }
-    const value = Number(raw);
-    if (!Number.isFinite(value)) {
-      return DEFAULT_VOLUME;
-    }
-    return clamp01(value);
-  } catch {
-    return DEFAULT_VOLUME;
-  }
-}
-
-function writeVolume(level: number): void {
-  try {
-    localStorage.setItem(VOLUME_KEY, String(level));
-  } catch {
-    // Приватный режим: ползунок работает, пока открыта вкладка.
-  }
-}
-
-function clamp01(level: number): number {
-  return Math.min(1, Math.max(0, level));
 }

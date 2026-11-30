@@ -4,8 +4,9 @@
 
 import Phaser from 'phaser';
 import { t } from './locale';
+import { PRELOAD_SCENE } from './scenes/sceneKeys';
 
-const SCENE_KEY = 'game';
+const SCENE_KEY = PRELOAD_SCENE;
 
 let shown = 0;
 let hidden = false;

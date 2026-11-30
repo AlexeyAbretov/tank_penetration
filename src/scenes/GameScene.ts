@@ -37,10 +37,9 @@ import { DifficultyPanel } from '../ui/difficulty/DifficultyPanel';
 import { GameHud } from '../ui/huds/GameHud';
 import { SettingsPanel } from '../ui/settings/SettingsPanel';
 import { ShopPanel, type ShopDelegate } from '../ui/shops/ShopPanel';
-import { preloadImages } from '../images/imagePreloader';
-import { preloadSounds } from '../sounds/soundPreloader';
 import { HudAbility, HudFrame } from '../ui/huds/GameHud.types';
 import { AbilityList, cooldownFor } from '../abilities';
+import { GAME_SCENE, MENU_SCENE } from './sceneKeys';
 
 export class GameScene extends Phaser.Scene {
   // Группа пуль врагов. Group — список спрайтов с физикой, по которому системы ходят циклом.
@@ -168,16 +167,21 @@ export class GameScene extends Phaser.Scene {
   ) {
     // Ключ сцены. restart() ищет её по этой строке и поднимает тот же объект,
     // поэтому хранилище, магазин очков, волны и музыка, переданные при старте, не подменяются.
-    super('game');
+    super(GAME_SCENE);
   }
 
-  // Phaser вызывает это до create. Картинки танка лежат в assets/, музыка — в audio/.
-  // Солдат, пули и поле рисует ensureGameTextures уже внутри create.
-  preload(): void {
-    preloadImages(this);
-    preloadSounds(this);
-    // Дебаг-интерфейс добавляет свою картинку. Общий список её не знает.
-    this.Hud.preload(this);
+  // Очередь файлов уже прошла в PreloadScene. restart() боя повторно грузить ничего не должен.
+  preload(): void {}
+
+  // Сохранить партию, снять паузу и вернуться в меню. Прогресс и сложность не трогаем.
+  private goToMainMenu(): void {
+    this.pauses.yieldAll();
+    this.hud.setPaused(false);
+    this.writeSave();
+    this.persistEnabled = false;
+    this.music.stop();
+    this.fx?.stop();
+    this.scene.start(MENU_SCENE);
   }
 
   create(): void {
@@ -375,6 +379,7 @@ export class GameScene extends Phaser.Scene {
     });
     // Сначала выбор сложности. Стирание партии — уже после строки.
     this.hud.onNewGame(() => this.askDifficulty());
+    this.hud.onMainMenu(() => this.goToMainMenu());
     if (isDebugRun()) {
       this.events.on(DEBUG_FORFEIT_EVENT, this.onDebugForfeit, this);
       // Раньше волн: на одном событии сцена закрывает витрину, и только потом менеджер

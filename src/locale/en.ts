@@ -10,6 +10,13 @@ export const en: Locale = {
     progress: (pct) => `Loading ${pct}%`,
   },
 
+  menu: {
+    title: 'TANK\nPENETRATION',
+    continue: 'CONTINUE',
+    newGame: 'NEW GAME',
+    settings: 'SETTINGS',
+  },
+
   settings: {
     title: 'SETTINGS',
     music: 'Music volume',
@@ -26,6 +33,7 @@ export const en: Locale = {
     pause: 'PAUSE',
     resume: 'Esc to continue',
     newGame: 'NEW GAME',
+    mainMenu: 'MAIN MENU',
     keys: 'KEYS',
     bannerWave: (wave) => `WAVE ${wave}`,
     boss: 'BOSS',

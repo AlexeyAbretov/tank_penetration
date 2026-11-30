@@ -9,6 +9,13 @@ export const ru = {
     progress: (pct: number): string => `Загрузка ${pct}%`,
   },
 
+  menu: {
+    title: 'TANK\nPENETRATION',
+    continue: 'ПРОДОЛЖИТЬ',
+    newGame: 'НОВАЯ ИГРА',
+    settings: 'НАСТРОЙКИ',
+  },
+
   settings: {
     title: 'НАСТРОЙКИ',
     music: 'Громкость музыки',
@@ -25,6 +32,7 @@ export const ru = {
     pause: 'ПАУЗА',
     resume: 'Esc, чтобы продолжить',
     newGame: 'НОВАЯ ИГРА',
+    mainMenu: 'ГЛАВНОЕ МЕНЮ',
     keys: 'КЛАВИШИ',
     bannerWave: (wave: number): string => `ВОЛНА ${wave}`,
     boss: 'БОСС',

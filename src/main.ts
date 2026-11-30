@@ -56,8 +56,8 @@ const config: Phaser.Types.Core.GameConfig = {
       debug: false,
     },
   },
-  // Список сцен. Сейчас одна: она стартует сразу.
-  scene: [GameSceneFactory.create()],
+  // boot → preload → меню → бой.
+  scene: GameSceneFactory.scenes(),
   callbacks: {
     // Холст уже есть, сцена стоит в очереди файлов. Полоса живёт поверх, пока поле не собрано.
     postBoot: (game) => {

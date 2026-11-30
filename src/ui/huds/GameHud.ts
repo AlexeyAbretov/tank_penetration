@@ -110,6 +110,7 @@ export class GameHud {
   private pauseTitle!: Phaser.GameObjects.Text;
   private pauseHint!: Phaser.GameObjects.Text;
   private pauseFresh!: Phaser.GameObjects.Text;
+  private pauseMainMenu!: Phaser.GameObjects.Text;
   private wave = 0;
   private bannerWave = 0;
   private bannerBoss = false;
@@ -135,6 +136,7 @@ export class GameHud {
   private autoShopRequest?: () => void;
   private autoApplies: AutoApplyBadge[] = [];
   private newGameRequest?: () => void;
+  private mainMenuRequest?: () => void;
 
   protected readonly statusY = 28;
   // Ряд плашек у полоски HP.
@@ -356,7 +358,7 @@ export class GameHud {
     this.pauseOverlay = scene.add.container(frame.width / 2, frame.height / 2).setDepth(90).setVisible(false);
     this.pauseDim = scene.add.rectangle(0, 0, frame.width, frame.height, 0x000000, 0.45).setInteractive();
     const pauseW = 520;
-    const pauseH = 250;
+    const pauseH = 340;
     const pausePlateY = 8;
     const pausePlate = scene.add.graphics().setPosition(0, pausePlateY);
     paintFieldPlate(pausePlate, pauseW, pauseH);
@@ -379,7 +381,7 @@ export class GameHud {
       })
       .setOrigin(0.5);
     this.pauseHint = pauseHint;
-    const fresh = scene.add.container(0, 78);
+    const fresh = scene.add.container(0, 72);
     const freshFace = scene.add.graphics();
     paintOrderBar(freshFace, 300, 52);
     const freshLabel = scene.add
@@ -396,10 +398,27 @@ export class GameHud {
       useHandCursor: true,
     });
     fresh.on('pointerup', () => this.newGameRequest?.());
-    // На телефоне нет Esc. Крестик продолжает бой, «Новая игра» его не заменяет.
+    const menu = scene.add.container(0, 130);
+    const menuFace = scene.add.graphics();
+    paintOrderBar(menuFace, 300, 52);
+    const menuLabel = scene.add
+      .text(0, 0, hudCopy.mainMenu, {
+        fontSize: '18px',
+        color: fieldInk,
+      })
+      .setOrigin(0.5);
+    this.pauseMainMenu = menuLabel;
+    menu.add([menuFace, menuLabel]);
+    menu.setInteractive({
+      hitArea: new Phaser.Geom.Rectangle(-150, -26, 300, 52),
+      hitAreaCallback: Phaser.Geom.Rectangle.Contains,
+      useHandCursor: true,
+    });
+    menu.on('pointerup', () => this.mainMenuRequest?.());
+    // На телефоне нет Esc. Крестик продолжает бой, кнопки ниже его не заменяют.
     const pauseClose = this.makeCornerClose(scene, () => this.resumeRequest?.());
     pauseClose.setPosition(pauseW / 2 - 40, pausePlateY - pauseH / 2 + 38);
-    this.pauseOverlay.add([this.pauseDim, pausePlate, pauseRule, pauseTitle, pauseHint, fresh, pauseClose]);
+    this.pauseOverlay.add([this.pauseDim, pausePlate, pauseRule, pauseTitle, pauseHint, fresh, menu, pauseClose]);
     
     this.placeHud();
 
@@ -570,6 +589,7 @@ export class GameHud {
     this.pauseTitle.setText(copy.pause);
     this.pauseHint.setText(copy.resume);
     this.pauseFresh.setText(copy.newGame);
+    this.pauseMainMenu.setText(copy.mainMenu);
     this.keysTitle.setText(copy.keys);
     if (this.keysOverlay.visible) {
       this.layoutKeys();
@@ -815,6 +835,10 @@ export class GameHud {
 
   onNewGame(request: () => void): void {
     this.newGameRequest = request;
+  }
+
+  onMainMenu(request: () => void): void {
+    this.mainMenuRequest = request;
   }
 
   setPaused(paused: boolean): void {
