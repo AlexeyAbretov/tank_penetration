@@ -34,6 +34,7 @@ import { preloadTankBoom } from '../gfx/tankBoom';
 export const preloadImages = (scene: Phaser.Scene) => {
   // Трава с той же фотографии, что и воронки. Строка буквальная: singlefile подменяет её на data:.
   scene.load.image('battlefield', 'assets/battlefield.jpg');
+  scene.load.image('menuBackdrop', 'assets/menu-backdrop.png');
   
   Tank.preload(scene);
   BarbedWire.preload(scene);

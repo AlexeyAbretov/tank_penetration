@@ -54,6 +54,7 @@ const packedFiles = [
   ['assets/artillery-crater-2.png', 'image/png'],
   ['assets/artillery-crater-3.png', 'image/png'],
   ['assets/battlefield.jpg', 'image/jpeg'],
+  ['assets/menu-backdrop.png', 'image/png'],
   ['assets/banner.png', 'image/png'],
   ['assets/coin-mark.png', 'image/png'],
   ['assets/score-mark.png', 'image/png'],

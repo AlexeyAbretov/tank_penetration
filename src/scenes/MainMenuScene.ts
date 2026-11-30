@@ -10,7 +10,7 @@ import { onLanguage, t } from '../locale';
 import { EffectsVolume } from '../sounds/EffectsVolume';
 import { ImpactSounds } from '../sounds/ImpactSounds';
 import { MusicVolume } from '../sounds/MusicVolume';
-import { fieldInk, fieldInkStroke, fieldPaper, paintFieldPlate, paintFieldRule, paintOrderBar } from '../ui/militaryDialog';
+import { fieldInk, fieldInkStroke, fieldPaper } from '../ui/militaryDialog';
 import { DifficultyPanel } from '../ui/difficulty/DifficultyPanel';
 import { SettingsPanel } from '../ui/settings/SettingsPanel';
 import { gameVersion } from '../gameVersion';
@@ -19,9 +19,6 @@ import { GAME_SCENE, MENU_SCENE } from './sceneKeys';
 const BUTTON_W = 360;
 const BUTTON_H = 52;
 const BUTTON_STEP = 78;
-const PANEL_W = 640;
-const PANEL_H = 500;
-
 export class MainMenuScene extends Phaser.Scene {
   private difficulty!: DifficultyPanel;
   private settings!: SettingsPanel;
@@ -38,8 +35,7 @@ export class MainMenuScene extends Phaser.Scene {
   private continueRoot!: Phaser.GameObjects.Container;
   private newGameRoot!: Phaser.GameObjects.Container;
   private settingsRoot!: Phaser.GameObjects.Container;
-  private shell!: Phaser.GameObjects.Container;
-  private dim!: Phaser.GameObjects.Rectangle;
+  private backdrop!: Phaser.GameObjects.Image;
   private versionText!: Phaser.GameObjects.Text;
   private stopLanguage?: () => void;
 
@@ -49,17 +45,10 @@ export class MainMenuScene extends Phaser.Scene {
 
   create(): void {
     const frame = GAME;
-    this.add.image(frame.width / 2, frame.height / 2, 'battlefield').setDisplaySize(frame.width, frame.height).setDepth(0);
-    this.dim = this.add.rectangle(frame.width / 2, frame.height / 2, frame.width, frame.height, 0x000000, 0.55).setDepth(1);
-
-    this.shell = this.add.container(frame.width / 2, frame.height / 2).setDepth(2);
-    const plate = this.add.graphics();
-    paintFieldPlate(plate, PANEL_W, PANEL_H);
-    const rule = this.add.graphics();
-    // Как у выбора сложности: линия в координатах карточки, а не сцены. Иначе уходит на фон.
-    paintFieldRule(rule, -PANEL_H / 2 + 86, 220);
-    this.shell.add([plate, rule]);
-
+    this.backdrop = this.add
+      .image(frame.width / 2, frame.height / 2, 'menuBackdrop')
+      .setDisplaySize(frame.width, frame.height)
+      .setDepth(0);
     const copy = t().menu;
     this.title = this.add
       .text(0, 0, copy.title, {
@@ -141,10 +130,9 @@ export class MainMenuScene extends Phaser.Scene {
     const cy = GAME.height / 2;
     const canContinue = this.continueRoot.visible;
 
-    this.dim.setPosition(cx, cy).setSize(GAME.width, GAME.height);
-    this.shell.setPosition(cx, cy);
+    this.backdrop.setPosition(cx, cy).setDisplaySize(GAME.width, GAME.height);
     this.title.setPosition(cx, cy - 168);
-    this.versionText.setPosition(cx, cy + PANEL_H / 2 - 36);
+    this.versionText.setPosition(cx, cy + 214);
 
     const row = (offset: number): number => cy + offset;
     this.continueRoot.setPosition(cx, row(-42));
@@ -164,15 +152,15 @@ export class MainMenuScene extends Phaser.Scene {
     fire: () => void,
   ): { root: Phaser.GameObjects.Container; label: Phaser.GameObjects.Text } {
     const root = this.add.container(x, y).setDepth(3);
-    const face = this.add.graphics();
-    paintOrderBar(face, BUTTON_W, BUTTON_H);
     const label = this.add
       .text(0, 0, '', {
-        fontSize: '18px',
+        fontSize: '22px',
         color: fieldInk,
+        stroke: fieldInkStroke,
+        strokeThickness: 4,
       })
       .setOrigin(0.5);
-    root.add([face, label]);
+    root.add(label);
     root.setInteractive({
       hitArea: new Phaser.Geom.Rectangle(-BUTTON_W / 2, -BUTTON_H / 2, BUTTON_W, BUTTON_H),
       hitAreaCallback: Phaser.Geom.Rectangle.Contains,
