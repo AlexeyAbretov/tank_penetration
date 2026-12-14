@@ -1,9 +1,11 @@
 // Танк игрока. Это не один спрайт, а контейнер: корпус едет сам.
-// Башня и ствол крутятся вместе вокруг точки, где башня стоит на крыше.
+// Плоские картинки держат попадания и полёт снаряда.
+// Поверх них World3D крутит башню, ствол и пулемёт вокруг вертикали.
 
 import Phaser, { GameObjects } from 'phaser';
 import {
   paintQuiet,
+  QUIET_TINT,
   SHELL_FRAME,
   SHELL_PAINT,
   TANK_GUN_FRAME,
@@ -16,6 +18,7 @@ import { ejectCasing } from '../../gfx/casing';
 import { exhaustAt, idleShift } from '../../gfx/engine';
 import { tankBoomAt } from '../../gfx/tankBoom';
 import { bake } from '../../gfx/textures';
+import { modelUnits, mountTankModel, preloadTankModel, seatMachineGun, type TankModel } from './tankModel';
 
 // Прямоугольник части в координатах её родителя, до поворота башни.
 export type PartBox = { x: number; y: number; w: number; h: number };
@@ -297,6 +300,8 @@ export class Tank extends GameObjects.Container {
 
   // Откат ствола назад по его картинке, в пикселях. Башня при выстреле не сдвигается.
   static readonly recoilSlide = { kick: 8, ms: 40 };
+  // Дальше этого ствол не задирается и башня не доворачивается: иначе снаряд выходит из бока.
+  static readonly aimLimit = 0.85;
 
   // Точка в системе танка: localX/localY заданы от сиденья башни, angle её поворот.
   static mounted(angle: number, localX: number, localY: number): { x: number; y: number } {
@@ -342,6 +347,7 @@ export class Tank extends GameObjects.Container {
     for (const [key, path] of Object.entries(this.images)) {
       scene.load.image(key, path);
     }
+    preloadTankModel(scene);
   }
 
   // Башня и ствол внутри. Крутится целиком, откат двигает только ствол.
@@ -361,6 +367,8 @@ export class Tank extends GameObjects.Container {
   private engineMs = 0;
   // Дополнительные прямоугольники башни. Пуля в такую деталь тоже бьёт по танку.
   private turretHits: PartBox[] = [];
+  // Объёмная картинка. Нет её на Canvas: остаются плоские спрайты.
+  private model: TankModel | null = null;
   // Миллисекунды до следующего выстрела. 0 — можно стрелять.
   private cooldown = 0;
   private fireRateLevel = 0;
@@ -384,6 +392,13 @@ export class Tank extends GameObjects.Container {
     this.aim.add([this.turret, this.gun]);
 
     this.add([this.hull, this.aim]);
+    this.model = mountTankModel(scene, layout);
+    if (this.model) {
+      this.add(this.model.view);
+      this.hull.setVisible(false);
+      this.turret.setVisible(false);
+      this.gun.setVisible(false);
+    }
     scene.add.existing(this);
     // Танк рисуется поверх солдат, снарядов и вспышек выстрела врага.
     this.setDepth(25);
@@ -418,6 +433,7 @@ export class Tank extends GameObjects.Container {
     const layout = Tank.layout;
     this.hull.setPosition(layout.hullX + shift.x, layout.hullY + shift.y);
     this.aim.setPosition(layout.seatX + shift.x, layout.seatY + shift.y);
+    this.model?.view.setPosition(layout.hullX + shift.x, layout.hullY + shift.y);
     const exhaust = Tank.exhaustAnchor();
     this.engine.setPosition(this.x + exhaust.x + shift.x, this.y + exhaust.y + shift.y);
   }
@@ -492,6 +508,10 @@ export class Tank extends GameObjects.Container {
     paintQuiet(this.hull, quiet);
     paintQuiet(this.turret, quiet);
     paintQuiet(this.gun, quiet);
+    const tint = quiet ? QUIET_TINT : 0xffffff;
+    for (const mesh of this.model?.parts ?? []) {
+      mesh.setTint(tint);
+    }
   }
 
   // Наводит башню и ствол на точку, обычно на курсор.
@@ -521,7 +541,10 @@ export class Tank extends GameObjects.Container {
       angle = forward(straight) >= forward(other) ? straight : other;
     }
     // Не смотрит назад и не в пол: угол зажат примерно от -49° до +49°.
-    this.aim.setRotation(Phaser.Math.Clamp(angle, -0.85, 0.85));
+    const aim = Phaser.Math.Clamp(angle, -Tank.aimLimit, Tank.aimLimit);
+    this.aim.setRotation(aim);
+    // Курсор вниз крутит башню к камере. Угол тот же, что у выстрела, и не больше него.
+    this.model?.yaw.setRotation(0, -aim, 0);
   }
 
   setFireRateLevel(level: number): void {
@@ -534,6 +557,9 @@ export class Tank extends GameObjects.Container {
     const gunIndex = this.aim.getIndex(this.gun);
     this.aim.addAt(part, gunIndex);
     this.turretHits.push(hit);
+    if (this.model) {
+      seatMachineGun(this.model, part);
+    }
   }
 
   // Сцена зовёт это каждый кадр, чтобы кулдаун уменьшался даже без выстрела.
@@ -561,6 +587,18 @@ export class Tank extends GameObjects.Container {
       duration: Tank.recoilSlide.ms,
       yoyo: true,
     });
+    if (this.model) {
+      const gun = this.model.gun;
+      const home = this.model.gunRestX;
+      this.scene.tweens.killTweensOf(gun);
+      gun.x = home;
+      this.scene.tweens.add({
+        targets: gun,
+        x: home - modelUnits(Tank.recoilSlide.kick),
+        duration: Tank.recoilSlide.ms,
+        yoyo: true,
+      });
+    }
     this.dropShellCasing(shot.angle);
     return shot;
   }
@@ -574,6 +612,9 @@ export class Tank extends GameObjects.Container {
     this.dead = true;
     this.stopEngine();
     this.scene.tweens.killTweensOf(this.gun);
+    if (this.model) {
+      this.scene.tweens.killTweensOf(this.model.gun);
+    }
     for (const child of [...this.list]) {
       const node = child as unknown as Phaser.GameObjects.Components.Visible;
       node.setVisible(false);
@@ -603,13 +644,20 @@ export class Tank extends GameObjects.Container {
   }
 
   // Мировые координаты конца ствола.
+  // Курсор вниз: башня к камере и снаряд вниз. Курсор вверх: башня от камеры и снаряд вверх.
   private getMuzzle(): { x: number; y: number; angle: number } {
-    const angle = this.aim.rotation;
-    const point = Tank.mounted(angle, this.gun.x + Tank.layout.muzzleLength, this.gun.y);
+    const aim = this.aim.rotation;
+    const yaw = this.model?.yaw.rotationY;
+    const along = this.gun.x + Tank.layout.muzzleLength;
+    const point = Tank.mounted(
+      yaw === undefined ? aim : 0,
+      yaw === undefined ? along : along * Math.cos(yaw),
+      this.gun.y,
+    );
     return {
       x: this.x + point.x,
       y: this.y + point.y,
-      angle,
+      angle: aim,
     };
   }
 
