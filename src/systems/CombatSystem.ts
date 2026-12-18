@@ -28,7 +28,7 @@ import { GAME } from '../gameConfig';
 import { airBurstAt } from '../gfx/airBurst';
 import { bombBoom } from '../gfx/bombBoom';
 import { craterHalfHeight, craterReach, fadeCrater, placeCrater } from '../gfx/craters';
-import { clearBurns, ignite, inPatch, inStream, isBurning, layScorchedPath, placeCampfires, revealScorchedPath, syncFlameStream, syncScorchedEarth, tickBurns } from '../gfx/flame';
+import { inPatch, inStream, layScorchedPath, placeCampfires, revealScorchedPath, syncFlameStream, syncScorchedEarth } from '../gfx/flame';
 import { createShellBlast } from '../gfx/particles';
 import { playArtilleryShot, playBoom } from '../sounds/BoomSounds';
 import type { BattleEffects } from '../sounds/BattleEffects';
@@ -38,6 +38,7 @@ import type { CombatSystem as Combat } from '../types/CombatSystem';
 import type { WorldPoint } from '../types/WorldPoint';
 import { calculateImpacts } from '../utils';
 import { ProgressShopController } from '../controllers/ProgressShopController';
+import { BurnSystem } from './combat/BurnSystem';
 
 type ArtillerySpot = { x: number; y: number; mark: ArtilleryMark };
 
@@ -116,6 +117,7 @@ export class CombatSystem implements Combat {
   private flameAngle = 0;
   private flameSweep?: FlameSweep;
   private flamePatch?: FlamePatch;
+  private readonly burns: BurnSystem;
   private artilleryCooldownMs = 0;
   private readonly strikeKeys: Phaser.Input.Keyboard.Key[] = [];
   // Клик по иконке на HUD. Сбрасывается в том же кадре, даже если удар ещё на перезарядке.
@@ -245,6 +247,7 @@ export class CombatSystem implements Combat {
       );
     }
     this.wall = new EnergyWall(scene);
+    this.burns = new BurnSystem(scene);
     // Дебаг-наследник здесь включает рамки хитбоксов. В обычной партии метод пуст.
     this.afterConstruct();
   }
@@ -463,7 +466,7 @@ export class CombatSystem implements Combat {
     this.clearIonCraters();
     this.clearMines();
     this.stopFlame();
-    clearBurns();
+    this.burns.clear();
   }
 
   setupOverlap(): void {
@@ -1869,7 +1872,7 @@ export class CombatSystem implements Combat {
   // Струя бьёт один раз и поджигает. Костёр поджигает того, кто ещё не горит.
   // Секунда горения снимает долю базового урона. Костры гаснут вместе, сжимаясь к основанию.
   private tickFlame(delta: number): void {
-    this.hurtBurns(tickBurns(this.scene, delta, FlameTank.shop.burnTickMs));
+    this.hurtBurns(this.burns.tick(delta));
     const flame = this.shop.flame;
     if (!flame) {
       this.stopFlame();
@@ -2065,7 +2068,7 @@ export class CombatSystem implements Combat {
       hit.add(unit);
       this.hurtInfantry(unit, this.flameHit(FlameTank.shop.streamDamage));
       if (unit.active) {
-        ignite(this.scene, unit, FlameTank.shop.burnMs);
+        this.burns.ignite(unit);
       }
     }
   }
@@ -2088,14 +2091,14 @@ export class CombatSystem implements Combat {
   // Уже горящего костёр не продлевает: новое пламя только у того, кто погас.
   private lightFromPatch(patch: FlamePatch): void {
     for (const unit of this.infantry.getChildren() as Infantry[]) {
-      if (!this.flameTarget(unit) || !unit.takes('other') || isBurning(unit)) {
+      if (!this.flameTarget(unit) || !unit.takes('other') || this.burns.isBurning(unit)) {
         continue;
       }
       const center = unit.hitCenter();
       if (!inPatch(center.x, center.y, patch.points)) {
         continue;
       }
-      ignite(this.scene, unit, FlameTank.shop.burnMs);
+      this.burns.ignite(unit);
     }
   }
 
@@ -2109,16 +2112,13 @@ export class CombatSystem implements Combat {
     return Math.ceil(FlameTank.shop.streamDamage * FlameTank.shop.burnShare);
   }
 
-  private hurtBurns(units: readonly Phaser.GameObjects.Sprite[]): void {
+  private hurtBurns(units: readonly Infantry[]): void {
     const damage = this.burnDamage();
-    for (const sprite of units) {
-      if (!(sprite instanceof Infantry)) {
+    for (const unit of units) {
+      if (!this.flameTarget(unit) || !unit.takes('other')) {
         continue;
       }
-      if (!this.flameTarget(sprite) || !sprite.takes('other')) {
-        continue;
-      }
-      this.hurtInfantry(sprite, damage);
+      this.hurtInfantry(unit, damage);
     }
   }
 

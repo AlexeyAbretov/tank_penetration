@@ -1,7 +1,6 @@
 // Струя — лист из восьми кадров: выбросы с просветами, кладётся от среза и повторяется по лучу.
 // Костёр на конце струи — свой лист. Под дугой костров фотографическая выжженная полоса.
 // Огонь на юните — уменьшенные костры по контуру.
-// Полную секунду горения gfx отдаёт бою, урон считает бой.
 // У пехоты они идут по задней части, у машины — по капоту. Над ними поднимается дым.
 
 import Phaser from 'phaser';
@@ -10,7 +9,6 @@ import { bake } from './textures';
 type Point = { x: number; y: number };
 
 type Body = Phaser.GameObjects.Sprite & {
-  active: boolean;
   // Машина помечает капот. У пехоты поля нет: огонь садится на задний контур.
   flameSeat?: 'hood';
 };
@@ -48,88 +46,6 @@ export const flameStream = {
 
 // Путь буквальный: singlefile-сборка подменяет его на data:.
 export const flameStreamSheetPath = 'assets/flame-stream.png';
-
-type Burn = {
-  left: number;
-  // Мс текущей секунды. Полная секунда уходит в список тиков.
-  pending: number;
-  unit: Body;
-  tongues: Phaser.GameObjects.Sprite[];
-  smoke: Phaser.GameObjects.Particles.ParticleEmitter;
-};
-
-const burns: Burn[] = [];
-const bound = new WeakSet<Phaser.Scene>();
-
-function bindScene(scene: Phaser.Scene): void {
-  if (bound.has(scene)) {
-    return;
-  }
-  bound.add(scene);
-  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-    clearBurns();
-  });
-}
-
-export function clearBurns(): void {
-  for (const burn of burns) {
-    dropBurn(burn);
-  }
-  burns.length = 0;
-}
-
-export function isBurning(unit: Body): boolean {
-  return burns.some((burn) => burn.unit === unit);
-}
-
-// Юниты, у которых в этом кадре кончилась секунда горения. Бой снимает с них урон.
-export function tickBurns(scene: Phaser.Scene, delta: number, tickMs: number): Body[] {
-  bindScene(scene);
-  const step = Math.max(1, tickMs);
-  const due: Body[] = [];
-  for (let i = burns.length - 1; i >= 0; i -= 1) {
-    const burn = burns[i];
-    if (!burn.unit.active) {
-      dropBurn(burn);
-      burns.splice(i, 1);
-      continue;
-    }
-    const lived = Math.min(delta, burn.left);
-    burn.left -= lived;
-    burn.pending += lived;
-    while (burn.pending >= step) {
-      burn.pending -= step;
-      due.push(burn.unit);
-    }
-    if (burn.left <= 0) {
-      dropBurn(burn);
-      burns.splice(i, 1);
-      continue;
-    }
-    followBurn(burn);
-  }
-  return due;
-}
-
-// Повторное попадание продлевает уже горящие языки.
-export function ignite(scene: Phaser.Scene, unit: Body, lifeMs: number): void {
-  bindScene(scene);
-  const existing = burns.find((burn) => burn.unit === unit);
-  if (existing) {
-    existing.left = lifeMs;
-    return;
-  }
-  const hood = unit.flameSeat === 'hood';
-  const burn: Burn = {
-    left: lifeMs,
-    pending: 0,
-    unit,
-    tongues: tonguesAt(scene, hood ? 3 : 4),
-    smoke: burnSmokeAt(scene, unit.x, unit.y, hood),
-  };
-  burns.push(burn);
-  followBurn(burn);
-}
 
 export function preloadFlameStream(scene: Phaser.Scene): void {
   if (scene.textures.exists(flameStream.sheetKey)) {
@@ -504,11 +420,37 @@ export function inPatch(px: number, py: number, points: Point[]): boolean {
   return false;
 }
 
-function dropBurn(burn: Burn): void {
-  for (const tongue of burn.tongues) {
-    tongue.destroy();
+export class BurnEffect {
+  private readonly tongues: Phaser.GameObjects.Sprite[];
+  private readonly smoke: Phaser.GameObjects.Particles.ParticleEmitter;
+
+  constructor(scene: Phaser.Scene, private readonly unit: Body) {
+    const hood = unit.flameSeat === 'hood';
+    this.tongues = tonguesAt(scene, hood ? 3 : 4);
+    this.smoke = burnSmokeAt(scene, unit.x, unit.y, hood);
   }
-  burn.smoke.destroy();
+
+  // Языки едут вместе с юнитом: основание на контуре, верх клонится наружу.
+  follow(leftMs: number): void {
+    const hood = this.unit.flameSeat === 'hood';
+    const seats = pick(contour(this.unit, hood ? 'hood' : 'back'), Math.max(1, this.tongues.length));
+    this.tongues.forEach((tongue, index) => {
+      const seat = seats[Math.min(index, seats.length - 1)];
+      const scale = (hood ? 0.58 : 0.46) + (index % 3) * 0.08 + Math.sin(leftMs * 0.02 + index * 1.7) * 0.04;
+      tongue.setPosition(seat.x, seat.y);
+      tongue.setRotation(hood ? -0.12 : 0.4);
+      tongue.setScale(scale);
+    });
+    const anchor = seats[Math.min(hood ? 1 : 0, seats.length - 1)];
+    this.smoke.setPosition(anchor.x + (hood ? 0 : 8), anchor.y - (hood ? 16 : 6));
+  }
+
+  destroy(): void {
+    for (const tongue of this.tongues) {
+      tongue.destroy();
+    }
+    this.smoke.destroy();
+  }
 }
 
 // Костры по числу языков. Соседи начинают с разных кадров, чтобы пламя не мигало разом.
@@ -560,21 +502,6 @@ function puffKey(scene: Phaser.Scene): string {
     });
   }
   return key;
-}
-
-// Языки едут вместе с юнитом: основание на контуре, верх клонится наружу.
-function followBurn(burn: Burn): void {
-  const hood = burn.unit.flameSeat === 'hood';
-  const seats = pick(contour(burn.unit, hood ? 'hood' : 'back'), Math.max(1, burn.tongues.length));
-  burn.tongues.forEach((tongue, index) => {
-    const seat = seats[Math.min(index, seats.length - 1)];
-    const scale = (hood ? 0.58 : 0.46) + (index % 3) * 0.08 + Math.sin(burn.left * 0.02 + index * 1.7) * 0.04;
-    tongue.setPosition(seat.x, seat.y);
-    tongue.setRotation(hood ? -0.12 : 0.4);
-    tongue.setScale(scale);
-  });
-  const anchor = seats[Math.min(hood ? 1 : 0, seats.length - 1)];
-  burn.smoke.setPosition(anchor.x + (hood ? 0 : 8), anchor.y - (hood ? 16 : 6));
 }
 
 function pick(points: Point[], count: number): Point[] {
