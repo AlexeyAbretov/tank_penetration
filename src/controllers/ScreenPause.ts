@@ -55,7 +55,7 @@ export class ScreenPause implements Pause {
   }
 
   // Спрятанная вкладка. Выключенный переключатель в настройках паузу не ставит.
-  // Запись партии сцена делает раньше и от этого флага не зависит.
+  // Сцена записывает партию независимо от этого флага.
   onHidden(): void {
     if (!FocusPause.enabled || this.active || !this.env?.canPause()) {
       return;

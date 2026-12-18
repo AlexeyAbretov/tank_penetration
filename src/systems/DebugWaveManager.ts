@@ -162,8 +162,7 @@ export class DebugWaveManager extends WaveManager {
     }
     // Старый таймер выхода молча сгорает: штамп волны уже другой.
     this.spawnStamp += 1;
-    this.payAsKilled();
-    this.slayLiving();
+    this.finishSkippedWave();
     this.clearShots();
     this.beginNextWave();
   }
@@ -171,13 +170,16 @@ export class DebugWaveManager extends WaveManager {
   // Та же награда, что у попадания: сцена сама прибавляет очки, монеты вида и постоянную прибавку.
   // Уже убитые и дошедшие до базы здесь не считаются.
   // Невышедшие берут монеты своего места в очереди: у смешанной волны виды разные.
-  private payAsKilled(): void {
+  private finishSkippedWave(): void {
     // Пока висит баннер, поле настроек ещё меняет длину. Платим за ту очередь, что вышла бы сейчас.
     this.pullCount();
     for (const unit of this.infantry.getChildren() as WaveUnit[]) {
-      if (!unit.active || unit.reachedWall) {
+      if (!unit.active || unit.reachedWall || unit.hp <= 0) {
         continue;
       }
+      // При нуле здоровья остаётся труп, как после попадания.
+      unit.hp = 0;
+      unit.kill();
       this.onKill(unit.coinReward, unit.scoreReward);
     }
     // На баннере очередь ещё вся впереди и начинается с нуля.
@@ -188,17 +190,6 @@ export class DebugWaveManager extends WaveManager {
         DebugEnemyFactory.coinReward(this.wave, start + i),
         DebugEnemyFactory.scoreReward(this.wave, start + i),
       );
-    }
-  }
-
-  // hp в ноль, чтобы остался труп, а не уход «дошёл до стены».
-  private slayLiving(): void {
-    for (const unit of this.infantry.getChildren() as WaveUnit[]) {
-      if (!unit.active || unit.reachedWall) {
-        continue;
-      }
-      unit.hp = 0;
-      unit.kill();
     }
   }
 

@@ -13,7 +13,7 @@ const oldRun = JSON.stringify({
   shop: { blast: 0, damage: 0, fireRate: 0, wire: false, machineGun: false, artillery: false },
 });
 
-async function loadFactory(data, debug = false) {
+async function loadGame(data, debug = false) {
   globalThis.window = { location: { search: debug ? '?debug' : '' } };
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
@@ -23,11 +23,11 @@ async function loadFactory(data, debug = false) {
       removeItem: (key) => data.delete(key),
     },
   });
-  const { module } = await runnerImport('./src/scenes/GameSceneFactory.ts', {
+  const { module } = await runnerImport('./tests/gameFixture.mjs', {
     configFile: false,
     resolve: { alias: { phaser: resolve('tests/phaserStub.mjs') } },
   });
-  return module.GameSceneFactory;
+  return module;
 }
 
 // Перехватываем только колбэки выбора сложности. Phaser и окна не создаём.
@@ -43,7 +43,7 @@ function difficultyChoice(scene) {
 
 test('сброс из меню сразу виден магазину боя и сохраняется после загрузки', async () => {
   const data = new Map([[progressKey, oldProgress], [difficultyKey, 'easy']]);
-  const factory = await loadFactory(data);
+  const { GameSceneFactory: factory } = await loadGame(data);
   const [, , menu, game] = factory.scenes();
   const { campaign } = menu;
   const progress = campaign.progressSave.load();
@@ -73,10 +73,11 @@ test('сброс из меню сразу виден магазину боя и 
 
 test('отмена сохраняет волну, подтверждение отключает автозапись до очистки', async () => {
   const data = new Map([[combatKey, oldRun]]);
-  const factory = await loadFactory(data);
+  const { GameSceneFactory: factory } = await loadGame(data);
   const [, , menu, game] = factory.scenes();
   const choice = difficultyChoice(game);
   game.persistEnabled = true;
+  game.requestSave();
   game.askDifficulty();
   choice.cancel();
   assert.equal(menu.campaign.canResumeCampaign(), true);
@@ -91,13 +92,17 @@ test('отмена сохраняет волну, подтверждение о�
   game.scene = { restart() {} };
   game.askDifficulty();
   choice.pick('normal');
+  game.player = { isGameOver: false };
+  game.settingsOpen = true;
+  game.update(0, 16);
+  game.onPageHide();
   assert.equal(data.has(combatKey), false);
   assert.equal(menu.campaign.canResumeCampaign(), false);
 });
 
 test('открытый магазин не начисляет награду дважды, «В бой» сохраняет улучшения', async () => {
   const data = new Map([[progressKey, oldProgress], [difficultyKey, 'hard']]);
-  const factory = await loadFactory(data);
+  const { GameSceneFactory: factory } = await loadGame(data);
   const [, , menu, game] = factory.scenes();
   game.progressShop.bank(100);
   assert.equal(menu.campaign.progressSave.load().score, 1200);
@@ -124,7 +129,7 @@ test('сброс в дебаге сохраняет запас здоровья 
   }));
   data.set('tank-penetration-combat:debug', oldRun);
   data.set('tank-penetration-tank-hp:debug', '765');
-  const factory = await loadFactory(data, true);
+  const { GameSceneFactory: factory } = await loadGame(data, true);
   const [, , menu, game] = factory.scenes();
   assert.equal(game.progressShop.damageBonus(), 3);
   assert.equal(game.progressShop.autoFireEnabled(), false);
@@ -139,4 +144,134 @@ test('сброс в дебаге сохраняет запас здоровья 
   for (const [key, value] of player) {
     assert.equal(data.get(key), value);
   }
+});
+
+async function battle(count, debug = false) {
+  const key = debug ? 'tank-penetration-combat:debug' : combatKey;
+  const data = new Map([[key, oldRun]]);
+  const { prepareCombat, soldier } = await loadGame(data, debug);
+  const units = Array.from({ length: count }, (_, i) => soldier(i));
+  const game = prepareCombat(units, JSON.parse(oldRun).shop);
+  // Собираем все снимки, иначе следующая автозапись может скрыть ошибку в первом.
+  const writes = [];
+  const setItem = localStorage.setItem;
+  localStorage.setItem = (name, value) => {
+    if (name === key) writes.push(JSON.parse(value));
+    setItem(name, value);
+  };
+  return { game, units, data, writes };
+}
+
+test('массовый урон до update даёт один снимок с наградами, живыми и очередью', async () => {
+  const { game, units, writes } = await battle(3);
+  const [first, second, survivor] = units;
+  Object.assign(game.campaign.progressSave.load(), { points: 2, coins: 1 });
+  const blast = { x: 510, y: 320 };
+  const order = [];
+  const reward = game.combat.callbacks.onKill;
+  game.combat.callbacks.onKill = (...args) => {
+    order.push(units.filter(unit => unit.reachedWall).length);
+    reward(...args);
+  };
+  game.combat.hurtInfantry(first, 1, false, blast);
+  game.combat.hurtIon(second, 0.5);
+  game.combat.hurtInfantry(first, 1);
+  assert.deepEqual(order, [1, 2]);
+  assert.equal(first.blastAt, blast);
+  assert.equal(second.angle, 0.5);
+  assert.equal(writes.length, 0);
+  game.update(0, 16);
+  assert.equal(writes.length, 1);
+  const [snapshot] = writes;
+  assert.equal(snapshot.score, 24);
+  assert.equal(snapshot.coins, 4);
+  assert.equal(snapshot.spawned, 3);
+  assert.deepEqual(snapshot.enemies, [
+    { kind: 'assault', x: survivor.x, y: survivor.y, hp: 1, pace: 1, slot: 2 },
+  ]);
+
+  const saved = game.campaign.combatSave.load();
+  const queued = [];
+  game.time.delayedCall = (_delay, fn) => queued.push(fn);
+  units.length = 0;
+  game.waves.resumeCombat(saved.wave, saved.spawned, saved.enemies);
+  assert.deepEqual(game.waves.capture().enemies, snapshot.enemies);
+  const slots = [];
+  game.waves.spawnInfantry = slot => slots.push(slot);
+  queued.forEach(fn => fn());
+  assert.deepEqual(slots, [3, 4]);
+});
+
+test('атомный удар, урон базе, зачистка и автозапись дают один снимок магазина', async () => {
+  const { game, units, writes } = await battle(5);
+  const reward = game.combat.callbacks.onKill;
+  let killed = 0;
+  game.combat.callbacks.onKill = (...args) => {
+    assert.equal(units[killed++].reachedWall, true);
+    reward(...args);
+  };
+  game.autosaveMs = 400;
+  game.updateFrame = () => {
+    game.combat.detonateNuclear();
+    game.onBaseHit(5);
+    game.waves.tick();
+    assert.equal(writes.length, 0);
+  };
+  game.update(0, 16);
+  assert.ok(units.every(unit => unit.reachedWall));
+  assert.equal(writes.length, 1);
+  const [snapshot] = writes;
+  assert.equal(snapshot.phase, 'shop');
+  assert.equal(snapshot.hp, 95);
+  assert.equal(snapshot.score, 50);
+  assert.equal(snapshot.coins, 5);
+  assert.deepEqual(snapshot.enemies, []);
+});
+
+test('ноль здоровья исключает цель из снимка и из старой записи v1 без spawned', async () => {
+  const { game, units, data } = await battle(1);
+  units[0].hp = 0;
+  assert.deepEqual(game.waves.capture().enemies, []);
+  data.set(combatKey, JSON.stringify({
+    ...JSON.parse(oldRun), enemies: [{ kind: 'assault', x: 500, y: 300, hp: 0, pace: 1 }],
+  }));
+  const saved = game.campaign.combatSave.load();
+  assert.equal(saved.spawned, 1);
+  assert.deepEqual(saved.enemies, []);
+  assert.equal(saved.score, 100);
+});
+
+test('уход со страницы пишет награду сразу и снимает запрос кадра', async () => {
+  const { game, units, writes } = await battle(1);
+  game.combat.hurtInfantry(units[0], 1);
+  game.onPageHide();
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].score, 10);
+  assert.deepEqual(writes[0].enemies, []);
+  game.update(0, 16);
+  assert.equal(writes.length, 1);
+});
+
+test('гибель базы в том же кадре сохраняет очки и исключает запись боя', async () => {
+  const { game, units, data, writes } = await battle(1);
+  game.combat.hurtInfantry(units[0], 1);
+  game.onBaseHit(100);
+  game.update(0, 16);
+  game.onPageHide();
+  assert.equal(data.has(combatKey), false);
+  assert.equal(writes.length, 0);
+  assert.equal(JSON.parse(data.get(progressKey)).score, 10);
+});
+
+test('пропуск в дебаге оплачивает живых и очередь один раз и сразу пишет следующую волну', async () => {
+  const { game, units, writes } = await battle(2, true);
+  game.combat.hurtInfantry(units[0], 1);
+  game.waves.skipToNext();
+  game.update(0, 16);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].wave, 2);
+  assert.equal(writes[0].phase, 'combat');
+  assert.equal(writes[0].score, 30);
+  assert.equal(writes[0].coins, 3);
+  assert.deepEqual(writes[0].enemies, []);
 });

@@ -240,7 +240,9 @@ function parseRun(value: unknown, hpMax: number): SavedRun | null {
     wave,
     phase,
     spawned,
-    enemies,
+    // В старом снимке награда могла уже попасть в счёт до удаления цели.
+    // Её место учитываем в spawned даже без этого поля в файле, но врага не возвращаем.
+    enemies: enemies.filter((enemy) => enemy.hp > 0),
     plantedMines,
     shop,
   };
@@ -412,7 +414,7 @@ function parseEnemies(value: unknown): EnemySave[] {
     const kind = enemyKind(entry.kind);
     const x = finite(entry.x, -200, GAME.width + 400);
     const y = finite(entry.y, 0, GAME.height);
-    const hp = requiredInt(entry.hp, 1, 100_000);
+    const hp = requiredInt(entry.hp, 0, 100_000);
     const pace = requiredInt(entry.pace, 1, 10_000);
     if (!kind || x === null || y === null || hp === null || pace === null) {
       continue;

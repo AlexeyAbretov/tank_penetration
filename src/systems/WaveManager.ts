@@ -31,7 +31,7 @@ export class WaveManager {
   protected isGameOver!: () => boolean;
   // Сцена открывает магазин. Сам менеджер про покупки не знает.
   private onWaveCleared!: () => void;
-  // Запись партии: после старта волны, после зачистки и по ходу спавна её зовёт сцена отдельно.
+  // Старт и зачистка волны запрашивают снимок в конце кадра. Между ними работает автозапись сцены.
   private onProgress!: () => void;
   // Сцена обновляет номер волны, при необходимости баннер и включает музыку.
   // banner — показать объявление; без него номер обновляется тихо (магазин, середина боя).
@@ -94,8 +94,8 @@ export class WaveManager {
     const total = this.enemies.count(this.wave);
     const enemies: EnemySave[] = [];
     for (const unit of this.infantry.getChildren() as WaveUnit[]) {
-      // reachedWall — уже дошёл до базы или убит и доигрывает смерть. В сохранение он не входит.
-      if (!unit.active || unit.reachedWall) {
+      // Между смертельным hit и kill здоровье уже на нуле, хотя спрайт ещё активен.
+      if (!unit.active || unit.reachedWall || unit.hp <= 0) {
         continue;
       }
       const kind = this.enemies.kindOf(unit);
@@ -189,7 +189,7 @@ export class WaveManager {
       title: this.enemies.bossTitle(this.wave),
     });
 
-    // Пишем волну сразу, до выхода врагов. Закрытие вкладки на баннере не откатит номер.
+    // Запрашиваем запись до выхода врагов. Закрытие вкладки на баннере не откатит номер.
     this.onProgress();
     this.callLater(this.enemies.timing.announceMs, () => {
       if (this.isGameOver()) {

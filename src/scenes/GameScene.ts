@@ -89,7 +89,8 @@ export class GameScene extends Phaser.Scene {
   private forfeitKey?: Phaser.Input.Keyboard.Key;
   // false до конца create() и в момент гибели, чтобы оборванная партия не записалась поверх стирания.
   private persistEnabled = false;
-  // Сколько миллисекунд прошло с прошлой автозаписи. Порог — в touchAutosave.
+  // Несколько попаданий и конец волны за один кадр требуют одного снимка.
+  private savePending = false;
   private autosaveMs = 0;
   // Секунда автопокупки после открытия магазина волны. Снятие выключателя её убирает.
   private shopAutoTimer?: Phaser.Time.TimerEvent;
@@ -204,6 +205,7 @@ export class GameScene extends Phaser.Scene {
     this.tweens.resumeAll();
     this.anims.resumeAll();
     this.persistEnabled = false;
+    this.savePending = false;
     this.autosaveMs = 0;
     this.defeatShop = false;
     // Купленный запас до полоски: интерфейс и игрок читают уже новое число.
@@ -518,7 +520,7 @@ export class GameScene extends Phaser.Scene {
       Tank.aimPoint(),
       () => this.player.isGameOver,
       () => this.openWaveShop(),
-      () => this.writeSave(),
+      () => this.requestSave(),
       (wave, banner) => {
         this.hud.setWave(wave);
         if (banner) {
@@ -565,7 +567,7 @@ export class GameScene extends Phaser.Scene {
         !this.shop.shopOpen,
       acquire: () => this.acquireClock(),
       release: () => this.releaseClock(),
-      save: () => this.writeSave(),
+      save: () => this.requestSave(),
       showPlate: (on) => this.hud.setPaused(on),
       coverShop: (on) => this.shop.panel.coverForPause(on),
     });
@@ -644,6 +646,15 @@ export class GameScene extends Phaser.Scene {
 
   // Кадр боя. delta — миллисекунды с прошлого кадра, его забирают системы.
   update(_time: number, delta: number): void {
+    this.updateFrame(delta);
+    // Физика и таймеры могли нанести урон ещё до входа в update.
+    // Даже если пауза или магазин прервали кадр, награды уже пора записать.
+    if (this.savePending || this.autosaveMs >= 400) {
+      this.writeSave();
+    }
+  }
+
+  private updateFrame(delta: number): void {
     // Выбор сложности перекрывает паузу, поражение и бой. Esc возвращает назад, если назад есть куда.
     if (this.difficulty.isOpen()) {
       if (this.difficulty.canDismiss() && this.pausePressed()) {
@@ -765,7 +776,7 @@ export class GameScene extends Phaser.Scene {
     );
     this.projectiles.tick();
     this.waves.tick();
-    this.touchAutosave(delta);
+    this.autosaveMs += delta;
   }
 
   // Знак питания на иконке и сам вызов читают одну покупку прогресса.
@@ -898,12 +909,12 @@ export class GameScene extends Phaser.Scene {
     if (this.player.isGameOver || this.defeatShop) {
       return;
     }
-    this.writeSave();
     // Настройки уже держат бой. Плашку паузы не ставим: иначе по возврату вместо громкости «ПАУЗА».
-    if (this.settingsOpen) {
-      return;
+    if (!this.settingsOpen) {
+      this.pauses.onHidden();
     }
-    this.pauses.onHidden();
+    // Скрытая вкладка может не получить следующий кадр.
+    this.writeSave();
   }
 
   private onShutdown(): void {
@@ -995,7 +1006,7 @@ export class GameScene extends Phaser.Scene {
     const next = current >= ENEMY_HASTE.max ? 1 : current + 1;
     this.registry.set(ENEMY_HASTE.key, next);
     this.hud.setHaste(next);
-    this.writeSave();
+    this.requestSave();
     (this.infantry.getChildren() as Infantry[]).forEach((unit) => {
       if (unit.active) {
         unit.syncPace();
@@ -1015,7 +1026,7 @@ export class GameScene extends Phaser.Scene {
     this.coins += coinReward + this.progressShop.coinBonus();
     this.hud.setScore(this.score);
     this.hud.setCoins(this.coins);
-    this.writeSave();
+    this.requestSave();
   }
 
   private onBaseHit(amount: number): void {
@@ -1027,7 +1038,7 @@ export class GameScene extends Phaser.Scene {
       this.campaign.combatSave.clear();
       return;
     }
-    this.writeSave();
+    this.requestSave();
   }
 
   // Из паузы и магазина очков можно вернуться без сброса.
@@ -1114,17 +1125,13 @@ export class GameScene extends Phaser.Scene {
     this.waves.resumeCombat(saved.wave, saved.spawned, saved.enemies);
   }
 
-  private touchAutosave(delta: number): void {
-    this.autosaveMs += delta;
-    // Реже, чем каждый кадр: localStorage на частом JSON.stringify заметно тормозит.
-    if (this.autosaveMs < 400) {
-      return;
-    }
-    this.autosaveMs = 0;
-    this.writeSave();
+  private requestSave(): void {
+    this.savePending = this.persistEnabled;
   }
 
   private writeSave(): void {
+    this.savePending = false;
+    this.autosaveMs = 0;
     if (!this.persistEnabled || this.player.isGameOver) {
       return;
     }

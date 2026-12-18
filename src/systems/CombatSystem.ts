@@ -1139,19 +1139,19 @@ export class CombatSystem implements Combat {
 
   // Луч не передаёт центр разрыва: убитый режется пополам, а не разлетается осколками.
   private hurtIon(unit: Infantry, angle: number): void {
-    if (!unit.takes('ion')) {
+    if (unit.reachedWall || !unit.takes('ion')) {
       return;
     }
     if (!unit.hit(this.ionDamage())) {
       return;
     }
-    this.callbacks.onKill(unit.coinReward, unit.scoreReward);
     if (this.isVehicle(unit)) {
       this.effects.vehicleExplosion.play();
     } else {
       this.effects.infantryDeath.play();
     }
     unit.sever(angle);
+    this.callbacks.onKill(unit.coinReward, unit.scoreReward);
   }
 
   private finishIon(): void {
@@ -1567,8 +1567,8 @@ export class CombatSystem implements Combat {
         return;
       }
       if (unit.hit(1_000_000)) {
-        this.callbacks.onKill(unit.coinReward, unit.scoreReward);
         unit.kill();
+        this.callbacks.onKill(unit.coinReward, unit.scoreReward);
       }
     });
     for (const obj of [...this.enemyShots.getChildren()]) {
@@ -2424,11 +2424,10 @@ export class CombatSystem implements Combat {
     blastAt?: WorldPoint,
     strike: 'shell' | 'mg' | 'ion' | 'nuclear' | 'other' = 'other',
   ): void {
-    if (!unit.takes(strike)) {
+    if (unit.reachedWall || !unit.takes(strike)) {
       return;
     }
     if (unit.hit(damage, wire)) {
-      this.callbacks.onKill(unit.coinReward, unit.scoreReward);
       // Пикап — техника: свой взрыв, не крик пехоты.
       // Дошедший до базы сюда не попадает: его убивает hitBase.
       if (this.isVehicle(unit)) {
@@ -2437,6 +2436,7 @@ export class CombatSystem implements Combat {
         this.effects.infantryDeath.play();
       }
       unit.kill(blastAt);
+      this.callbacks.onKill(unit.coinReward, unit.scoreReward);
     }
   }
 
