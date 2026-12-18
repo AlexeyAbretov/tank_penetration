@@ -24,13 +24,14 @@ import { BattleMusic } from '../sounds/BattleMusic';
 import type { CombatCallbacks } from '../types/CombatCallbacks';
 import type { CombatSystem } from '../types/CombatSystem';
 import { FocusPause } from '../controllers/FocusPause';
-import { difficultyChosen, setDifficulty } from '../difficulty';
+import { difficultyChosen, setDifficulty, type DifficultyId } from '../difficulty';
 import { onLanguage } from '../locale';
 import { PauseStack } from '../controllers/PauseStack';
 import { ProgressShopController } from '../controllers/ProgressShopController';
 import { PlayerController } from '../controllers/PlayerController';
 import { ProjectileSystem } from '../systems/ProjectileSystem';
-import { CombatSave, type SavedRun } from '../saves/CombatSave';
+import type { Campaign } from '../saves/campaignResume';
+import type { SavedRun } from '../saves/CombatSave';
 import { ShopController } from '../controllers/ShopController';
 import { WaveManager } from '../systems/WaveManager';
 import { DifficultyPanel } from '../ui/difficulty/DifficultyPanel';
@@ -108,7 +109,7 @@ export class GameScene extends Phaser.Scene {
   private stopLanguage?: () => void;
 
   constructor(
-    private readonly combatSave: CombatSave,
+    private readonly campaign: Campaign,
     private readonly progressShop: ProgressShopController,
     private readonly waves: WaveManager,
     private readonly music: BattleMusic,
@@ -544,7 +545,7 @@ export class GameScene extends Phaser.Scene {
     this.applyAutoStrikes();
     // load читает localStorage. Пустое сохранение начинает волну 1.
     // Если игрок закрыл вкладку на «БАЗА РАЗБИТА», continueRun откроет магазин очков.
-    this.continueRun(this.combatSave.load());
+    this.continueRun(this.campaign.combatSave.load());
     if (!this.defeatShop) {
       this.persistEnabled = true;
     }
@@ -982,7 +983,7 @@ export class GameScene extends Phaser.Scene {
     // Сначала запрещаем запись, потом стираем партию. Иначе writeSave успеет положить труп боя обратно.
     this.persistEnabled = false;
     this.progressShop.bank(this.score);
-    this.combatSave.clear();
+    this.campaign.combatSave.clear();
     this.player.forfeit();
   }
 
@@ -1023,28 +1024,24 @@ export class GameScene extends Phaser.Scene {
       // Сначала запрещаем запись, потом стираем партию. Иначе writeSave успеет положить труп боя обратно.
       this.persistEnabled = false;
       this.progressShop.bank(this.score);
-      this.combatSave.clear();
+      this.campaign.combatSave.clear();
       return;
     }
     this.writeSave();
   }
 
-  // «Новая игра» и первая партия без записи. Крестик есть, только если под окном уже что-то идёт.
+  // Из паузы и магазина очков можно вернуться без сброса.
   private askDifficulty(): void {
     if (this.difficulty.isOpen()) {
       return;
     }
-    this.difficulty.open((id) => {
-      setDifficulty(id);
-      this.beginChosenRun();
-    }, () => this.difficulty.hide());
+    this.difficulty.open((id) => this.beginChosenRun(id), () => this.difficulty.hide());
   }
 
-  // Выбор уже записан. Партия, score и все купленные уровни стираются, сцена поднимается заново.
-  private beginChosenRun(): void {
+  // До restart() старая сцена ещё может получить pagehide и записать прежнюю партию.
+  private beginChosenRun(id: DifficultyId): void {
     this.persistEnabled = false;
-    this.progressShop.clearProgress();
-    this.combatSave.clear();
+    this.campaign.startNewCampaign(id);
     this.scene.restart();
   }
 
@@ -1072,7 +1069,7 @@ export class GameScene extends Phaser.Scene {
   private continueRun(saved: SavedRun | null): void {
     // Гибель уже случилась, а «В бой» игрок не нажал. Магазин очков открывается снова.
     if (this.progressShop.isAwaitingShop()) {
-      this.combatSave.clear();
+      this.campaign.combatSave.clear();
       this.shop.syncTankStats();
       this.openDefeatShop();
       return;
@@ -1081,10 +1078,7 @@ export class GameScene extends Phaser.Scene {
       this.shop.syncTankStats();
       // Первая партия ещё без выбора. Волна ждёт строку, стирать пока нечего.
       if (!difficultyChosen()) {
-        this.difficulty.open((id) => {
-          setDifficulty(id);
-          this.beginChosenRun();
-        });
+        this.difficulty.open((id) => this.beginChosenRun(id));
         return;
       }
       this.waves.scheduleFirstWave();
@@ -1139,7 +1133,7 @@ export class GameScene extends Phaser.Scene {
     if (!wave) {
       return;
     }
-    this.combatSave.save({
+    this.campaign.combatSave.save({
       version: 1,
       score: this.score,
       coins: this.coins,

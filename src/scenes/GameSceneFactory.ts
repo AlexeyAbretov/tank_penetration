@@ -9,7 +9,9 @@ import { DebugEnemyFactory } from '../entities/DebugEnemyFactory';
 import { EnemyFactory } from '../entities/EnemyFactory';
 import { GAME, isDebugRun } from '../gameConfig';
 import { BattleMusic } from '../sounds/BattleMusic';
+import { Campaign } from '../saves/campaignResume';
 import { DebugCombatSave } from '../saves/DebugCombatSave';
+import { DebugProgressSave } from '../saves/DebugProgressSave';
 import { CombatSave } from '../saves/CombatSave';
 import { ProgressSave } from '../saves/ProgressSave';
 import { DebugQuietPause } from '../controllers/DebugQuietPause';
@@ -30,25 +32,24 @@ import { DebugShopPanel } from '../ui/shops/DebugShopPanel';
 import { BootScene } from './BootScene';
 import { MainMenuScene } from './MainMenuScene';
 import { PreloadScene } from './PreloadScene';
-import { createCombatSave } from '../saves/campaignResume';
 
 export class GameSceneFactory {
   // Порядок важен: Phaser стартует первую сцену. Бой — готовый объект с зависимостями.
   static scenes(): Phaser.Scene[] {
-    const Hud = isDebugRun() ? DebugGameHud : GameHud;
-    return [new BootScene(), new PreloadScene(Hud), new MainMenuScene(createCombatSave()), GameSceneFactory.create()];
-  }
-
-  static create(): GameScene {
-    if (isDebugRun()) {
+    const debug = isDebugRun();
+    const campaign = debug
+      ? new Campaign(new DebugCombatSave(), new DebugProgressSave())
+      : new Campaign(new CombatSave(), new ProgressSave());
+    const Hud = debug ? DebugGameHud : GameHud;
+    let game: GameScene;
+    if (debug) {
       const enemies = DebugEnemyFactory;
-      
-      return new GameScene(
-        new DebugCombatSave(),
-        new DebugProgressShopController(),
+      game = new GameScene(
+        campaign,
+        new DebugProgressShopController(campaign.progressSave),
         new DebugWaveManager(enemies, GAME),
         new BattleMusic(enemies),
-        DebugGameHud,
+        Hud,
         DebugCombatSystem,
         new PauseStack([new ScreenPause(), new DebugQuietPause()]),
         DebugSettingsPanel,
@@ -56,18 +57,18 @@ export class GameSceneFactory {
         DebugShopPanel,
         DebugShopController,
       );
+    } else {
+      const enemies = EnemyFactory;
+      game = new GameScene(
+        campaign,
+        new ProgressShopController(campaign.progressSave),
+        new WaveManager(enemies, GAME),
+        new BattleMusic(enemies),
+        Hud,
+        CombatSystem,
+        new PauseStack([new ScreenPause()]),
+      );
     }
-
-    const enemies = EnemyFactory;
-
-    return new GameScene(
-      new CombatSave(),
-      new ProgressShopController(new ProgressSave()),
-      new WaveManager(enemies, GAME),
-      new BattleMusic(enemies),
-      GameHud,
-      CombatSystem,
-      new PauseStack([new ScreenPause()]),
-    );
+    return [new BootScene(), new PreloadScene(Hud), new MainMenuScene(campaign), game];
   }
 }

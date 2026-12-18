@@ -1,22 +1,22 @@
-// Меню и дока спрашивают одно: есть ли партия, которую можно продолжить.
+// Меню и бой продолжают и сбрасывают одну кампанию выбранного профиля.
 
-import { isDebugRun } from '../gameConfig';
-import { CombatSave } from './CombatSave';
-import { DebugCombatSave } from './DebugCombatSave';
-import { DebugProgressSave } from './DebugProgressSave';
-import { ProgressSave } from './ProgressSave';
+import { setDifficulty, type DifficultyId } from '../difficulty';
+import type { CombatSave } from './CombatSave';
+import type { ProgressSave } from './ProgressSave';
 
-export function createCombatSave(): CombatSave {
-  return isDebugRun() ? new DebugCombatSave() : new CombatSave();
-}
+export class Campaign {
+  constructor(
+    readonly combatSave: CombatSave,
+    readonly progressSave: ProgressSave,
+  ) {}
 
-export function createProgressSave(): ProgressSave {
-  return isDebugRun() ? new DebugProgressSave() : new ProgressSave();
-}
-
-export function canResumeCampaign(): boolean {
-  if (createCombatSave().load()) {
-    return true;
+  canResumeCampaign(): boolean {
+    return this.combatSave.load() !== null || this.progressSave.load().awaitingShop;
   }
-  return createProgressSave().load().awaitingShop;
+
+  startNewCampaign(id: DifficultyId): void {
+    setDifficulty(id);
+    this.progressSave.reset();
+    this.combatSave.clear();
+  }
 }

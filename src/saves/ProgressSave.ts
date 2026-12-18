@@ -257,64 +257,10 @@ export class ProgressSave {
     return this.current;
   }
 
-  // Чистая партия: ни score, ни купленных уровней.
+  // Магазин очков уже держит ссылку на эту запись, даже когда новую игру выбрали в меню.
   reset(): void {
     const progress = this.load();
-    progress.score = 0;
-    progress.awaitingShop = false;
-    progress.coins = 0;
-    progress.points = 0;
-    progress.damage = 0;
-    progress.blast = 0;
-    progress.knockback = 0;
-    progress.pierce = 0;
-    progress.absorb = 0;
-    progress.hp = 0;
-    progress.speed = 0;
-    progress.flight = 0;
-    progress.bullets = 0;
-    progress.mgDamage = 0;
-    progress.mgSpeed = 0;
-    progress.mgFlight = 0;
-    progress.laserShots = 0;
-    progress.laserCooldown = 0;
-    progress.salvoRockets = 0;
-    progress.artilleryShells = 0;
-    progress.minesCount = 0;
-    progress.salvoDamage = 0;
-    progress.artilleryDamage = 0;
-    progress.ionDamage = 0;
-    progress.minesDamage = 0;
-    progress.wireDamage = 0;
-    progress.flameDamage = 0;
-    progress.artilleryCooldown = 0;
-    progress.ionCooldown = 0;
-    progress.ionSweep = 0;
-    progress.ionWidth = 0;
-    progress.minesCooldown = 0;
-    progress.nuclearCooldown = 0;
-    progress.wallDuration = 0;
-    progress.wallCooldown = 0;
-    progress.bomberDamage = 0;
-    progress.bomberCooldown = 0;
-    progress.empCooldown = 0;
-    progress.empStun = 0;
-    progress.autoFire = false;
-    progress.autoFireOn = false;
-    progress.autoAim = false;
-    progress.autoAimOn = false;
-    progress.autoShop = false;
-    progress.autoShopOn = false;
-    progress.autoArtillery = false;
-    progress.autoArtilleryOn = false;
-    progress.autoMines = false;
-    progress.autoMinesOn = false;
-    progress.autoIon = false;
-    progress.autoIonOn = false;
-    progress.autoBomber = false;
-    progress.autoBomberOn = false;
-    progress.autoWall = false;
-    progress.autoWallOn = false;
+    Object.assign(progress, this.empty());
     this.save(progress);
     Tank.setProgressSpeedLevel(0);
     Tank.setProgressFlightLevel(0);
@@ -334,6 +280,7 @@ export class ProgressSave {
     NuclearStrike.setProgressCooldownLevel(0);
     EnergyWall.setProgressDurationLevel(0);
     EnergyWall.setProgressCooldownLevel(0);
+    BomberStrike.setProgressCooldownLevel(0);
     LaserDefense.setProgressCooldownLevel(0);
   }
 

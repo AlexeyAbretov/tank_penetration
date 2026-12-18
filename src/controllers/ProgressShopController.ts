@@ -79,8 +79,7 @@ export class ProgressShopController {
   private onContinue: () => void = () => {};
   private onNewGame: () => void = () => {};
 
-  // Сохранение и витрина приходят снаружи. restart() контроллер не создаёт заново и ключ не подменяет.
-  // Дебаг-наследник сам отдаёт сюда свой ключ и окно с «+».
+  // Контроллер переживает restart() и держит ссылку на прогресс той же кампании, что и меню.
   constructor(
     private readonly progressSave: ProgressSave,
     private readonly Panel: new (
@@ -399,10 +398,6 @@ export class ProgressShopController {
     return this.progress.awaitingShop;
   }
 
-  clearProgress(): void {
-    this.progressSave.reset();
-  }
-
   bank(runScore: number): void {
     if (this.progress.awaitingShop) {
       return;
@@ -465,7 +460,7 @@ export class ProgressShopController {
     this.onContinue();
   }
 
-  // Стирание ждёт выбора сложности. Сцена сотрёт партию и прогресс уже после строки.
+  // До выбора сложности игрок ещё может вернуться к магазину.
   requestNewGame(): void {
     this.onNewGame();
   }

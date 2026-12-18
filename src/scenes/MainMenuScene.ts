@@ -1,9 +1,7 @@
 // Главное меню после предзагрузки. Продолжить — та же партия. Новая игра — выбор сложности и чистый прогресс.
 
 import Phaser from 'phaser';
-import type { CombatSave } from '../saves/CombatSave';
-import { createProgressSave } from '../saves/campaignResume';
-import { setDifficulty } from '../difficulty';
+import type { Campaign } from '../saves/campaignResume';
 import { FocusPause } from '../controllers/FocusPause';
 import { GAME } from '../gameConfig';
 import { onLanguage, t } from '../locale';
@@ -39,7 +37,7 @@ export class MainMenuScene extends Phaser.Scene {
   private versionText!: Phaser.GameObjects.Text;
   private stopLanguage?: () => void;
 
-  constructor(private readonly combatSave: CombatSave) {
+  constructor(private readonly campaign: Campaign) {
     super(MENU_SCENE);
   }
 
@@ -171,7 +169,7 @@ export class MainMenuScene extends Phaser.Scene {
   }
 
   private refreshContinue(): void {
-    const canContinue = this.combatSave.load() !== null || createProgressSave().load().awaitingShop;
+    const canContinue = this.campaign.canResumeCampaign();
     this.continueRoot.setVisible(canContinue);
     this.continueRoot.disableInteractive();
     if (canContinue) {
@@ -232,9 +230,7 @@ export class MainMenuScene extends Phaser.Scene {
     }
     this.difficulty.open(
       (id) => {
-        setDifficulty(id);
-        createProgressSave().reset();
-        this.combatSave.clear();
+        this.campaign.startNewCampaign(id);
         this.scene.start(GAME_SCENE);
       },
       () => this.difficulty.hide(),

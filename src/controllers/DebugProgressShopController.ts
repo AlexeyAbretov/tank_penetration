@@ -5,15 +5,15 @@
 
 import Phaser from 'phaser';
 import { DEBUG_SCORE_EVENT } from '../gameConfig';
-import { DebugProgressSave } from '../saves/DebugProgressSave';
+import type { ProgressSave } from '../saves/ProgressSave';
 import { DebugProgressShopPanel } from '../ui/shops/DebugProgressShopPanel';
 import { ProgressShopController } from './ProgressShopController';
 
 const GRANT = 10000;
 
 export class DebugProgressShopController extends ProgressShopController {
-  constructor() {
-    super(new DebugProgressSave(), DebugProgressShopPanel);
+  constructor(progressSave: ProgressSave) {
+    super(progressSave, DebugProgressShopPanel);
   }
 
   private listening?: Phaser.Scene;
