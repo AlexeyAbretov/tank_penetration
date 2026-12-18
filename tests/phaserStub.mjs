@@ -24,7 +24,10 @@ const math = {
 export class Scene {}
 export const Scale = { Events: { RESIZE: 'resize' } };
 export const Scenes = { Events: { SHUTDOWN: 'shutdown', POST_UPDATE: 'postupdate' } };
-export const GameObjects = { Container: class {}, Image: class {}, Events: { DESTROY: 'destroy' } };
+export const GameObjects = {
+  Container: class {}, Image: class {}, Events: { DESTROY: 'destroy' },
+  Particles: { ParticleEmitter: class {} },
+};
 export const Physics = { Arcade: { Sprite: class {}, Image: ArcadeImage } };
 export const Textures = { FilterMode: { NEAREST: 0 } };
 export default { Scene, GameObjects, Physics, Scale, Scenes, Textures, Math: math };

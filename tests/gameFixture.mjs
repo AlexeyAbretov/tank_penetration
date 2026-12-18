@@ -3,6 +3,8 @@ import { GameSceneFactory } from '../src/scenes/GameSceneFactory';
 import { NuclearStrike } from '../src/entities/NuclearStrike';
 
 export { GameSceneFactory };
+export { BattleClock } from '../src/controllers/BattleClock';
+export { GameObjects } from './phaserStub.mjs';
 export { CombatSystem } from '../src/systems/CombatSystem';
 export { Rocket } from '../src/entities/Rocket';
 export { BuggyRocket } from '../src/entities/BuggyRocket';

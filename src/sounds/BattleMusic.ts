@@ -58,18 +58,13 @@ export class BattleMusic {
   }
 
   setPaused(paused: boolean): void {
-    const track = this.current();
-    if (!track) {
-      return;
-    }
-    if (paused) {
-      if (track.isPlaying) {
+    // При смене волны оба трека могут звучать одновременно.
+    for (const track of [this.wave, this.boss]) {
+      if (paused && track.isPlaying) {
         track.pause();
+      } else if (!paused && track.isPaused) {
+        track.resume();
       }
-      return;
-    }
-    if (track.isPaused) {
-      track.resume();
     }
   }
 

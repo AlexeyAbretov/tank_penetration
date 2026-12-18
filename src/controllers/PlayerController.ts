@@ -11,6 +11,7 @@ import type { TankDeath } from '../sounds/TankDeath';
 type DefeatDeps = {
   enemyShots: Phaser.Physics.Arcade.Group;
   infantry: Phaser.Physics.Arcade.Group;
+  stopCombat: () => void;
   clearPlayerCombat: () => void;
 };
 
@@ -115,8 +116,7 @@ export class PlayerController {
 
   private defeat(shopAtOnce: boolean): void {
     this.gameOver = true;
-    this.scene.registry.set('combat', false);
-    this.scene.physics.world.pause();
+    this.defeatDeps.stopCombat();
     this.defeatDeps.clearPlayerCombat();
     this.defeatDeps.enemyShots.clear(true, true);
     this.defeatDeps.infantry.getChildren().forEach((obj) => {

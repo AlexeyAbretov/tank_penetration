@@ -23,6 +23,7 @@ import type { BattleEffects } from '../sounds/BattleEffects';
 import type { BattleMusic } from '../sounds/BattleMusic';
 import type { CombatCallbacks } from '../types/CombatCallbacks';
 import type { CombatSystem } from '../types/CombatSystem';
+import { BattleClock } from '../controllers/BattleClock';
 import { FocusPause } from '../controllers/FocusPause';
 import { difficultyChosen, setDifficulty, type DifficultyId } from '../difficulty';
 import { onLanguage } from '../locale';
@@ -52,6 +53,7 @@ export class GameScene extends Phaser.Scene {
   private player!: PlayerController;
   // Снаряды танка, попадания, проволока, пулемёт, артиллерия, мины, атомный взрыв и энергетическая стена.
   private combat!: CombatSystem;
+  private clock!: BattleClock;
   private music!: BattleMusic;
   // Выстрелы, взрывы и крики. Музыка сюда не входит: у неё свой ползунок.
   private fx?: BattleEffects;
@@ -59,11 +61,9 @@ export class GameScene extends Phaser.Scene {
   private settings!: SettingsPanel;
   // Выбор сложности. Первая партия и «Новая игра» не пускают волну, пока игрок не нажмёт строку.
   private difficulty!: DifficultyPanel;
-  // Когда в последний раз проиграли пример эффекта. Бой на паузе, this.time.now стоит.
+  // Время последнего примера эффекта на ползунке громкости.
   private effectsPreviewAt = 0;
   private settingsOpen = false;
-  // true, если окно само остановило физику. Магазин мог остановить её раньше.
-  private settingsPausedPhysics = false;
   // Магазин между волнами.
   private shop!: ShopController;
   // Пули и ракеты, которые летят в танк.
@@ -75,12 +75,8 @@ export class GameScene extends Phaser.Scene {
   private score = 0;
   // Монеты этой партии. Тратятся между волнами и пропадают вместе с партией.
   private coins = 0;
-  // Сколько пауз держит часы. Ноль — бой идёт. Вид паузы сцена не хранит.
+  // При смене вида паузы верхняя берёт часы раньше, чем нижняя их отпустит.
   private holdDepth = 0;
-  // true, если пауза сама остановила физику. Магазин останавливает её раньше,
-  // и тогда снятие паузы физику не отпускает: магазин всё ещё открыт.
-  private pausedPhysics = false;
-  private pausedEmitters: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
   // Клавиша + и плюс на цифровом блоке. Обе крутят темп врагов.
   // Клавиша 2 — мины, её слушает CombatSystem.
   private hasteKey?: Phaser.Input.Keyboard.Key;
@@ -191,20 +187,10 @@ export class GameScene extends Phaser.Scene {
     ensureGameTextures(this);
     this.score = 0;
     this.coins = 0;
-    // combat — можно ли стрелять из танка. Магазин ставит false.
-    this.registry.set('combat', true);
     // Темп врагов. Читают пехота и пули через enemyHasteOf.
     this.registry.set(ENEMY_HASTE.key, 1);
     this.holdDepth = 0;
-    this.pausedPhysics = false;
     this.settingsOpen = false;
-    this.settingsPausedPhysics = false;
-    this.pausedEmitters = [];
-    // «Новая игра» с экрана паузы перезапускает сцену, не отпуская часы.
-    // shutdown твинов и глобальных анимаций флаг паузы не сбрасывает.
-    this.time.paused = false;
-    this.tweens.resumeAll();
-    this.anims.resumeAll();
     this.persistEnabled = false;
     this.savePending = false;
     this.autosaveMs = 0;
@@ -404,12 +390,14 @@ export class GameScene extends Phaser.Scene {
     const { music, effects: fx } = this.createAudio(this);
     this.music = music;
     this.fx = fx;
+    this.clock = new BattleClock(this, music, fx);
     this.player = new this.Player(
       this,
       this.hud,
       {
         enemyShots: this.enemyShots,
         infantry: this.infantry,
+        stopCombat: () => this.syncMode(),
         clearPlayerCombat: () => this.combat.clearProjectiles(),
       },
       () => this.openDefeatShop(),
@@ -465,6 +453,7 @@ export class GameScene extends Phaser.Scene {
       },
       // Любая покупка сразу пишет партию, не дожидаясь автозаписи раз в 400 мс.
       () => this.writeSave(),
+      () => this.syncMode(),
       this.ShopView,
     );
 
@@ -556,7 +545,17 @@ export class GameScene extends Phaser.Scene {
     this.game.events.on(Phaser.Core.Events.HIDDEN, this.onTabHidden, this);
     window.addEventListener('pagehide', this.onPageHide);
     window.addEventListener('beforeunload', this.onPageHide);
-    this.pauses.attach(this, this.hud, keyboard ?? null, {
+    this.attachPauses();
+    if (document.hidden) {
+      this.pauses.onHidden();
+    }
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.layoutFrame, this);
+    this.stopLanguage?.();
+    this.stopLanguage = onLanguage(() => this.applyLanguage());
+  }
+
+  private attachPauses(): void {
+    this.pauses.attach(this, this.hud, this.input.keyboard ?? null, {
       // Магазин между волнами уже остановил поле. Пауза поверх карточек не нужна.
       // Магазин очков закрыт флагом defeatShop.
       canPause: () =>
@@ -571,12 +570,6 @@ export class GameScene extends Phaser.Scene {
       showPlate: (on) => this.hud.setPaused(on),
       coverShop: (on) => this.shop.panel.coverForPause(on),
     });
-    if (document.hidden) {
-      this.pauses.onHidden();
-    }
-    this.scale.on(Phaser.Scale.Events.RESIZE, this.layoutFrame, this);
-    this.stopLanguage?.();
-    this.stopLanguage = onLanguage(() => this.applyLanguage());
   }
 
   // Смена языка в настройках. Окна переписывают уже нарисованные строки.
@@ -691,7 +684,7 @@ export class GameScene extends Phaser.Scene {
       this.cycleEnemyHaste();
     }
 
-    const fighting = !this.shop.shopOpen;
+    const fighting = this.clock.fighting;
     // Перезарядка артиллерии, ионной пушки, мин, атомного взрыва, стены, бомбардировщика и ЭМИ идёт и в магазине. Вызов — только когда fighting.
     // Секунда автоприменения тикает там же. Сам удар, постановка, луч, завеса и пролёт ждут закрытого магазина. Уже пущенный луч, стоящая стена, летящий самолёт и вспышка ЭМИ не замирают.
     this.applyAutoStrikes();
@@ -804,9 +797,19 @@ export class GameScene extends Phaser.Scene {
     this.combat.setAutoFire(enabled);
   }
 
-  // Ранний выход из update не останавливает физику, таймеры, твины и анимации.
-  // Магазин уже держит физику на паузе — тогда мир не трогаем, чтобы не отпустить врагов.
-  // Повторный acquire, пока часы уже стоят, частицы второй раз не собирает.
+  // Закрытие окна возвращает режим того, что осталось под ним.
+  private syncMode(): void {
+    if (this.player.isGameOver || this.defeatShop) {
+      this.clock.setMode('defeat');
+    } else if (this.holdDepth > 0) {
+      this.clock.setMode('pause');
+    } else if (this.settingsOpen) {
+      this.clock.setMode('settings');
+    } else {
+      this.clock.setMode(this.shop.shopOpen ? 'shop' : 'combat');
+    }
+  }
+
   private acquireClock(): void {
     this.holdDepth += 1;
     if (this.holdDepth > 1) {
@@ -814,16 +817,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.shop.setPaused(true);
     this.progressShop.setPaused(true);
-    this.time.paused = true;
-    this.tweens.pauseAll();
-    this.anims.pauseAll();
-    this.freezeEmitters();
-    if (!this.physics.world.isPaused) {
-      this.physics.world.pause();
-      this.pausedPhysics = true;
-    }
-    this.music.setPaused(true);
-    this.fx?.setPaused(true);
+    this.syncMode();
   }
 
   private releaseClock(): void {
@@ -836,16 +830,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.shop.setPaused(false);
     this.progressShop.setPaused(false);
-    this.time.paused = false;
-    this.tweens.resumeAll();
-    this.anims.resumeAll();
-    this.thawEmitters();
-    if (this.pausedPhysics) {
-      this.physics.world.resume();
-      this.pausedPhysics = false;
-    }
-    this.music.setPaused(false);
-    this.fx?.setPaused(false);
+    this.syncMode();
   }
 
   private blocksPlay(): boolean {
@@ -874,17 +859,8 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.settingsOpen = true;
-    // Таймеры и враги стоят. Музыку не трогаем: пауза игры её глушит, а здесь ползунок музыки должен быть слышен.
-    this.tweens.pauseAll();
-    this.anims.pauseAll();
-    this.freezeEmitters();
-    this.time.paused = true;
-    if (!this.physics.world.isPaused) {
-      this.physics.world.pause();
-      this.settingsPausedPhysics = true;
-    }
+    this.syncMode();
     this.shop.panel.coverForPause(true);
-    this.music.applyVolume();
     this.settings.setOpen(true);
   }
 
@@ -894,14 +870,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.settingsOpen = false;
     this.settings.setOpen(false);
-    this.tweens.resumeAll();
-    this.anims.resumeAll();
-    this.thawEmitters();
-    this.time.paused = false;
-    if (this.settingsPausedPhysics) {
-      this.physics.world.resume();
-      this.settingsPausedPhysics = false;
-    }
+    this.syncMode();
     this.shop.panel.coverForPause(this.pauses.coversShop);
   }
 
@@ -924,34 +893,11 @@ export class GameScene extends Phaser.Scene {
     this.game.events.off(Phaser.Core.Events.HIDDEN, this.onTabHidden, this);
     window.removeEventListener('pagehide', this.onPageHide);
     window.removeEventListener('beforeunload', this.onPageHide);
-    // Часы и твины живут дольше сцены: иначе загрузка следующей игры идёт на паузе.
-    this.time.paused = false;
-    this.tweens.resumeAll();
-    this.anims.resumeAll();
+    this.clock.shutdown();
     this.music.destroy();
     this.fx?.destroy();
     this.events.off(DEBUG_FORFEIT_EVENT, this.onDebugForfeit, this);
     this.events.off(DEBUG_RESTART_WAVE_EVENT, this.onDebugRestartWave, this);
-  }
-
-  private freezeEmitters(): void {
-    const held: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
-    this.children.each((child) => {
-      if (child instanceof Phaser.GameObjects.Particles.ParticleEmitter && child.active) {
-        child.pause();
-        held.push(child);
-      }
-    });
-    this.pausedEmitters = held;
-  }
-
-  private thawEmitters(): void {
-    for (const emitter of this.pausedEmitters) {
-      if (emitter.scene) {
-        emitter.resume();
-      }
-    }
-    this.pausedEmitters = [];
   }
 
   private hastePressed(): boolean {
@@ -1066,14 +1012,8 @@ export class GameScene extends Phaser.Scene {
     // Остальные звуки боя здесь уже не нужны. Взрыв базы этот вызов не обрывает.
     this.fx?.stop();
     this.persistEnabled = false;
-    if (this.shop.shopOpen) {
-      this.shop.panel.hide();
-      this.shop.shopOpen = false;
-    }
-    this.registry.set('combat', false);
-    if (!this.physics.world.isPaused) {
-      this.physics.world.pause();
-    }
+    this.shop.dismiss();
+    this.syncMode();
     this.progressShop.open();
   }
 

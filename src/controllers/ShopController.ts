@@ -112,7 +112,7 @@ export class ShopController {
   empOwned = false;
   empCooldownLevel = 0;
   empStunLevel = 0;
-  shopOpen = false;
+  private visible = false;
   // Пауза сцены. Покупки и «следующая волна» ждут продолжения.
   private paused = false;
   // Пачка автопокупки. Пока true, каждая ступень не пишет партию и не перерисовывает окно.
@@ -126,6 +126,7 @@ export class ShopController {
     private readonly bonuses: PermanentBonuses,
     private readonly onContinue: () => void,
     private readonly onChanged: () => void,
+    private readonly onVisibilityChange: () => void,
     // Витрина. Дебаг передаёт наследника с кнопкой «+». Обычная партия — само окно.
     Panel: new (
       scene: Phaser.Scene,
@@ -304,15 +305,16 @@ export class ShopController {
     this.laser = undefined;
     this.flame = undefined;
     this.salvo = undefined;
-    this.shopOpen = false;
+    this.dismiss();
+  }
+
+  get shopOpen(): boolean {
+    return this.visible;
   }
 
   open(): void {
-    this.shopOpen = true;
-    // combat читает стрельба танка: в магазине ствол молчит.
-    this.scene.registry.set('combat', false);
-    // pause замораживает скорости. Враги остаются на тех же координатах.
-    this.scene.physics.world.pause();
+    this.visible = true;
+    this.onVisibilityChange();
     this.panel.show(this.view());
   }
 
@@ -371,27 +373,18 @@ export class ShopController {
     if (!this.shopOpen || this.isPaused()) {
       return;
     }
-    this.revealField();
+    this.dismiss();
     this.onContinue();
   }
 
-  // Спрятать витрину и вернуть физику, не начиная следующую волну.
-  // Дебаг-перезапуск зовёт это: «дальше» само вызвало бы beginNextWave.
+  // При поражении и перезапуске волны следующую волну не начинаем.
   dismiss(): void {
     if (!this.shopOpen) {
       return;
     }
-    this.revealField();
-  }
-
-  // Витрина уходит, ствол снова стреляет, солдаты больше не стоят на паузе физики.
-  private revealField(): void {
     this.panel.hide();
-    this.shopOpen = false;
-    this.scene.registry.set('combat', true);
-    if (this.scene.physics.world.isPaused) {
-      this.scene.physics.world.resume();
-    }
+    this.visible = false;
+    this.onVisibilityChange();
   }
 
   // +1 к радиусу взрыва. Вместе с прогрессом не выше Tank.maxBlastLevel.

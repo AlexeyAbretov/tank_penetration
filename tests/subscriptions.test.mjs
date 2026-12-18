@@ -86,8 +86,10 @@ function recordClips(game) {
     add(key, { volume }) {
       const clip = Object.assign(new EventEmitter(), {
         volume,
-        play() { this.isPlaying = true; },
-        stop() { this.isPlaying = false; },
+        play() { this.isPlaying = true; this.isPaused = false; },
+        pause() { this.isPlaying = false; this.isPaused = true; },
+        resume() { this.play(); },
+        stop() { this.isPlaying = false; this.isPaused = false; },
         destroy() { clips.delete(key); },
       });
       clips.set(key, clip);
@@ -100,6 +102,22 @@ function recordClips(game) {
   };
   return clips;
 }
+
+test('пауза во время перехода к боссу останавливает и возвращает оба трека', () => {
+  const [, , , game] = GameSceneFactory.scenes();
+  const clips = recordClips(game);
+  const { music, effects } = game.createAudio(game);
+  music.playForWave(1);
+  music.playForWave(10);
+  const tracks = [clips.get('music-wave'), clips.get('music-boss')];
+  assert.ok(tracks.every(track => track.isPlaying));
+  music.setPaused(true);
+  assert.ok(tracks.every(track => track.isPaused));
+  music.setPaused(false);
+  assert.ok(tracks.every(track => track.isPlaying));
+  music.destroy();
+  effects.destroy();
+});
 
 for (const search of ['', '?debug']) {
   test(`меню и бой делят обе громкости без записи в хранилище (${search || 'обычная игра'})`, () => {
