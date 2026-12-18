@@ -21,8 +21,11 @@ export class EffectsVolume {
     }
   }
 
-  follow(listener: () => void): void {
+  follow(listener: () => void): () => void {
     this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
   }
 }
 

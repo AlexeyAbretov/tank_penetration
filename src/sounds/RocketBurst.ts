@@ -13,13 +13,14 @@ const GAIN = 0.6;
 type Clip = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound | Phaser.Sound.NoAudioSound;
 
 export class RocketBurst {
+  private readonly stopFollowing: () => void;
   private readonly active: Clip[] = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly effects: EffectsVolume,
   ) {
-    effects.follow(() => this.applyGain());
+    this.stopFollowing = effects.follow(() => this.applyGain());
   }
 
   play(): void {
@@ -52,6 +53,7 @@ export class RocketBurst {
   }
 
   destroy(): void {
+    this.stopFollowing();
     this.stop();
   }
 

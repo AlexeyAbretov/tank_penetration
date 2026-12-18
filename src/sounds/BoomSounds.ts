@@ -8,7 +8,7 @@
 import Phaser from 'phaser';
 import type { EffectsVolume } from './EffectsVolume';
 
-// Ключ на полке сцены. Залп и разрыв берут плеер отсюда, не держа ссылку в каждом вызове.
+// Ключ в общем registry игры. Залп и разрыв берут плеер отсюда, не держа ссылку в каждом вызове.
 const REGISTRY_KEY = 'boomSounds';
 
 // Оба файла записаны почти на полную громкость.
@@ -28,6 +28,7 @@ type Playing = {
 };
 
 export class BoomSounds {
+  private readonly stopFollowing: () => void;
   private readonly active: Playing[] = [];
 
   constructor(
@@ -35,7 +36,7 @@ export class BoomSounds {
     private readonly effects: EffectsVolume,
   ) {
     scene.registry.set(REGISTRY_KEY, this);
-    effects.follow(() => this.applyGain());
+    this.stopFollowing = effects.follow(() => this.applyGain());
   }
 
   // true — клип пошёл. onEnded зовётся, когда он доиграл, не когда его оборвали.
@@ -77,6 +78,7 @@ export class BoomSounds {
   }
 
   destroy(): void {
+    this.stopFollowing();
     this.stop();
     if (this.scene.registry.get(REGISTRY_KEY) === this) {
       this.scene.registry.remove(REGISTRY_KEY);

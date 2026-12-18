@@ -16,6 +16,7 @@ const GAIN = 0.5;
 type Clip = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound | Phaser.Sound.NoAudioSound;
 
 export class ImpactSounds {
+  private readonly stopFollowing: () => void;
   private readonly active: Clip[] = [];
   private last = -1;
 
@@ -23,7 +24,7 @@ export class ImpactSounds {
     private readonly scene: Phaser.Scene,
     private readonly effects: EffectsVolume,
   ) {
-    effects.follow(() => this.applyGain());
+    this.stopFollowing = effects.follow(() => this.applyGain());
   }
 
   play(): void {
@@ -57,6 +58,7 @@ export class ImpactSounds {
   }
 
   destroy(): void {
+    this.stopFollowing();
     this.stop();
   }
 

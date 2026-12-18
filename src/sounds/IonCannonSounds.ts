@@ -20,6 +20,7 @@ type Playing = {
 };
 
 export class IonCannonSounds {
+  private readonly stopFollowing: () => void;
   private readonly active: Playing[] = [];
   private sweep?: Playing;
 
@@ -27,7 +28,7 @@ export class IonCannonSounds {
     private readonly scene: Phaser.Scene,
     private readonly effects: EffectsVolume,
   ) {
-    effects.follow(() => this.applyGain());
+    this.stopFollowing = effects.follow(() => this.applyGain());
   }
 
   playImpact(): void {
@@ -71,6 +72,7 @@ export class IonCannonSounds {
   }
 
   destroy(): void {
+    this.stopFollowing();
     this.stop();
   }
 

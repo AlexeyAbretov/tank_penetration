@@ -58,7 +58,7 @@ export const DEBUG_RESTART_WAVE_EVENT = 'debug-restart-wave';
 // Кнопка проигрыша на дебаг-счёте. Слушает GameScene, как F.
 export const DEBUG_FORFEIT_EVENT = 'debug-forfeit';
 
-// Текущий темп врагов. Registry — общая полка сцены: туда GameScene кладёт число по ключу.
+// В начале каждой партии GameScene заново задаёт темп врагов в общем registry игры.
 // Если ключа ещё нет или там не число, темп равен 1. Выше max и ниже 1 значение не уходит.
 export function enemyHasteOf(registry: { get(key: string): unknown }): number {
   const raw = registry.get(ENEMY_HASTE.key);

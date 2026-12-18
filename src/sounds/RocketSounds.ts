@@ -9,7 +9,7 @@
 import Phaser from 'phaser';
 import type { EffectsVolume } from './EffectsVolume';
 
-// Ключ на полке сцены. Rocket.launch берёт отсюда плеер, не держа ссылку в каждой ракете.
+// Ключ в общем registry игры. Rocket.launch берёт отсюда плеер, не держа ссылку в каждой ракете.
 const REGISTRY_KEY = 'rocketSounds';
 
 // Оба файла записаны почти на полную громкость.
@@ -26,6 +26,7 @@ type Playing = {
 };
 
 export class RocketSounds {
+  private readonly stopFollowing: () => void;
   private readonly active: Playing[] = [];
 
   constructor(
@@ -33,7 +34,7 @@ export class RocketSounds {
     private readonly effects: EffectsVolume,
   ) {
     scene.registry.set(REGISTRY_KEY, this);
-    effects.follow(() => this.applyGain());
+    this.stopFollowing = effects.follow(() => this.applyGain());
   }
 
   playLaunch(): void {
@@ -68,6 +69,7 @@ export class RocketSounds {
   }
 
   destroy(): void {
+    this.stopFollowing();
     this.stop();
     if (this.scene.registry.get(REGISTRY_KEY) === this) {
       this.scene.registry.remove(REGISTRY_KEY);

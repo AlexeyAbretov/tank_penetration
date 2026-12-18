@@ -12,13 +12,14 @@ const GAIN = 0.5;
 type Clip = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound | Phaser.Sound.NoAudioSound;
 
 export class LaserShot {
+  private readonly stopFollowing: () => void;
   private readonly active: Clip[] = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly effects: EffectsVolume,
   ) {
-    effects.follow(() => this.applyGain());
+    this.stopFollowing = effects.follow(() => this.applyGain());
   }
 
   play(): void {
@@ -51,6 +52,7 @@ export class LaserShot {
   }
 
   destroy(): void {
+    this.stopFollowing();
     this.stop();
   }
 

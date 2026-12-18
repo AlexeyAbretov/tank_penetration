@@ -9,7 +9,7 @@
 import Phaser from 'phaser';
 import type { EffectsVolume } from './EffectsVolume';
 
-// Ключ на полке сцены. Матка берёт плеер отсюда и не держит ссылку на список боя.
+// Ключ в общем registry игры. Матка берёт плеер отсюда и не держит ссылку на список боя.
 const REGISTRY_KEY = 'droneCarrierSounds';
 
 // Файл короче двух секунд и в среднем тише мотора танка.
@@ -24,6 +24,7 @@ type Loop = {
 };
 
 export class DroneCarrierSounds {
+  private readonly stopFollowing: () => void;
   private rotor?: Loop;
   private readonly spinning = new Set<number>();
   private gamePaused = false;
@@ -35,7 +36,7 @@ export class DroneCarrierSounds {
     private readonly effects: EffectsVolume,
   ) {
     scene.registry.set(REGISTRY_KEY, this);
-    effects.follow(() => this.applyGain());
+    this.stopFollowing = effects.follow(() => this.applyGain());
   }
 
   // token — одно тело. spinning — его винты в этом кадре крутятся.
@@ -65,6 +66,7 @@ export class DroneCarrierSounds {
   }
 
   destroy(): void {
+    this.stopFollowing();
     this.stop();
     if (this.scene.registry.get(REGISTRY_KEY) === this) {
       this.scene.registry.remove(REGISTRY_KEY);

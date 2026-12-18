@@ -35,7 +35,6 @@ export class MainMenuScene extends Phaser.Scene {
   private settingsRoot!: Phaser.GameObjects.Container;
   private backdrop!: Phaser.GameObjects.Image;
   private versionText!: Phaser.GameObjects.Text;
-  private stopLanguage?: () => void;
 
   constructor(private readonly campaign: Campaign) {
     super(MENU_SCENE);
@@ -105,21 +104,24 @@ export class MainMenuScene extends Phaser.Scene {
 
     this.refreshContinue();
     this.applyLanguage();
+    this.bindEvents();
+  }
 
-    this.stopLanguage?.();
-    this.stopLanguage = onLanguage(() => this.applyLanguage());
+  private bindEvents(): void {
+    const stopLanguage = onLanguage(() => this.applyLanguage());
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.layoutFrame, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.stopLanguage?.();
-      this.stopLanguage = undefined;
+      this.scale.off(Phaser.Scale.Events.RESIZE, this.layoutFrame, this);
+      stopLanguage();
       this.previewImpacts?.destroy();
       this.previewImpacts = undefined;
     });
+  }
 
-    this.scale.on(Phaser.Scale.Events.RESIZE, () => {
-      this.layoutMenu();
-      this.difficulty.layout();
-      this.settings.layout();
-    });
+  private layoutFrame(): void {
+    this.layoutMenu();
+    this.difficulty.layout();
+    this.settings.layout();
   }
 
   // Без «Продолжить» кнопки сдвигаются вверх на один шаг: пустой слот не остаётся.

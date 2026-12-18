@@ -7,7 +7,7 @@
 import Phaser from 'phaser';
 import type { EffectsVolume } from './EffectsVolume';
 
-// Ключ на полке сцены. EnemyShot.launch берёт отсюда плеер, не держа ссылку в каждом юните.
+// Ключ в общем registry игры. EnemyShot.launch берёт отсюда плеер, не держа ссылку в каждом юните.
 const REGISTRY_KEY = 'gunnerShot';
 
 // Файл на полной громкости. 0.4 — как пулемёт башни: очередь слышна, но не перекрывает пушку (0.65).
@@ -17,6 +17,7 @@ const GAIN = 0.4;
 type Clip = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound | Phaser.Sound.NoAudioSound;
 
 export class GunnerShot {
+  private readonly stopFollowing: () => void;
   private readonly active: Clip[] = [];
 
   constructor(
@@ -24,7 +25,7 @@ export class GunnerShot {
     private readonly effects: EffectsVolume,
   ) {
     scene.registry.set(REGISTRY_KEY, this);
-    effects.follow(() => this.applyGain());
+    this.stopFollowing = effects.follow(() => this.applyGain());
   }
 
   play(): void {
@@ -57,6 +58,7 @@ export class GunnerShot {
   }
 
   destroy(): void {
+    this.stopFollowing();
     this.stop();
     if (this.scene.registry.get(REGISTRY_KEY) === this) {
       this.scene.registry.remove(REGISTRY_KEY);

@@ -7,7 +7,7 @@
 import Phaser from 'phaser';
 import type { EffectsVolume } from './EffectsVolume';
 
-// Ключ на полке сцены. NuclearStrike берёт отсюда плеер, не держа ссылку на систему боя.
+// Ключ в общем registry игры. NuclearStrike берёт отсюда плеер, не держа ссылку на систему боя.
 const REGISTRY_KEY = 'nuclearExplosion';
 
 // Файл уже почти на полной громкости и длится дольше остальных взрывов.
@@ -18,6 +18,7 @@ const GAIN = 0.9;
 type Clip = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound | Phaser.Sound.NoAudioSound;
 
 export class NuclearExplosion {
+  private readonly stopFollowing: () => void;
   private clip?: Clip;
 
   constructor(
@@ -25,7 +26,7 @@ export class NuclearExplosion {
     private readonly effects: EffectsVolume,
   ) {
     scene.registry.set(REGISTRY_KEY, this);
-    effects.follow(() => this.applyGain());
+    this.stopFollowing = effects.follow(() => this.applyGain());
   }
 
   play(): void {
@@ -64,6 +65,7 @@ export class NuclearExplosion {
   }
 
   destroy(): void {
+    this.stopFollowing();
     this.stop();
     if (this.scene.registry.get(REGISTRY_KEY) === this) {
       this.scene.registry.remove(REGISTRY_KEY);

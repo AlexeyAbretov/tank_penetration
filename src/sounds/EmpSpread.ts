@@ -17,13 +17,14 @@ type Playing = {
 };
 
 export class EmpSpread {
+  private readonly stopFollowing: () => void;
   private readonly active: Playing[] = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly effects: EffectsVolume,
   ) {
-    effects.follow(() => this.applyGain());
+    this.stopFollowing = effects.follow(() => this.applyGain());
   }
 
   play(): void {
@@ -58,6 +59,7 @@ export class EmpSpread {
   }
 
   destroy(): void {
+    this.stopFollowing();
     this.stop();
   }
 

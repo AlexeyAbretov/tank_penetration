@@ -18,13 +18,14 @@ type Playing = {
 };
 
 export class Descent {
+  private readonly stopFollowing: () => void;
   private readonly active: Playing[] = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly effects: EffectsVolume,
   ) {
-    effects.follow(() => this.applyGain());
+    this.stopFollowing = effects.follow(() => this.applyGain());
   }
 
   play(): void {
@@ -59,6 +60,7 @@ export class Descent {
   }
 
   destroy(): void {
+    this.stopFollowing();
     this.stop();
   }
 

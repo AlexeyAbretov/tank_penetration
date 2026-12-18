@@ -6,7 +6,7 @@
 import Phaser from 'phaser';
 import type { EffectsVolume } from './EffectsVolume';
 
-// Ключ на полке сцены. БТР берёт плеер отсюда и не держит ссылку на список боя.
+// Ключ в общем registry игры. БТР берёт плеер отсюда и не держит ссылку на список боя.
 const REGISTRY_KEY = 'btrSounds';
 
 // Файл — восьмисекундный луп. В среднем чуть тише мотора танка, пики выше.
@@ -21,6 +21,7 @@ type Loop = {
 };
 
 export class BtrSounds {
+  private readonly stopFollowing: () => void;
   private engine?: Loop;
   private engineOn = false;
   private gamePaused = false;
@@ -32,7 +33,7 @@ export class BtrSounds {
     private readonly effects: EffectsVolume,
   ) {
     scene.registry.set(REGISTRY_KEY, this);
-    effects.follow(() => this.applyGain());
+    this.stopFollowing = effects.follow(() => this.applyGain());
   }
 
   // engine — корпус ещё жив. На рубеже и под ЭМИ мотор не глушится.
@@ -58,6 +59,7 @@ export class BtrSounds {
   }
 
   destroy(): void {
+    this.stopFollowing();
     this.stop();
     if (this.scene.registry.get(REGISTRY_KEY) === this) {
       this.scene.registry.remove(REGISTRY_KEY);
