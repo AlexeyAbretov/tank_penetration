@@ -19,8 +19,8 @@ import { DEBUG_FORFEIT_EVENT, DEBUG_RESTART_WAVE_EVENT, ENEMY_HASTE, GAME, enemy
 import { boom } from '../gfx/boom';
 import { createAmbientEmbers } from '../gfx/particles';
 import { ensureGameTextures } from '../gfx/ensureGameTextures';
-import { BattleEffects } from '../sounds/BattleEffects';
-import { BattleMusic } from '../sounds/BattleMusic';
+import type { BattleEffects } from '../sounds/BattleEffects';
+import type { BattleMusic } from '../sounds/BattleMusic';
 import type { CombatCallbacks } from '../types/CombatCallbacks';
 import type { CombatSystem } from '../types/CombatSystem';
 import { FocusPause } from '../controllers/FocusPause';
@@ -52,6 +52,7 @@ export class GameScene extends Phaser.Scene {
   private player!: PlayerController;
   // Снаряды танка, попадания, проволока, пулемёт, артиллерия, мины, атомный взрыв и энергетическая стена.
   private combat!: CombatSystem;
+  private music!: BattleMusic;
   // Выстрелы, взрывы и крики. Музыка сюда не входит: у неё свой ползунок.
   private fx?: BattleEffects;
   // Окно громкости. Бой замирает, музыка нет: иначе ползунок музыки нечего слушать.
@@ -113,7 +114,7 @@ export class GameScene extends Phaser.Scene {
     private readonly campaign: Campaign,
     private readonly progressShop: ProgressShopController,
     private readonly waves: WaveManager,
-    private readonly music: BattleMusic,
+    private readonly createAudio: (scene: Phaser.Scene) => { music: BattleMusic; effects: BattleEffects },
     private readonly Hud: (new (
       scene: Phaser.Scene,
       frame: HudFrame,
@@ -168,7 +169,7 @@ export class GameScene extends Phaser.Scene {
     private readonly Shop: typeof ShopController = ShopController,
   ) {
     // Ключ сцены. restart() ищет её по этой строке и поднимает тот же объект,
-    // поэтому хранилище, магазин очков, волны и музыка, переданные при старте, не подменяются.
+    // поэтому хранилище, магазин очков и волны, переданные при старте, не подменяются.
     super(GAME_SCENE);
   }
 
@@ -400,7 +401,8 @@ export class GameScene extends Phaser.Scene {
     }
     this.events.once('shutdown', this.onShutdown, this);
 
-    const fx = new BattleEffects(this);
+    const { music, effects: fx } = this.createAudio(this);
+    this.music = music;
     this.fx = fx;
     this.player = new this.Player(
       this,
@@ -496,12 +498,10 @@ export class GameScene extends Phaser.Scene {
     // Пересечения снарядов танка с пехотой. Без этого выстрел пролетает сквозь спрайт.
     this.combat.setupOverlap();
 
-    this.music.bind(this);
-    this.music.create();
     this.settings = new this.SettingsView(
       this,
       GAME,
-      (level) => this.music.setVolume(level),
+      (level) => music.setVolume(level),
       (level) => {
         fx.setVolume(level);
         this.previewEffect();
@@ -509,7 +509,7 @@ export class GameScene extends Phaser.Scene {
       (on) => FocusPause.setEnabled(on),
       () => this.closeSettings(),
     );
-    this.settings.setMusic(this.music.volume);
+    this.settings.setMusic(music.volume);
     this.settings.setEffects(fx.volume);
     this.settings.setFocusPause(FocusPause.enabled);
 

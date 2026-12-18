@@ -5,9 +5,9 @@ import type { Campaign } from '../saves/campaignResume';
 import { FocusPause } from '../controllers/FocusPause';
 import { GAME } from '../gameConfig';
 import { onLanguage, t } from '../locale';
-import { EffectsVolume } from '../sounds/EffectsVolume';
+import type { EffectsVolume } from '../sounds/EffectsVolume';
 import { ImpactSounds } from '../sounds/ImpactSounds';
-import { MusicVolume } from '../sounds/MusicVolume';
+import type { MusicVolume } from '../sounds/MusicVolume';
 import { fieldInk, fieldInkStroke, fieldPaper } from '../ui/militaryDialog';
 import { DifficultyPanel } from '../ui/difficulty/DifficultyPanel';
 import { SettingsPanel } from '../ui/settings/SettingsPanel';
@@ -21,8 +21,6 @@ export class MainMenuScene extends Phaser.Scene {
   private difficulty!: DifficultyPanel;
   private settings!: SettingsPanel;
   private settingsOpen = false;
-  private readonly musicGain = new MusicVolume();
-  private readonly effectsGain = new EffectsVolume();
   private previewImpacts?: ImpactSounds;
   private effectsPreviewAt = 0;
   private pauseKey?: Phaser.Input.Keyboard.Key;
@@ -36,7 +34,11 @@ export class MainMenuScene extends Phaser.Scene {
   private backdrop!: Phaser.GameObjects.Image;
   private versionText!: Phaser.GameObjects.Text;
 
-  constructor(private readonly campaign: Campaign) {
+  constructor(
+    private readonly campaign: Campaign,
+    private readonly musicGain: MusicVolume,
+    private readonly effectsGain: EffectsVolume,
+  ) {
     super(MENU_SCENE);
   }
 

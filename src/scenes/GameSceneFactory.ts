@@ -8,7 +8,10 @@ import { DebugPlayerController } from '../controllers/DebugPlayerController';
 import { DebugEnemyFactory } from '../entities/DebugEnemyFactory';
 import { EnemyFactory } from '../entities/EnemyFactory';
 import { GAME, isDebugRun } from '../gameConfig';
+import { BattleEffects } from '../sounds/BattleEffects';
 import { BattleMusic } from '../sounds/BattleMusic';
+import { EffectsVolume } from '../sounds/EffectsVolume';
+import { MusicVolume } from '../sounds/MusicVolume';
 import { Campaign } from '../saves/campaignResume';
 import { DebugCombatSave } from '../saves/DebugCombatSave';
 import { DebugProgressSave } from '../saves/DebugProgressSave';
@@ -41,14 +44,21 @@ export class GameSceneFactory {
       ? new Campaign(new DebugCombatSave(), new DebugProgressSave())
       : new Campaign(new CombatSave(), new ProgressSave());
     const Hud = debug ? DebugGameHud : GameHud;
+    const enemies = debug ? DebugEnemyFactory : EnemyFactory;
+    // Ползунки общие даже без localStorage. Клипы принадлежат одному запуску боя.
+    const musicGain = new MusicVolume();
+    const effectsGain = new EffectsVolume();
+    const createAudio = (scene: Phaser.Scene) => ({
+      music: new BattleMusic(scene, enemies, musicGain),
+      effects: new BattleEffects(scene, effectsGain),
+    });
     let game: GameScene;
     if (debug) {
-      const enemies = DebugEnemyFactory;
       game = new GameScene(
         campaign,
         new DebugProgressShopController(campaign.progressSave),
         new DebugWaveManager(enemies, GAME),
-        new BattleMusic(enemies),
+        createAudio,
         Hud,
         DebugCombatSystem,
         new PauseStack([new ScreenPause(), new DebugQuietPause()]),
@@ -58,17 +68,17 @@ export class GameSceneFactory {
         DebugShopController,
       );
     } else {
-      const enemies = EnemyFactory;
       game = new GameScene(
         campaign,
         new ProgressShopController(campaign.progressSave),
         new WaveManager(enemies, GAME),
-        new BattleMusic(enemies),
+        createAudio,
         Hud,
         CombatSystem,
         new PauseStack([new ScreenPause()]),
       );
     }
-    return [new BootScene(), new PreloadScene(Hud), new MainMenuScene(campaign), game];
+    const menu = new MainMenuScene(campaign, musicGain, effectsGain);
+    return [new BootScene(), new PreloadScene(Hud), menu, game];
   }
 }

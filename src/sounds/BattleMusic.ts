@@ -1,11 +1,12 @@
 // Два лупа из public/audio: обычные волны и босс.
-// Объект создаётся при старте игры и передаётся в конструктор сцены.
+// Каждый запуск боя создаёт свои треки с общей для меню и боя громкостью.
 // Одинаковые волны трек не перезапускают. Смена темы — короткий кроссфейд.
 // Пауза и гибель базы глушат звук сами: менеджер волн про музыку не знает.
 
-import Phaser from 'phaser';
-import { EnemyFactory } from '../entities/EnemyFactory';
-import { MusicVolume } from './MusicVolume';
+import type Phaser from 'phaser';
+import type { EnemyFactory } from '../entities/EnemyFactory';
+import type { MusicVolume } from './MusicVolume';
+
 // Миллисекунды стыка. Короче — щелчок, длиннее — две темы звучат вместе.
 const FADE_MS = 600;
 
@@ -13,23 +14,15 @@ type Track = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound | Phaser.
 type Theme = 'wave' | 'boss';
 
 export class BattleMusic {
-  private scene!: Phaser.Scene;
-  private wave!: Track;
-  private boss!: Track;
+  private readonly wave: Track;
+  private readonly boss: Track;
   private theme: Theme | null = null;
-  private readonly gain = new MusicVolume();
 
-  // Фабрика известна до сцены: по ней решается, босс это или обычный луп.
-  // Звуковой менеджер появляется вместе со сценой, его ставит bind().
-  constructor(private readonly enemies: typeof EnemyFactory) {}
-
-  // restart() поднимает ту же сцену и ту же музыку. Звуки потом создаются заново в create().
-  bind(scene: Phaser.Scene): void {
-    this.scene = scene;
-  }
-
-  // Ключи кладёт preload сцены. Здесь звук только создаётся, не скачивается.
-  create(): void {
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly enemies: typeof EnemyFactory,
+    private readonly gain: MusicVolume,
+  ) {
     // Иначе возврат на вкладку включит контекст, пока игра ещё стоит на паузе.
     this.scene.sound.pauseOnBlur = false;
     this.wave = this.add('music-wave');
@@ -90,9 +83,6 @@ export class BattleMusic {
 
   // Рестарт сцены оставляет звуки в общем менеджере. Без destroy они наложатся на новую партию.
   destroy(): void {
-    if (!this.wave) {
-      return;
-    }
     this.stop();
     this.wave.destroy();
     this.boss.destroy();

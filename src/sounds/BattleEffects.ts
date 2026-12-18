@@ -8,7 +8,7 @@ import Phaser from 'phaser';
 import { BoomSounds } from './BoomSounds';
 import { AssaultExplosion } from './AssaultExplosion';
 import { BulletHitTank } from './BulletHitTank';
-import { EffectsVolume } from './EffectsVolume';
+import type { EffectsVolume } from './EffectsVolume';
 import { Descent } from './Descent';
 import { BtrSounds } from './BtrSounds';
 import { DroneCarrierSounds } from './DroneCarrierSounds';
@@ -55,11 +55,9 @@ export class BattleEffects {
   readonly btr: BtrSounds;
   readonly infantryDeath: InfantryDeath;
   readonly tankDeath: TankDeath;
-  private readonly gain: EffectsVolume;
   private readonly clips: EffectClip[];
 
-  constructor(scene: Phaser.Scene) {
-    this.gain = new EffectsVolume();
+  constructor(scene: Phaser.Scene, private readonly gain: EffectsVolume) {
     this.tankShot = new TankShot(scene, this.gain);
     this.tankMgShot = new TankMgShot(scene, this.gain);
     this.laserShot = new LaserShot(scene, this.gain);
