@@ -3,6 +3,10 @@ import { GameSceneFactory } from '../src/scenes/GameSceneFactory';
 import { NuclearStrike } from '../src/entities/NuclearStrike';
 
 export { GameSceneFactory };
+export { CombatSystem } from '../src/systems/CombatSystem';
+export { Rocket } from '../src/entities/Rocket';
+export { BuggyRocket } from '../src/entities/BuggyRocket';
+export { StrikeDrone } from '../src/entities/StrikeDrone';
 
 export function soldier(slot) {
   return {

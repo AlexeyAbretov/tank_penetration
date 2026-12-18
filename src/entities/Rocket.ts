@@ -5,14 +5,12 @@ import { trailAt } from '../gfx/engine';
 import { ROCKET_FRAME } from '../gfx/looks';
 import { bake } from '../gfx/textures';
 import { playRocketLaunch } from '../sounds/RocketSounds';
-import { EnemyShot } from './EnemyShot';
+import { AirShot } from './AirShot';
 
-export class Rocket extends EnemyShot {
+export class Rocket extends AirShot {
   private smoke?: Phaser.GameObjects.Particles.ParticleEmitter;
   // Пауза до следующего клуба. След — это точки позади ракеты, а не облако, которое едет вместе с ней.
   private puffMs = 0;
-  // scene.time.now в момент launch. До пуска ракеты в воздухе ещё нет.
-  private launchedAt = 0;
 
   static ensureTextures(scene: Phaser.Scene): void {
     if (scene.textures.exists('enemy-rocket')) {
@@ -45,9 +43,9 @@ export class Rocket extends EnemyShot {
     super(scene, x, y, damage, 'enemy-rocket');
     this.setScale(1.8);
     this.smoke = trailAt(scene);
-    const follow = () => {
-      if (this.active) {
-        this.driftSmoke();
+    const follow = (_time: number, delta: number) => {
+      if (this.canFly()) {
+        this.driftSmoke(delta);
       }
     };
     scene.events.on(Phaser.Scenes.Events.POST_UPDATE, follow);
@@ -62,18 +60,8 @@ export class Rocket extends EnemyShot {
     playRocketLaunch(this.scene);
   }
 
-  override launch(angle: number, speed: number): this {
-    this.launchedAt = this.scene.time.now;
-    return super.launch(angle, speed);
-  }
-
-  // Сколько миллисекунд ракета уже летит. Часы сцены: пауза это время не двигает.
-  flownMs(now: number): number {
-    return Math.max(0, now - this.launchedAt);
-  }
-
   // Клубы остаются там, где ракета уже пролетела, и гаснут сами.
-  private driftSmoke(): void {
+  private driftSmoke(delta: number): void {
     const smoke = this.smoke;
     const body = this.body as Phaser.Physics.Arcade.Body | null;
     if (!smoke?.active || !body) {
@@ -83,7 +71,7 @@ export class Rocket extends EnemyShot {
     if (speed < 1) {
       return;
     }
-    this.puffMs -= this.scene.game.loop.delta;
+    this.puffMs -= delta;
     if (this.puffMs > 0) {
       return;
     }

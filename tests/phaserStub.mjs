@@ -1,8 +1,30 @@
 // Базовые классы и имена событий для проверок без запуска Phaser.
+import EventEmitter from 'eventemitter3';
+
+class ArcadeImage extends EventEmitter {
+  constructor(scene, x, y) {
+    super();
+    Object.assign(this, { scene, x, y, active: true, frame: { name: '0' } });
+    this.body = { setAllowGravity() {}, setSize() {}, setOffset() {} };
+  }
+  setDepth() {}
+  setScale() {}
+  setFlipX() {}
+  setRotation(angle) { this.rotation = angle; }
+  setVelocity(x, y) { this.body.velocity = { x, y }; }
+  setFrame(frame) { this.frame.name = String(frame); }
+}
+
+const math = {
+  Angle: { Wrap: angle => Math.atan2(Math.sin(angle), Math.cos(angle)) },
+  Clamp: (value, min, max) => Math.min(max, Math.max(min, value)),
+  Between: min => min,
+};
+
 export class Scene {}
 export const Scale = { Events: { RESIZE: 'resize' } };
-export const Scenes = { Events: { SHUTDOWN: 'shutdown' } };
-export const GameObjects = { Container: class {}, Image: class {} };
-export const Physics = { Arcade: { Sprite: class {}, Image: class {} } };
+export const Scenes = { Events: { SHUTDOWN: 'shutdown', POST_UPDATE: 'postupdate' } };
+export const GameObjects = { Container: class {}, Image: class {}, Events: { DESTROY: 'destroy' } };
+export const Physics = { Arcade: { Sprite: class {}, Image: ArcadeImage } };
 export const Textures = { FilterMode: { NEAREST: 0 } };
-export default { Scene, GameObjects, Physics, Scale, Scenes, Textures };
+export default { Scene, GameObjects, Physics, Scale, Scenes, Textures, Math: math };

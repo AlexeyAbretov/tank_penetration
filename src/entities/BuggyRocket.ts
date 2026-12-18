@@ -3,7 +3,7 @@
 // Лазер, завеса и броня видят её как обычную ракету: это тот же класс Rocket.
 
 import Phaser from 'phaser';
-import { enemyHasteOf, GAME } from '../gameConfig';
+import { GAME } from '../gameConfig';
 import { Rocket } from './Rocket';
 import type { WorldPoint } from '../types/WorldPoint';
 
@@ -22,7 +22,6 @@ export class BuggyRocket extends Rocket {
   private readonly target: WorldPoint;
   // Свой изгиб этой трубки. Пока цель далеко, курс держит его, иначе залп сливается в одну дугу.
   private readonly spread: number;
-  private guided = false;
 
   constructor(
     scene: Phaser.Scene,
@@ -36,32 +35,14 @@ export class BuggyRocket extends Rocket {
     this.setScale(BuggyRocket.spriteScale);
     this.target = target;
     this.spread = spread;
-    const steer = (_time: number, delta: number) => {
-      if (this.active) {
-        this.guide(delta);
-      }
-    };
-    scene.events.on(Phaser.Scenes.Events.PRE_UPDATE, steer);
-    this.once(Phaser.GameObjects.Events.DESTROY, () => {
-      scene.events.off(Phaser.Scenes.Events.PRE_UPDATE, steer);
-    });
-  }
-
-  override launch(angle: number, speed: number): this {
-    this.guided = true;
-    return super.launch(angle, speed);
   }
 
   // Отскок уже сменил курс. Дальше ракета летит прямо и врагов на пути считает бой.
-  private guide(delta: number): void {
-    if (!this.guided || this.hasBounced()) {
+  protected override stepFlight(delta: number): void {
+    if (this.hasBounced()) {
       return;
     }
-    if (this.scene.time.paused || this.scene.registry.get('combat') === false) {
-      return;
-    }
-    const haste = enemyHasteOf(this.scene.registry);
-    const maxTurn = BuggyRocket.turnRate * haste * (delta / 1000);
+    const maxTurn = BuggyRocket.turnRate * (delta / 1000);
     const desired = this.desiredAngle();
     const step = Phaser.Math.Clamp(Phaser.Math.Angle.Wrap(desired - this.rotation), -maxTurn, maxTurn);
     this.setRotation(this.keepInside(this.rotation + step));
@@ -75,7 +56,7 @@ export class BuggyRocket extends Rocket {
     const dy = this.target.y - this.y;
     const dist = Math.hypot(dx, dy) || 1;
     let aimY = dy;
-    const flown = this.flownMs(this.scene.time.now);
+    const flown = this.flownMs();
     if (flown < BuggyRocket.climbMs && this.y > 90) {
       const lift = BuggyRocket.climb * (1 - flown / BuggyRocket.climbMs);
       aimY -= dist * lift;

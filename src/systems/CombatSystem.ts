@@ -6,6 +6,7 @@ import { BomberStrike, type BomberFlight } from '../entities/BomberStrike';
 import { AssaultInfantry } from '../entities/AssaultInfantry';
 import { BarbedWire } from '../entities/BarbedWire';
 import { EnergyWall } from '../entities/EnergyWall';
+import { AirShot } from '../entities/AirShot';
 import { EnemyShot } from '../entities/EnemyShot';
 import { DroneCarrier } from '../entities/DroneCarrier';
 import { Btr } from '../entities/Btr';
@@ -1854,7 +1855,7 @@ export class CombatSystem implements Combat {
     this.laserCooldown = this.laserBurstLeft > 0 ? LaserDefense.burstGap : LaserDefense.fireIntervalFor();
   }
 
-  private shootLaser(laser: LaserDefense, target: Rocket | StrikeDrone): void {
+  private shootLaser(laser: LaserDefense, target: AirShot): void {
     const x = target.x;
     const y = target.y;
     laser.fireAt(x, y);
@@ -2183,18 +2184,10 @@ export class CombatSystem implements Combat {
   }
 
   // Ракета или ударный дрон, которые уже летят minFlightMs.
-  private randomAirTarget(): Rocket | StrikeDrone | null {
-    const flying: (Rocket | StrikeDrone)[] = [];
-    const now = this.scene.time.now;
+  private randomAirTarget(): AirShot | null {
+    const flying: AirShot[] = [];
     for (const obj of this.enemyShots.getChildren()) {
-      if (!obj.active) {
-        continue;
-      }
-      if (obj instanceof StrikeDrone && obj.flownMs(now) >= LaserDefense.shop.minFlightMs) {
-        flying.push(obj);
-        continue;
-      }
-      if (obj instanceof Rocket && obj.flownMs(now) >= LaserDefense.shop.minFlightMs) {
+      if (obj instanceof AirShot && obj.active && obj.flownMs() >= LaserDefense.shop.minFlightMs) {
         flying.push(obj);
       }
     }

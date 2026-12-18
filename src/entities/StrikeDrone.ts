@@ -2,13 +2,13 @@
 // Пушка танка, лазер, пулемёт, атомный взрыв, завеса и ЭМИ его сбивают. Броня может отвернуть, как патрон.
 
 import Phaser from 'phaser';
-import { enemyHasteOf, GAME } from '../gameConfig';
+import { GAME } from '../gameConfig';
 import { airBurstAt } from '../gfx/airBurst';
 import { playBoom } from '../sounds/BoomSounds';
 import type { WorldPoint } from '../types/WorldPoint';
-import { EnemyShot } from './EnemyShot';
+import { AirShot } from './AirShot';
 
-export class StrikeDrone extends EnemyShot {
+export class StrikeDrone extends AirShot {
   static readonly textureKey = 'strike-drone';
   static readonly imagePath = 'assets/strike-drone.png';
   static readonly frame = { w: 64, h: 48 };
@@ -22,8 +22,6 @@ export class StrikeDrone extends EnemyShot {
   static readonly reach = 18;
 
   private readonly target: WorldPoint;
-  private launchedAt = 0;
-  private guided = false;
   // Пока дрон не вышел из рисунка матки, тело скользит вверх или вниз, нос смотрит на танк.
   private exiting = false;
   private exitDy = 0;
@@ -67,17 +65,6 @@ export class StrikeDrone extends EnemyShot {
     const body = this.body as Phaser.Physics.Arcade.Body;
     body.setSize(36, 18);
     body.setOffset((StrikeDrone.frame.w - 36) / 2, (StrikeDrone.frame.h - 18) / 2);
-    const step = (_time: number, delta: number) => {
-      if (!this.active) {
-        return;
-      }
-      this.spin(delta);
-      this.guide(delta);
-    };
-    scene.events.on(Phaser.Scenes.Events.PRE_UPDATE, step);
-    this.once(Phaser.GameObjects.Events.DESTROY, () => {
-      scene.events.off(Phaser.Scenes.Events.PRE_UPDATE, step);
-    });
   }
 
   // Хлопок винтовки дрону не нужен. Разрыв звучит в момент взрыва.
@@ -95,8 +82,6 @@ export class StrikeDrone extends EnemyShot {
   }
 
   override launch(angle: number, speed: number): this {
-    this.launchedAt = this.scene.time.now;
-    this.guided = true;
     this.heading = angle;
     const launched = super.launch(angle, speed);
     this.face();
@@ -118,15 +103,8 @@ export class StrikeDrone extends EnemyShot {
     return this.heading;
   }
 
-  flownMs(now: number): number {
-    return Math.max(0, now - this.launchedAt);
-  }
-
   private spin(delta: number): void {
-    if (this.scene.time.paused || this.scene.registry.get('combat') === false) {
-      return;
-    }
-    this.spinAcc += delta * enemyHasteOf(this.scene.registry);
+    this.spinAcc += delta;
     const frameMs = 1000 / StrikeDrone.spinRate;
     const frame = Math.floor(this.spinAcc / frameMs) % StrikeDrone.frames;
     if (this.frame.name !== String(frame)) {
@@ -135,15 +113,12 @@ export class StrikeDrone extends EnemyShot {
   }
 
   // Отскок уже сменил курс. Дальше дрон летит прямо.
-  private guide(delta: number): void {
-    if (!this.guided || this.hasBounced()) {
+  protected override stepFlight(delta: number): void {
+    this.spin(delta);
+    if (this.hasBounced()) {
       return;
     }
-    if (this.scene.time.paused || this.scene.registry.get('combat') === false) {
-      return;
-    }
-    const haste = enemyHasteOf(this.scene.registry);
-    const maxTurn = StrikeDrone.turnRate * haste * (delta / 1000);
+    const maxTurn = StrikeDrone.turnRate * (delta / 1000);
     this.releaseExit();
     if (this.exiting) {
       this.heading = this.desiredAngle();
