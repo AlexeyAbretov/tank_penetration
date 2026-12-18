@@ -9,7 +9,7 @@ import Phaser, { Scene } from 'phaser';
 import { GAME, enemyHasteOf } from '../gameConfig';
 import { ejectCasing } from '../gfx/casing';
 import { exhaustAt, idleShift } from '../gfx/engine';
-import { bake } from '../gfx/textures';
+import { bake } from '../gfx/bake';
 import { vehicleDeathBlast } from '../gfx/vehicleBlast';
 import { wreckSmokeAt } from '../gfx/wreckSmoke';
 import { playArtilleryShot } from '../sounds/BoomSounds';

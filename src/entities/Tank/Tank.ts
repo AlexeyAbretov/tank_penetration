@@ -15,7 +15,7 @@ import {
 import { ejectCasing } from '../../gfx/casing';
 import { exhaustAt, idleShift } from '../../gfx/engine';
 import { tankBoomAt } from '../../gfx/tankBoom';
-import { bake } from '../../gfx/textures';
+import { bake } from '../../gfx/bake';
 
 // Прямоугольник части в координатах её родителя, до поворота башни.
 export type PartBox = { x: number; y: number; w: number; h: number };

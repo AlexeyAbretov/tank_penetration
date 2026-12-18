@@ -6,7 +6,7 @@ import Phaser from 'phaser';
 import { GAME } from '../gameConfig';
 import { boomAt } from '../gfx/boom';
 import { placeCrater } from '../gfx/craters';
-import { bake } from '../gfx/textures';
+import { bake } from '../gfx/bake';
 import { playBoom } from '../sounds/BoomSounds';
 
 // Прямоугольник, куда центр мины ставить нельзя. Отступ на корпус уже снаружи.

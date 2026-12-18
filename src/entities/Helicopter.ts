@@ -13,7 +13,7 @@ import { enemyHasteOf, GAME } from '../gameConfig';
 import { bisectImage } from '../gfx/bisect';
 import { ejectCasing } from '../gfx/casing';
 import { placeCampfires } from '../gfx/flame';
-import { bake } from '../gfx/textures';
+import { bake } from '../gfx/bake';
 import { vehicleDeathBlast } from '../gfx/vehicleBlast';
 import { wreckSmokeAt } from '../gfx/wreckSmoke';
 import { BuggyRocket } from './BuggyRocket';

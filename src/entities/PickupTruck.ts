@@ -5,7 +5,7 @@
 import Phaser from 'phaser';
 import { PICKUP_FLASH_FRAME } from '../gfx/looks';
 import { ejectCasing } from '../gfx/casing';
-import { bake } from '../gfx/textures';
+import { bake } from '../gfx/bake';
 import { vehicleDeathBlast } from '../gfx/vehicleBlast';
 import { wreckSmokeAt } from '../gfx/wreckSmoke';
 import type { WorldPoint } from '../types/WorldPoint';

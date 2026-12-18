@@ -4,7 +4,7 @@
 
 import Phaser from 'phaser';
 import { enemyHasteOf, GAME } from '../gameConfig';
-import { bake } from '../gfx/textures';
+import { bake } from '../gfx/bake';
 import { vehicleDeathBlast } from '../gfx/vehicleBlast';
 import { wreckSmokeAt } from '../gfx/wreckSmoke';
 import { syncDroneRotors } from '../sounds/DroneCarrierSounds';

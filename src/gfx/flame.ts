@@ -4,7 +4,7 @@
 // У пехоты они идут по задней части, у машины — по капоту. Над ними поднимается дым.
 
 import Phaser from 'phaser';
-import { bake } from './textures';
+import { bake } from './bake';
 
 type Point = { x: number; y: number };
 

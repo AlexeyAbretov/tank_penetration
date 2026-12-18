@@ -5,7 +5,7 @@
 import Phaser from 'phaser';
 import { GAME } from '../gameConfig';
 import type { WorldPoint } from '../types/WorldPoint';
-import { bake } from './textures';
+import { bake } from './bake';
 
 // Прямоугольник внутри кадра, в пикселях текстуры.
 export type GibCut = { x: number; y: number; w: number; h: number };

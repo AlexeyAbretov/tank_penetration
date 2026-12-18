@@ -9,7 +9,7 @@ import { enemyHasteOf } from '../gameConfig';
 import { ejectCasing } from '../gfx/casing';
 import { frameBits, imageBit, type GibCut } from '../gfx/gibs';
 import { GUNNER_FLASH_FRAME } from '../gfx/looks';
-import { bake } from '../gfx/textures';
+import { bake } from '../gfx/bake';
 import { EnemyShot } from './EnemyShot';
 import { Infantry } from './Infantry';
 import type { WorldPoint } from '../types/WorldPoint';

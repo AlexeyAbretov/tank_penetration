@@ -3,7 +3,7 @@
 // На паузе стоит вместе с часами сцены: вспышка в это время тоже стоит.
 
 import Phaser from 'phaser';
-import { bake } from './textures';
+import { bake } from './bake';
 
 const casingKey = 'spent-casing';
 const casingFrame = { w: 8, h: 4 };

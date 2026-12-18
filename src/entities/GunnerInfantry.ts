@@ -6,7 +6,7 @@ import Phaser, { Scene } from 'phaser';
 import { ejectCasing } from '../gfx/casing';
 import { frameBits, imageBit, type GibCut } from '../gfx/gibs';
 import { GUNNER_FLASH_FRAME, GUNNER_RIFLE_FRAME } from '../gfx/looks';
-import { bake } from '../gfx/textures';
+import { bake } from '../gfx/bake';
 import { Infantry } from './Infantry';
 import type { WorldPoint } from '../types/WorldPoint';
 import { RangedEnemy } from './RangedEnemy';

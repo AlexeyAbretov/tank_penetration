@@ -2,7 +2,7 @@
 // Куски формы рисует штурмовик, воронку — мина. Звук играет тот, кто вызвал.
 
 import Phaser from 'phaser';
-import { bake } from './textures';
+import { bake } from './bake';
 
 // chest — центр хлопка. feetY — земля, от которой расходится кольцо.
 export function contactBlast(scene: Phaser.Scene, x: number, chest: number, feetY: number): void {

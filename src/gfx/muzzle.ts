@@ -1,5 +1,5 @@
 import { MUZZLE_FRAME, MUZZLE_PAINT, MuzzlePaint } from "./looks";
-import { bake } from "./textures";
+import { bake } from "./bake";
 
 export class Muzzle {
     static ensureTextures(scene: Phaser.Scene): void {

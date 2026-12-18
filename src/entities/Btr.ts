@@ -6,7 +6,7 @@
 import Phaser from 'phaser';
 import { enemyHasteOf, GAME } from '../gameConfig';
 import { ejectCasing } from '../gfx/casing';
-import { bake } from '../gfx/textures';
+import { bake } from '../gfx/bake';
 import { vehicleDeathBlast } from '../gfx/vehicleBlast';
 import { wreckSmokeAt } from '../gfx/wreckSmoke';
 import { syncBtrEngine } from '../sounds/BtrSounds';

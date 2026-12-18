@@ -3,7 +3,7 @@
 import Phaser from 'phaser';
 import { trailAt } from '../gfx/engine';
 import { ROCKET_FRAME } from '../gfx/looks';
-import { bake } from '../gfx/textures';
+import { bake } from '../gfx/bake';
 import { playRocketLaunch } from '../sounds/RocketSounds';
 import { AirShot } from './AirShot';
 

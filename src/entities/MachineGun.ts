@@ -9,7 +9,7 @@ import {
   paintQuiet,
   type BulletPaint,
 } from '../gfx/looks';
-import { bake } from '../gfx/textures';
+import { bake } from '../gfx/bake';
 
 export class MachineGun extends GameObjects.Container {
   static readonly textureKey = 'mg-bullet';

@@ -2,7 +2,7 @@
 // Эмиттер живёт, пока обломок, на котором он сидит, не исчезнет.
 
 import Phaser from 'phaser';
-import { bake } from './textures';
+import { bake } from './bake';
 
 export function wreckSmokeAt(
   scene: Phaser.Scene,

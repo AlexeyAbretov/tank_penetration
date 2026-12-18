@@ -2,7 +2,7 @@
 // Точки ставит сама машина на свой корпус. Пикап, багги, вертолёт, тяжёлый танк, дрономатка и БТР зовут одну и ту же вспышку.
 
 import Phaser from 'phaser';
-import { bake } from './textures';
+import { bake } from './bake';
 
 type BlastPoint = { x: number; y: number };
 

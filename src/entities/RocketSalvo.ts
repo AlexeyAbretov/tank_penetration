@@ -4,7 +4,7 @@ import Phaser, { GameObjects } from 'phaser';
 import { GAME } from '../gameConfig';
 import { exhaustAt, idleShift, trailAt } from '../gfx/engine';
 import { paintQuiet } from '../gfx/looks';
-import { bake } from '../gfx/textures';
+import { bake } from '../gfx/bake';
 import { playRocketLaunch } from '../sounds/RocketSounds';
 
 export type SalvoFlight = {

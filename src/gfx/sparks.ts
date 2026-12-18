@@ -1,7 +1,7 @@
 // Искры удара пули о броню танка.
 
 import Phaser from 'phaser';
-import { bake } from './textures';
+import { bake } from './bake';
 
 export const ARMOR_SPARK_KEY = 'armor-spark';
 

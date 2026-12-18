@@ -6,7 +6,7 @@ import Phaser, { Scene } from 'phaser';
 import { GAME } from '../gameConfig';
 import { frameBits, imageBit, type GibCut } from '../gfx/gibs';
 import { LAUNCHER_FRAME, ROCKET_FLASH_FRAME } from '../gfx/looks';
-import { bake } from '../gfx/textures';
+import { bake } from '../gfx/bake';
 import { Infantry } from './Infantry';
 import { RangedEnemy } from './RangedEnemy';
 import { Rocket } from './Rocket';
