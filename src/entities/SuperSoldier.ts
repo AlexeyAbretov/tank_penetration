@@ -1,4 +1,4 @@
-// Суперсолдат: босс каждой 10-й волны. Сколько их выйдет на поле, решает фабрика.
+// Суперсолдат впервые выходит на 10-й волне. Дальнейший состав босс-волн задаёт EnemyFactory.
 // Цикл такой: бежит в случайную точку, останавливается, даёт очередь из пулемёта, снова бежит.
 // До танка не идёт и базу контактом не бьёт. Пули летят в точку прицеливания танка.
 // На бегу пулемёт нарисован в кадре и смотрит влево. На очереди тело без рук,
@@ -21,7 +21,7 @@ type Dash = 'run' | 'burst' | 'idle';
 export class SuperSoldier extends Infantry {
   // База формулы запаса. Полное здоровье считает hpForAppearance.
   static readonly baseHp = 100;
-  // Прибавка за каждый выход после первого. 10-я волна — первое появление, 20-я — второе.
+  // Прибавка за каждый шаг шкалы босс-волн, даже если на этом шаге вышел только танк.
   static readonly hpPerAppearance = 500;
 
   // Номер босс-волны шкалы, которая начинается с 10. 10 даёт 1, 20 — 2.
@@ -30,7 +30,7 @@ export class SuperSoldier extends Infantry {
     return Math.max(1, Math.floor(wave / 10));
   }
 
-  // Первый выход всегда baseHp. Со второго: 100 + (номер − 1) × 500. Второй босс — 600, третий — 1100.
+  // На 50-й волне запас равен baseHp, на 70-й к нему прибавляются два шага.
   static hpForAppearance(appearance: number): number {
     const extra = Math.max(0, appearance - 1);
     return this.baseHp + extra * this.hpPerAppearance;
@@ -41,8 +41,8 @@ export class SuperSoldier extends Infantry {
   static readonly coinReward = 100;
   static readonly scoreReward = 100;
 
-  // Первая пуля снимает shotDamage. Каждый следующий выход прибавляет damagePerAppearance.
-  // Второй босс бьёт на 2, третий — на 3.
+  // Урон растёт с каждым шагом той же шкалы, что и запас здоровья.
+  // На 50-й волне пуля снимает 2 здоровья, на 70-й — 4, на 90-й — 6.
   static damageForAppearance(appearance: number): number {
     const extra = Math.max(0, appearance - 1);
     return this.shotDamage + extra * this.damagePerAppearance;

@@ -323,8 +323,8 @@ export class ShopController {
     this.panel.setPaused(paused);
   }
 
-  // Тот же порядок кнопок, но после каждых трёх покупок танка — одна пулемёту, если ствол уже стоит.
-  // Здоровья в этом магазине нет: после взрыва идут полёт, отталкивание и пробивание.
+  // После трёх улучшений танка пробуем улучшить установленный пулемёт.
+  // Если танку ничего не купить, проверяем пулемёт сразу. Остаток монет сохраняется.
   // «Пуля» и «урон» пулемёта здесь одна кнопка «+1 урон», дальше перезарядка и полёт.
   // Окно и запись — один раз в конце.
   spendTankThenGun(): void {
@@ -1060,19 +1060,19 @@ export class ShopController {
     return shopPrice(Math.round(300 * 1.15 ** Math.max(0, level)));
   }
 
-  // Первая секунда отката артиллерии стоит 1000. Дальше та же ступень 15%:
-  // 1000, 1150, 1323, 1521, …
+  // Первая секунда отката артиллерии стоит 1000. Дальше цена растёт на 15% за уровень.
+  // В JavaScript 1000 * 1.15 ** 2 чуть меньше 1322,5, поэтому третья цена округляется до 1322.
   private static artilleryCooldownCost(level: number): number {
     return shopPrice(Math.round(1000 * 1.15 ** Math.max(0, level)));
   }
 
-  // Та же лестница, что у отката артиллерии: 1000, 1150, 1323…
+  // Шаг отката бомбардировщика стоит столько же, сколько секунда отката артиллерии.
   private static bomberCooldownCost(level: number): number {
     return shopPrice(Math.round(1000 * 1.15 ** Math.max(0, level)));
   }
 
   // Первая секунда отката ионной пушки стоит 1000. Дальше та же ступень 15%:
-  // 1000, 1150, 1323, 1521, …
+  // 1000, 1150, 1322, 1521, …
   private static ionCooldownCost(level: number): number {
     return shopPrice(Math.round(1000 * 1.15 ** Math.max(0, level)));
   }
@@ -1084,13 +1084,13 @@ export class ShopController {
   }
 
   // Первая секунда отката мин стоит 1000. Дальше та же ступень 15%:
-  // 1000, 1150, 1323, 1521, …
+  // 1000, 1150, 1322, 1521, …
   private static minesCooldownCost(level: number): number {
     return shopPrice(Math.round(1000 * 1.15 ** Math.max(0, level)));
   }
 
   // Первая секунда отката атомного взрыва стоит 1000. Дальше та же ступень 15%:
-  // 1000, 1150, 1323, 1521, …
+  // 1000, 1150, 1322, 1521, …
   private static nuclearCooldownCost(level: number): number {
     return shopPrice(Math.round(1000 * 1.15 ** Math.max(0, level)));
   }
@@ -1102,19 +1102,19 @@ export class ShopController {
   }
 
   // Первый шаг отката стены стоит 1000. Дальше та же ступень 15%:
-  // 1000, 1150, 1323, 1521, …
+  // 1000, 1150, 1322, 1521, …
   private static wallCooldownCost(level: number): number {
     return shopPrice(Math.round(1000 * 1.15 ** Math.max(0, level)));
   }
 
   // Первая секунда отката ЭМИ стоит 1000. Дальше та же ступень 15%:
-  // 1000, 1150, 1323, 1521, …
+  // 1000, 1150, 1322, 1521, …
   private static empCooldownCost(level: number): number {
     return shopPrice(Math.round(1000 * 1.15 ** Math.max(0, level)));
   }
 
   // Первый шаг оглушения стоит 1000. Дальше та же ступень 15%:
-  // 1000, 1150, 1323, 1521, …
+  // 1000, 1150, 1322, 1521, …
   private static empStunCost(level: number): number {
     return shopPrice(Math.round(1000 * 1.15 ** Math.max(0, level)));
   }

@@ -76,7 +76,7 @@ export class EnemyShot extends Physics.Arcade.Image {
     return this;
   }
 
-  // Хлопок на каждую пулю. Ракета подменяет метод и молчит: у неё другой снаряд.
+  // Каждая пуля звучит отдельно. Ракета переопределяет этот метод и играет звук пуска.
   protected reportShot(): void {
     playGunnerShot(this.scene);
   }
