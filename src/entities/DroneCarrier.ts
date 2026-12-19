@@ -1,5 +1,5 @@
 // Летающая дрономатка. Босс дальней четверти поля: зависает и выпускает залп ударных дронов.
-// Здоровье снимают снаряд танка, пулемёт и атомный взрыв. ЭМИ только держит её на месте.
+// Здоровье снимают снаряд танка, пулемёт, рикошет и атомный взрыв. ЭМИ только держит её на месте.
 // Пока корпус жив и винты крутятся, они шумят. Под ЭМИ и после гибели шум молчит.
 
 import Phaser from 'phaser';
@@ -9,7 +9,7 @@ import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
 import { wreckSmokeAt } from '@/gfx/wreckSmoke';
 import { syncDroneRotors } from '@/sounds/DroneCarrierSounds';
 import type { WorldPoint } from '@/types/WorldPoint';
-import { Infantry } from './Infantry';
+import { Infantry, type Strike } from './Infantry';
 import { StrikeDrone } from './StrikeDrone';
 
 export class DroneCarrier extends Infantry {
@@ -138,9 +138,8 @@ export class DroneCarrier extends Infantry {
     }
   }
 
-  // Снаряд танка, пуля пулемёта и атомный взрыв. Остальное проходит мимо.
-  override takes(strike: 'shell' | 'mg' | 'ion' | 'nuclear' | 'other'): boolean {
-    return strike === 'shell' || strike === 'mg' || strike === 'nuclear';
+  override takes(strike: Strike): boolean {
+    return strike === 'shell' || strike === 'mg' || strike === 'ricochet' || strike === 'nuclear';
   }
 
   override hitCenter(): { x: number; y: number } {

@@ -12,6 +12,8 @@ import { scatterGibs, type GibBit } from '@/gfx/gibs';
 import { hullLightning, stunMark, type HoldMark } from '@/gfx/hold';
 import type { WorldPoint } from '@/types/WorldPoint';
 
+export type Strike = 'shell' | 'mg' | 'ion' | 'nuclear' | 'ricochet' | 'other';
+
 // Дополнение к полоске живёт вместе с ней. Восстановление здоровья не считается ударом.
 export interface HealthOverlay {
   sync(barY: number): void;
@@ -444,10 +446,8 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
     return true;
   }
 
-  // Какое оружие снимает здоровье. Обычный враг принимает всё.
-  // Вертолёт оставляет снаряд танка, пулемёт, ионную пушку и атомный взрыв.
-  // Дрономатка оставляет снаряд танка, пулемёт и атомный взрыв. ЭМИ её только держит.
-  takes(_strike: 'shell' | 'mg' | 'ion' | 'nuclear' | 'other'): boolean {
+  // Наземные враги получают любой урон. Воздушные сами ограничивают список.
+  takes(_strike: Strike): boolean {
     return true;
   }
 

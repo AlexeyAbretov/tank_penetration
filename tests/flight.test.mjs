@@ -4,9 +4,10 @@ import test from 'node:test';
 import EventEmitter from 'eventemitter3';
 import { load } from './load.mjs';
 
-const { CombatSystem, Rocket, BuggyRocket, StrikeDrone } = await load('./tests/gameFixture.mjs');
+const { CombatSystem, EnemyShot, Rocket, BuggyRocket, StrikeDrone, Infantry, Helicopter, DroneCarrier } =
+  await load('./tests/gameFixture.mjs');
 
-function flight(Type) {
+function flight(Type, damage = 1) {
   const scene = {
     time: { now: 5000, paused: false },
     registry: new Map([['combat', true]]),
@@ -15,7 +16,9 @@ function flight(Type) {
     textures: { exists: () => true },
     add: { existing() {}, particles: () => ({ setDepth() {} }) },
   };
-  const shot = new Type(scene, 800, 300, 1, { x: 100, y: 300 }, 0);
+  const shot = Type === EnemyShot
+    ? new EnemyShot(scene, 800, 300, damage)
+    : new Type(scene, 800, 300, damage, { x: 100, y: 300 }, 0);
   const combat = Object.assign(Object.create(CombatSystem.prototype), {
     scene, enemyShots: { getChildren: () => [shot] },
   });
@@ -26,6 +29,41 @@ function flight(Type) {
   }
   return { shot, scene, step, combat };
 }
+
+for (const Type of [EnemyShot, Rocket]) {
+  test(`${Type.name} после рикошета наносит свой урон солдату, вертолёту и дрономатке по одному разу`, t => {
+    t.mock.method(Rocket, 'burstAt', () => {});
+    const { combat, shot } = flight(Type, 7);
+    const units = [Infantry, Helicopter, DroneCarrier].map((Unit, i) => Object.assign(Object.create(Unit.prototype), {
+      active: true, reachedWall: false, x: 850 + i * 100, y: 300, displayHeight: 0, hitRadius: 20,
+      hits: [],
+      hit(damage) { this.hits.push(damage); return false; },
+    }));
+    Object.assign(combat, {
+      infantry: { getChildren: () => units },
+      ricochetStruck: new Map(),
+      effects: { impacts: { play() {} }, rocketSounds: { playHit() {} } },
+    });
+    shot.bounce(0);
+    // Первый шаг заканчивается внутри вертолёта. Второй снова задевает его и долетает до дрономатки.
+    for (const x of [950, 1100]) {
+      shot.body.prevFrame = { x: shot.x, y: shot.y };
+      shot.body.position = { x, y: shot.y };
+      combat.resolveRicochetHits();
+      assert.equal(shot.active, true);
+      shot.x = x;
+    }
+    assert.deepEqual(units.map(unit => unit.hits), [[7], [7], [7]]);
+  });
+}
+
+test('у воздушных целей сохраняются ограничения для остальных источников урона', () => {
+  for (const Unit of [Helicopter, DroneCarrier]) {
+    const unit = Object.create(Unit.prototype);
+    assert.equal(unit.takes('other'), false);
+    assert.equal(unit.takes('ion'), Unit === Helicopter);
+  }
+});
 
 for (const Type of [Rocket, BuggyRocket, StrikeDrone]) {
   test(`${Type.name} доступен лазеру ровно с 200 мс полёта независимо от пауз и темпа`, () => {

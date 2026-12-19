@@ -13,6 +13,8 @@ export { BarbedWire } from '@/entities/BarbedWire';
 export { BomberStrike } from '@/entities/BomberStrike';
 export { EnemyShot } from '@/entities/EnemyShot';
 export { Infantry } from '@/entities/Infantry';
+export { Helicopter } from '@/entities/Helicopter';
+export { DroneCarrier } from '@/entities/DroneCarrier';
 export { EnergyWall } from '@/entities/EnergyWall';
 export { IonCannon } from '@/entities/IonCannon';
 export { Mines } from '@/entities/Mines';

@@ -3,7 +3,7 @@
 // Несущий и хвостовой винты крутятся. Последняя клетка листа пустая.
 // Ракеты и пулемёт не звучат вместе. На одной точке два полных залпа одного оружия.
 // Между залпами и перед перелётом после последнего залпа вертолёт ждёт по 2 с при обычном темпе.
-// Сбить его могут снаряд танка, пулемёт на башне, ионная пушка и атомный взрыв.
+// Сбить его могут снаряд танка, пулемёт на башне, рикошет, ионная пушка и атомный взрыв.
 // При гибели падает в точку тени и остаётся сгоревшим остовом с огнём и дымом.
 // Столб режет корпус в воздухе: половины падают в точку тени и ложатся разрезанным остовом под наклоном.
 // Ракеты те же, что у багги: их сбивает лазер.
@@ -19,7 +19,7 @@ import { wreckSmokeAt } from '@/gfx/wreckSmoke';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { BuggyRocket } from './BuggyRocket';
 import { EnemyShot } from './EnemyShot';
-import { Infantry } from './Infantry';
+import { Infantry, type Strike } from './Infantry';
 
 type Arm = 'rocket' | 'gun';
 
@@ -139,10 +139,9 @@ export class Helicopter extends Infantry {
     return Helicopter.loadFor(wave, Helicopter.roundMin, Helicopter.roundMax);
   }
 
-  // Снаряд танка, включая осколки его разрыва, пуля пулемёта, столб ионной пушки и атомный взрыв.
-  // Артиллерия, мины, огонь, залп и авиабомба проходят мимо.
-  override takes(strike: 'shell' | 'mg' | 'ion' | 'nuclear' | 'other'): boolean {
-    return strike === 'shell' || strike === 'mg' || strike === 'ion' || strike === 'nuclear';
+  // Рикошет может вернуть вертолёту его же пулю или ракету.
+  override takes(strike: Strike): boolean {
+    return strike === 'shell' || strike === 'mg' || strike === 'ricochet' || strike === 'ion' || strike === 'nuclear';
   }
 
   // Подошва столба берёт весь круг корпуса, не одну точку в середине.

@@ -20,7 +20,7 @@ import { Btr } from '@/entities/Btr';
 import { FlameTank } from '@/entities/FlameTank';
 import { HeavyTank } from '@/entities/HeavyTank';
 import { Helicopter } from '@/entities/Helicopter';
-import { Infantry } from '@/entities/Infantry';
+import { Infantry, type Strike } from '@/entities/Infantry';
 import { IonCannon } from '@/entities/IonCannon';
 import { LaserDefense } from '@/entities/LaserDefense';
 import { MachineGun } from '@/entities/MachineGun';
@@ -1137,7 +1137,7 @@ export class CombatSystem implements Combat {
     return t;
   }
 
-  // Отскочивший патрон и ракета ранят каждого на пути своим уроном и летят дальше.
+  // Рикошет наносит исходный урон каждому врагу на пути ровно один раз, в том числе в воздухе.
   // Стрелявший ничем не выделен: круг попадания тот же, что у пули пулемёта.
   private resolveRicochetHits(): void {
     const units = [...this.infantry.getChildren()] as Infantry[];
@@ -1170,7 +1170,7 @@ export class CombatSystem implements Combat {
         } else {
           this.effects.impacts.play();
         }
-        this.hurtInfantry(unit, shot.damage);
+        this.hurtInfantry(unit, shot.damage, false, undefined, 'ricochet');
       }
     }
     for (const shot of this.ricochetStruck.keys()) {
@@ -1255,7 +1255,7 @@ export class CombatSystem implements Combat {
     damage = this.shellDamage(),
     wire = false,
     blastAt?: WorldPoint,
-    strike: 'shell' | 'mg' | 'ion' | 'nuclear' | 'other' = 'other',
+    strike: Strike = 'other',
   ): void {
     if (unit.reachedWall || !unit.takes(strike)) {
       return;
