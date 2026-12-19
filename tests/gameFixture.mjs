@@ -12,6 +12,7 @@ export { ArtilleryStrikeAbility } from '@/abilities/ArtilleryStrikeAbility';
 export { BarbedWire } from '@/entities/BarbedWire';
 export { BomberStrike } from '@/entities/BomberStrike';
 export { EnemyShot } from '@/entities/EnemyShot';
+export { Infantry } from '@/entities/Infantry';
 export { EnergyWall } from '@/entities/EnergyWall';
 export { IonCannon } from '@/entities/IonCannon';
 export { Mines } from '@/entities/Mines';
@@ -23,7 +24,7 @@ export { ProjectileSystem } from '@/systems/ProjectileSystem';
 export { Rocket } from '@/entities/Rocket';
 export { BuggyRocket } from '@/entities/BuggyRocket';
 export { StrikeDrone } from '@/entities/StrikeDrone';
-export { GameObjects } from './phaserStub.mjs';
+export { GameObjects, Physics } from './phaserStub.mjs';
 export { EmpFlash } from '@/abilities/EmpFlashAbility/EmpFlash';
 
 // Настоящий конструктор боя связывает клавиши, способности и обработчик импульса.
