@@ -1,8 +1,8 @@
 // Дебаг-витрина между волнами. «+» слева от знака монет делает то же, что клавиша M.
 // Обычная партия этот класс не импортирует.
 
-import Phaser from 'phaser';
-import { DEBUG_COIN_EVENT } from '../../gameConfig';
+import type Phaser from 'phaser';
+import { DEBUG_COIN_EVENT } from '@/gameConfig';
 import { mountPlusChip, plusChipSize } from '../militaryDialog';
 import { ShopPanel, type ShopDelegate, type ShopView } from './ShopPanel';
 

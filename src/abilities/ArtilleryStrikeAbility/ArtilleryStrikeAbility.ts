@@ -1,7 +1,7 @@
 // Артиллерийский удар: снаряды в случайные точки поля.
 // Покупка в магазине открывает вызов по клавише 1 и по иконке на HUD. Сам залп считает CombatSystem.
 
-import { GAME } from '../../gameConfig';
+import { GAME } from '@/gameConfig';
 import { ArtilleryStrikeAbilityConfig } from './ArtilleryStrikeAbilityConfig';
 import { ArtilleryStrikeAbilityEffects } from './ArtilleryStrikeAbilityEffects';
 

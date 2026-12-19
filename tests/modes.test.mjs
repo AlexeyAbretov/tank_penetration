@@ -1,15 +1,11 @@
 // Переходы между боем, магазином, настройками и паузой без запуска Phaser.
 import assert from 'node:assert/strict';
-import { resolve } from 'node:path';
 import test from 'node:test';
 import EventEmitter from 'eventemitter3';
-import { runnerImport } from 'vite';
+import { load } from './load.mjs';
 
 globalThis.window = { location: { search: '' } };
-const { module: { BattleClock, GameSceneFactory, GameObjects } } = await runnerImport('./tests/gameFixture.mjs', {
-  configFile: false,
-  resolve: { alias: { phaser: resolve('tests/phaserStub.mjs') } },
-});
+const { BattleClock, GameSceneFactory, GameObjects } = await load('./tests/gameFixture.mjs');
 
 function animations() {
   return {

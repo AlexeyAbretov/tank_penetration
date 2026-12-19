@@ -17,21 +17,21 @@
 // Появление здесь — волна / длину круга.
 // Монеты и очки босса — его собственные, как в партии с 50-й волны. Касса не делится.
 
-import { t } from '../locale';
+import { t } from '@/locale';
+import type { EnemySaveKind } from '@/types/EnemySave';
+import type { SpawnContext } from '@/types/SpawnContext';
 import { AssaultInfantry } from './AssaultInfantry';
 import { Btr } from './Btr';
 import { DroneCarrier } from './DroneCarrier';
 import { HeavyTank } from './HeavyTank';
 import { Helicopter } from './Helicopter';
 import { EnemyFactory } from './EnemyFactory';
-import type { EnemySaveKind } from '../types/EnemySave';
 import { GunnerInfantry } from './GunnerInfantry';
 import { Infantry } from './Infantry';
 import { PickupTruck } from './PickupTruck';
 import { RocketBuggy } from './RocketBuggy';
 import { RocketInfantry } from './RocketInfantry';
 import { SuperSoldier } from './SuperSoldier';
-import type { SpawnContext } from '../types/SpawnContext';
 
 type EnemyKind =
   | typeof AssaultInfantry

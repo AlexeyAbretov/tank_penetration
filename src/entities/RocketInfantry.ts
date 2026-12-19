@@ -2,15 +2,15 @@
 // На рубеже садится на колено без рук, а руки с РПГ — одна картинка.
 // Она крутится вокруг плеча и отъезжает при пуске.
 
-import Phaser, { Scene } from 'phaser';
-import { GAME } from '../gameConfig';
-import { frameBits, imageBit, type GibCut } from '../gfx/gibs';
-import { LAUNCHER_FRAME, ROCKET_FLASH_FRAME } from '../gfx/looks';
-import { bake } from '../gfx/bake';
+import Phaser, { type Scene } from 'phaser';
+import { GAME } from '@/gameConfig';
+import { frameBits, imageBit, type GibCut } from '@/gfx/gibs';
+import { LAUNCHER_FRAME, ROCKET_FLASH_FRAME } from '@/gfx/looks';
+import { bake } from '@/gfx/bake';
+import type { WorldPoint } from '@/types/WorldPoint';
 import { Infantry } from './Infantry';
 import { RangedEnemy } from './RangedEnemy';
 import { Rocket } from './Rocket';
-import type { WorldPoint } from '../types/WorldPoint';
 
 export class RocketInfantry extends RangedEnemy {
   static readonly debutWave = 20;

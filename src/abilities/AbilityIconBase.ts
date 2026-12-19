@@ -1,7 +1,7 @@
 // Общая загрузка круглой иконки. Ключ и путь задаёт наследник.
 // Строка пути буквальная: singlefile-сборка подменяет её на data:.
 
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 
 export class AbilityIconBase {
     protected static iconKey = '';

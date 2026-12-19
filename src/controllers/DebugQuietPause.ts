@@ -2,7 +2,7 @@
 // Esc эта пауза не читает: верхняя в стопке открывает обычный экран и перебивает эту.
 
 import Phaser from 'phaser';
-import { DEBUG_QUIET_PAUSE_EVENT } from '../gameConfig';
+import { DEBUG_QUIET_PAUSE_EVENT } from '@/gameConfig';
 import type { Pause, PauseEnv } from './PauseStack';
 
 export class DebugQuietPause implements Pause {

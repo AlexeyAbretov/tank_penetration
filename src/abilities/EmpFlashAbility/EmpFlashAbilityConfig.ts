@@ -1,8 +1,8 @@
 // Числа ЭМИ. Урона нет: вспышка только держит живых и рвёт уже летящие ракеты.
 // Откат и длина глушения считаются здесь, магазины только покупают уровни.
 
-import { t } from '../../locale';
-import { AbilityConfig } from '../Ability.types';
+import { t } from '@/locale';
+import type { AbilityConfig } from '../Ability.types';
 
 export const EmpFlashAbilityConfig: AbilityConfig & {
   stunMs: number;

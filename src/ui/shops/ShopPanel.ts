@@ -2,7 +2,9 @@
 // Высота карточки не сжимается. Больше четырёх встают в два узких столбца, скролла нет.
 // Покупки делегируются ShopController через ShopDelegate.
 
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
+import { coinMarkKey } from '@/gfx/coinMark';
+import { t } from '@/locale';
 import {
   fieldInk,
   fieldInkStroke,
@@ -12,8 +14,6 @@ import {
   paintFieldRule,
   paintOrderBar,
 } from '../militaryDialog';
-import { coinMarkKey } from '../../gfx/coinMark';
-import { t } from '../../locale';
 
 export type ShopCardView = {
   title: string;

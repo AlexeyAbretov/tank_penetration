@@ -3,7 +3,7 @@
 // Громче пушки: это гибель танка, а не очередной выстрел.
 // Рестарт сцены звуки общего менеджера не удаляет, поэтому нужен destroy.
 
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import type { EffectsVolume } from './EffectsVolume';
 
 // Файл записан почти на полную громкость. 0.85 — выше выстрела (0.65), ниже крика в уши.

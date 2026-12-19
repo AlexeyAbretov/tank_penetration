@@ -1,15 +1,15 @@
 // Пулемёт перед люком башни: одна вертикальная опора, стреляет вдоль прицела.
 
 import Phaser, { GameObjects } from 'phaser';
-import { ejectCasing } from '../gfx/casing';
+import { ejectCasing } from '@/gfx/casing';
 import {
   BULLET_FRAME,
   MG_BULLET_PAINT,
   MG_MOUNT_FRAME,
   paintQuiet,
   type BulletPaint,
-} from '../gfx/looks';
-import { bake } from '../gfx/bake';
+} from '@/gfx/looks';
+import { bake } from '@/gfx/bake';
 
 export class MachineGun extends GameObjects.Container {
   static readonly textureKey = 'mg-bullet';

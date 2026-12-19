@@ -1,6 +1,6 @@
 // Данные для появления одного врага. Собирает сцена, читает только EnemyFactory.
 
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import type { WorldPoint } from './WorldPoint';
 
 // Кого БТР просит выпустить из двери. Класс пехоты выбирает фабрика, не бронетранспортёр.

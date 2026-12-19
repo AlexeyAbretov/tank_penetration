@@ -4,8 +4,8 @@
 // Переключатель паузы только рисует флаг. Решает сцена, пишет FocusPause.
 // Язык пишет locale. Кнопка идёт по кругу языков из index.ts.
 
-import Phaser from 'phaser';
-import { cycleLanguage, t } from '../../locale';
+import type Phaser from 'phaser';
+import { cycleLanguage, t } from '@/locale';
 import { fieldInk, fieldInkStroke, fieldMuted, fieldPaper, paintFieldPlate, paintFieldRule, paintOrderBar } from '../militaryDialog';
 
 const PANEL_W = 520;

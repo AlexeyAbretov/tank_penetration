@@ -1,14 +1,14 @@
 // Снимки боя без Phaser. Оставляем настоящие обработчики урона, волн и сохранений.
-import { GameSceneFactory } from '../src/scenes/GameSceneFactory';
-import { NuclearStrike } from '../src/entities/NuclearStrike';
+import { GameSceneFactory } from '@/scenes/GameSceneFactory';
+import { NuclearStrike } from '@/entities/NuclearStrike';
 
 export { GameSceneFactory };
-export { BattleClock } from '../src/controllers/BattleClock';
+export { BattleClock } from '@/controllers/BattleClock';
+export { CombatSystem } from '@/systems/CombatSystem';
+export { Rocket } from '@/entities/Rocket';
+export { BuggyRocket } from '@/entities/BuggyRocket';
+export { StrikeDrone } from '@/entities/StrikeDrone';
 export { GameObjects } from './phaserStub.mjs';
-export { CombatSystem } from '../src/systems/CombatSystem';
-export { Rocket } from '../src/entities/Rocket';
-export { BuggyRocket } from '../src/entities/BuggyRocket';
-export { StrikeDrone } from '../src/entities/StrikeDrone';
 
 export function soldier(slot) {
   return {

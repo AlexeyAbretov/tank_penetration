@@ -1,9 +1,9 @@
 // Горящие цели одного боя. За каждый полный период цель получает один удар.
 
 import Phaser from 'phaser';
-import { FlameTank } from '../../entities/FlameTank';
-import type { Infantry } from '../../entities/Infantry';
-import { BurnEffect } from '../../gfx/flame';
+import { FlameTank } from '@/entities/FlameTank';
+import type { Infantry } from '@/entities/Infantry';
+import { BurnEffect } from '@/gfx/flame';
 
 type Burn = {
   unit: Infantry;

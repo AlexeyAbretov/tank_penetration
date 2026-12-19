@@ -4,7 +4,7 @@
 // Пауза и гибель базы глушат оба.
 // Рестарт сцены звуки общего менеджера не удаляет, поэтому нужен destroy.
 
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import type { EffectsVolume } from './EffectsVolume';
 
 // Низкий взрыв длится две секунды и идёт один. 0.7 — рядом с пушкой: удар редкий, не очередь.

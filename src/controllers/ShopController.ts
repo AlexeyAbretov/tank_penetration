@@ -2,23 +2,23 @@
 // Уровни живут здесь, пока жива партия. В localStorage их кладёт CombatSave через capture().
 // Постоянные прибавки к урону, взрыву, пробиванию и монетам приходят снаружи и за партию не меняются.
 
-import Phaser from 'phaser';
-import { ArtilleryStrikeAbilityConfig, EmpFlashAbilityConfig, cooldownFor, cooldownLabel } from '../abilities';
-import { BomberStrike } from '../entities/BomberStrike';
-import { EnergyWall } from '../entities/EnergyWall';
-import { IonCannon } from '../entities/IonCannon';
-import { BarbedWire } from '../entities/BarbedWire';
-import { FlameTank } from '../entities/FlameTank';
-import { Infantry } from '../entities/Infantry';
-import { LaserDefense } from '../entities/LaserDefense';
-import { MachineGun } from '../entities/MachineGun';
-import { Mines } from '../entities/Mines';
-import { NuclearStrike } from '../entities/NuclearStrike';
-import { RocketSalvo } from '../entities/RocketSalvo';
-import { Tank } from '../entities/Tank/Tank';
-import { GAME } from '../gameConfig';
-import { t } from '../locale';
-import { shopPrice } from '../shopPrice';
+import type Phaser from 'phaser';
+import { ArtilleryStrikeAbilityConfig, EmpFlashAbilityConfig, cooldownFor, cooldownLabel } from '@/abilities';
+import { BomberStrike } from '@/entities/BomberStrike';
+import { EnergyWall } from '@/entities/EnergyWall';
+import { IonCannon } from '@/entities/IonCannon';
+import { BarbedWire } from '@/entities/BarbedWire';
+import { FlameTank } from '@/entities/FlameTank';
+import { Infantry } from '@/entities/Infantry';
+import { LaserDefense } from '@/entities/LaserDefense';
+import { MachineGun } from '@/entities/MachineGun';
+import { Mines } from '@/entities/Mines';
+import { NuclearStrike } from '@/entities/NuclearStrike';
+import { RocketSalvo } from '@/entities/RocketSalvo';
+import { Tank } from '@/entities/Tank/Tank';
+import { GAME } from '@/gameConfig';
+import { t } from '@/locale';
+import { shopPrice } from '@/shopPrice';
 import {
   coinCostPrefix,
   ShopPanel,
@@ -26,9 +26,9 @@ import {
   type ShopDelegate,
   type ShopTabView,
   type ShopView,
-} from '../ui/shops/ShopPanel';
-import type { GameHud } from '../ui/huds/GameHud';
-import type { ShopSave } from '../saves/CombatSave';
+} from '@/ui/shops/ShopPanel';
+import type { GameHud } from '@/ui/huds/GameHud';
+import type { ShopSave } from '@/saves/CombatSave';
 
 type GearId = 'wire' | 'machineGun' | 'laser' | 'flame' | 'salvo' | 'artillery' | 'ion' | 'mines' | 'nuclear' | 'wall' | 'bomber' | 'emp';
 

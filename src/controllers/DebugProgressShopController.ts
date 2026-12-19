@@ -4,9 +4,9 @@
 // Обычная партия этот класс не импортирует.
 
 import Phaser from 'phaser';
-import { DEBUG_SCORE_EVENT } from '../gameConfig';
-import type { ProgressSave } from '../saves/ProgressSave';
-import { DebugProgressShopPanel } from '../ui/shops/DebugProgressShopPanel';
+import { DEBUG_SCORE_EVENT } from '@/gameConfig';
+import type { ProgressSave } from '@/saves/ProgressSave';
+import { DebugProgressShopPanel } from '@/ui/shops/DebugProgressShopPanel';
 import { ProgressShopController } from './ProgressShopController';
 
 const GRANT = 10000;

@@ -1,8 +1,8 @@
 // Дебаг-прогресс. Тот же формат, что у обычного, но свой ключ в localStorage,
 // чтобы проверка юнитов не затёрла улучшения игрока.
 
-import { TankDebugBaseHp } from '../entities/Tank/TankDebugBaseHp';
-import { TankBaseHp } from '../entities/Tank/TankBaseHp';
+import { TankDebugBaseHp } from '@/entities/Tank/TankDebugBaseHp';
+import { TankBaseHp } from '@/entities/Tank/TankBaseHp';
 import { ProgressSave, type SavedProgress } from './ProgressSave';
 
 const DEBUG_KEY = 'tank-penetration-progress:debug';

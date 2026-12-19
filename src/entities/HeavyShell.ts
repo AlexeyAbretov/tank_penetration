@@ -1,7 +1,7 @@
 // Снаряд тяжёлого танка. Нос картинки смотрит влево, к базе.
 // Лазер его не берёт: это не ракета. Стена и броня танка встречают его как чужой выстрел.
 
-import Phaser, { Scene } from 'phaser';
+import Phaser, { type Scene } from 'phaser';
 import { EnemyShot } from './EnemyShot';
 
 export class HeavyShell extends EnemyShot {

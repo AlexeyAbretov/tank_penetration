@@ -4,15 +4,15 @@
 // На бегу пулемёт нарисован в кадре и смотрит влево. На очереди тело без рук,
 // а рука с пулемётом — отдельная картинка: она крутится вокруг плеча.
 
-import Phaser, { Scene } from 'phaser';
-import { enemyHasteOf } from '../gameConfig';
-import { ejectCasing } from '../gfx/casing';
-import { frameBits, imageBit, type GibCut } from '../gfx/gibs';
-import { GUNNER_FLASH_FRAME } from '../gfx/looks';
-import { bake } from '../gfx/bake';
+import Phaser, { type Scene } from 'phaser';
+import { enemyHasteOf } from '@/gameConfig';
+import { ejectCasing } from '@/gfx/casing';
+import { frameBits, imageBit, type GibCut } from '@/gfx/gibs';
+import { GUNNER_FLASH_FRAME } from '@/gfx/looks';
+import { bake } from '@/gfx/bake';
+import type { WorldPoint } from '@/types/WorldPoint';
 import { EnemyShot } from './EnemyShot';
 import { Infantry } from './Infantry';
-import type { WorldPoint } from '../types/WorldPoint';
 
 // Три фазы одного цикла.
 // run — бежит к точке. burst — стоит и стреляет. idle — очередь кончилась, ждёт таймер до следующего рывка.

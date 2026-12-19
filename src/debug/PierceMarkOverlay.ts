@@ -3,7 +3,7 @@
 // Рисует, только пока включены PierceMarks. Урон от надписи не меняется.
 
 import Phaser from 'phaser';
-import { t } from '../locale';
+import { t } from '@/locale';
 import { PierceMarks } from './PierceMarks';
 
 export class PierceMarkOverlay {

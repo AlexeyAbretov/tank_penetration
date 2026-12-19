@@ -2,13 +2,13 @@
 // До середины поля идёт с винтовкой в кадре. На рубеже тело без рук,
 // а руки со стволом — одна картинка: она крутится вокруг плеча и отъезжает при выстреле.
 
-import Phaser, { Scene } from 'phaser';
-import { ejectCasing } from '../gfx/casing';
-import { frameBits, imageBit, type GibCut } from '../gfx/gibs';
-import { GUNNER_FLASH_FRAME, GUNNER_RIFLE_FRAME } from '../gfx/looks';
-import { bake } from '../gfx/bake';
+import Phaser, { type Scene } from 'phaser';
+import { ejectCasing } from '@/gfx/casing';
+import { frameBits, imageBit, type GibCut } from '@/gfx/gibs';
+import { GUNNER_FLASH_FRAME, GUNNER_RIFLE_FRAME } from '@/gfx/looks';
+import { bake } from '@/gfx/bake';
+import type { WorldPoint } from '@/types/WorldPoint';
 import { Infantry } from './Infantry';
-import type { WorldPoint } from '../types/WorldPoint';
 import { RangedEnemy } from './RangedEnemy';
 
 export class GunnerInfantry extends RangedEnemy {

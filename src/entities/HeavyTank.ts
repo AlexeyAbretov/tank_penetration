@@ -5,18 +5,18 @@
 // Лязг гусениц только на ходу: рубеж и ЭМИ корпус останавливают, и лязг смолкает.
 // При гибели живой корпус сменяется сгоревшим остовом. Дым идёт из пролома башни.
 
-import Phaser, { Scene } from 'phaser';
-import { GAME, enemyHasteOf } from '../gameConfig';
-import { ejectCasing } from '../gfx/casing';
-import { exhaustAt, idleShift } from '../gfx/engine';
-import { bake } from '../gfx/bake';
-import { vehicleDeathBlast } from '../gfx/vehicleBlast';
-import { wreckSmokeAt } from '../gfx/wreckSmoke';
-import { playArtilleryShot } from '../sounds/BoomSounds';
-import { syncHeavyTankDrive } from '../sounds/HeavyTankSounds';
+import Phaser, { type Scene } from 'phaser';
+import { GAME, enemyHasteOf } from '@/gameConfig';
+import { ejectCasing } from '@/gfx/casing';
+import { exhaustAt, idleShift } from '@/gfx/engine';
+import { bake } from '@/gfx/bake';
+import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
+import { wreckSmokeAt } from '@/gfx/wreckSmoke';
+import { playArtilleryShot } from '@/sounds/BoomSounds';
+import { syncHeavyTankDrive } from '@/sounds/HeavyTankSounds';
+import type { WorldPoint } from '@/types/WorldPoint';
 import { HeavyShell } from './HeavyShell';
 import { RangedEnemy } from './RangedEnemy';
-import type { WorldPoint } from '../types/WorldPoint';
 
 type Axle = { key: string; cx: number; cy: number; radius: number };
 

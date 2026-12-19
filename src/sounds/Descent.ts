@@ -4,7 +4,7 @@
 // Пауза и гибель базы глушат его вместе с остальными клипами боя.
 // Рестарт сцены звуки общего менеджера не удаляет, поэтому нужен destroy.
 
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import type { EffectsVolume } from './EffectsVolume';
 
 // 0.5 — громче луча лазера, ниже пушки (0.65). Ползунок эффектов умножает это число.

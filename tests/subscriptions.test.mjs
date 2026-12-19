@@ -1,23 +1,14 @@
 // Громкость и подписки сцен без окна, аудиоустройств и хранилища игрока.
 import assert from 'node:assert/strict';
-import { resolve } from 'node:path';
 import test from 'node:test';
 import EventEmitter from 'eventemitter3';
-import { runnerImport } from 'vite';
+import { load } from './load.mjs';
 
 globalThis.window = { location: { search: '' } };
 Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
   value: { getItem: () => null, setItem() {} },
 });
-
-async function load(path) {
-  const { module } = await runnerImport(path, {
-    configFile: false,
-    resolve: { alias: { phaser: resolve('tests/phaserStub.mjs') } },
-  });
-  return module;
-}
 
 const { GameSceneFactory } = await load('./src/scenes/GameSceneFactory.ts');
 

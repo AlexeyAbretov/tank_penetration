@@ -1,9 +1,8 @@
 // Дебаг-игрок. Запас берёт из настройки, танк это число не читает.
 // «Готово» в настройках меняет и полоску, и текущее здоровье.
+import { EnemyDamageDebugAbility } from '@/abilities';
+import { TankDebugBaseHp } from '@/entities';
 import { PlayerController } from './PlayerController';
-
-import { EnemyDamageDebugAbility } from '../abilities';
-import { TankDebugBaseHp } from '../entities';
 
 export class DebugPlayerController extends PlayerController {
   static override baseHp(): number {

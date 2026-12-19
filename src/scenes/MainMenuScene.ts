@@ -1,17 +1,17 @@
 // Главное меню после предзагрузки. Продолжить — та же партия. Новая игра — выбор сложности и чистый прогресс.
 
 import Phaser from 'phaser';
-import type { Campaign } from '../saves/campaignResume';
-import { FocusPause } from '../controllers/FocusPause';
-import { GAME } from '../gameConfig';
-import { onLanguage, t } from '../locale';
-import type { EffectsVolume } from '../sounds/EffectsVolume';
-import { ImpactSounds } from '../sounds/ImpactSounds';
-import type { MusicVolume } from '../sounds/MusicVolume';
-import { fieldInk, fieldInkStroke, fieldPaper } from '../ui/militaryDialog';
-import { DifficultyPanel } from '../ui/difficulty/DifficultyPanel';
-import { SettingsPanel } from '../ui/settings/SettingsPanel';
-import { gameVersion } from '../gameVersion';
+import type { Campaign } from '@/saves/campaignResume';
+import { FocusPause } from '@/controllers/FocusPause';
+import { GAME } from '@/gameConfig';
+import { onLanguage, t } from '@/locale';
+import type { EffectsVolume } from '@/sounds/EffectsVolume';
+import { ImpactSounds } from '@/sounds/ImpactSounds';
+import type { MusicVolume } from '@/sounds/MusicVolume';
+import { fieldInk, fieldInkStroke, fieldPaper } from '@/ui/militaryDialog';
+import { DifficultyPanel } from '@/ui/difficulty/DifficultyPanel';
+import { SettingsPanel } from '@/ui/settings/SettingsPanel';
+import { gameVersion } from '@/gameVersion';
 import { GAME_SCENE, MENU_SCENE } from './sceneKeys';
 
 const BUTTON_W = 360;

@@ -2,8 +2,8 @@
 // Струю, урон и огонь на конце считает бой.
 
 import Phaser, { GameObjects } from 'phaser';
-import { exhaustAt, idleShift } from '../gfx/engine';
-import { paintQuiet } from '../gfx/looks';
+import { exhaustAt, idleShift } from '@/gfx/engine';
+import { paintQuiet } from '@/gfx/looks';
 
 export class FlameTank extends GameObjects.Container {
   static readonly hullKey = 'flame-hull';

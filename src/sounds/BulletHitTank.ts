@@ -4,7 +4,7 @@
 // Пауза и гибель базы глушат его вместе с выстрелом.
 // Рестарт сцены звуки общего менеджера не удаляет, поэтому нужен destroy.
 
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import type { EffectsVolume } from './EffectsVolume';
 
 // Файл на полной громкости. 0.5 — как удар снаряда по врагу: попадание в свою броню слышно,

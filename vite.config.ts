@@ -8,6 +8,7 @@
 // defineConfig даёт подсказки TypeScript по полям конфига.
 import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { resolve } from './vite.shared';
 
 // Иконка домашнего экрана на iOS. Ссылку пишет только эта сборка:
 // рядом с однофайловым HTML такого файла нет.
@@ -36,6 +37,7 @@ export default defineConfig(({ mode }) => {
     // GitHub Pages кладёт игру в подкаталог репозитория, не в корень сайта.
     // Точка в начале пути оставляет worker в том же каталоге, что и страница.
     base: './',
+    resolve,
     plugins: shell
       ? []
       : [

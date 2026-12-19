@@ -4,10 +4,10 @@
 
 // Phaser нужен из-за типа Scene.
 import Phaser from 'phaser';
-import { contactBlast } from '../gfx/contactBlast';
-import { frameBits, type GibCut } from '../gfx/gibs';
-import { ASSAULT_LOOK } from '../gfx/looks';
-import type { WorldPoint } from '../types/WorldPoint';
+import { contactBlast } from '@/gfx/contactBlast';
+import { frameBits, type GibCut } from '@/gfx/gibs';
+import { ASSAULT_LOOK } from '@/gfx/looks';
+import type { WorldPoint } from '@/types/WorldPoint';
 import { Infantry } from './Infantry';
 
 export class AssaultInfantry extends Infantry {

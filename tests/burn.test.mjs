@@ -1,14 +1,10 @@
 // Жизнь горящих целей и очистка огня с дымом без запуска Phaser.
 import assert from 'node:assert/strict';
-import { resolve } from 'node:path';
 import test from 'node:test';
 import EventEmitter from 'eventemitter3';
-import { runnerImport } from 'vite';
+import { load } from './load.mjs';
 
-const { module: { BurnSystem } } = await runnerImport('./src/systems/combat/BurnSystem.ts', {
-  configFile: false,
-  resolve: { alias: { phaser: resolve('tests/phaserStub.mjs') } },
-});
+const { BurnSystem } = await load('./src/systems/combat/BurnSystem.ts');
 
 function sceneWithFire() {
   const effects = new Set();

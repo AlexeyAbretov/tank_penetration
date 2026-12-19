@@ -5,13 +5,13 @@
 // Суперсолдат, вертолёт и дрономатка наследуют Infantry напрямую и ходят по своему циклу.
 
 import Phaser from 'phaser';
-import { difficultyEnemy } from '../difficulty';
-import { enemyHasteOf, GAME, isDebugRun } from '../gameConfig';
-import { bisectImage } from '../gfx/bisect';
-import { floatDamage } from '../gfx/damageFloat';
-import { scatterGibs, type GibBit } from '../gfx/gibs';
-import { hullLightning, stunMark, type HoldMark } from '../gfx/hold';
-import type { WorldPoint } from '../types/WorldPoint';
+import { difficultyEnemy } from '@/difficulty';
+import { enemyHasteOf, GAME, isDebugRun } from '@/gameConfig';
+import { bisectImage } from '@/gfx/bisect';
+import { floatDamage } from '@/gfx/damageFloat';
+import { scatterGibs, type GibBit } from '@/gfx/gibs';
+import { hullLightning, stunMark, type HoldMark } from '@/gfx/hold';
+import type { WorldPoint } from '@/types/WorldPoint';
 
 // extends Sprite: враг — это картинка, у которой ещё есть физическое тело (скорость и хитбокс).
 export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {

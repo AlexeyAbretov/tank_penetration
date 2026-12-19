@@ -9,17 +9,17 @@
 // Ракеты те же, что у багги: их сбивает лазер.
 
 import Phaser from 'phaser';
-import { enemyHasteOf, GAME } from '../gameConfig';
-import { bisectImage } from '../gfx/bisect';
-import { ejectCasing } from '../gfx/casing';
-import { placeCampfires } from '../gfx/flame';
-import { bake } from '../gfx/bake';
-import { vehicleDeathBlast } from '../gfx/vehicleBlast';
-import { wreckSmokeAt } from '../gfx/wreckSmoke';
+import { enemyHasteOf, GAME } from '@/gameConfig';
+import { bisectImage } from '@/gfx/bisect';
+import { ejectCasing } from '@/gfx/casing';
+import { placeCampfires } from '@/gfx/flame';
+import { bake } from '@/gfx/bake';
+import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
+import { wreckSmokeAt } from '@/gfx/wreckSmoke';
+import type { WorldPoint } from '@/types/WorldPoint';
 import { BuggyRocket } from './BuggyRocket';
 import { EnemyShot } from './EnemyShot';
 import { Infantry } from './Infantry';
-import type { WorldPoint } from '../types/WorldPoint';
 
 type Arm = 'rocket' | 'gun';
 

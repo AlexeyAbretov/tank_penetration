@@ -1,7 +1,7 @@
 // Столб дыма над сгоревшей машиной. Пикап, багги, вертолёт, тяжёлый танк, дрономатка и БТР зовут его с остова.
 // Эмиттер живёт, пока обломок, на котором он сидит, не исчезнет.
 
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { bake } from './bake';
 
 export function wreckSmokeAt(

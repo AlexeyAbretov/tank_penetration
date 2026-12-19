@@ -5,7 +5,7 @@
 // Пауза и гибель базы глушат оба. После гибели базы кадр танка их снова не включает.
 // Рестарт сцены звуки общего менеджера не удаляет, поэтому нужен destroy.
 
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import type { EffectsVolume } from './EffectsVolume';
 
 // Ключ в общем registry игры. Танк берёт плеер отсюда и не держит ссылку на список боя.

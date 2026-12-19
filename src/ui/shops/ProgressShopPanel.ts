@@ -5,6 +5,8 @@
 // Покупки и тексты карточек приходят из контроллера: окно их список не знает.
 
 import Phaser from 'phaser';
+import { scoreMarkKey } from '@/gfx/scoreMark';
+import { t } from '@/locale';
 import {
   fieldInk,
   fieldInkStroke,
@@ -14,8 +16,6 @@ import {
   paintFieldRule,
   paintOrderBar,
 } from '../militaryDialog';
-import { scoreMarkKey } from '../../gfx/scoreMark';
-import { t } from '../../locale';
 
 export type ProgressCardView = {
   title: string;

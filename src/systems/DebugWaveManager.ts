@@ -9,11 +9,11 @@
 // Другая клавиша или другой момент пропуска меняются здесь.
 
 import Phaser from 'phaser';
-import { DEBUG_RESTART_WAVE_EVENT, DEBUG_SKIP_WAVE_EVENT } from '../gameConfig';
-import { DebugEnemyFactory } from '../entities/DebugEnemyFactory';
-import type { EnemySave } from '../types/EnemySave';
-import type { EnemyWaves } from '../types/EnemyWaves';
-import type { WaveUnit } from '../types/WaveUnit';
+import { DEBUG_RESTART_WAVE_EVENT, DEBUG_SKIP_WAVE_EVENT } from '@/gameConfig';
+import { DebugEnemyFactory } from '@/entities/DebugEnemyFactory';
+import type { EnemySave } from '@/types/EnemySave';
+import type { EnemyWaves } from '@/types/EnemyWaves';
+import type { WaveUnit } from '@/types/WaveUnit';
 import { WaveManager } from './WaveManager';
 
 export class DebugWaveManager extends WaveManager {

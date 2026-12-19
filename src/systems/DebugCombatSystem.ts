@@ -5,10 +5,10 @@
 // У танка вместе с пушкой замолкает пулемёт. Щелчок по машине сам выстрел не даёт.
 
 import Phaser from 'phaser';
-import { FieldRulerOverlay } from '../debug/FieldRulerOverlay';
-import { HitboxOverlay } from '../debug/HitboxOverlay';
-import { PierceMarkOverlay } from '../debug/PierceMarkOverlay';
-import { WeaponQuiet, type QuietWeapon } from '../debug/WeaponQuiet';
+import { FieldRulerOverlay } from '@/debug/FieldRulerOverlay';
+import { HitboxOverlay } from '@/debug/HitboxOverlay';
+import { PierceMarkOverlay } from '@/debug/PierceMarkOverlay';
+import { WeaponQuiet, type QuietWeapon } from '@/debug/WeaponQuiet';
 import { CombatSystem } from './CombatSystem';
 
 const DOUBLE_MS = 400;

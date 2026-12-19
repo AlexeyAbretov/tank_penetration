@@ -3,6 +3,10 @@
 // roster проигрывает волны с 1-й до текущей и складывает отряд заново.
 // Так дебют стрелка на 3-й волне сам появляется и в составе 15-й.
 
+import { t } from '@/locale';
+import type { SpawnContext, TroopKind } from '@/types/SpawnContext';
+import type { EnemySaveKind } from '@/types/EnemySave';
+import type { WaveUnit } from '@/types/WaveUnit';
 import { AssaultInfantry } from './AssaultInfantry';
 import { Btr } from './Btr';
 import { DroneCarrier } from './DroneCarrier';
@@ -14,15 +18,11 @@ import { PickupTruck } from './PickupTruck';
 import { RocketBuggy } from './RocketBuggy';
 import { RocketInfantry } from './RocketInfantry';
 import { SuperSoldier } from './SuperSoldier';
-import { t } from '../locale';
-import type { SpawnContext, TroopKind } from '../types/SpawnContext';
-import type { EnemySaveKind } from '../types/EnemySave';
-import type { WaveUnit } from '../types/WaveUnit';
 
-export type { SpawnContext } from '../types/SpawnContext';
-export type { WorldPoint } from '../types/WorldPoint';
-export type { EnemySaveKind } from '../types/EnemySave';
-export { ENEMY_KINDS } from '../types/EnemySave';
+export type { SpawnContext } from '@/types/SpawnContext';
+export type { WorldPoint } from '@/types/WorldPoint';
+export type { EnemySaveKind } from '@/types/EnemySave';
+export { ENEMY_KINDS } from '@/types/EnemySave';
 
 type EnemyKind =
   | typeof AssaultInfantry

@@ -1,8 +1,8 @@
 // Дебаг-витрина после гибели. «+» слева от знака очков делает то же, что клавиша M.
 // Обычная партия этот класс не импортирует.
 
-import Phaser from 'phaser';
-import { DEBUG_SCORE_EVENT } from '../../gameConfig';
+import type Phaser from 'phaser';
+import { DEBUG_SCORE_EVENT } from '@/gameConfig';
 import { mountPlusChip, plusChipSize } from '../militaryDialog';
 import { ProgressShopPanel, type ProgressShopDelegate, type ProgressShopView } from './ProgressShopPanel';
 

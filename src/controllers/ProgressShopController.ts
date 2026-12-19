@@ -1,23 +1,23 @@
 // Покупки после проигрыша. Score копится между партиями, уровни не сбрасываются.
 
-import Phaser from 'phaser';
-import { AbilityConfig, ArtilleryStrikeAbilityConfig, EmpFlashAbilityConfig, cooldownFor, cooldownLabel } from '../abilities';
-import { BomberStrike } from '../entities/BomberStrike';
-import { EnergyWall } from '../entities/EnergyWall';
-import { IonCannon } from '../entities/IonCannon';
-import { BarbedWire } from '../entities/BarbedWire';
-import { FlameTank } from '../entities/FlameTank';
-import { Infantry } from '../entities/Infantry';
-import { LaserDefense } from '../entities/LaserDefense';
-import { MachineGun } from '../entities/MachineGun';
-import { Mines } from '../entities/Mines';
-import { NuclearStrike } from '../entities/NuclearStrike';
-import { RocketSalvo } from '../entities/RocketSalvo';
-import { Tank } from '../entities/Tank/Tank';
-import { TankBaseHp } from '../entities/Tank/TankBaseHp';
-import { GAME } from '../gameConfig';
-import { t } from '../locale';
-import { shopPrice } from '../shopPrice';
+import type Phaser from 'phaser';
+import { type AbilityConfig, ArtilleryStrikeAbilityConfig, EmpFlashAbilityConfig, cooldownFor, cooldownLabel } from '@/abilities';
+import { BomberStrike } from '@/entities/BomberStrike';
+import { EnergyWall } from '@/entities/EnergyWall';
+import { IonCannon } from '@/entities/IonCannon';
+import { BarbedWire } from '@/entities/BarbedWire';
+import { FlameTank } from '@/entities/FlameTank';
+import { Infantry } from '@/entities/Infantry';
+import { LaserDefense } from '@/entities/LaserDefense';
+import { MachineGun } from '@/entities/MachineGun';
+import { Mines } from '@/entities/Mines';
+import { NuclearStrike } from '@/entities/NuclearStrike';
+import { RocketSalvo } from '@/entities/RocketSalvo';
+import { Tank } from '@/entities/Tank/Tank';
+import { TankBaseHp } from '@/entities/Tank/TankBaseHp';
+import { GAME } from '@/gameConfig';
+import { t } from '@/locale';
+import { shopPrice } from '@/shopPrice';
 import {
   ProgressShopPanel,
   scoreCostPrefix,
@@ -25,8 +25,8 @@ import {
   type ProgressShopDelegate,
   type ProgressShopView,
   type ProgressTabView,
-} from '../ui/shops/ProgressShopPanel';
-import { ProgressSave, type SavedProgress } from '../saves/ProgressSave';
+} from '@/ui/shops/ProgressShopPanel';
+import { ProgressSave, type SavedProgress } from '@/saves/ProgressSave';
 
 const SCORE_MAX = 100_000_000;
 

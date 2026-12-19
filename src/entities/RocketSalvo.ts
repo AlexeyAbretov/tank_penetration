@@ -1,11 +1,11 @@
 // РСЗО над танком. Корпус дрожит и дымит сам. Куда сесть ракетам, решает бой.
 
 import Phaser, { GameObjects } from 'phaser';
-import { GAME } from '../gameConfig';
-import { exhaustAt, idleShift, trailAt } from '../gfx/engine';
-import { paintQuiet } from '../gfx/looks';
-import { bake } from '../gfx/bake';
-import { playRocketLaunch } from '../sounds/RocketSounds';
+import { GAME } from '@/gameConfig';
+import { exhaustAt, idleShift, trailAt } from '@/gfx/engine';
+import { paintQuiet } from '@/gfx/looks';
+import { bake } from '@/gfx/bake';
+import { playRocketLaunch } from '@/sounds/RocketSounds';
 
 export type SalvoFlight = {
   cancel(): void;

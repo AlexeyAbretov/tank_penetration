@@ -9,12 +9,12 @@
 // Пробитие только пишет на снаряде, пробьёт он или нет. Сам выстрел не меняет.
 
 import Phaser from 'phaser';
-import { FieldRuler } from '../../debug/FieldRuler';
-import { t } from '../../locale';
-import { Hitboxes } from '../../debug/Hitboxes';
-import { PierceMarks } from '../../debug/PierceMarks';
-import { TankDebugBaseHp } from '../../entities/Tank/TankDebugBaseHp';
-import { DebugEnemyFactory } from '../../entities/DebugEnemyFactory';
+import { FieldRuler } from '@/debug/FieldRuler';
+import { t } from '@/locale';
+import { Hitboxes } from '@/debug/Hitboxes';
+import { PierceMarks } from '@/debug/PierceMarks';
+import { TankDebugBaseHp } from '@/entities/Tank/TankDebugBaseHp';
+import { DebugEnemyFactory } from '@/entities/DebugEnemyFactory';
 import { SETTINGS_CONTENT_LEFT, SETTINGS_CONTENT_RIGHT, SettingsPanel } from './SettingsPanel';
 
 const WAVE_Y = 176;

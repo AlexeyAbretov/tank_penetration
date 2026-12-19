@@ -3,12 +3,12 @@
 // Пока корпус жив и винты крутятся, они шумят. Под ЭМИ и после гибели шум молчит.
 
 import Phaser from 'phaser';
-import { enemyHasteOf, GAME } from '../gameConfig';
-import { bake } from '../gfx/bake';
-import { vehicleDeathBlast } from '../gfx/vehicleBlast';
-import { wreckSmokeAt } from '../gfx/wreckSmoke';
-import { syncDroneRotors } from '../sounds/DroneCarrierSounds';
-import type { WorldPoint } from '../types/WorldPoint';
+import { enemyHasteOf, GAME } from '@/gameConfig';
+import { bake } from '@/gfx/bake';
+import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
+import { wreckSmokeAt } from '@/gfx/wreckSmoke';
+import { syncDroneRotors } from '@/sounds/DroneCarrierSounds';
+import type { WorldPoint } from '@/types/WorldPoint';
 import { Infantry } from './Infantry';
 import { StrikeDrone } from './StrikeDrone';
 

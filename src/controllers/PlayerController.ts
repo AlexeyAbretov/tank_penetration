@@ -1,12 +1,12 @@
 // Танк игрока, здоровье базы и сценарий поражения.
 
 import Phaser from 'phaser';
-import { Tank } from '../entities/Tank/Tank';
-import { TankBaseHp } from '../entities/Tank/TankBaseHp';
-import { isDebugRun } from '../gameConfig';
-import { floatDamage } from '../gfx/damageFloat';
-import type { GameHud } from '../ui/huds/GameHud';
-import type { TankDeath } from '../sounds/TankDeath';
+import { Tank } from '@/entities/Tank/Tank';
+import { TankBaseHp } from '@/entities/Tank/TankBaseHp';
+import { isDebugRun } from '@/gameConfig';
+import { floatDamage } from '@/gfx/damageFloat';
+import type { GameHud } from '@/ui/huds/GameHud';
+import type { TankDeath } from '@/sounds/TankDeath';
 
 type DefeatDeps = {
   enemyShots: Phaser.Physics.Arcade.Group;

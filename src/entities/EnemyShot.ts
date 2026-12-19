@@ -1,11 +1,11 @@
 // Пуля врага: маленькая картинка с физическим телом и своим уроном.
 
-import { GameObjects, Physics, Scene } from 'phaser';
-import { difficultyEnemy } from '../difficulty';
-import { enemyHasteOf } from '../gameConfig';
-import { BULLET_FRAME, BULLET_PAINT, type BulletPaint } from '../gfx/looks';
-import { bake } from '../gfx/bake';
-import { playGunnerShot } from '../sounds/GunnerShot';
+import { type GameObjects, Physics, type Scene } from 'phaser';
+import { difficultyEnemy } from '@/difficulty';
+import { enemyHasteOf } from '@/gameConfig';
+import { BULLET_FRAME, BULLET_PAINT, type BulletPaint } from '@/gfx/looks';
+import { bake } from '@/gfx/bake';
+import { playGunnerShot } from '@/sounds/GunnerShot';
 
 // Image, не Sprite: у пули нет покадровой анимации, только одна текстура enemy-bullet.
 export class EnemyShot extends Physics.Arcade.Image {

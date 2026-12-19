@@ -3,8 +3,8 @@
 // страница и шрифт ещё не отчитались. restart() сцены полосу не возвращает.
 
 import Phaser from 'phaser';
-import { t } from './locale';
-import { PRELOAD_SCENE } from './scenes/sceneKeys';
+import { t } from '@/locale';
+import { PRELOAD_SCENE } from '@/scenes/sceneKeys';
 
 const SCENE_KEY = PRELOAD_SCENE;
 

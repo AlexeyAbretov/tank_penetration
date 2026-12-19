@@ -3,7 +3,7 @@
 // Обычная партия этот класс не импортирует.
 
 import Phaser from 'phaser';
-import { DEBUG_COIN_EVENT } from '../gameConfig';
+import { DEBUG_COIN_EVENT } from '@/gameConfig';
 import { ShopController } from './ShopController';
 
 const GRANT = 10000;

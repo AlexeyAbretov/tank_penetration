@@ -4,14 +4,14 @@
 // Пока корпус жив, мотор гудит. Рубеж пулемёта и ЭМИ колёса останавливают, гул оставляют.
 
 import Phaser from 'phaser';
-import { enemyHasteOf, GAME } from '../gameConfig';
-import { ejectCasing } from '../gfx/casing';
-import { bake } from '../gfx/bake';
-import { vehicleDeathBlast } from '../gfx/vehicleBlast';
-import { wreckSmokeAt } from '../gfx/wreckSmoke';
-import { syncBtrEngine } from '../sounds/BtrSounds';
-import type { TroopKind } from '../types/SpawnContext';
-import type { WorldPoint } from '../types/WorldPoint';
+import { enemyHasteOf, GAME } from '@/gameConfig';
+import { ejectCasing } from '@/gfx/casing';
+import { bake } from '@/gfx/bake';
+import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
+import { wreckSmokeAt } from '@/gfx/wreckSmoke';
+import { syncBtrEngine } from '@/sounds/BtrSounds';
+import type { TroopKind } from '@/types/SpawnContext';
+import type { WorldPoint } from '@/types/WorldPoint';
 import { RangedEnemy } from './RangedEnemy';
 
 type Axle = {

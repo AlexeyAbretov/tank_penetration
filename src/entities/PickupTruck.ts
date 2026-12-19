@@ -3,12 +3,12 @@
 // Урон пули меньше, чем у стрелка, но здоровье выше и награда больше.
 
 import Phaser from 'phaser';
-import { PICKUP_FLASH_FRAME } from '../gfx/looks';
-import { ejectCasing } from '../gfx/casing';
-import { bake } from '../gfx/bake';
-import { vehicleDeathBlast } from '../gfx/vehicleBlast';
-import { wreckSmokeAt } from '../gfx/wreckSmoke';
-import type { WorldPoint } from '../types/WorldPoint';
+import { PICKUP_FLASH_FRAME } from '@/gfx/looks';
+import { ejectCasing } from '@/gfx/casing';
+import { bake } from '@/gfx/bake';
+import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
+import { wreckSmokeAt } from '@/gfx/wreckSmoke';
+import type { WorldPoint } from '@/types/WorldPoint';
 import { RangedEnemy } from './RangedEnemy';
 
 type ApartPixel = { x: number; y: number };

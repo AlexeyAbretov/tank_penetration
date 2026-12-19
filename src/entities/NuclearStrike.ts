@@ -3,10 +3,10 @@
 // Падение, гриб и воронку считает CombatSystem.
 
 import Phaser from 'phaser';
-import { GAME } from '../gameConfig';
-import { nuclearCraterKeys, placeCrater } from '../gfx/craters';
-import { nuke, nukeAt } from '../gfx/nuke';
-import { playNuclearBoom } from '../sounds/NuclearExplosion';
+import { GAME } from '@/gameConfig';
+import { nuclearCraterKeys, placeCrater } from '@/gfx/craters';
+import { nuke, nukeAt } from '@/gfx/nuke';
+import { playNuclearBoom } from '@/sounds/NuclearExplosion';
 
 export type NuclearFlight = {
   cancel(): void;

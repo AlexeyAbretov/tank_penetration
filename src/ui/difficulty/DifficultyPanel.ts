@@ -1,9 +1,9 @@
 // Окно выбора сложности. Само число не считает: строка живёт в списке сложностей.
 // Первая партия закрывается только выбором. «Новая игра» поверх паузы или магазина очков ещё и крестиком.
 
-import Phaser from 'phaser';
-import { DIFFICULTIES, type DifficultyId } from '../../difficulty';
-import { t } from '../../locale';
+import type Phaser from 'phaser';
+import { DIFFICULTIES, type DifficultyId } from '@/difficulty';
+import { t } from '@/locale';
 import { fieldInk, fieldInkStroke, fieldPaper, paintFieldPlate, paintFieldRule, paintOrderBar } from '../militaryDialog';
 
 const PANEL_W = 640;

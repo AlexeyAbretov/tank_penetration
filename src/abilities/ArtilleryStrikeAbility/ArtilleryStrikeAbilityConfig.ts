@@ -1,4 +1,4 @@
-import { AbilityConfig } from '../Ability.types';
+import type { AbilityConfig } from '../Ability.types';
 
 export const ArtilleryStrikeAbilityConfig: AbilityConfig & {
     blastRadius: number;

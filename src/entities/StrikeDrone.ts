@@ -2,10 +2,10 @@
 // Пушка танка, лазер, пулемёт, атомный взрыв, завеса и ЭМИ его сбивают. Броня может отвернуть, как патрон.
 
 import Phaser from 'phaser';
-import { GAME } from '../gameConfig';
-import { airBurstAt } from '../gfx/airBurst';
-import { playBoom } from '../sounds/BoomSounds';
-import type { WorldPoint } from '../types/WorldPoint';
+import { GAME } from '@/gameConfig';
+import { airBurstAt } from '@/gfx/airBurst';
+import { playBoom } from '@/sounds/BoomSounds';
+import type { WorldPoint } from '@/types/WorldPoint';
 import { AirShot } from './AirShot';
 
 export class StrikeDrone extends AirShot {

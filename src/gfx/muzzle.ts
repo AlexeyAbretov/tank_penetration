@@ -1,4 +1,4 @@
-import { MUZZLE_FRAME, MUZZLE_PAINT, MuzzlePaint } from "./looks";
+import { MUZZLE_FRAME, MUZZLE_PAINT, type MuzzlePaint } from "./looks";
 import { bake } from "./bake";
 
 export class Muzzle {

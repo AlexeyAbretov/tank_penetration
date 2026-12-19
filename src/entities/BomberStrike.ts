@@ -3,10 +3,10 @@
 // Линию и подрыв считает CombatSystem. Самолёт линию врагов не выбирает.
 
 import Phaser from 'phaser';
-import { GAME } from '../gameConfig';
-import { bombBoomAt } from '../gfx/bombBoom';
-import { craterReach, placeCrater } from '../gfx/craters';
-import { playBoom } from '../sounds/BoomSounds';
+import { GAME } from '@/gameConfig';
+import { bombBoomAt } from '@/gfx/bombBoom';
+import { craterReach, placeCrater } from '@/gfx/craters';
+import { playBoom } from '@/sounds/BoomSounds';
 
 export type BomberFlight = {
   cancel(): void;

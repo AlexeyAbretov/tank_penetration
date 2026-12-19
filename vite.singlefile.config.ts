@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { resolve } from './vite.shared';
 
 // Те же пути, что GameScene.load берёт из public/.
 const packedFiles = [
@@ -325,6 +326,7 @@ export default defineConfig(({ mode }) => {
     // иначе релиз был бы папкой, а не одним файлом.
     publicDir: false,
     base: './',
+    resolve,
     build: {
       outDir: 'release',
       // Обычная сборка чистит release/. Подарочная и дебаг оставляют соседние файлы на месте.

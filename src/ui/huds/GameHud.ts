@@ -1,16 +1,14 @@
 // Счёт, полоска HP, баннер волны и окно клавиш. Плашка поражения — магазин между проигрышами.
 
 import Phaser from 'phaser';
-
-import { AbilityIcon, AutoApplyBadge, HudAbility, HudFrame } from './GameHud.types';
-
+import { AbilityList, AutoAimAbilityIcon, AutoFireAbilityIcon, AutoShopAbilityIcon, cooldownLabel } from '@/abilities';
+import { t, type AbilityId, type KeyLine } from '@/locale';
+import { coinMarkKey } from '@/gfx/coinMark';
+import { scoreMarkKey } from '@/gfx/scoreMark';
+import { hpMarkColor, preloadTextures } from '@/gfx/textures';
+import { gameVersion } from '@/gameVersion';
+import type { AbilityIcon, AutoApplyBadge, HudAbility, HudFrame } from './GameHud.types';
 import { fieldInk, fieldInkStroke, fieldPaper, paintFieldPlate, paintFieldRule, paintOrderBar } from '../militaryDialog';
-import { AbilityList, AutoAimAbilityIcon, AutoFireAbilityIcon, AutoShopAbilityIcon, cooldownLabel } from '../../abilities';
-import { t, type AbilityId, type KeyLine } from '../../locale';
-import { coinMarkKey } from '../../gfx/coinMark';
-import { scoreMarkKey } from '../../gfx/scoreMark';
-import { hpMarkColor, preloadTextures } from '../../gfx/textures';
-import { gameVersion } from '../../gameVersion';
 
 const AUTO_POWER_HIT = 16;
 

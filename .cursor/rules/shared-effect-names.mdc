@@ -13,10 +13,10 @@ alwaysApply: true
 
 ```ts
 // Плохо: разрыв уже у мины, а имя всё ещё артиллерийское
-import { artilleryBoomAt } from '../gfx/artilleryBoom';
+import { artilleryBoomAt } from '@/gfx/artilleryBoom';
 playArtilleryBoom(scene);
 
 // Хорошо: имя по разрыву
-import { boomAt } from '../gfx/boom';
+import { boomAt } from '@/gfx/boom';
 playBoom(scene);
 ```

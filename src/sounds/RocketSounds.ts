@@ -6,7 +6,7 @@
 // Пауза и гибель базы глушат оба звука вместе с выстрелом пушки.
 // Рестарт сцены звуки общего менеджера не удаляет, поэтому нужен destroy.
 
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import type { EffectsVolume } from './EffectsVolume';
 
 // Ключ в общем registry игры. Rocket.launch берёт отсюда плеер, не держа ссылку в каждой ракете.

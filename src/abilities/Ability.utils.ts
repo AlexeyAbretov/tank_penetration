@@ -1,5 +1,5 @@
-import { t } from "../locale";
-import { AbilityConfig } from "./Ability.types";
+import { t } from "@/locale";
+import type { AbilityConfig } from "./Ability.types";
 
 // Карточка магазина держит десятую: шаг завесы 0,1 с. Кружок на поле считает целые секунды.
 export const cooldownLabel = (ms: number, withSeconds = true, withTenths = true): string => {

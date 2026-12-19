@@ -1,6 +1,6 @@
 // Холостой ход машины: целый пиксель тряски и серый выхлоп с кормы.
 
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { bake } from './bake';
 
 const PUFF_KEY = 'smoke-puff';

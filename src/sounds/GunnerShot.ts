@@ -4,7 +4,7 @@
 // На каждую пулю свой звук. Пауза и гибель базы глушат его вместе с пушкой.
 // Рестарт сцены звуки общего менеджера не удаляет, поэтому нужен destroy.
 
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import type { EffectsVolume } from './EffectsVolume';
 
 // Ключ в общем registry игры. EnemyShot.launch берёт отсюда плеер, не держа ссылку в каждом юните.

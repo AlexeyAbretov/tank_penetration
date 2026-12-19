@@ -4,7 +4,7 @@
 // gunnerShot, boomSounds, nuclearExplosion, голос тяжёлого танка, шум винтов дрономатки, гул БТР и пуск ракеты сами кладут себя в registry.
 // Их всё равно создаём здесь, иначе пауза и destroy их не найдут.
 
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { BoomSounds } from './BoomSounds';
 import { AssaultExplosion } from './AssaultExplosion';
 import { BulletHitTank } from './BulletHitTank';

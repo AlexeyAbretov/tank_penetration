@@ -3,7 +3,7 @@
 // Глубина выше поля и интерфейса, ниже окон настроек и паузы.
 
 import Phaser from 'phaser';
-import { GAME } from '../gameConfig';
+import { GAME } from '@/gameConfig';
 import { FieldRuler } from './FieldRuler';
 
 const STEP = 50;

@@ -3,8 +3,8 @@
 // Пока завеса стоит, пуля и ракета гаснут на ней, а удар по базе урона не наносит.
 
 import Phaser from 'phaser';
-import { GAME } from '../gameConfig';
-import { t } from '../locale';
+import { GAME } from '@/gameConfig';
+import { t } from '@/locale';
 
 type Glint = {
   y: number;

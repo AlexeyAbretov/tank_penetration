@@ -19,6 +19,6 @@ import { ShopPanel } from '../shops/ShopPanel';
 scene.add.image(x, y, ShopPanel.coinKey);
 
 // Хорошо: знак общий
-import { coinMarkKey } from '../../gfx/coinMark';
+import { coinMarkKey } from '@/gfx/coinMark';
 scene.add.image(x, y, coinMarkKey);
 ```

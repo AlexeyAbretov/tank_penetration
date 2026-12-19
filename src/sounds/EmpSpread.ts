@@ -3,7 +3,7 @@
 // Пауза и гибель базы глушат его вместе с остальными клипами боя.
 // Рестарт сцены звуки общего менеджера не удаляет, поэтому нужен destroy.
 
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import type { EffectsVolume } from './EffectsVolume';
 
 // Средний уровень записи почти как у схода. 1.5 — вровень с ним.

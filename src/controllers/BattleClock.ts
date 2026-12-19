@@ -1,7 +1,7 @@
 // Режим поля определяет, что продолжает работать под открытым окном.
 import Phaser from 'phaser';
-import type { BattleEffects } from '../sounds/BattleEffects';
-import type { BattleMusic } from '../sounds/BattleMusic';
+import type { BattleEffects } from '@/sounds/BattleEffects';
+import type { BattleMusic } from '@/sounds/BattleMusic';
 
 type Mode = 'combat' | 'shop' | 'settings' | 'pause' | 'defeat';
 

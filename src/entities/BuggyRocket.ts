@@ -3,9 +3,9 @@
 // Лазер, завеса и броня видят её как обычную ракету: это тот же класс Rocket.
 
 import Phaser from 'phaser';
-import { GAME } from '../gameConfig';
+import { GAME } from '@/gameConfig';
+import type { WorldPoint } from '@/types/WorldPoint';
 import { Rocket } from './Rocket';
-import type { WorldPoint } from '../types/WorldPoint';
 
 export class BuggyRocket extends Rocket {
   // Радиан в секунду. За полёт через поле ракета успевает лечь на танк, но не ломает дугу в точку.

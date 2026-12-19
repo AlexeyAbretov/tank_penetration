@@ -6,7 +6,7 @@
 // Пауза и гибель базы глушат его. После гибели базы кадр матки его снова не включает.
 // Рестарт сцены звуки общего менеджера не удаляет, поэтому нужен destroy.
 
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import type { EffectsVolume } from './EffectsVolume';
 
 // Ключ в общем registry игры. Матка берёт плеер отсюда и не держит ссылку на список боя.

@@ -4,7 +4,7 @@
 // Пауза и гибель базы глушат звук сами: менеджер волн про музыку не знает.
 
 import type Phaser from 'phaser';
-import type { EnemyFactory } from '../entities/EnemyFactory';
+import type { EnemyFactory } from '@/entities/EnemyFactory';
 import type { MusicVolume } from './MusicVolume';
 
 // Миллисекунды стыка. Короче — щелчок, длиннее — две темы звучат вместе.

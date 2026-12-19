@@ -2,7 +2,7 @@
 // Вторая сдвинута на полвитка и заполняет просветы первой.
 // Пехоту, которая идёт к базе, она не пускает и каждые несколько секунд ранит.
 
-import Phaser, { GameObjects, Physics, Scene } from 'phaser';
+import Phaser, { GameObjects, type Physics, type Scene } from 'phaser';
 
 type WireBlockTarget = {
   reachesBase: boolean;

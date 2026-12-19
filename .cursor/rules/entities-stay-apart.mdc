@@ -30,6 +30,6 @@ import { BomberStrike } from './BomberStrike';
 BomberStrike.placeCrater(scene, x, y, lifeMs)
 
 // Хорошо: общая чаша в графике
-import { placeCrater } from '../gfx/craters';
+import { placeCrater } from '@/gfx/craters';
 placeCrater(scene, x, y, lifeMs)
 ```

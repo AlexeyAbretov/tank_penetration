@@ -1,6 +1,6 @@
 // Ракеты и ударные дроны отсчитывают время для лазера и наведения только в полёте.
 
-import { enemyHasteOf } from '../gameConfig';
+import { enemyHasteOf } from '@/gameConfig';
 import { EnemyShot } from './EnemyShot';
 
 export abstract class AirShot extends EnemyShot {

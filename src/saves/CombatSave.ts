@@ -4,25 +4,25 @@
 // Стену огня пишем вместе с остатком срока: горение потом станет длиннее вкладки.
 // Дебаг-партия — отдельный наследник: другой ключ и другая пустая запись.
 
-import { ArtilleryStrikeAbilityConfig, EmpFlashAbilityConfig } from '../abilities';
-import { BomberStrike } from '../entities/BomberStrike';
-import { EnergyWall } from '../entities/EnergyWall';
-import { IonCannon } from '../entities/IonCannon';
-import { MachineGun } from '../entities/MachineGun';
-import { Mines } from '../entities/Mines';
-import { NuclearStrike } from '../entities/NuclearStrike';
-import { EnemyFactory } from '../entities/EnemyFactory';
-import { Tank } from '../entities/Tank/Tank';
-import { TankBaseHp } from '../entities/Tank/TankBaseHp';
-import { ENEMY_HASTE, GAME } from '../gameConfig';
+import { ArtilleryStrikeAbilityConfig, EmpFlashAbilityConfig } from '@/abilities';
+import { BomberStrike } from '@/entities/BomberStrike';
+import { EnergyWall } from '@/entities/EnergyWall';
+import { IonCannon } from '@/entities/IonCannon';
+import { MachineGun } from '@/entities/MachineGun';
+import { Mines } from '@/entities/Mines';
+import { NuclearStrike } from '@/entities/NuclearStrike';
+import { EnemyFactory } from '@/entities/EnemyFactory';
+import { Tank } from '@/entities/Tank/Tank';
+import { TankBaseHp } from '@/entities/Tank/TankBaseHp';
+import { ENEMY_HASTE, GAME } from '@/gameConfig';
 import {
   ENEMY_KINDS,
   type EnemySave,
   type EnemySaveKind,
   type WavePhase,
-} from '../types/EnemySave';
+} from '@/types/EnemySave';
 
-export type { EnemySave, WavePhase } from '../types/EnemySave';
+export type { EnemySave, WavePhase } from '@/types/EnemySave';
 
 const CAMPAIGN_KEY = 'tank-penetration-combat:v1';
 

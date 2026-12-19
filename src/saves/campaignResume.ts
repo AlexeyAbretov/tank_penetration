@@ -1,6 +1,6 @@
 // Меню и бой продолжают и сбрасывают одну кампанию выбранного профиля.
 
-import { setDifficulty, type DifficultyId } from '../difficulty';
+import { setDifficulty, type DifficultyId } from '@/difficulty';
 import type { CombatSave } from './CombatSave';
 import type { ProgressSave } from './ProgressSave';
 

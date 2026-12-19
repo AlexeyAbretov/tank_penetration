@@ -2,18 +2,16 @@
 // Обычная партия этот класс не импортирует, и зазора под эти кнопки у неё нет.
 
 import Phaser from 'phaser';
-
-import { t, type KeyLine } from '../../locale';
-import { GameHud } from './GameHud';
-import { HudFrame } from './GameHud.types';
-
-import { EnemyDamageDebugAbilityIcon, EnemyDamageDebugAbility } from '../../abilities';
+import { t, type KeyLine } from '@/locale';
+import { EnemyDamageDebugAbilityIcon, EnemyDamageDebugAbility } from '@/abilities';
 import {
   DEBUG_FORFEIT_EVENT,
   DEBUG_QUIET_PAUSE_EVENT,
   DEBUG_RESTART_WAVE_EVENT,
   DEBUG_SKIP_WAVE_EVENT,
-} from '../../gameConfig';
+} from '@/gameConfig';
+import { GameHud } from './GameHud';
+import type { HudFrame } from './GameHud.types';
 
 // Тот же красный, что у надписи DEBUG. Золотые знаки остаются у обычных кнопок.
 const debugMark = '#ff5a48';

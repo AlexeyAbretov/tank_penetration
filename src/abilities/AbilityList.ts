@@ -1,11 +1,11 @@
+import { BomberStrike } from "@/entities/BomberStrike";
+import { EnergyWall } from "@/entities/EnergyWall";
+import { IonCannon } from "@/entities/IonCannon";
+import { Mines } from "@/entities/Mines";
+import { NuclearStrike } from "@/entities/NuclearStrike";
 import { ArtilleryStrikeAbilityConfig, ArtilleryStrikeAbilityIcon } from "./ArtilleryStrikeAbility";
 import { EmpFlashAbilityConfig, EmpFlashAbilityIcon } from "./EmpFlashAbility";
-import { BomberStrike } from "../entities/BomberStrike";
-import { EnergyWall } from "../entities/EnergyWall";
-import { IonCannon } from "../entities/IonCannon";
-import { Mines } from "../entities/Mines";
-import { NuclearStrike } from "../entities/NuclearStrike";
-import { Ability } from "./Ability.types";
+import type { Ability } from "./Ability.types";
 
 export const AbilityList: Ability[] = [
     {

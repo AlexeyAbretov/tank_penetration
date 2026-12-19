@@ -4,11 +4,11 @@
 // Phaser — игровой движок: рисует картинки, считает физику, ловит мышь.
 import Phaser from 'phaser';
 // Размер холста — в gameConfig.ts. Сцену собирает GameSceneFactory.
+import { GameSceneFactory } from '@/scenes/GameSceneFactory';
+import { installClipVolumes } from '@/sounds/clipVolume';
+import { installGameFont, loadGameFont } from '@/ui/gameFont';
 import { GAME, fitGameTo } from './gameConfig';
-import { GameSceneFactory } from './scenes/GameSceneFactory';
 import { paintBootLabel, watchBootProgress } from './bootScreen';
-import { installClipVolumes } from './sounds/clipVolume';
-import { installGameFont, loadGameFont } from './ui/gameFont';
 
 function parentBox(): { width: number; height: number } {
   const parent = document.getElementById('game');

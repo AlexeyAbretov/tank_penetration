@@ -1,8 +1,8 @@
 // Лазер под танком. Корпус стоит на месте, башня поворачивается к ракете в момент выстрела.
 
 import Phaser, { GameObjects } from 'phaser';
-import { exhaustAt, idleShift } from '../gfx/engine';
-import { paintQuiet } from '../gfx/looks';
+import { exhaustAt, idleShift } from '@/gfx/engine';
+import { paintQuiet } from '@/gfx/looks';
 
 export class LaserDefense extends GameObjects.Container {
   static readonly hullKey = 'laser-hull';

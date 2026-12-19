@@ -1,8 +1,7 @@
 // Проверка общих сохранений меню и боя без запуска Phaser и доступа к данным игрока.
 import assert from 'node:assert/strict';
-import { resolve } from 'node:path';
 import test from 'node:test';
-import { runnerImport } from 'vite';
+import { load } from './load.mjs';
 
 const progressKey = 'tank-penetration-progress:v1';
 const combatKey = 'tank-penetration-combat:v1';
@@ -23,11 +22,7 @@ async function loadGame(data, debug = false) {
       removeItem: (key) => data.delete(key),
     },
   });
-  const { module } = await runnerImport('./tests/gameFixture.mjs', {
-    configFile: false,
-    resolve: { alias: { phaser: resolve('tests/phaserStub.mjs') } },
-  });
-  return module;
+  return load('./tests/gameFixture.mjs');
 }
 
 // Перехватываем только колбэки выбора сложности. Phaser и окна не создаём.

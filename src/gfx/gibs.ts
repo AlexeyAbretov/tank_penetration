@@ -3,8 +3,8 @@
 // Искры так не лежат: у эмиттера частица гаснет, а здесь те же куски падают на линию ног и ждут срок трупа.
 
 import Phaser from 'phaser';
-import { GAME } from '../gameConfig';
-import type { WorldPoint } from '../types/WorldPoint';
+import { GAME } from '@/gameConfig';
+import type { WorldPoint } from '@/types/WorldPoint';
 import { bake } from './bake';
 
 // Прямоугольник внутри кадра, в пикселях текстуры.

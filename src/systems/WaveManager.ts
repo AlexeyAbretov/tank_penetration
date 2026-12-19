@@ -3,11 +3,11 @@
 // Сам менеджер врагов не двигает: он только ставит их на поле и следит, жив ли ещё кто-то.
 
 import Phaser from 'phaser';
-import type { EnemySave, WavePhase } from '../types/EnemySave';
-import type { EnemyWaves } from '../types/EnemyWaves';
-import type { TroopKind } from '../types/SpawnContext';
-import type { WaveUnit } from '../types/WaveUnit';
-import type { WorldPoint } from '../types/WorldPoint';
+import type { EnemySave, WavePhase } from '@/types/EnemySave';
+import type { EnemyWaves } from '@/types/EnemyWaves';
+import type { TroopKind } from '@/types/SpawnContext';
+import type { WaveUnit } from '@/types/WaveUnit';
+import type { WorldPoint } from '@/types/WorldPoint';
 
 export class WaveManager {
   // Номер текущей волны. 0 — бой ещё не начался, сохранять такую партию нечего.

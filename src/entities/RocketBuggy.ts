@@ -5,13 +5,13 @@
 // Сгоревший корпус остаётся на поле. Взрыв разнимает его пополам, ионный столб режет вдоль луча.
 
 import Phaser from 'phaser';
-import { GAME } from '../gameConfig';
-import { bake } from '../gfx/bake';
-import { vehicleDeathBlast } from '../gfx/vehicleBlast';
-import { wreckSmokeAt } from '../gfx/wreckSmoke';
+import { GAME } from '@/gameConfig';
+import { bake } from '@/gfx/bake';
+import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
+import { wreckSmokeAt } from '@/gfx/wreckSmoke';
+import type { WorldPoint } from '@/types/WorldPoint';
 import { RangedEnemy } from './RangedEnemy';
 import { BuggyRocket } from './BuggyRocket';
-import type { WorldPoint } from '../types/WorldPoint';
 
 type Axle = { key: string; cx: number; cy: number };
 

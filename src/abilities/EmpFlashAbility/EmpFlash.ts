@@ -2,7 +2,7 @@
 // Когда ролик кончается, бой глушит живых и рвёт ракеты. Сама картинка урон не считает.
 
 import Phaser from 'phaser';
-import { GAME } from '../../gameConfig';
+import { GAME } from '@/gameConfig';
 
 // Кадр листа 192×128, сорок штук в ряд. Низ кадра — земля, луч входит сверху.
 const FRAME = { w: 192, h: 128 };

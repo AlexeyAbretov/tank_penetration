@@ -5,7 +5,7 @@
 // Под ним тёмное кольцо: сам снаряд оранжевый и ярче тонкой линии того же цвета.
 
 import Phaser from 'phaser';
-import { Infantry } from '../entities/Infantry';
+import type { Infantry } from '@/entities/Infantry';
 import { Hitboxes } from './Hitboxes';
 
 export class HitboxOverlay {

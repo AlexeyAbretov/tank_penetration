@@ -1,12 +1,10 @@
 import Phaser from 'phaser';
-
-import { ArtilleryFlight, ArtilleryMark } from "./ArtilleryStrikeAbility.types";
-
-import { bake } from "../../gfx/bake";
-import { playBoom } from '../../sounds/BoomSounds';
-import { boomAt } from '../../gfx/boom';
-import { placeCrater } from '../../gfx/craters';
-import { ArtilleryStrikeAbilityConfig } from './ArtilleryStrikeAbilityConfig';
+import { bake } from "@/gfx/bake";
+import { playBoom } from '@/sounds/BoomSounds';
+import { boomAt } from '@/gfx/boom';
+import { placeCrater } from '@/gfx/craters';
+import type { ArtilleryFlight, ArtilleryMark } from "./ArtilleryStrikeAbility.types";
+import type { ArtilleryStrikeAbilityConfig } from './ArtilleryStrikeAbilityConfig';
 
 export class ArtilleryStrikeAbilityEffects {
     protected shellKey = 'artillery-shell';

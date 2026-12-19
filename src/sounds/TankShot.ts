@@ -3,7 +3,7 @@
 // Пауза и гибель базы глушат его вместе с музыкой.
 // Рестарт сцены звуки общего менеджера не удаляет, поэтому нужен destroy.
 
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import type { EffectsVolume } from './EffectsVolume';
 
 // Файл записан почти на полную громкость. 0.65 — чуть громче лупа волны (0.45), без крика в уши.

@@ -2,8 +2,8 @@
 // Покупка открывает вызов по клавише 4 и по иконке. Ход луча и урон считает CombatSystem.
 
 import Phaser from 'phaser';
-import { GAME } from '../gameConfig';
-import type { WorldPoint } from '../types/WorldPoint';
+import { GAME } from '@/gameConfig';
+import type { WorldPoint } from '@/types/WorldPoint';
 
 type Edge = 'left' | 'right' | 'top' | 'bottom';
 
