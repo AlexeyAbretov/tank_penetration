@@ -1,0 +1,147 @@
+// Предложения за очки. Каждый уровень и каждый авторежим покупаются независимо от монет партии.
+
+import { cooldownFor } from '@/abilities/Ability.utils';
+import { ArtilleryStrikeAbilityConfig as artillery } from '@/abilities/ArtilleryStrikeAbility/ArtilleryStrikeAbilityConfig';
+import { EmpFlashAbilityConfig as emp } from '@/abilities/EmpFlashAbility/EmpFlashAbilityConfig';
+import { BomberStrike } from '@/entities/BomberStrike';
+import { EnergyWall } from '@/entities/EnergyWall';
+import { IonCannon } from '@/entities/IonCannon';
+import { BarbedWire } from '@/entities/BarbedWire';
+import { FlameTank } from '@/entities/FlameTank';
+import { Infantry } from '@/entities/Infantry';
+import { LaserDefense } from '@/entities/LaserDefense';
+import { MachineGun } from '@/entities/MachineGun';
+import { Mines } from '@/entities/Mines';
+import { NuclearStrike } from '@/entities/NuclearStrike';
+import { RocketSalvo } from '@/entities/RocketSalvo';
+import { Tank } from '@/entities/Tank/Tank';
+import { TankBaseHp } from '@/entities/Tank/TankBaseHp';
+import type { SavedProgress } from '@/saves/ProgressSave';
+import type { WavePurchases } from '../WavePurchases';
+import { levelOffer, onceOffer, type LevelOffer } from '../offer';
+
+export type ProgressLevel = {
+  [K in keyof SavedProgress]: SavedProgress[K] extends number ? K : never;
+}[keyof SavedProgress] & Exclude<keyof SavedProgress, 'version' | 'score'>;
+
+export type AutoMode = Exclude<Extract<keyof SavedProgress, `auto${string}`>, `${string}On`>;
+
+const autoPrices = {
+  autoFire: 5_000,
+  autoAim: 50_000,
+  autoShop: 50_000,
+  autoArtillery: 20_000,
+  autoMines: 20_000,
+  autoIon: 20_000,
+  autoWall: 20_000,
+  autoBomber: 20_000,
+} satisfies Record<AutoMode, number>;
+
+export function autoOffer(key: AutoMode, progress: Readonly<SavedProgress>) {
+  return onceOffer(progress[key], autoPrices[key], progress.score);
+}
+
+// Карточки после поражения учитывают уровни прошедшей партии. Постройки вместе с ними не сохраняем.
+export function defeatLevels(purchases: Readonly<WavePurchases>) {
+  return {
+    ionCooldownLevel: purchases.ionCooldownLevel,
+    ionSweepLevel: purchases.ionSweepLevel,
+    wallCooldownLevel: purchases.wallCooldownLevel,
+    wallDurationLevel: purchases.wallDurationLevel,
+    nuclearCooldownLevel: purchases.nuclearCooldownLevel,
+    minesCooldownLevel: purchases.minesCooldownLevel,
+    bomberCooldownLevel: purchases.bomberCooldownLevel,
+  };
+}
+
+export type DefeatLevels = Readonly<ReturnType<typeof defeatLevels>>;
+
+export function progressUpgrade(
+  key: ProgressLevel,
+  progress: Readonly<SavedProgress>,
+  wave: DefeatLevels,
+): LevelOffer {
+  const level = progress[key];
+  function upgrade(first: number, effect: (n: number) => number, limit = Infinity) {
+    const cost = first + Math.max(0, level) * first;
+    return levelOffer(level, cost, progress.score, effect, limit);
+  }
+
+  switch (key) {
+    case 'coins':
+    case 'points':
+      return upgrade(500, n => n);
+    case 'damage':
+      return upgrade(500, n => Infantry.shellDamage + n);
+    case 'blast':
+      return upgrade(500, Tank.blastRadiusFor, Tank.maxProgressBlastLevel);
+    case 'speed':
+      return upgrade(500, n => Tank.fireDelayFor(0, n), Tank.maxProgressSpeedLevel);
+    case 'flight':
+      return upgrade(500, n => Tank.flightMsFor(0, n), Tank.maxProgressFlightLevel);
+    case 'knockback':
+      return upgrade(300, n => Tank.knockbackPxFor(0, n), Tank.maxProgressKnockbackLevel);
+    case 'pierce':
+      return upgrade(300, n => Tank.pierceChanceFor(0, n), Tank.maxProgressPierceLevel);
+    case 'absorb':
+      return upgrade(1000, Tank.absorbChanceFor, Tank.maxAbsorbChance);
+    case 'hp':
+      return upgrade(1000, n => TankBaseHp.hpForLevel(n), TankBaseHp.maxLevel);
+    case 'bullets':
+      return upgrade(100, n => MachineGun.bulletCount(n), MachineGun.maxBulletLevel);
+    case 'mgDamage':
+      return upgrade(300, n => MachineGun.shop.damage + n);
+    case 'mgSpeed':
+      return upgrade(500, n => MachineGun.fireDelayFor(0, n), MachineGun.maxProgressSpeedLevel);
+    case 'mgFlight':
+      return upgrade(500, n => MachineGun.flightMsFor(0, n), MachineGun.maxProgressFlightLevel);
+    case 'wireDamage':
+      return upgrade(300, n => BarbedWire.shop.damage + n);
+    case 'flameDamage':
+      return upgrade(300, n => FlameTank.shop.streamDamage + n);
+    case 'laserShots':
+      return upgrade(500, n => LaserDefense.shotCount(n), LaserDefense.maxShotLevel);
+    case 'laserCooldown':
+      // У лазера две отдельные цены вместо обычного линейного роста.
+      return levelOffer(level, level < 1 ? 5_000 : 50_000, progress.score, n => LaserDefense.fireIntervalFor(n));
+    case 'salvoRockets':
+      return upgrade(1000, n => RocketSalvo.rocketCount(n), RocketSalvo.maxRocketLevel);
+    case 'salvoDamage':
+      return upgrade(300, n => RocketSalvo.shop.damage + n);
+    case 'artilleryShells':
+      return upgrade(1000, n => artillery.shellCount(n), artillery.maxShellLevel());
+    case 'artilleryDamage':
+      return upgrade(300, n => artillery.shop.damage + n);
+    case 'artilleryCooldown':
+      // Артиллерия и ЭМИ показывают откат на старте следующей партии.
+      return upgrade(500, n => cooldownFor(0, n, artillery));
+    case 'ionDamage':
+      return upgrade(300, n => IonCannon.shop.damage + n);
+    case 'ionCooldown':
+      return upgrade(500, n => IonCannon.cooldownFor(wave.ionCooldownLevel, n));
+    case 'ionSweep':
+      return upgrade(500, n => IonCannon.sweepFor(wave.ionSweepLevel, n));
+    case 'ionWidth':
+      return upgrade(3000, n => IonCannon.widthScale(n), IonCannon.maxProgressWidthLevel);
+    case 'minesCount':
+      return upgrade(1000, n => Mines.mineCount(n), Mines.maxMineLevel);
+    case 'minesDamage':
+      return upgrade(300, n => Mines.shop.damage + n);
+    case 'minesCooldown':
+      return upgrade(500, n => Mines.cooldownFor(wave.minesCooldownLevel, n));
+    case 'nuclearCooldown':
+      return upgrade(500, n => NuclearStrike.cooldownFor(wave.nuclearCooldownLevel, n));
+    case 'wallDuration':
+      return upgrade(2000, n => EnergyWall.durationFor(wave.wallDurationLevel, n));
+    case 'wallCooldown':
+      return upgrade(3000, n => EnergyWall.cooldownFor(wave.wallCooldownLevel, n));
+    case 'bomberDamage':
+      return upgrade(300, n => BomberStrike.shop.damage + n);
+    case 'bomberCooldown':
+      return upgrade(500, n => BomberStrike.cooldownFor(wave.bomberCooldownLevel, n));
+    case 'empCooldown':
+      return upgrade(500, n => cooldownFor(0, n, emp));
+    case 'empStun':
+      return upgrade(500, n => emp.stunFor(0, n), emp.maxProgressStunLevel());
+  }
+}

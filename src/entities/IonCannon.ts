@@ -68,11 +68,6 @@ export class IonCannon {
     return IonCannon.progressCutMsMax / IonCannon.cooldownStepMs;
   }
 
-  // Свой запас прогресса уже выбран — следующий уровень откат не укорачивает.
-  static progressCooldownShortens(progressLevel: number, shop: number): boolean {
-    return IonCannon.cooldownFor(shop, progressLevel + 1) < IonCannon.cooldownFor(shop, progressLevel);
-  }
-
   static cooldownFor(shopLevel: number, progressLevel: number): number {
     const progressCut = Math.min(
       IonCannon.progressCutMsMax,
@@ -117,15 +112,6 @@ export class IonCannon {
   // Подошва растёт вместе со столбом. База — радиус без покупок.
   static reach(level: number): number {
     return IonCannon.shop.radius * IonCannon.widthScale(level);
-  }
-
-  static progressWidthGrows(level: number): boolean {
-    return level < IonCannon.maxProgressWidthLevel;
-  }
-
-  // Свой запас прогресса уже выбран — следующий уровень ход не укорачивает.
-  static progressSweepShortens(progressLevel: number, shop: number): boolean {
-    return IonCannon.sweepFor(shop, progressLevel + 1) < IonCannon.sweepFor(shop, progressLevel);
   }
 
   static sweepFor(shopLevel: number, progressLevel: number): number {

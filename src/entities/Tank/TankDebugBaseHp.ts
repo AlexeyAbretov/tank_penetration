@@ -12,4 +12,7 @@ export class TankDebugBaseHp extends TankBaseHp {
   protected static override defaultHp = 500;
 
   protected static override store = /* @__PURE__ */ this.openTankHpStore();
+
+  // Старт и сброс оставляют запас из настроек. Покупка по-прежнему меняет его через set().
+  static override syncProgress(_level: number): void {}
 }

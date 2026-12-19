@@ -7,6 +7,7 @@ import type Phaser from 'phaser';
 import { DebugPlayerController } from '@/controllers/DebugPlayerController';
 import { DebugEnemyFactory } from '@/entities/DebugEnemyFactory';
 import { EnemyFactory } from '@/entities/EnemyFactory';
+import { TankDebugBaseHp } from '@/entities/Tank/TankDebugBaseHp';
 import { GAME, isDebugRun } from '@/gameConfig';
 import { BattleEffects } from '@/sounds/BattleEffects';
 import { BattleMusic } from '@/sounds/BattleMusic';
@@ -41,7 +42,7 @@ export class GameSceneFactory {
   static scenes(): Phaser.Scene[] {
     const debug = isDebugRun();
     const campaign = debug
-      ? new Campaign(new DebugCombatSave(), new DebugProgressSave())
+      ? new Campaign(new DebugCombatSave(), new DebugProgressSave(), TankDebugBaseHp)
       : new Campaign(new CombatSave(), new ProgressSave());
     const Hud = debug ? DebugGameHud : GameHud;
     const enemies = debug ? DebugEnemyFactory : EnemyFactory;
@@ -56,7 +57,7 @@ export class GameSceneFactory {
     if (debug) {
       game = new GameScene(
         campaign,
-        new DebugProgressShopController(campaign.progressSave),
+        new DebugProgressShopController(campaign),
         new DebugWaveManager(enemies, GAME),
         createAudio,
         Hud,
@@ -70,7 +71,7 @@ export class GameSceneFactory {
     } else {
       game = new GameScene(
         campaign,
-        new ProgressShopController(campaign.progressSave),
+        new ProgressShopController(campaign),
         new WaveManager(enemies, GAME),
         createAudio,
         Hud,

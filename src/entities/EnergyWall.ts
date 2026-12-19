@@ -4,7 +4,6 @@
 
 import Phaser from 'phaser';
 import { GAME } from '@/gameConfig';
-import { t } from '@/locale';
 
 type Glint = {
   y: number;
@@ -58,11 +57,6 @@ export class EnergyWall {
     return EnergyWall.progressDurationAddMsMax / EnergyWall.progressDurationStepMs;
   }
 
-  // Свой запас прогресса уже выбран — следующий уровень завесу не удлиняет.
-  static progressDurationLengthens(progressLevel: number, shop: number): boolean {
-    return EnergyWall.durationFor(shop, progressLevel + 1) > EnergyWall.durationFor(shop, progressLevel);
-  }
-
   static durationFor(shopLevel: number, progressLevel: number): number {
     const shopAdd = Math.min(
       EnergyWall.shopDurationAddMsMax,
@@ -83,11 +77,6 @@ export class EnergyWall {
     return EnergyWall.progressCooldownCutMsMax / EnergyWall.progressCooldownStepMs;
   }
 
-  // Свой запас прогресса уже выбран — следующий уровень откат не укорачивает.
-  static progressCooldownShortens(progressLevel: number, shop: number): boolean {
-    return EnergyWall.cooldownFor(shop, progressLevel + 1) < EnergyWall.cooldownFor(shop, progressLevel);
-  }
-
   static cooldownFor(shopLevel: number, progressLevel: number): number {
     const progressCut = Math.min(
       EnergyWall.progressCooldownCutMsMax,
@@ -98,11 +87,6 @@ export class EnergyWall {
       Math.max(0, Math.round(shopLevel)) * EnergyWall.shopCooldownStepMs,
     );
     return Math.max(EnergyWall.minCooldownMs, EnergyWall.shop.cooldownMs - progressCut - shopCut);
-  }
-
-  // 1.0 с, следующий шаг 1.1 с. Потолок обоих магазинов — 3.0 с.
-  static durationLabel(ms: number): string {
-    return t().time.seconds((ms / 1000).toFixed(1));
   }
 
   static preload(scene: Phaser.Scene): void {

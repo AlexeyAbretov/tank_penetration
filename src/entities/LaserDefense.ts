@@ -44,11 +44,6 @@ export class LaserDefense extends GameObjects.Container {
     return (LaserDefense.shop.fireIntervalMs - LaserDefense.minCooldownMs) / LaserDefense.cooldownStepMs;
   }
 
-  // Свой запас уже выбран — следующий уровень откат не укорачивает.
-  static progressCooldownShortens(progressLevel: number): boolean {
-    return LaserDefense.fireIntervalFor(progressLevel + 1) < LaserDefense.fireIntervalFor(progressLevel);
-  }
-
   static fireIntervalFor(level: number): number {
     const cut = Math.max(0, Math.round(level)) * LaserDefense.cooldownStepMs;
     return Math.max(LaserDefense.minCooldownMs, LaserDefense.shop.fireIntervalMs - cut);

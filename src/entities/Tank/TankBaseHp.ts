@@ -45,6 +45,11 @@ export class TankBaseHp {
     return this.store.current;
   }
 
+  // Старт партии и сброс кампании применяют сохранённый уровень до создания полоски.
+  static syncProgress(level: number): void {
+    this.set(this.hpForLevel(level));
+  }
+
   // Повтор того же числа не трогает танк: слушатель не зовётся и полоска не лечится.
   static set(hp: number): void {
     const whole = Math.trunc(hp);

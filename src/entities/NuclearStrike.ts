@@ -62,13 +62,6 @@ export class NuclearStrike {
     return Math.max(0, Math.floor(room / NuclearStrike.cooldownStepMs));
   }
 
-  // Партия уже у 2 минут — следующий уровень прогресса откат не укорачивает.
-  static progressCooldownShortens(progressLevel: number, shop: number): boolean {
-    return (
-      NuclearStrike.cooldownFor(shop, progressLevel + 1) < NuclearStrike.cooldownFor(shop, progressLevel)
-    );
-  }
-
   static cooldownFor(shopLevel: number, progressLevel: number): number {
     const progressCut = NuclearStrike.progressCutMs(progressLevel);
     const maxShop = NuclearStrike.maxShopCooldownLevel(progressLevel);

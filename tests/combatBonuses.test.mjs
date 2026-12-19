@@ -12,6 +12,7 @@ const { GameSceneFactory, abilityCombat, combatBonuses } = await load('./tests/g
 
 class Panel {
   show(view) { this.view = view; }
+  hide() {}
   refresh(view) { this.view = view; }
   get nuclear() { return this.view.tabs.find(tab => tab.id === 'nuclear').cards[0]; }
 }
@@ -34,8 +35,10 @@ test('покупка волны сразу меняет бой, сброс пр�
   });
   const { mgBullets, laserShots, salvoRockets, artilleryShells, mineCount } = game.bonuses;
   assert.deepEqual([mgBullets, laserShots, salvoRockets, artilleryShells, mineCount], [3, 2, 7, 4, 5]);
-  shop.buyMines();
-  shop.buyMinesCooldown();
+  shop.open();
+  const mines = shop.panel.view.tabs.find(tab => tab.id === 'mines');
+  mines.cards[0].buy();
+  mines.cards[2].buy();
   assert.equal(combat.abilities.status('mines').durationMs, 55000);
   assert.equal(combat.artilleryDamage(), 27);
   assert.equal(combat.minesDamage(), 13);

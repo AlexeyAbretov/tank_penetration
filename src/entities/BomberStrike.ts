@@ -57,11 +57,6 @@ export class BomberStrike {
     return BomberStrike.progressCutMsMax / BomberStrike.cooldownStepMs;
   }
 
-  // Свой запас прогресса уже выбран — следующий уровень откат не укорачивает.
-  static progressCooldownShortens(progressLevel: number, shop: number): boolean {
-    return BomberStrike.cooldownFor(shop, progressLevel + 1) < BomberStrike.cooldownFor(shop, progressLevel);
-  }
-
   static cooldownFor(shopLevel: number, progressLevel: number): number {
     const progressCut = Math.min(
       BomberStrike.progressCutMsMax,

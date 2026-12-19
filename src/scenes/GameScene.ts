@@ -170,7 +170,7 @@ export class GameScene extends Phaser.Scene {
     this.defeatShop = false;
     // Купленный запас до полоски: интерфейс и игрок читают уже новое число.
     // Дебаг здесь свой запас не трогает — его держит поле в настройках.
-    this.campaign.progressSave.syncHp();
+    this.campaign.syncHp();
     this.bonuses = combatBonuses(this.campaign.progressSave.load());
 
     // Фон на глубине 0. Враги, снаряды и интерфейс рисуются выше.

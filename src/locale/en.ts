@@ -173,7 +173,7 @@ export const en: Locale = {
     queue: (sec) => `burst / ${sec} s`,
     rocketEvery: (cooldown) => `rocket / ${cooldown}`,
     salvoEvery: (label, sec) => `${label} / ${sec} s`,
-    flameBoth: (level, now) => `lv. ${level} · stream and pool ${now}→${now + 1}`,
+    flameBoth: (level, now, next) => `lv. ${level} · stream and pool ${now}→${next}`,
     reload: (cooldown) => `reload ${cooldown}`,
     volley: (count, damage, cooldown) => `${count}×${damage} · reload ${cooldown}`,
     stun: (stun) => `stun ${stun}`,
@@ -186,7 +186,7 @@ export const en: Locale = {
   line: {
     now: (level, value) => `lv. ${level} · ${value}`,
     step: (level, now, next) => `lv. ${level} · ${now}→${next}`,
-    plus: (level) => `lv. ${level} · +${level}→+${level + 1}`,
+    plus: (level, now, next) => `lv. ${level} · +${now}→+${next}`,
     pct: (level, value) => `lv. ${level} · ${value}%`,
     pctStep: (level, now, next) => `lv. ${level} · ${now}%→${next}%`,
     times: (level, value) => `lv. ${level} · ×${value}`,

@@ -16,6 +16,7 @@ class ArcadeImage extends EventEmitter {
 }
 
 const math = {
+  Vector2: class {},
   Angle: { Wrap: angle => Math.atan2(Math.sin(angle), Math.cos(angle)) },
   Clamp: (value, min, max) => Math.min(max, Math.max(min, value)),
   Between: min => min,
@@ -26,7 +27,15 @@ export class Scene {}
 export const Scale = { Events: { RESIZE: 'resize' } };
 export const Scenes = { Events: { SHUTDOWN: 'shutdown', POST_UPDATE: 'postupdate' } };
 export const GameObjects = {
-  Container: class {}, Image: class {}, Events: { DESTROY: 'destroy' },
+  Container: class extends EventEmitter {
+    add() {}
+    setPosition(x, y) { Object.assign(this, { x, y }); }
+  },
+  Image: class {
+    setDisplaySize() {}
+    setDepth() {}
+  },
+  Events: { DESTROY: 'destroy' },
   Particles: { ParticleEmitter: class {} },
 };
 export const Physics = { Arcade: { Sprite: class {}, Image: ArcadeImage } };

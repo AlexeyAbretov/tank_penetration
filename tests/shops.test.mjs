@@ -1,0 +1,165 @@
+// Покупки через настоящие карточки обоих магазинов с заглушками поля и хранилища.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { load } from './load.mjs';
+
+globalThis.window = { location: { search: '' } };
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: { getItem: () => null, setItem() {}, removeItem() {} },
+});
+const fixture = await load('./tests/gameFixture.mjs');
+
+class Panel {
+  show(view) { this.view = view; }
+  refresh(view) { this.view = view; }
+  setPaused() {}
+  card(tab, index = 0) { return this.view.tabs.find(t => t.id === tab).cards[index]; }
+}
+
+function shops({ difficulty = 'normal', coins = 1000000, levels = {}, module = fixture } = {}) {
+  const [, , , game] = module.GameSceneFactory.scenes();
+  const { campaign, progressShop: points } = game;
+  campaign.startNewCampaign(difficulty);
+  const progress = Object.assign(campaign.progressSave.load(), { score: 1000000 }, levels);
+  const saves = [];
+  campaign.progressSave.save = data => saves.push({ ...data });
+  const wallet = {
+    coins, refuse: false,
+    getCoins() { return this.coins; },
+    spendCoins(price) {
+      if (this.refuse || this.coins < price) return false;
+      this.coins -= price;
+      return true;
+    },
+  };
+  const changes = [];
+  const mounts = [];
+  const scene = {
+    add: { existing: item => mounts.push(item), image: () => ({ setOrigin() {} }) },
+    input: {},
+    events: { on() {}, once() {} },
+  };
+  const tank = {
+    attachToTurret: item => mounts.push(item), add: item => mounts.push(item),
+    sendToBack() {}, bringToTop() {},
+  };
+  const hud = { setCoins() {}, setTankStats() {} };
+  const wave = new game.Shop(scene, hud, tank, wallet, module.combatBonuses(progress),
+    () => {}, () => changes.push({ coins: wallet.coins, ...wave.capture() }), () => {}, Panel);
+  wave.open();
+  points.panel = new Panel();
+  points.open(wave.purchases);
+  return { wave, wallet, changes, mounts, points, progress, saves, campaign };
+}
+
+test('старая карточка учитывает установку, отказ списания и новую цену, загрузка не списывает монеты', () => {
+  const { wave, wallet, changes, mounts } = shops({ coins: 500 });
+  const install = wave.panel.card('gun');
+  const damage = wave.panel.card('gun', 1);
+  assert.equal(damage.open, false);
+  damage.buy();
+  wallet.refuse = true;
+  install.buy();
+  assert.deepEqual([wallet.coins, mounts.length, changes.length, wave.purchases.machineGunOwned], [500, 0, 0, false]);
+  wallet.refuse = false;
+  install.buy();
+  install.buy();
+  assert.deepEqual(mounts, [wave.purchases.machineGun]);
+  assert.equal(changes[0].machineGun, true);
+  damage.buy();
+  damage.buy();
+  damage.buy();
+  assert.deepEqual(changes.map(c => [c.coins, c.mgDamage]), [[400, 0], [397, 1], [394, 2], [390, 3]]);
+  const loaded = shops();
+  loaded.wave.restore(wave.capture());
+  assert.deepEqual(loaded.mounts, [loaded.wave.purchases.machineGun]);
+  assert.equal(loaded.changes.length, 0);
+  assert.equal(loaded.wallet.coins, 1000000);
+});
+
+test('автопокупка чередует три улучшения танка с одним для пулемёта и сохраняет остаток один раз', () => {
+  const { wave, wallet, changes } = shops({ coins: 115 });
+  wave.panel.card('gun').buy();
+  changes.length = 0;
+  wave.setPaused(true);
+  wave.spendTankThenGun();
+  assert.equal(changes.length, 0);
+  wave.setPaused(false);
+  wave.spendTankThenGun();
+  assert.equal(changes.length, 1);
+  const { damage, mgDamage, fireRate } = changes[0];
+  assert.deepEqual([damage, mgDamage, fireRate, wallet.coins], [3, 1, 0, 2]);
+
+  // До следующей покупки танка не хватает монет, пулемёт может получить их сразу.
+  wallet.coins = 3;
+  Object.assign(wave.purchases, { fireRateLevel: 3, blastLevel: 3 });
+  wave.spendTankThenGun();
+  assert.equal(changes[1].mgDamage, 2);
+  assert.equal(wallet.coins, 0);
+});
+
+test('общий предел и отдельные цены лазера, повторный клик по купленному авторежиму', () => {
+  const { wave, points, progress, saves, wallet } = shops({ difficulty: 'hard', levels: { knockback: 10 } });
+  const knock = wave.panel.card('tank', 4);
+  wave.purchases.knockbackLevel = 30;
+  knock.buy();
+  assert.equal(wallet.coins, 1000000);
+  const laser = points.panel.card('laser', 1);
+  assert.equal(laser.cost, '¤ 10000');
+  laser.buy();
+  assert.equal(points.panel.card('laser', 1).cost, '¤ 100000');
+  laser.buy();
+  laser.buy();
+  assert.equal(progress.laserCooldown, 2);
+  const auto = points.panel.card('tank', 8);
+  let paints = 0;
+  points.scene = { paintAutoFire() { paints += 1; } };
+  auto.buy();
+  points.toggleAutoFire();
+  auto.buy();
+  assert.deepEqual([progress.autoFire, progress.autoFireOn, paints], [true, false, 1]);
+  assert.deepEqual(saves.map(s => s.score), [990000, 890000, 880000, 880000]);
+});
+
+test('в режиме gift все карточки стоят единицу даже на сложном уровне, у каждого магазина своя валюта', async () => {
+  const module = await load('./tests/gameFixture.mjs', 'gift');
+  const { wave, points, progress, wallet, mounts, saves, changes } = shops({ module, difficulty: 'hard' });
+  for (const shop of [wave, points]) {
+    for (const tab of shop.panel.view.tabs) {
+      for (const [index, oldCard] of tab.cards.entries()) {
+        const card = shop.panel.card(tab.id, index);
+        assert.equal(card.cost, '¤ 1');
+        assert.equal(card.canBuy, true);
+        oldCard.buy();
+      }
+    }
+  }
+  assert.deepEqual([changes.length, mounts.length, saves.length], [38, 5, 45]);
+  assert.deepEqual([wallet.coins, progress.score], [1000000 - 38, 1000000 - 45]);
+  for (const [key, value] of Object.entries(wave.capture())) {
+    assert.equal(value, typeof value === 'boolean' ? true : 1, key);
+  }
+  for (const [key, value] of Object.entries(progress)) {
+    if (!['score', 'version', 'awaitingShop'].includes(key)) {
+      assert.equal(value, typeof value === 'boolean' ? true : 1, key);
+    }
+  }
+});
+
+test('покупка здоровья применяется сразу, сброс и старт сохраняют отдельное поле дебага', async () => {
+  const normal = shops();
+  normal.points.panel.card('tank', 7).buy();
+  assert.equal(normal.campaign.baseHp.currentOf(), 110);
+  normal.campaign.startNewCampaign('normal');
+  assert.equal(normal.campaign.baseHp.currentOf(), 100);
+
+  const module = await load('./tests/gameFixture.mjs', 'debug');
+  const debug = shops({ module });
+  debug.points.panel.card('tank', 7).buy();
+  assert.equal(debug.campaign.baseHp.currentOf(), 110);
+  debug.campaign.baseHp.set(765);
+  debug.campaign.startNewCampaign('normal');
+  debug.campaign.syncHp();
+  assert.equal(debug.campaign.baseHp.currentOf(), 765);
+});

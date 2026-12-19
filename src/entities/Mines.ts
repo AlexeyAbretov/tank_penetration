@@ -166,11 +166,6 @@ export class Mines {
     return Mines.progressCutMsMax / Mines.cooldownStepMs;
   }
 
-  // Свой запас прогресса уже выбран — следующий уровень откат не укорачивает.
-  static progressCooldownShortens(progressLevel: number, shop: number): boolean {
-    return Mines.cooldownFor(shop, progressLevel + 1) < Mines.cooldownFor(shop, progressLevel);
-  }
-
   static cooldownFor(shopLevel: number, progressLevel: number): number {
     const progressCut = Math.min(
       Mines.progressCutMsMax,

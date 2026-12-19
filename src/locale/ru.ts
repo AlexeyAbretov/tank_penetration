@@ -183,7 +183,7 @@ export const ru = {
     queue: (sec: string): string => `очередь / ${sec} с`,
     rocketEvery: (cooldown: string): string => `ракета / ${cooldown}`,
     salvoEvery: (label: string, sec: number): string => `${label} / ${sec} с`,
-    flameBoth: (level: number, now: number): string => `ур. ${level} · струя и пятно ${now}→${now + 1}`,
+    flameBoth: (level: number, now: number, next: number): string => `ур. ${level} · струя и пятно ${now}→${next}`,
     reload: (cooldown: string): string => `откат ${cooldown}`,
     volley: (count: number, damage: number, cooldown: string): string => `${count}×${damage} · откат ${cooldown}`,
     stun: (stun: string): string => `оглушение ${stun}`,
@@ -196,7 +196,7 @@ export const ru = {
   line: {
     now: (level: number, value: string | number): string => `ур. ${level} · ${value}`,
     step: (level: number, now: string | number, next: string | number): string => `ур. ${level} · ${now}→${next}`,
-    plus: (level: number): string => `ур. ${level} · +${level}→+${level + 1}`,
+    plus: (level: number, now: number, next: number): string => `ур. ${level} · +${now}→+${next}`,
     pct: (level: number, value: number): string => `ур. ${level} · ${value}%`,
     pctStep: (level: number, now: number, next: number): string => `ур. ${level} · ${now}%→${next}%`,
     times: (level: number, value: string): string => `ур. ${level} · ×${value}`,
