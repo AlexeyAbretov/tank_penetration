@@ -15,12 +15,12 @@ export class TankBaseHp {
   protected static storageKey = 'tank-penetration-tank-hp';
   
   static readonly step = 10;
-  // Потолок покупки. Дебаг в openStore передаёт свой: поле настроек этим числом не зажато.
+  // Потолок покупки. У дебага для поля настроек свой предел.
   protected static shopMax = 500;
   protected static defaultHp = 100;
   static readonly minHp = 100;
 
-  protected static store = this.openTankHpStore(this.storageKey, this.defaultHp, this.shopMax);
+  protected static store = this.openTankHpStore();
   
   static get min(): number {
     return this.store.min;
@@ -74,12 +74,12 @@ export class TankBaseHp {
     };
   }
 
-  protected static openTankHpStore(storageKey: string, defaultHp: number, maxHp: number): TankHpStore {
+  protected static openTankHpStore(): TankHpStore {
     return {
-      storageKey,
+      storageKey: this.storageKey,
       min: this.minHp,
-      max: maxHp,
-      current: this.readTankHp(storageKey, defaultHp, maxHp),
+      max: this.shopMax,
+      current: this.readTankHp(this.storageKey, this.defaultHp, this.shopMax),
       onApply: null,
     };
   }

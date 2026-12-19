@@ -4,6 +4,8 @@
 
 В импортах `@/` означает каталог `src/`. Например, `@/gfx/coinMark` ведёт к `src/gfx/coinMark.ts`, а `@/locale` — к `src/locale/index.ts`. Внутри одного модуля путь отсчитывают от текущего файла.
 
+Сущности подключают по пути к классу. В `src/abilities/` у артиллерии, ЭМИ и отладочного переключателя урона свои точки входа. Магазины и сохранения берут только нужные конфиги из файлов `ArtilleryStrikeAbilityConfig.ts` и `EmpFlashAbilityConfig.ts`. Отладочный запас здоровья находится в `src/entities/Tank/TankDebugBaseHp.ts`.
+
 Законы проекта — в `docs/constitution.md`. Кто за что отвечает — в `docs/architecture.md`. Исходники ниже читают по порядку. В начале файла есть комментарий, зачем он нужен. Дальше комментарии идут по строкам: что делает вызов Phaser и какое правило игры за ним стоит.
 
 1. `index.html` показывает полосу загрузки до первого кадра. `src/main.ts` запускает Phaser, `src/bootScreen.ts` пишет процент очереди `PreloadScene` и снимает полосу, когда предзагрузка создана. Цепочка сцен: `BootScene` → `PreloadScene` → `MainMenuScene` → `GameScene`. Размер холста, подгонка под окно и темп врагов лежат в `src/gameConfig.ts`. Шрифт подключает `src/ui/gameFont.ts` из `public/fonts`, до старта игры.
@@ -20,7 +22,7 @@
    - `PauseStack` и `ScreenPause` — пауза по `Esc`, кнопке и уходу на другую вкладку. Уход ставит паузу, только если в настройках включён переключатель. Флаг держит `FocusPause`.
    - `BattleClock` управляет физикой, часами, твинами, анимациями, частицами и звуком. Режим выбирает `GameScene.syncMode()`. Правила для каждого окна собраны в [таблице режимов](../architecture.md#кадр).
 5. `src/sounds/` — музыка и эффекты. `GameSceneFactory` создаёт общие для меню и боя `MusicVolume` и `EffectsVolume`. Каждый ползунок пишет свой ключ в `localStorage`. При каждом запуске боя сцена через `createAudio` получает новые `BattleMusic` и `BattleEffects`, а при `SHUTDOWN` уничтожает их. На паузе и после гибели базы клипы останавливаются. Взрыв базы доигрывает уже на экране очков.
-   - `BattleMusic` — луп обычной волны (`public/audio/TRACK_01.mp3`) и луп босса (`public/audio/boss.mp3`).
+   - `BattleMusic` выбирает луп обычной волны (`public/audio/TRACK_01.mp3`) или босса (`public/audio/boss.mp3`) по методу `isBossWave` из `EnemyWaves`.
    - `TankShot`, `TankMgShot`, `LaserShot` — пушка, пулемёт башни и луч. Энергетическая стена в момент включения берёт тот же клип, что лазер.
    - `Descent` — низкий сход сверху (`public/audio/ion_appear.ogg`). Его берут пуск ионного столба и появление вспышки ЭМИ.
    - `EmpSpread` — расширение полусферы ЭМИ (`public/audio/forceField_000.ogg`). Играет, когда купол всходит у земли.

@@ -3,7 +3,9 @@
 // Постоянные прибавки к урону, взрыву, пробиванию и монетам приходят снаружи и за партию не меняются.
 
 import type Phaser from 'phaser';
-import { ArtilleryStrikeAbilityConfig, EmpFlashAbilityConfig, cooldownFor, cooldownLabel } from '@/abilities';
+import { cooldownFor, cooldownLabel } from '@/abilities/Ability.utils';
+import { ArtilleryStrikeAbilityConfig } from '@/abilities/ArtilleryStrikeAbility/ArtilleryStrikeAbilityConfig';
+import { EmpFlashAbilityConfig } from '@/abilities/EmpFlashAbility/EmpFlashAbilityConfig';
 import { BomberStrike } from '@/entities/BomberStrike';
 import { EnergyWall } from '@/entities/EnergyWall';
 import { IonCannon } from '@/entities/IonCannon';

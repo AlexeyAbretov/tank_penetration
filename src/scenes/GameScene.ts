@@ -3,7 +3,10 @@
 // Порядок чтения: поля — кто участвует в партии, create() их собирает, update() крутит кадр.
 
 import Phaser from 'phaser';
-import { AbilityList, ArtilleryStrikeAbilityConfig, EmpFlashAbilityConfig, cooldownFor } from '@/abilities';
+import { cooldownFor } from '@/abilities/Ability.utils';
+import { AbilityList } from '@/abilities/AbilityList';
+import { ArtilleryStrikeAbilityConfig } from '@/abilities/ArtilleryStrikeAbility/ArtilleryStrikeAbilityConfig';
+import { EmpFlashAbilityConfig } from '@/abilities/EmpFlashAbility/EmpFlashAbilityConfig';
 import { BomberStrike } from '@/entities/BomberStrike';
 import { IonCannon } from '@/entities/IonCannon';
 import { EnergyWall } from '@/entities/EnergyWall';

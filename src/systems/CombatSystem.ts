@@ -1,7 +1,14 @@
 // Снаряды танка: выстрел, попадания, взрывы, проволока, лазер, огнемёт, РСЗО, арт удар, бомбардировщик, ионная пушка, мины, атомный взрыв, энергетическая стена, ЭМИ, контакт с базой и урон отскочившего чужого выстрела.
 
 import Phaser from 'phaser';
-import { ArtilleryStrikeAbility, ArtilleryStrikeAbilityConfig, EmpFlash, EmpFlashAbilityConfig, cooldownFor, type ArtilleryFlight, type ArtilleryMark } from '@/abilities';
+import { cooldownFor } from '@/abilities/Ability.utils';
+import {
+  ArtilleryStrikeAbility,
+  ArtilleryStrikeAbilityConfig,
+  type ArtilleryFlight,
+  type ArtilleryMark,
+} from '@/abilities/ArtilleryStrikeAbility';
+import { EmpFlash, EmpFlashAbilityConfig } from '@/abilities/EmpFlashAbility';
 import { BomberStrike, type BomberFlight } from '@/entities/BomberStrike';
 import { AssaultInfantry } from '@/entities/AssaultInfantry';
 import { BarbedWire } from '@/entities/BarbedWire';

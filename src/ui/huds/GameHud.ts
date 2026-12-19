@@ -1,7 +1,11 @@
 // Счёт, полоска HP, баннер волны и окно клавиш. Плашка поражения — магазин между проигрышами.
 
 import Phaser from 'phaser';
-import { AbilityList, AutoAimAbilityIcon, AutoFireAbilityIcon, AutoShopAbilityIcon, cooldownLabel } from '@/abilities';
+import { cooldownLabel } from '@/abilities/Ability.utils';
+import { AbilityList } from '@/abilities/AbilityList';
+import { AutoAimAbilityIcon } from '@/abilities/AutoAimAbilityIcon';
+import { AutoFireAbilityIcon } from '@/abilities/AutoFireAbilityIcon';
+import { AutoShopAbilityIcon } from '@/abilities/AutoShopAbilityIcon';
 import { t, type AbilityId, type KeyLine } from '@/locale';
 import { coinMarkKey } from '@/gfx/coinMark';
 import { scoreMarkKey } from '@/gfx/scoreMark';

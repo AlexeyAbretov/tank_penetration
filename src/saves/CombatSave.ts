@@ -4,7 +4,8 @@
 // Стену огня пишем вместе с остатком срока: горение потом станет длиннее вкладки.
 // Дебаг-партия — отдельный наследник: другой ключ и другая пустая запись.
 
-import { ArtilleryStrikeAbilityConfig, EmpFlashAbilityConfig } from '@/abilities';
+import { ArtilleryStrikeAbilityConfig } from '@/abilities/ArtilleryStrikeAbility/ArtilleryStrikeAbilityConfig';
+import { EmpFlashAbilityConfig } from '@/abilities/EmpFlashAbility/EmpFlashAbilityConfig';
 import { BomberStrike } from '@/entities/BomberStrike';
 import { EnergyWall } from '@/entities/EnergyWall';
 import { IonCannon } from '@/entities/IonCannon';

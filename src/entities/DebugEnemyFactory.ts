@@ -68,7 +68,7 @@ export class DebugEnemyFactory extends EnemyFactory {
   // Клавиша A останавливается здесь же и может перейти число из поля.
   // Ниже одного обычная волна не опускается: пустой выход сразу бы её закрыл.
   static readonly regularMax = REGULAR_MAX;
-  private static regularCount = readRegularCount();
+  private static regularCount = /* @__PURE__ */ readRegularCount();
 
   static regularCountOf(): number {
     return this.regularCount;

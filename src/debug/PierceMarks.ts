@@ -7,7 +7,7 @@
 const STORAGE_KEY = 'tank-penetration-pierce-mark:debug';
 
 export class PierceMarks {
-  private static enabled = readEnabled();
+  private static enabled = /* @__PURE__ */ readEnabled();
 
   static get isEnabled(): boolean {
     return this.enabled;

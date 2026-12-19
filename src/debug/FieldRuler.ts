@@ -6,7 +6,7 @@
 const STORAGE_KEY = 'tank-penetration-ruler:debug';
 
 export class FieldRuler {
-  private static enabled = readEnabled();
+  private static enabled = /* @__PURE__ */ readEnabled();
 
   static get isEnabled(): boolean {
     return this.enabled;

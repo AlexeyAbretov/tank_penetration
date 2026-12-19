@@ -4,7 +4,7 @@
 // Пауза и гибель базы глушат звук сами: менеджер волн про музыку не знает.
 
 import type Phaser from 'phaser';
-import type { EnemyFactory } from '@/entities/EnemyFactory';
+import type { EnemyWaves } from '@/types/EnemyWaves';
 import type { MusicVolume } from './MusicVolume';
 
 // Миллисекунды стыка. Короче — щелчок, длиннее — две темы звучат вместе.
@@ -20,7 +20,7 @@ export class BattleMusic {
 
   constructor(
     private readonly scene: Phaser.Scene,
-    private readonly enemies: typeof EnemyFactory,
+    private readonly enemies: Pick<EnemyWaves, 'isBossWave'>,
     private readonly gain: MusicVolume,
   ) {
     // Иначе возврат на вкладку включит контекст, пока игра ещё стоит на паузе.

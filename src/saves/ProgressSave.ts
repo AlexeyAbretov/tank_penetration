@@ -1,7 +1,8 @@
 // Улучшения между проигрышами. Партия стирается со смертью базы,
 // а эти уровни и непотраченный score остаются в localStorage.
 
-import { ArtilleryStrikeAbilityConfig, EmpFlashAbilityConfig } from '@/abilities';
+import { ArtilleryStrikeAbilityConfig } from '@/abilities/ArtilleryStrikeAbility/ArtilleryStrikeAbilityConfig';
+import { EmpFlashAbilityConfig } from '@/abilities/EmpFlashAbility/EmpFlashAbilityConfig';
 import { BomberStrike } from '@/entities/BomberStrike';
 import { EnergyWall } from '@/entities/EnergyWall';
 import { IonCannon } from '@/entities/IonCannon';

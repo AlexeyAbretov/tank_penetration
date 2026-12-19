@@ -6,7 +6,7 @@
 const STORAGE_KEY = 'tank-penetration-hitbox:debug';
 
 export class Hitboxes {
-  private static enabled = readEnabled();
+  private static enabled = /* @__PURE__ */ readEnabled();
 
   static get isEnabled(): boolean {
     return this.enabled;

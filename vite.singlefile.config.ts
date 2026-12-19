@@ -295,16 +295,13 @@ function nameReleaseHtml(fileName: string, debug: boolean): Plugin {
         );
       }
 
-      // Ключ дебаг-партии остаётся строкой после минификации.
-      // В файле для игроков и в подарочном его быть не должно: иначе дебаг-классы не выпали из бандла.
-      const debugMarker = 'tank-penetration-combat:debug';
-      const hasDebug = page.includes(debugMarker);
-      if (debug !== hasDebug) {
-        throw new Error(
-          debug
-            ? `release/${fileName} собран без дебаг-партии`
-            : `release/${fileName} содержит дебаг-партию`,
-        );
+      // Чтение настройки при импорте может оставить её в бандле даже без дебаг-партии.
+      if (debug && !page.includes('tank-penetration-combat:debug')) {
+        throw new Error(`release/${fileName} собран без дебаг-партии`);
+      }
+      const debugKey = page.match(/tank-penetration-[\w-]+:debug/)?.[0];
+      if (!debug && debugKey) {
+        throw new Error(`release/${fileName} содержит ключ отладки ${debugKey}`);
       }
 
       fs.writeFileSync(to, page);

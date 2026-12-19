@@ -3,7 +3,7 @@
 
 import Phaser from 'phaser';
 import { t, type KeyLine } from '@/locale';
-import { EnemyDamageDebugAbilityIcon, EnemyDamageDebugAbility } from '@/abilities';
+import { EnemyDamageDebugAbility, EnemyDamageDebugAbilityIcon } from '@/abilities/EnemyDamageDebugAbility';
 import {
   DEBUG_FORFEIT_EVENT,
   DEBUG_QUIET_PAUSE_EVENT,

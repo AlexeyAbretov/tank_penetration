@@ -5,7 +5,7 @@
 export class EnemyDamageDebugAbility {
   protected static storageKey = 'tank-penetration-enemy-damage:debug';
 
-  private static enabled = this.readEnabled();
+  private static enabled = /* @__PURE__ */ this.readEnabled();
 
   static get isEnabled(): boolean {
     return this.enabled;

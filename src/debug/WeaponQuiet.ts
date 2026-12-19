@@ -10,7 +10,7 @@ const WEAPONS = ['tank', 'laser', 'flame', 'salvo'] as const;
 export type QuietWeapon = (typeof WEAPONS)[number];
 
 export class WeaponQuiet {
-  private static silenced = readSilenced();
+  private static silenced = /* @__PURE__ */ readSilenced();
 
   static isQuiet(weapon: QuietWeapon): boolean {
     return this.silenced[weapon];

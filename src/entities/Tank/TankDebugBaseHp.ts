@@ -11,5 +11,5 @@ export class TankDebugBaseHp extends TankBaseHp {
   protected static override shopMax = 10_000;
   protected static override defaultHp = 500;
 
-  protected static override store = this.openTankHpStore(this.storageKey, this.defaultHp, this.shopMax);
+  protected static override store = /* @__PURE__ */ this.openTankHpStore();
 }
