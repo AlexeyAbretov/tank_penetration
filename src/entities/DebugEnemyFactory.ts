@@ -17,6 +17,7 @@
 // Появление здесь — волна / длину круга.
 // Монеты и очки босса — его собственные, как в партии с 50-й волны. Касса не делится.
 
+import { EnemyHealthOverlay } from '@/debug/EnemyHealthOverlay';
 import { t } from '@/locale';
 import type { EnemySaveKind } from '@/types/EnemySave';
 import type { SpawnContext } from '@/types/SpawnContext';
@@ -25,25 +26,13 @@ import { Btr } from './Btr';
 import { DroneCarrier } from './DroneCarrier';
 import { HeavyTank } from './HeavyTank';
 import { Helicopter } from './Helicopter';
-import { EnemyFactory } from './EnemyFactory';
+import { EnemyFactory, type EnemyKind } from './EnemyFactory';
 import { GunnerInfantry } from './GunnerInfantry';
 import { Infantry } from './Infantry';
 import { PickupTruck } from './PickupTruck';
 import { RocketBuggy } from './RocketBuggy';
 import { RocketInfantry } from './RocketInfantry';
 import { SuperSoldier } from './SuperSoldier';
-
-type EnemyKind =
-  | typeof AssaultInfantry
-  | typeof Btr
-  | typeof DroneCarrier
-  | typeof GunnerInfantry
-  | typeof HeavyTank
-  | typeof Helicopter
-  | typeof PickupTruck
-  | typeof RocketBuggy
-  | typeof RocketInfantry
-  | typeof SuperSoldier;
 
 // Виды смешанной волны и круг обычных волн. Боссы сюда не входят.
 const REGULAR: EnemyKind[] = [
@@ -253,6 +242,13 @@ export class DebugEnemyFactory extends EnemyFactory {
       return { coins: Helicopter.coinReward, score: Infantry.killScore };
     }
     return { coins: AssaultInfantry.coinReward, score: Infantry.killScore };
+  }
+
+  // Общий путь для очереди волны, восстановления из записи и десанта БТР.
+  protected static override spawnUnit(kind: EnemyKind, ctx: SpawnContext, slot = 0, dropped = 0): Infantry {
+    const unit = super.spawnUnit(kind, ctx, slot, dropped);
+    unit.attachHealthOverlay(new EnemyHealthOverlay(unit));
+    return unit;
   }
 
   static create(index: number, ctx: SpawnContext): Infantry {

@@ -24,7 +24,7 @@ export type { WorldPoint } from '@/types/WorldPoint';
 export type { EnemySaveKind } from '@/types/EnemySave';
 export { ENEMY_KINDS } from '@/types/EnemySave';
 
-type EnemyKind =
+export type EnemyKind =
   | typeof AssaultInfantry
   | typeof Btr
   | typeof DroneCarrier

@@ -15,6 +15,23 @@ class ArcadeImage extends EventEmitter {
   setFrame(frame) { this.frame.name = String(frame); }
 }
 
+class ArcadeSprite extends ArcadeImage {
+  constructor(scene, x, y, key) {
+    super(scene, x, y);
+    this.texture = { key };
+    this.anims = { stop() {} };
+    this.body.setImmovable = () => {};
+    this.body.stop = () => {};
+    this.displayHeight = 64;
+  }
+  setOrigin(x, y) { this.originY = y; }
+  setDepth(depth) { this.depth = depth; }
+  setTexture(key) { this.texture.key = key; }
+  play() {}
+  setTint() {}
+  clearTint() {}
+}
+
 const math = {
   Vector2: class {},
   Angle: { Wrap: angle => Math.atan2(Math.sin(angle), Math.cos(angle)) },
@@ -38,7 +55,7 @@ export const GameObjects = {
   Events: { DESTROY: 'destroy' },
   Particles: { ParticleEmitter: class {} },
 };
-export const Physics = { Arcade: { Sprite: class {}, Image: ArcadeImage } };
+export const Physics = { Arcade: { Sprite: ArcadeSprite, Image: ArcadeImage } };
 export const Textures = { FilterMode: { NEAREST: 0 } };
 const Input = {
   Keyboard: {

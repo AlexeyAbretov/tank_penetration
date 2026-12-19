@@ -14,9 +14,12 @@ export function floatDamage(
   scene: Phaser.Scene,
   x: number,
   headY: number,
-  damage: number,
+  amount: number,
+  lost: number,
   depth = 16,
 ): void {
+  // Ядерный удар передаёт миллион. Для такого удара показываем только снятое здоровье.
+  const damage = amount < 10_000 ? amount : lost;
   const label = scene.add
     .text(x + Phaser.Math.Between(-10, 10), headY - 36 - Phaser.Math.Between(0, 12), String(damage), {
       fontSize: '16px',

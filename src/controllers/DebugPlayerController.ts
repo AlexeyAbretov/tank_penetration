@@ -2,6 +2,7 @@
 // «Готово» в настройках меняет и полоску, и текущее здоровье.
 import { EnemyDamageDebugAbility } from '@/abilities/EnemyDamageDebugAbility/EnemyDamageDebugAbility';
 import { TankDebugBaseHp } from '@/entities/Tank/TankDebugBaseHp';
+import { floatDamage } from '@/gfx/damageFloat';
 import { PlayerController } from './PlayerController';
 
 export class DebugPlayerController extends PlayerController {
@@ -21,5 +22,11 @@ export class DebugPlayerController extends PlayerController {
     }
 
     super.damage(amount);
+  }
+
+  // Цифра над башней должна быть выше танка и его выхлопа.
+  protected override onDamage(amount: number, lost: number): void {
+    const top = this.tank.topPoint();
+    floatDamage(this.tank.scene, top.x, top.y, amount, lost, 32);
   }
 }

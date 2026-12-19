@@ -6,12 +6,19 @@
 
 import Phaser from 'phaser';
 import { difficultyEnemy } from '@/difficulty';
-import { enemyHasteOf, GAME, isDebugRun } from '@/gameConfig';
+import { enemyHasteOf, GAME } from '@/gameConfig';
 import { bisectImage } from '@/gfx/bisect';
-import { floatDamage } from '@/gfx/damageFloat';
 import { scatterGibs, type GibBit } from '@/gfx/gibs';
 import { hullLightning, stunMark, type HoldMark } from '@/gfx/hold';
 import type { WorldPoint } from '@/types/WorldPoint';
+
+// Дополнение к полоске живёт вместе с ней. Восстановление здоровья не считается ударом.
+export interface HealthOverlay {
+  sync(barY: number): void;
+  hit(amount: number, lost: number): void;
+  hide(): void;
+  destroy(): void;
+}
 
 // extends Sprite: враг — это картинка, у которой ещё есть физическое тело (скорость и хитбокс).
 export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
@@ -133,8 +140,7 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
   private readonly barBg: Phaser.GameObjects.Rectangle;
   // Цветная часть полоски. Её ширина уменьшается вместе с hp.
   private readonly barFill: Phaser.GameObjects.Rectangle;
-  // Текущее HP цифрами над полоской. В обычной партии объекта нет.
-  private readonly hpLabel: Phaser.GameObjects.Text | null;
+  private healthOverlay?: HealthOverlay;
 
   // protected constructor: создать Infantry напрямую нельзя, только через наследника.
   protected constructor(
@@ -186,26 +192,19 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
     this.barBg = scene.add.rectangle(x, y, 30, 5, 0x2a0a0a).setDepth(11);
     // origin (0, 0.5): полоска растёт вправо от левого края, вертикально по центру.
     this.barFill = scene.add.rectangle(x, y, 30, 5, barColor).setOrigin(0, 0.5).setDepth(12);
-    // Цифра только в дебаг-партии. Обводка читается и на небе, и на земле.
-    this.hpLabel = isDebugRun()
-      ? scene.add
-          .text(x, y, String(life), {
-            fontSize: '13px',
-            color: '#fff4e8',
-            stroke: '#1a0808',
-            strokeThickness: 3,
-          })
-          .setOrigin(0.5, 1)
-          .setDepth(13)
-      : null;
     // Когда спрайт уничтожат, полоски сами не исчезнут — у них другой родитель. Убираем их вручную.
     this.once('destroy', () => {
       this.barBg.destroy();
       this.barFill.destroy();
-      this.hpLabel?.destroy();
+      this.healthOverlay?.destroy();
       this.holdMark?.destroy();
     });
     // Первый раз ставим полоску над головой сразу, не дожидаясь кадра.
+    this.syncBar();
+  }
+
+  attachHealthOverlay(overlay: HealthOverlay): void {
+    this.healthOverlay = overlay;
     this.syncBar();
   }
 
@@ -458,12 +457,8 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
     const before = this.hp;
     // Ниже нуля здоровье не опускаем.
     this.hp = Math.max(0, this.hp - damage);
-    // В дебаге над макушкой всплывает нанесённое число. Ядерный залп передаёт миллион:
-    // на экран идёт столько, сколько здоровья реально сняли.
-    if (isDebugRun() && before > this.hp) {
-      const shown = damage < 10_000 ? damage : before - this.hp;
-      const head = this.y - this.displayHeight * this.originY;
-      floatDamage(this.scene, this.x, head, shown);
+    if (before > this.hp) {
+      this.healthOverlay?.hit(damage, before - this.hp);
     }
     if (wire && this.hp > 0) {
       this.blinkWire();
@@ -569,7 +564,7 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
     this.clearTint();
     this.barBg.setVisible(false);
     this.barFill.setVisible(false);
-    this.hpLabel?.setVisible(false);
+    this.healthOverlay?.hide();
 
     const slain = this.hp <= 0;
     const angle = slain ? this.cutAngle : null;
@@ -654,18 +649,10 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
     this.barFill.setPosition(this.x - width / 2, top);
     // При полном HP ширина полоски целиком, при половине — половина, при нуле — 0.
     this.barFill.setSize(width * (this.hp / this.maxHp), 5);
-    if (this.hpLabel) {
-      // Низ цифры чуть выше полоски, по её центру.
-      this.hpLabel.setPosition(this.x, top - 5);
-      const digits = String(this.hp);
-      if (this.hpLabel.text !== digits) {
-        this.hpLabel.setText(digits);
-      }
-    }
     // Чуть выше своего тела, но ниже юнита на соседней дорожке: зазор дорожек больше этой добавки.
     this.barBg.setDepth(this.depth + 0.02);
     this.barFill.setDepth(this.depth + 0.03);
-    this.hpLabel?.setDepth(this.depth + 0.04);
+    this.healthOverlay?.sync(top);
   }
 
   // Живой: 9…12.8. Труп: 8…8.9, ниже любого живого.
