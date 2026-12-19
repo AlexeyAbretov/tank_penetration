@@ -1,15 +1,15 @@
-// Снаряды танка: выстрел, попадания, взрывы, проволока, лазер, огнемёт, РСЗО, арт удар, бомбардировщик, ионная пушка, мины, атомный взрыв, энергетическая стена, ЭМИ, контакт с базой и урон отскочившего чужого выстрела.
+// Оружие танка и построек, выбор целей, попадания, урон и награды одного боя.
 
 import Phaser from 'phaser';
-import { cooldownFor } from '@/abilities/Ability.utils';
-import {
-  ArtilleryStrikeAbility,
-  ArtilleryStrikeAbilityConfig,
-  type ArtilleryFlight,
-  type ArtilleryMark,
-} from '@/abilities/ArtilleryStrikeAbility';
+import type { AbilityId } from '@/abilities/Ability.definitions';
+import { ArtilleryStrikeAbility, ArtilleryStrikeAbilityConfig } from '@/abilities/ArtilleryStrikeAbility';
+import { BomberAbility } from '@/abilities/BomberAbility';
 import { EmpAbility } from '@/abilities/EmpFlashAbility';
-import { BomberStrike, type BomberFlight } from '@/entities/BomberStrike';
+import { IonAbility } from '@/abilities/IonAbility';
+import { MinesAbility } from '@/abilities/MinesAbility';
+import { NuclearAbility } from '@/abilities/NuclearAbility';
+import { WallAbility } from '@/abilities/WallAbility';
+import { BomberStrike } from '@/entities/BomberStrike';
 import { AssaultInfantry } from '@/entities/AssaultInfantry';
 import { BarbedWire } from '@/entities/BarbedWire';
 import { EnergyWall } from '@/entities/EnergyWall';
@@ -21,11 +21,10 @@ import { FlameTank } from '@/entities/FlameTank';
 import { HeavyTank } from '@/entities/HeavyTank';
 import { Helicopter } from '@/entities/Helicopter';
 import { Infantry } from '@/entities/Infantry';
-import { IonCannon, type IonCourse } from '@/entities/IonCannon';
+import { IonCannon } from '@/entities/IonCannon';
 import { LaserDefense } from '@/entities/LaserDefense';
 import { MachineGun } from '@/entities/MachineGun';
 import { Mines, type PlantedMine, type MineKeepOut } from '@/entities/Mines';
-import { NuclearStrike, type NuclearFlight } from '@/entities/NuclearStrike';
 import { PickupTruck } from '@/entities/PickupTruck';
 import { RocketBuggy } from '@/entities/RocketBuggy';
 import { Rocket } from '@/entities/Rocket';
@@ -34,37 +33,18 @@ import { StrikeDrone } from '@/entities/StrikeDrone';
 import { Tank } from '@/entities/Tank/Tank';
 import { GAME } from '@/gameConfig';
 import { airBurstAt } from '@/gfx/airBurst';
-import { bombBoom } from '@/gfx/bombBoom';
-import { craterHalfHeight, craterReach, fadeCrater, placeCrater } from '@/gfx/craters';
-import { inPatch, inStream, layScorchedPath, placeCampfires, revealScorchedPath, syncFlameStream, syncScorchedEarth } from '@/gfx/flame';
+import { craterReach } from '@/gfx/craters';
+import { inPatch, inStream, placeCampfires, syncFlameStream, syncScorchedEarth } from '@/gfx/flame';
 import { createShellBlast } from '@/gfx/particles';
-import { playArtilleryShot, playBoom } from '@/sounds/BoomSounds';
+import { playBoom } from '@/sounds/BoomSounds';
 import type { BattleEffects } from '@/sounds/BattleEffects';
 import type { WavePurchases } from '@/shops/WavePurchases';
 import type { CombatCallbacks } from '@/types/CombatCallbacks';
 import type { CombatSystem as Combat } from '@/types/CombatSystem';
 import type { WorldPoint } from '@/types/WorldPoint';
-import { calculateImpacts } from '@/utils';
 import type { CombatBonuses } from './combat/combatBonuses';
 import { BattleAbilities } from './combat/BattleAbilities';
 import { BurnSystem } from './combat/BurnSystem';
-
-type ArtillerySpot = { x: number; y: number; mark: ArtilleryMark };
-
-type IonRun = {
-  course: IonCourse;
-  elapsed: number;
-  // Ход, с которым столб вышел. Покупка в открытом магазине этот проход не ускоряет.
-  sweepMs: number;
-  // Подошва ещё не коснулась земли. Удар звучит один раз за ход.
-  hitGround: boolean;
-  prev: WorldPoint;
-  // Следующий удар, в миллисекундах хода столба. Нет записи — удар сразу.
-  nextHit: Map<Infantry, number>;
-  beam: Phaser.GameObjects.Sprite;
-  earth: Phaser.GameObjects.Container;
-  crater?: Phaser.GameObjects.Image;
-};
 
 // pierce — ближайший враг получит урон без взрыва, снаряд полетит дальше.
 // passed — кого этот снаряд уже прошил. Повторно его не бьём и осколками того же разрыва не задеваем.
@@ -105,9 +85,6 @@ type FlamePatch = {
   left?: number;
 };
 
-// Клавиша и иконка бьют сразу. Автоприменение ждёт эту паузу после конца перезарядки.
-const AUTO_APPLY_DELAY_MS = 1000;
-
 export class CombatSystem implements Combat {
   private readonly blast: Phaser.GameObjects.Particles.ParticleEmitter;
   protected readonly shells: Phaser.Physics.Arcade.Group;
@@ -128,54 +105,14 @@ export class CombatSystem implements Combat {
   private flamePatch?: FlamePatch;
   private readonly burns: BurnSystem;
   readonly abilities: BattleAbilities;
-  private readonly emp: EmpAbility;
-  private artilleryCooldownMs = 0;
-  private flights: ArtilleryFlight[] = [];
-  private salvoTimers: Phaser.Time.TimerEvent[] = [];
-  // Огни всех ещё летящих залпов. Новый залп старые не гасит: каждый тухнет в свой удар.
-  private spots: ArtillerySpot[] = [];
-  // Сброс отменяет залп, который ещё ждёт конца хлопка.
-  private artilleryToken = 0;
-  private minesCooldownMs = 0;
-  private mines: PlantedMine[] = [];
-  private nuclearCooldownMs = 0;
-  private nuclearFlight?: NuclearFlight;
-  // Сброс отменяет бомбу, которая ещё падает.
-  private nuclearToken = 0;
-  // Момент, когда гриб атомного удара уже погас. 0 — облака на поле нет.
-  private nuclearCloudUntil = 0;
-  private ionCooldownMs = 0;
-  private wallCooldownMs = 0;
-  private bomberCooldownMs = 0;
-  private bomberFlight?: BomberFlight;
-  // Момент, когда последний разрыв бомбы уже погас. 0 — вспышки на поле нет.
-  private bomberBlastUntil = 0;
+  private readonly mines: MinesAbility;
+  private readonly nuclear: NuclearAbility;
+  private readonly bomber: BomberAbility;
   private readonly wall: EnergyWall;
-  private ionRun?: IonRun;
-  // Столб уже гаснет, полоса ещё на поле. Поражение снимает и то и другое сразу.
-  private ionFade?: {
-    beam: Phaser.GameObjects.Sprite;
-    earth: Phaser.GameObjects.Container;
-    crater?: Phaser.GameObjects.Image;
-  };
-  private readonly ionScars: Phaser.GameObjects.Container[] = [];
-  private readonly ionCraters: Phaser.GameObjects.Image[] = [];
-  private autoIon = false;
-  private ionReadyMs = 0;
   // Кого башня держит при автонаведении. Ближний новичок не перебивает, пока этот жив.
   private aimLock: Infantry | null = null;
   // Сцена ставит из прогресса. Куплено и включено — танк стреляет без левой кнопки.
   protected autoFire = false;
-  // Куплено и включено — удар, мины, пролёт и завеса сами через секунду после конца перезарядки.
-  private autoArtillery = false;
-  private autoMines = false;
-  private autoBomber = false;
-  private autoWall = false;
-  // Сколько миллисекунд способность уже готова. Секунда идёт и в магазине волны.
-  private artilleryReadyMs = 0;
-  private minesReadyMs = 0;
-  private bomberReadyMs = 0;
-  private wallReadyMs = 0;
 
   constructor(
     protected readonly scene: Phaser.Scene,
@@ -190,62 +127,34 @@ export class CombatSystem implements Combat {
     this.blast = createShellBlast(scene);
     this.shells = scene.physics.add.group();
     this.mgShots = scene.physics.add.group();
-    this.emp = new EmpAbility(scene, purchases, bonuses, effects, (ms) => this.pulseEmp(ms));
-    this.abilities = new BattleAbilities(scene.input.keyboard, {
-      artillery: {
-        tick: this.updateArtillery.bind(this),
-        setCooldown: this.setArtilleryCooldown.bind(this),
-        status: () => ({
-          owned: this.purchases.artilleryOwned, remainingMs: this.artilleryCooldownMs, durationMs: this.artillerySpan(),
-        }),
-      },
-      mines: {
-        tick: this.updateMines.bind(this),
-        setCooldown: this.setMinesCooldown.bind(this),
-        status: () => ({
-          owned: this.purchases.minesOwned, remainingMs: this.minesCooldownMs, durationMs: this.minesSpan(),
-        }),
-      },
-      nuclear: {
-        tick: this.updateNuclear.bind(this),
-        setCooldown: this.setNuclearCooldown.bind(this),
-        status: () => ({
-          owned: this.purchases.nuclearOwned, remainingMs: this.nuclearCooldownMs, durationMs: this.nuclearSpan(),
-        }),
-      },
-      ion: {
-        tick: this.updateIon.bind(this),
-        setCooldown: this.setIonCooldown.bind(this),
-        status: () => ({
-          owned: this.purchases.ionOwned, remainingMs: this.ionCooldownMs, durationMs: this.ionSpan(),
-        }),
-      },
-      wall: {
-        tick: this.updateWall.bind(this),
-        setCooldown: this.setWallCooldown.bind(this),
-        status: () => ({
-          owned: this.purchases.wallOwned, remainingMs: this.wallCooldownMs, durationMs: this.wallSpan(),
-        }),
-      },
-      bomber: {
-        tick: this.updateBomber.bind(this),
-        setCooldown: this.setBomberCooldown.bind(this),
-        status: () => ({
-          owned: this.purchases.bomberOwned, remainingMs: this.bomberCooldownMs, durationMs: this.bomberSpan(),
-        }),
-      },
-      emp: {
-        tick: (delta, canFire, requested) => {
-          this.emp.tick(delta);
-          if (requested && this.purchases.empOwned) {
-            this.useEmp(canFire);
-          }
-        },
-        status: () => this.emp.status(),
-        setCooldown: (ms) => this.emp.setCooldown(ms),
-      },
-    });
     this.wall = new EnergyWall(scene);
+    const wallX = BarbedWire.bounds.face + EnergyWall.ahead;
+    this.mines = new MinesAbility(
+      scene, purchases, bonuses, () => this.mineKeepOut(), (mine) => this.stepsOn(mine),
+      (x, y) => this.blastInfantry(x, y, Mines.shop.blastRadius, this.minesDamage()),
+    );
+    this.nuclear = new NuclearAbility(scene, purchases, bonuses, () => this.detonateNuclear());
+    this.bomber = new BomberAbility(
+      scene, purchases, bonuses, EnergyWall.outerFace(wallX), () => this.bomberHeight(),
+      (x, y) => this.blastInfantry(x, y, BomberStrike.shop.blastRadius, this.bomberDamage()),
+    );
+    this.abilities = new BattleAbilities(scene.input.keyboard, {
+      artillery: new ArtilleryStrikeAbility(
+        scene, purchases, bonuses, () => Math.ceil(BarbedWire.bounds.face + craterReach()),
+        (x, y) => this.blastInfantry(x, y, ArtilleryStrikeAbilityConfig.blastRadius, this.artilleryDamage()),
+      ),
+      mines: this.mines,
+      nuclear: this.nuclear,
+      ion: new IonAbility(scene, purchases, bonuses, effects, {
+        wireFace: BarbedWire.bounds.face,
+        mark: () => this.ionMark(),
+        targets: () => infantry.getChildren() as Infantry[],
+        onHit: (unit, angle) => this.hurtIon(unit, angle),
+      }),
+      wall: new WallAbility(this.wall, purchases, bonuses, wallX, enemyShots, effects),
+      bomber: this.bomber,
+      emp: new EmpAbility(scene, purchases, bonuses, effects, (ms) => this.pulseEmp(ms)),
+    }, (id) => this.acceptAbilityRequest(id));
     this.burns = new BurnSystem(scene);
     // Дебаг-наследник здесь включает рамки хитбоксов. В обычной партии метод пуст.
     this.afterConstruct();
@@ -253,36 +162,16 @@ export class CombatSystem implements Combat {
 
   protected afterConstruct(): void { }
 
+  protected acceptAbilityRequest(_id: AbilityId): boolean {
+    return true;
+  }
+
   get flameCooldown(): number {
     return this.flameCooldownMs;
   }
 
   setFlameCooldown(ms: number): void {
     this.flameCooldownMs = Math.max(0, ms);
-  }
-
-  private setArtilleryCooldown(ms: number): void {
-    this.artilleryCooldownMs = Math.min(this.artillerySpan(), Math.max(0, ms));
-  }
-
-  private setMinesCooldown(ms: number): void {
-    this.minesCooldownMs = Math.min(this.minesSpan(), Math.max(0, ms));
-  }
-
-  private setNuclearCooldown(ms: number): void {
-    this.nuclearCooldownMs = Math.min(this.nuclearSpan(), Math.max(0, ms));
-  }
-
-  private setIonCooldown(ms: number): void {
-    this.ionCooldownMs = Math.min(this.ionSpan(), Math.max(0, ms));
-  }
-
-  private setWallCooldown(ms: number): void {
-    this.wallCooldownMs = Math.min(this.wallSpan(), Math.max(0, ms));
-  }
-
-  private setBomberCooldown(ms: number): void {
-    this.bomberCooldownMs = Math.min(this.bomberSpan(), Math.max(0, ms));
   }
 
   // Правый край завесы. Пока её нет, чужой выстрел летит до танка.
@@ -323,66 +212,25 @@ export class CombatSystem implements Combat {
     return best;
   }
 
-  // Купленный откат. Круг на иконке и следующий вызов берут одно число.
-  private artillerySpan(): number {
-    return cooldownFor(this.purchases.artilleryCooldownLevel,
-      this.bonuses.artilleryCooldownLevel,
-      ArtilleryStrikeAbilityConfig);
-  }
-
-  private minesSpan(): number {
-    return Mines.cooldownFor(this.purchases.minesCooldownLevel, this.bonuses.minesCooldownLevel);
-  }
-
-  private nuclearSpan(): number {
-    return NuclearStrike.cooldownFor(this.purchases.nuclearCooldownLevel, this.bonuses.nuclearCooldownLevel);
-  }
-
-  private ionSpan(): number {
-    return IonCannon.cooldownFor(this.purchases.ionCooldownLevel, this.bonuses.ionCooldownLevel);
-  }
-
-  private wallSpan(): number {
-    return EnergyWall.cooldownFor(this.purchases.wallCooldownLevel, this.bonuses.wallCooldownLevel);
-  }
-
-  private bomberSpan(): number {
-    return BomberStrike.cooldownFor(this.purchases.bomberCooldownLevel, this.bonuses.bomberCooldownLevel);
-  }
-
   // Сколько миллисекунд гриб ещё будет на поле. Магазин волны ждёт это, чтобы не закрыть взрыв.
   nuclearCloudLeft(): number {
-    return Math.max(0, this.nuclearCloudUntil - this.scene.time.now);
+    return this.nuclear.cloudLeft();
   }
 
   // Сколько миллисекунд вспышка бомбы ещё будет на поле. Магазин волны ждёт это, чтобы не закрыть разрыв.
   bomberBlastLeft(): number {
-    return Math.max(0, this.bomberBlastUntil - this.scene.time.now);
+    return this.bomber.blastLeft();
   }
 
   clearProjectiles(): void {
-    this.abilities.clearRequests();
-    this.wall.drop();
-    this.emp.cancel();
+    this.abilities.clear();
     for (const unit of this.infantry.getChildren() as Infantry[]) {
       unit.dropHold();
     }
-    this.artilleryReadyMs = 0;
-    this.minesReadyMs = 0;
-    this.ionReadyMs = 0;
-    this.bomberReadyMs = 0;
-    this.wallReadyMs = 0;
     this.shells.clear(true, true);
     this.shellFlights.clear();
     this.mgShots.clear(true, true);
     this.mgBurstLeft = 0;
-    this.cancelArtillery();
-    this.cancelBomber();
-    this.cancelNuclear();
-    this.cancelIon(false);
-    this.clearIonScars();
-    this.clearIonCraters();
-    this.clearMines();
     this.stopFlame();
     this.burns.clear();
   }
@@ -425,222 +273,11 @@ export class CombatSystem implements Combat {
     this.autoFire = on;
   }
 
-  // Выключенное положение сбрасывает уже накопленную секунду: следующее включение ждёт её заново.
-  setAutoArtillery(on: boolean): void {
-    if (!on) {
-      this.artilleryReadyMs = 0;
-    }
-    this.autoArtillery = on;
-  }
-
-  setAutoMines(on: boolean): void {
-    if (!on) {
-      this.minesReadyMs = 0;
-    }
-    this.autoMines = on;
-  }
-
-  // Выключенное положение сбрасывает уже накопленную секунду: следующее включение ждёт её заново.
-  setAutoIon(on: boolean): void {
-    if (!on) {
-      this.ionReadyMs = 0;
-    }
-    this.autoIon = on;
-  }
-
-  // Выключенное положение сбрасывает уже накопленную секунду: следующее включение ждёт её заново.
-  setAutoBomber(on: boolean): void {
-    if (!on) {
-      this.bomberReadyMs = 0;
-    }
-    this.autoBomber = on;
-  }
-
-  // Выключенное положение сбрасывает уже накопленную секунду: следующее включение ждёт её заново.
-  setAutoWall(on: boolean): void {
-    if (!on) {
-      this.wallReadyMs = 0;
-    }
-    this.autoWall = on;
-  }
-
   // ЛКМ и автострельба. Флаг прогресса сцена уже положила в setAutoFire.
   protected handleFireInput(pointer: Phaser.Input.Pointer): void {
     if (this.autoFire || pointer.leftButtonDown()) {
       this.shoot();
     }
-  }
-
-  // Перезарядка идёт и в магазине. Выстрел — в бою, по клавише 1, по иконке или сам через секунду после готовности.
-  private updateArtillery(delta: number, canFire: boolean, requested: boolean): void {
-    if (!this.purchases.artilleryOwned) {
-      this.artilleryReadyMs = 0;
-      return;
-    }
-    // Покупка короче текущего ожидания: дольше нового отката ждать не нужно.
-    this.setArtilleryCooldown(this.artilleryCooldownMs - delta);
-    if (requested) {
-      this.useArtillery(canFire);
-      if (this.artilleryCooldownMs > 0) {
-        this.artilleryReadyMs = 0;
-        return;
-      }
-    }
-    this.tickAutoArtillery(delta, canFire);
-  }
-
-  protected useArtillery(canFire: boolean): void {
-    if (!canFire || this.artilleryCooldownMs > 0) {
-      return;
-    }
-    this.commitArtillery();
-  }
-
-  // Готовность — конец перезарядки. Секунда тикает и в магазине волны, удар выходит в бою.
-  private tickAutoArtillery(delta: number, canFire: boolean): void {
-    if (!this.autoArtillery || this.artilleryCooldownMs > 0) {
-      this.artilleryReadyMs = 0;
-      return;
-    }
-    if (this.artilleryReadyMs < AUTO_APPLY_DELAY_MS) {
-      this.artilleryReadyMs += delta;
-    }
-    if (!canFire || this.artilleryReadyMs < AUTO_APPLY_DELAY_MS) {
-      return;
-    }
-    this.commitArtillery();
-    this.artilleryReadyMs = 0;
-  }
-
-  private commitArtillery(): void {
-    this.artilleryCooldownMs = this.artillerySpan();
-    this.launchArtillery();
-  }
-
-  // Перезарядка идёт и в магазине. Постановка — в бою, по клавише 2, по иконке или сама через секунду после готовности.
-  // Уже лежащие мины в магазине молчат: физика на паузе, пехота не шагает.
-  private updateMines(delta: number, canFire: boolean, requested: boolean): void {
-    if (!this.purchases.minesOwned) {
-      this.minesReadyMs = 0;
-      return;
-    }
-    // Покупка короче текущего ожидания: дольше нового отката ждать не нужно.
-    this.setMinesCooldown(this.minesCooldownMs - delta);
-    if (canFire) {
-      this.touchMines();
-    }
-    if (requested) {
-      this.useMines(canFire);
-      if (this.minesCooldownMs > 0) {
-        this.minesReadyMs = 0;
-        return;
-      }
-    }
-    this.tickAutoMines(delta, canFire);
-  }
-
-  protected useMines(canFire: boolean): void {
-    if (!canFire || this.minesCooldownMs > 0) {
-      return;
-    }
-    this.commitMines();
-  }
-
-  // Пока мине некуда встать, откат не начинается и попытка повторяется.
-  private tickAutoMines(delta: number, canFire: boolean): void {
-    if (!this.autoMines || this.minesCooldownMs > 0) {
-      this.minesReadyMs = 0;
-      return;
-    }
-    if (this.minesReadyMs < AUTO_APPLY_DELAY_MS) {
-      this.minesReadyMs += delta;
-    }
-    if (!canFire || this.minesReadyMs < AUTO_APPLY_DELAY_MS) {
-      return;
-    }
-    if (this.commitMines()) {
-      this.minesReadyMs = 0;
-    }
-  }
-
-  private commitMines(): boolean {
-    if (!this.layMines()) {
-      return false;
-    }
-    this.minesCooldownMs = this.minesSpan();
-    return true;
-  }
-
-  // Перезарядка идёт и в магазине. Взрыв — только в бою, по клавише 3 или по иконке.
-  private updateNuclear(delta: number, canFire: boolean, requested: boolean): void {
-    if (!this.purchases.nuclearOwned) {
-      return;
-    }
-    // Покупка короче текущего ожидания: дольше нового отката ждать не нужно.
-    this.setNuclearCooldown(this.nuclearCooldownMs - delta);
-    if (!requested) {
-      return;
-    }
-    this.useNuclear(canFire);
-  }
-
-  protected useNuclear(canFire: boolean): void {
-    if (!canFire || this.nuclearCooldownMs > 0) {
-      return;
-    }
-    this.nuclearCooldownMs = this.nuclearSpan();
-    this.launchNuclear();
-  }
-
-  // Перезарядка идёт и в магазине. Луч — в бою, по клавише 4, по иконке или сам через секунду после готовности.
-  // Уже идущий столб в магазине не замирает: пятно доходит до второго края.
-  private updateIon(delta: number, canFire: boolean, requested: boolean): void {
-    this.stepIon(delta);
-    if (!this.purchases.ionOwned) {
-      this.ionReadyMs = 0;
-      return;
-    }
-    this.setIonCooldown(this.ionCooldownMs - delta);
-    if (requested) {
-      this.useIon(canFire);
-      if (this.ionCooldownMs > 0) {
-        this.ionReadyMs = 0;
-        return;
-      }
-    }
-    this.tickAutoIon(delta, canFire);
-  }
-
-  protected useIon(canFire: boolean): void {
-    if (!canFire || this.ionCooldownMs > 0) {
-      return;
-    }
-    this.commitIon();
-  }
-
-  private tickAutoIon(delta: number, canFire: boolean): void {
-    if (!this.autoIon || this.ionCooldownMs > 0) {
-      this.ionReadyMs = 0;
-      return;
-    }
-    if (this.ionReadyMs < AUTO_APPLY_DELAY_MS) {
-      this.ionReadyMs += delta;
-    }
-    if (!canFire || this.ionReadyMs < AUTO_APPLY_DELAY_MS) {
-      return;
-    }
-    this.commitIon();
-    this.ionReadyMs = 0;
-  }
-
-  private commitIon(): void {
-    this.ionCooldownMs = this.ionSpan();
-    this.launchIon();
-  }
-
-  // Правый край купленной проволоки. Без неё левый край поля не закрыт.
-  private ionLimitX(): number {
-    return this.purchases.wireOwned ? BarbedWire.bounds.face : 0;
   }
 
   // Место одного живого врага. Пушка проводит через него прямую и дальше эту точку не спрашивает.
@@ -656,147 +293,6 @@ export class CombatSystem implements Combat {
     }
     const unit = alive[Phaser.Math.Between(0, alive.length - 1)];
     return unit ? unit.hitCenter() : null;
-  }
-
-  // Перезарядка идёт и в магазине. Завеса — в бою, по клавише 5, по иконке или сама через секунду после готовности.
-  // Уже стоящая стена в магазине не замирает: срок догорает сам.
-  private updateWall(delta: number, canFire: boolean, requested: boolean): void {
-    this.wall.tick(delta);
-    if (!this.purchases.wallOwned) {
-      this.wallReadyMs = 0;
-      return;
-    }
-    this.setWallCooldown(this.wallCooldownMs - delta);
-    if (requested) {
-      this.useWall(canFire);
-      if (this.wallCooldownMs > 0) {
-        this.wallReadyMs = 0;
-        return;
-      }
-    }
-    this.tickAutoWall(delta, canFire);
-  }
-
-  // Готовность — конец перезарядки. Секунда тикает и в магазине волны.
-  // Завеса встаёт в бою, только если входящий выстрел дойдёт до правого края, пока она стоит.
-  // Иначе откат не начинается и проверка повторяется.
-  private tickAutoWall(delta: number, canFire: boolean): void {
-    if (!this.autoWall || this.wallCooldownMs > 0) {
-      this.wallReadyMs = 0;
-      return;
-    }
-    if (this.wallReadyMs < AUTO_APPLY_DELAY_MS) {
-      this.wallReadyMs += delta;
-    }
-    if (!canFire || this.wallReadyMs < AUTO_APPLY_DELAY_MS || this.wall.up()) {
-      return;
-    }
-    if (!this.wallCanAbsorb()) {
-      return;
-    }
-    this.commitWall();
-    this.wallReadyMs = 0;
-  }
-
-  // Отскочивший патрон завеса не гасит. Далёкий, который не долетит за её срок, откат не тратит.
-  private wallCanAbsorb(): boolean {
-    const face = EnergyWall.outerFace(BarbedWire.bounds.face + EnergyWall.ahead);
-    const durationMs = EnergyWall.durationFor(this.purchases.wallDurationLevel, this.bonuses.wallDurationLevel);
-    for (const obj of this.enemyShots.getChildren()) {
-      if (!(obj instanceof EnemyShot) || !obj.active || obj.hasBounced()) {
-        continue;
-      }
-      if (this.curtainCatches(obj, face, durationMs)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  // Уже на линии или левее неё завеса гасит выстрел сразу. Справа — только если он дойдёт, не выйдя за поле.
-  private curtainCatches(shot: EnemyShot, face: number, durationMs: number): boolean {
-    if (shot.x < 0 || shot.x > GAME.width || shot.y < 0 || shot.y > GAME.bannerY) {
-      return false;
-    }
-    if (shot.x <= face) {
-      return true;
-    }
-    const body = shot.body as Phaser.Physics.Arcade.Body | null;
-    if (!body || body.velocity.x >= 0) {
-      return false;
-    }
-    const arriveMs = ((shot.x - face) / -body.velocity.x) * 1000;
-    if (arriveMs > durationMs) {
-      return false;
-    }
-    const y = shot.y + body.velocity.y * (arriveMs / 1000);
-    return y >= 0 && y <= GAME.bannerY;
-  }
-
-  protected useWall(canFire: boolean): void {
-    if (!canFire || this.wallCooldownMs > 0 || this.wall.up()) {
-      return;
-    }
-    this.commitWall();
-  }
-
-  private commitWall(): void {
-    this.wallCooldownMs = this.wallSpan();
-    this.wall.raise(
-      BarbedWire.bounds.face + EnergyWall.ahead,
-      EnergyWall.durationFor(this.purchases.wallDurationLevel, this.bonuses.wallDurationLevel),
-    );
-    // Тот же клип, что у луча: короткое включение энергии.
-    this.effects.laserShot.play();
-  }
-
-  // Перезарядка идёт и в магазине. Пролёт — в бою, по клавише 6, по иконке или сам через секунду после готовности.
-  private updateBomber(delta: number, canFire: boolean, requested: boolean): void {
-    if (!this.purchases.bomberOwned) {
-      this.bomberReadyMs = 0;
-      return;
-    }
-    this.setBomberCooldown(this.bomberCooldownMs - delta);
-    if (requested) {
-      this.useBomber(canFire);
-      if (this.bomberCooldownMs > 0) {
-        this.bomberReadyMs = 0;
-        return;
-      }
-    }
-    this.tickAutoBomber(delta, canFire);
-  }
-
-  // Готовность — конец перезарядки. Секунда тикает и в магазине волны, пролёт выходит в бою.
-  private tickAutoBomber(delta: number, canFire: boolean): void {
-    if (!this.autoBomber || this.bomberCooldownMs > 0) {
-      this.bomberReadyMs = 0;
-      return;
-    }
-    if (this.bomberReadyMs < AUTO_APPLY_DELAY_MS) {
-      this.bomberReadyMs += delta;
-    }
-    if (!canFire || this.bomberReadyMs < AUTO_APPLY_DELAY_MS) {
-      return;
-    }
-    this.commitBomber();
-    this.bomberReadyMs = 0;
-  }
-
-  protected useBomber(canFire: boolean): void {
-    if (!canFire || this.bomberCooldownMs > 0) {
-      return;
-    }
-    this.commitBomber();
-  }
-
-  private commitBomber(): void {
-    this.bomberCooldownMs = this.bomberSpan();
-    this.launchBomber();
-  }
-
-  protected useEmp(canFire: boolean): void {
-    this.emp.activate(canFire);
   }
 
   // Купол уже погас. Пехота и техника стоят. Ракеты и ударные дроны рвутся без урона по танку.
@@ -853,14 +349,6 @@ export class CombatSystem implements Combat {
   }
 
   // Высота — случайный живой. Пустое поле берёт случайную высоту в той же полосе.
-  // По горизонтали бомбы идут от правого края места завесы до края поля, даже если завеса сейчас не стоит.
-  private launchBomber(): void {
-    this.cancelBomber();
-    const pastX = EnergyWall.outerFace(BarbedWire.bounds.face + EnergyWall.ahead);
-    const points = BomberStrike.impacts(pastX, this.bomberHeight());
-    this.bomberFlight = BomberStrike.pass(this.scene, points, (x, y) => this.detonateBomb(x, y));
-  }
-
   private bomberHeight(): number {
     const field = BomberStrike.field;
     const living = (this.infantry.getChildren() as Infantry[]).filter((unit) => unit.active && !unit.reachedWall);
@@ -869,124 +357,6 @@ export class CombatSystem implements Combat {
     }
     const unit = living[Phaser.Math.Between(0, living.length - 1)];
     return unit.y;
-  }
-
-  private detonateBomb(x: number, y: number): void {
-    BomberStrike.boom(this.scene, x, y);
-    this.bomberBlastUntil = Math.max(this.bomberBlastUntil, this.scene.time.now + bombBoom.goneMs);
-    const radius = BomberStrike.shop.blastRadius;
-    (this.infantry.getChildren() as Infantry[]).forEach((unit) => {
-      if (!unit.active || unit.reachedWall) {
-        return;
-      }
-      if (this.inBlast(unit, x, y, radius)) {
-        this.hurtInfantry(unit, this.bomberDamage(), false, { x, y });
-      }
-    });
-  }
-
-  private cancelBomber(): void {
-    this.bomberFlight?.cancel();
-    this.bomberFlight = undefined;
-  }
-
-  private launchIon(): void {
-    this.cancelIon(true);
-    const course = IonCannon.course(
-      this.ionLimitX(),
-      this.ionMark(),
-      this.bonuses.ionWidthLevel,
-      Math.ceil(craterReach()),
-      Math.ceil(craterHalfHeight()),
-    );
-    const from = { x: course.from.x, y: course.from.y };
-    const beam = this.scene.add.sprite(from.x, from.y, IonCannon.beamKey).setDepth(19);
-    const earth = this.scene.add.container(0, 0).setDepth(1);
-    layScorchedPath(this.scene, earth, course.from, course.to);
-    const craterAt = this.ionCraterPoint(from);
-    const crater = placeCrater(this.scene, craterAt.x, craterAt.y, 0, { hold: true });
-    this.ionRun = {
-      course,
-      elapsed: 0,
-      sweepMs: IonCannon.sweepFor(this.purchases.ionSweepLevel, this.bonuses.ionSweepLevel),
-      hitGround: false,
-      prev: from,
-      nextHit: new Map(),
-      beam,
-      earth,
-      crater,
-    };
-    IonCannon.poseBeam(beam, from, this.bonuses.ionWidthLevel);
-    beam.play(IonCannon.beamGrowKey);
-    beam.once(Phaser.Animations.Events.ANIMATION_COMPLETE, (anim: Phaser.Animations.Animation) => {
-      if (anim.key !== IonCannon.beamGrowKey || !beam.active || this.ionRun?.beam !== beam) {
-        return;
-      }
-      beam.play(IonCannon.beamHoldKey);
-    });
-    this.cutIon(this.ionRun, from);
-    this.scene.cameras.main.shake(180, 0.0025);
-    this.effects.descent.play();
-    this.effects.ionCannon.startSweep();
-  }
-
-  private stepIon(delta: number): void {
-    const run = this.ionRun;
-    if (!run) {
-      return;
-    }
-    run.elapsed += delta;
-    if (!run.hitGround && run.elapsed >= IonCannon.groundHitMs) {
-      run.hitGround = true;
-      this.effects.ionCannon.playImpact();
-    }
-    const t = Math.min(1, run.elapsed / run.sweepMs);
-    const at = IonCannon.pointAt(run.course, t);
-    IonCannon.poseBeam(run.beam, at, this.bonuses.ionWidthLevel);
-    revealScorchedPath(
-      run.earth,
-      Phaser.Math.Distance.Between(run.course.from.x, run.course.from.y, at.x, at.y),
-    );
-    this.cutIon(run, at);
-    run.prev = at;
-    if (t >= 1) {
-      this.finishIon();
-    }
-  }
-
-  // Подошва бьёт в момент накрытия и дальше с шагом tickMs, пока цель под ней.
-  // Вышла из пятна — следующая встреча снова бьёт сразу.
-  private cutIon(run: IonRun, at: WorldPoint): void {
-    const angle = IonCannon.columnAngle();
-    const period = IonCannon.shop.tickMs;
-    const covered = new Set<Infantry>();
-    for (const unit of this.infantry.getChildren() as Infantry[]) {
-      if (!unit.active || unit.reachedWall) {
-        continue;
-      }
-      if (!IonCannon.covers(unit.hitCenter(), run.prev, at, this.ionReach(unit))) {
-        continue;
-      }
-      covered.add(unit);
-      const due = run.nextHit.get(unit);
-      if (due !== undefined && run.elapsed < due) {
-        continue;
-      }
-      run.nextHit.set(unit, run.elapsed + period);
-      this.hurtIon(unit, angle);
-    }
-    for (const unit of run.nextHit.keys()) {
-      if (!covered.has(unit)) {
-        run.nextHit.delete(unit);
-      }
-    }
-  }
-
-  // У солдата подошва растёт с шириной луча. Крупный вид отдаёт свой круг, если он шире подошвы.
-  private ionReach(unit: Infantry): number {
-    const sole = IonCannon.reach(this.bonuses.ionWidthLevel);
-    const body = unit.ionSole();
-    return body === null ? sole : Math.max(sole, body);
   }
 
   // Луч не передаёт центр разрыва: убитый режется пополам, а не разлетается осколками.
@@ -1004,151 +374,6 @@ export class CombatSystem implements Combat {
     }
     unit.sever(angle);
     this.callbacks.onKill(unit.coinReward, unit.scoreReward);
-  }
-
-  private finishIon(): void {
-    const run = this.ionRun;
-    if (!run) {
-      return;
-    }
-    this.ionRun = undefined;
-    this.effects.ionCannon.stopSweep();
-    this.ionFade = { beam: run.beam, earth: run.earth, crater: run.crater };
-    this.playIonFade(run.beam, () => {
-      if (this.ionFade?.beam !== run.beam) {
-        return;
-      }
-      this.ionFade = undefined;
-      run.beam.destroy();
-      this.retireIonEarth(run.earth);
-      this.retireIonCrater(run.crater);
-    });
-  }
-
-  // Верх столба уходит вверх. Подошва гаснет последней, потом начинается срок полосы.
-  private playIonFade(beam: Phaser.GameObjects.Sprite, done: () => void): void {
-    if (!beam.active || !this.scene.anims.exists(IonCannon.beamFadeKey)) {
-      done();
-      return;
-    }
-    beam.off(Phaser.Animations.Events.ANIMATION_COMPLETE);
-    beam.play(IonCannon.beamFadeKey);
-    beam.once(Phaser.Animations.Events.ANIMATION_COMPLETE, (anim: Phaser.Animations.Animation) => {
-      if (anim.key !== IonCannon.beamFadeKey) {
-        return;
-      }
-      done();
-    });
-  }
-
-  // keepEarth: луч оборван новым пуском, полоса доживает свой срок. Иначе поле чистят сразу.
-  private cancelIon(keepEarth: boolean): void {
-    this.effects.ionCannon.stopSweep();
-    this.dropIonFade(keepEarth);
-    const run = this.ionRun;
-    if (!run) {
-      return;
-    }
-    this.ionRun = undefined;
-    this.scene.tweens.killTweensOf(run.beam);
-    run.beam.destroy();
-    if (keepEarth) {
-      this.retireIonEarth(run.earth);
-      this.retireIonCrater(run.crater);
-      return;
-    }
-    run.earth.destroy();
-    run.crater?.destroy();
-  }
-
-  private dropIonFade(keepEarth: boolean): void {
-    const fade = this.ionFade;
-    if (!fade) {
-      return;
-    }
-    this.ionFade = undefined;
-    this.scene.tweens.killTweensOf(fade.beam);
-    fade.beam.destroy();
-    if (keepEarth) {
-      this.retireIonEarth(fade.earth);
-      this.retireIonCrater(fade.crater);
-      return;
-    }
-    fade.earth.destroy();
-    fade.crater?.destroy();
-  }
-
-  // Срок идёт после погасшего столба. Повторный пуск старую полосу не стирает.
-  private retireIonEarth(earth: Phaser.GameObjects.Container): void {
-    this.ionScars.push(earth);
-    this.scene.time.delayedCall(IonCannon.shop.scorchMs, () => {
-      const index = this.ionScars.indexOf(earth);
-      if (index >= 0) {
-        this.ionScars.splice(index, 1);
-      }
-      if (earth.scene) {
-        earth.destroy();
-      }
-    });
-  }
-
-  private clearIonScars(): void {
-    const pending = this.ionScars.splice(0);
-    for (const earth of pending) {
-      if (earth.scene) {
-        earth.destroy();
-      }
-    }
-  }
-
-  // Воронка в точке появления. Срок начинается, когда столб уже погас.
-  private retireIonCrater(crater: Phaser.GameObjects.Image | undefined): void {
-    if (!crater?.scene) {
-      return;
-    }
-    this.ionCraters.push(crater);
-    fadeCrater(this.scene, crater, IonCannon.shop.craterMs);
-  }
-
-  // Чаша не заходит на витки: центр сдвигается вправо, если луч встал у проволоки.
-  private ionCraterPoint(from: WorldPoint): WorldPoint {
-    if (!this.purchases.wireOwned) {
-      return from;
-    }
-    const minX = Math.ceil(BarbedWire.bounds.face + craterReach());
-    return { x: Math.max(from.x, minX), y: from.y };
-  }
-
-  private clearIonCraters(): void {
-    const pending = this.ionCraters.splice(0);
-    for (const crater of pending) {
-      this.scene.tweens.killTweensOf(crater);
-      if (crater.scene) {
-        crater.destroy();
-      }
-    }
-  }
-
-  // true — хотя бы одна мина встала. Пустое поле кулдаун не тратит.
-  private layMines(): boolean {
-    const occupied = this.mines.map((mine) => ({ x: mine.x, y: mine.y }));
-    const spots = Mines.spots(this.mineKeepOut(), occupied, this.bonuses.mineCount);
-    if (spots.length === 0) {
-      return false;
-    }
-    for (const spot of spots) {
-      this.mines.push(Mines.plant(this.scene, spot.x, spot.y));
-    }
-    return true;
-  }
-
-  private touchMines(): void {
-    for (const mine of [...this.mines]) {
-      if (!mine.isArmed || !this.stepsOn(mine)) {
-        continue;
-      }
-      this.detonateMine(mine);
-    }
   }
 
   // Полоса корпуса на всю высоту поля: мина не садится ни на танк, ни выше или ниже него.
@@ -1193,18 +418,13 @@ export class CombatSystem implements Combat {
     });
   }
 
-  private detonateMine(mine: PlantedMine): void {
-    this.mines = this.mines.filter((item) => item !== mine);
-    const { x, y } = mine;
-    mine.destroy();
-    Mines.boom(this.scene, x, y);
-    const radius = Mines.shop.blastRadius;
+  private blastInfantry(x: number, y: number, radius: number, damage: number): void {
     (this.infantry.getChildren() as Infantry[]).forEach((unit) => {
       if (!unit.active || unit.reachedWall) {
         return;
       }
       if (this.inBlast(unit, x, y, radius)) {
-        this.hurtInfantry(unit, this.minesDamage(), false, { x, y });
+        this.hurtInfantry(unit, damage, false, { x, y });
       }
     });
   }
@@ -1232,7 +452,15 @@ export class CombatSystem implements Combat {
   }
 
   captureMines(): { x: number; y: number }[] {
-    return this.mines.map((mine) => ({ x: Math.round(mine.x), y: Math.round(mine.y) }));
+    return this.mines.capture();
+  }
+
+  restoreMines(spots: { x: number; y: number }[]): void {
+    this.mines.restore(spots);
+  }
+
+  pullMines(): void {
+    this.mines.pullInside();
   }
 
   // Холст стал уже. Кто шёл или летел правее нового края, остаётся на той же доле ширины.
@@ -1269,129 +497,7 @@ export class CombatSystem implements Combat {
     }
   }
 
-  // Холст стал уже. Заряд правее нового края едет влево по своей высоте.
-  // Правый из таких берёт место первым, следующий не садится на него и на тех, кто уже был в кадре.
-  pullMines(): void {
-    const maxX = Mines.field.maxX;
-    const loose = this.mines.filter((mine) => mine.x > maxX).sort((a, b) => b.x - a.x);
-    if (loose.length === 0) {
-      return;
-    }
-    const stayed = this.mines
-      .filter((mine) => mine.x <= maxX)
-      .map((mine) => ({ x: mine.x, y: mine.y }));
-    const keepOut = this.mineKeepOut();
-    for (const mine of loose) {
-      const x = Mines.pullInside(keepOut, stayed, mine.y) ?? maxX;
-      mine.moveTo(x);
-      stayed.push({ x: mine.x, y: mine.y });
-    }
-  }
-
-  restoreMines(spots: { x: number; y: number }[]): void {
-    this.clearMines();
-    for (const spot of spots) {
-      this.mines.push(Mines.restore(this.scene, spot.x, spot.y));
-    }
-  }
-
-  private clearMines(): void {
-    for (const mine of this.mines) {
-      mine.destroy();
-    }
-    this.mines = [];
-  }
-
-  // Сразу хлопок. Снаряды падают, когда он доиграл: пауза afterShotMs сейчас нулевая.
-  private launchArtillery(): void {
-    const token = this.artilleryToken;
-    const spots = this.armSpots();
-    const armed = playArtilleryShot(this.scene, () => this.queueShells(token, spots));
-    if (!armed) {
-      this.queueShells(token, spots);
-    }
-  }
-
-  private queueShells(token: number, spots: ArtillerySpot[]): void {
-    if (token !== this.artilleryToken) {
-      return;
-    }
-    const timer = this.scene.time.delayedCall(ArtilleryStrikeAbilityConfig.afterShotMs, () => {
-      this.salvoTimers = this.salvoTimers.filter((item) => item !== timer);
-      if (token !== this.artilleryToken) {
-        return;
-      }
-      this.releaseShells(spots);
-    });
-    this.salvoTimers.push(timer);
-  }
-
-  // Огни этого залпа. Уже горящие от прошлого вызова не трогаем.
-  private armSpots(): ArtillerySpot[] {
-    const minX = Math.ceil(BarbedWire.bounds.face + craterReach());
-    const spots = calculateImpacts(
-      this.bonuses.artilleryShells,
-      minX,
-      ArtilleryStrikeAbilityConfig.blastRadius * 2,
-      ArtilleryStrikeAbility.field).map((point) => ({
-        x: point.x,
-        y: point.y,
-        mark: ArtilleryStrikeAbility.effects.mark(this.scene, point.x, point.y),
-      }));
-
-    this.spots.push(...spots);
-
-    return spots;
-  }
-
-  private releaseShells(spots: ArtillerySpot[]): void {
-    const gap = ArtilleryStrikeAbilityConfig.gapMs;
-    spots.forEach((spot, index) => {
-      const timer = this.scene.time.delayedCall(index * gap, () => {
-        this.salvoTimers = this.salvoTimers.filter((item) => item !== timer);
-        const flight = ArtilleryStrikeAbility.effects.drop(this.scene, spot.x, spot.y, () => {
-          this.flights = this.flights.filter((item) => item !== flight);
-          this.retireSpot(spot);
-          this.detonateArtillery(spot.x, spot.y);
-        });
-        this.flights.push(flight);
-      });
-      this.salvoTimers.push(timer);
-    });
-  }
-
-  private retireSpot(spot: ArtillerySpot): void {
-    spot.mark.clear();
-    this.spots = this.spots.filter((item) => item !== spot);
-  }
-
-  private detonateArtillery(x: number, y: number): void {
-    ArtilleryStrikeAbility.effects.boom(this.scene, x, y);
-    const radius = ArtilleryStrikeAbilityConfig.blastRadius;
-    (this.infantry.getChildren() as Infantry[]).forEach((unit) => {
-      if (!unit.active || unit.reachedWall) {
-        return;
-      }
-      if (this.inBlast(unit, x, y, radius)) {
-        this.hurtInfantry(unit, this.artilleryDamage(), false, { x, y });
-      }
-    });
-  }
-
-  private launchNuclear(): void {
-    const token = this.nuclearToken;
-    this.nuclearFlight = NuclearStrike.drop(this.scene, () => {
-      this.nuclearFlight = undefined;
-      if (token !== this.nuclearToken) {
-        return;
-      }
-      this.detonateNuclear();
-    });
-  }
-
   private detonateNuclear(): void {
-    NuclearStrike.boom(this.scene);
-    this.nuclearCloudUntil = this.scene.time.now + NuclearStrike.cloudMs;
     (this.infantry.getChildren() as Infantry[]).forEach((unit) => {
       if (!this.onScreen(unit)) {
         return;
@@ -1422,28 +528,6 @@ export class CombatSystem implements Combat {
     const top = unit.y - unit.displayHeight * unit.originY;
     const bottom = top + unit.displayHeight;
     return right > 0 && left < GAME.width && bottom > 0 && top < GAME.bannerY;
-  }
-
-  private cancelNuclear(): void {
-    this.nuclearToken += 1;
-    this.nuclearFlight?.cancel();
-    this.nuclearFlight = undefined;
-  }
-
-  private cancelArtillery(): void {
-    this.artilleryToken += 1;
-    for (const timer of this.salvoTimers) {
-      timer.remove(false);
-    }
-    this.salvoTimers = [];
-    for (const flight of this.flights) {
-      flight.cancel();
-    }
-    this.flights = [];
-    for (const spot of this.spots) {
-      spot.mark.clear();
-    }
-    this.spots = [];
   }
 
   tick(delta: number, allowFire = true): void {
@@ -2003,15 +1087,7 @@ export class CombatSystem implements Combat {
   // Тот же разрыв, что у артиллерии: кадры, воронка, звук и тряска камеры.
   private detonateSalvo(x: number, y: number): void {
     ArtilleryStrikeAbility.effects.boom(this.scene, x, y);
-    const radius = RocketSalvo.shop.blastRadius;
-    (this.infantry.getChildren() as Infantry[]).forEach((unit) => {
-      if (!unit.active || unit.reachedWall) {
-        return;
-      }
-      if (this.inBlast(unit, x, y, radius)) {
-        this.hurtInfantry(unit, this.salvoDamage(), false, { x, y });
-      }
-    });
+    this.blastInfantry(x, y, RocketSalvo.shop.blastRadius, this.salvoDamage());
   }
 
   // Ракета или ударный дрон, которые уже летят minFlightMs.

@@ -2,11 +2,19 @@
 import EventEmitter from 'eventemitter3';
 import { GameSceneFactory } from '@/scenes/GameSceneFactory';
 import { combatBonuses } from '@/systems/combat/combatBonuses';
-import { NuclearStrike } from '@/entities/NuclearStrike';
 
 export { GameSceneFactory, combatBonuses };
 export { WavePurchases } from '@/shops/WavePurchases';
-export { ABILITY_IDS } from '@/abilities/Ability.definitions';
+export { AbilityList } from '@/abilities/AbilityList';
+export { ArtilleryStrikeAbility } from '@/abilities/ArtilleryStrikeAbility';
+export { BarbedWire } from '@/entities/BarbedWire';
+export { BomberStrike } from '@/entities/BomberStrike';
+export { EnemyShot } from '@/entities/EnemyShot';
+export { EnergyWall } from '@/entities/EnergyWall';
+export { IonCannon } from '@/entities/IonCannon';
+export { Mines } from '@/entities/Mines';
+export { NuclearStrike } from '@/entities/NuclearStrike';
+export { ABILITY_IDS, AUTO_APPLY_IDS } from '@/abilities/Ability.definitions';
 export { BattleClock } from '@/controllers/BattleClock';
 export { CombatSystem } from '@/systems/CombatSystem';
 export { Rocket } from '@/entities/Rocket';
@@ -20,9 +28,12 @@ export function abilityCombat(game) {
   const keys = new Map();
   const sounds = [];
   const holds = [];
+  const shots = [];
   const units = [{ active: true, hold: ms => holds.push(ms), dropHold() {} }];
   const scene = {
     events: new EventEmitter(),
+    registry: new Map(),
+    time: { now: 0 },
     textures: { exists: () => false },
     add: { particles: () => ({ setDepth() {} }) },
     physics: { add: { group: () => ({ clear() {} }) } },
@@ -37,12 +48,13 @@ export function abilityCombat(game) {
     afterConstruct() {}
   }
   const combat = new Combat(scene, {}, { getChildren: () => units }, game.shop.purchases, game.bonuses,
-    { getChildren: () => [] }, {}, {
+    { getChildren: () => shots }, {}, {
       descent: { play: () => sounds.push('descent') },
       empSpread: { play: () => sounds.push('spread') },
-      ionCannon: { stopSweep() {} },
+      laserShot: { play: () => sounds.push('wall') },
+      ionCannon: { stopSweep() {}, startSweep() {}, playImpact() {} },
     });
-  return { combat, scene, keys, sounds, holds, units };
+  return { combat, scene, keys, sounds, holds, units, shots };
 }
 
 export function soldier(slot) {
@@ -100,7 +112,6 @@ export function prepareCombat(units, shop, progress = {}) {
   waves.enemies.restore = (_kind, ctx, hp, paceRank, slot) => ({
     ...soldier(slot), x: ctx.x, y: ctx.y, hp, paceRank,
   });
-  NuclearStrike.boom = () => {};
   game.combat = Object.assign(Object.create(game.Combat.prototype), {
     scene: game, infantry, enemyShots, callbacks: { onKill },
     effects: { infantryDeath: { play() {} } },

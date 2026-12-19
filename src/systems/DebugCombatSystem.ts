@@ -108,65 +108,16 @@ export class DebugCombatSystem extends CombatSystem {
     return null;
   }
 
-  protected override useArtillery(canFire: boolean): void {
-    if (this.resetOnDoubleTap('artillery')) {
-      return;
-    }
-    super.useArtillery(canFire);
-  }
-
-  protected override useMines(canFire: boolean): void {
-    if (this.resetOnDoubleTap('mines')) {
-      return;
-    }
-    super.useMines(canFire);
-  }
-
-  protected override useNuclear(canFire: boolean): void {
-    if (this.resetOnDoubleTap('nuclear')) {
-      return;
-    }
-    super.useNuclear(canFire);
-  }
-
-  protected override useIon(canFire: boolean): void {
-    if (this.resetOnDoubleTap('ion')) {
-      return;
-    }
-    super.useIon(canFire);
-  }
-
-  protected override useWall(canFire: boolean): void {
-    if (this.resetOnDoubleTap('wall')) {
-      return;
-    }
-    super.useWall(canFire);
-  }
-
-  protected override useBomber(canFire: boolean): void {
-    if (this.resetOnDoubleTap('bomber')) {
-      return;
-    }
-    super.useBomber(canFire);
-  }
-
-  protected override useEmp(canFire: boolean): void {
-    if (this.resetOnDoubleTap('emp')) {
-      return;
-    }
-    super.useEmp(canFire);
-  }
-
-  private resetOnDoubleTap(ability: AbilityId): boolean {
+  protected override acceptAbilityRequest(ability: AbilityId): boolean {
     const now = performance.now();
     const last = this.tappedAt[ability];
     const doubled = last !== undefined && now - last <= DOUBLE_MS;
     if (doubled && this.abilities.status(ability).remainingMs > 0) {
       delete this.tappedAt[ability];
       this.abilities.setCooldown(ability, 0);
-      return true;
+      return false;
     }
     this.tappedAt[ability] = now;
-    return false;
+    return true;
   }
 }

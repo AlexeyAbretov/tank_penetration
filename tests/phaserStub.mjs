@@ -19,6 +19,7 @@ const math = {
   Angle: { Wrap: angle => Math.atan2(Math.sin(angle), Math.cos(angle)) },
   Clamp: (value, min, max) => Math.min(max, Math.max(min, value)),
   Between: min => min,
+  Distance: { Between: (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1) },
 };
 
 export class Scene {}

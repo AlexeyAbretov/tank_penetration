@@ -12,6 +12,7 @@ export type AbilityStatus = Readonly<{
 
 export interface AbilityController {
   request(id: AbilityId): void;
+  setAuto(id: AutoApplyId, on: boolean): void;
   tick(deltaMs: number, canActivate: boolean): void;
   status(id: AbilityId): AbilityStatus;
   // Загрузка партии и сброс в дебаге меняют только таймер, без запуска эффекта.

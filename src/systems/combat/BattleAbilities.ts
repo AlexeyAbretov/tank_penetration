@@ -2,14 +2,11 @@
 
 import Phaser from 'phaser';
 import {
-  ABILITY_DIGITS, ABILITY_IDS, type AbilityController, type AbilityId, type AbilityStatus,
+  ABILITY_DIGITS, ABILITY_IDS, type AbilityController, type AbilityId, type AbilityStatus, type AutoApplyId,
 } from '@/abilities/Ability.definitions';
+import { AutoAbility, type BattleAbility } from '@/abilities/BattleAbility';
 
-type AbilityHandler = {
-  tick(deltaMs: number, canActivate: boolean, requested: boolean): void;
-  status(): AbilityStatus;
-  setCooldown(ms: number): void;
-};
+type Handlers = Record<AbilityId, BattleAbility> & Record<AutoApplyId, AutoAbility>;
 
 export class BattleAbilities implements AbilityController {
   private readonly pending = new Set<AbilityId>();
@@ -17,7 +14,8 @@ export class BattleAbilities implements AbilityController {
 
   constructor(
     keyboard: Phaser.Input.Keyboard.KeyboardPlugin | null,
-    private readonly handlers: Record<AbilityId, AbilityHandler>,
+    private readonly handlers: Handlers,
+    private readonly acceptRequest: (id: AbilityId) => boolean,
   ) {
     if (!keyboard) {
       return;
@@ -36,6 +34,10 @@ export class BattleAbilities implements AbilityController {
     this.pending.add(id);
   }
 
+  setAuto(id: AutoApplyId, on: boolean): void {
+    this.handlers[id].setAuto(on);
+  }
+
   tick(deltaMs: number, canActivate: boolean): void {
     for (const id of ABILITY_IDS) {
       this.tickOne(id, deltaMs, canActivate);
@@ -51,7 +53,15 @@ export class BattleAbilities implements AbilityController {
       }
     }
     const requested = this.pending.delete(id);
-    this.handlers[id].tick(deltaMs, canActivate, requested);
+    const ability = this.handlers[id];
+    ability.tick(deltaMs, canActivate);
+    // Повторное нажатие оценивается после шага отката, в том числе в магазине.
+    if (requested && ability.owned && this.acceptRequest(id) && canActivate) {
+      ability.request();
+    }
+    if (ability instanceof AutoAbility) {
+      ability.tickAuto(deltaMs, canActivate);
+    }
   }
 
   status(id: AbilityId): AbilityStatus {
@@ -62,7 +72,10 @@ export class BattleAbilities implements AbilityController {
     this.handlers[id].setCooldown(ms);
   }
 
-  clearRequests(): void {
+  clear(): void {
     this.pending.clear();
+    for (const id of ABILITY_IDS) {
+      this.handlers[id].cancel();
+    }
   }
 }

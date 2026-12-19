@@ -459,7 +459,7 @@ export class ShopController {
     return salvo;
   }
 
-  // Открывает клавишу 1. Залп и перезарядку считает CombatSystem.
+  // Клавиша 1 открывает залп ArtilleryStrikeAbility.
   buyArtillery(): void {
     const cost = shopPrice(ArtilleryStrikeAbilityConfig.shop.cost);
     if (this.isPaused() || this.purchases.artilleryOwned || this.economy.getCoins() < cost) {
@@ -496,7 +496,7 @@ export class ShopController {
     this.refresh();
   }
 
-  // Открывает клавишу 7. Вспышку и глушение считает CombatSystem.
+  // Клавиша 7 запускает вспышку EmpAbility.
   buyEmp(): void {
     const cost = shopPrice(EmpFlashAbilityConfig.shop.cost);
     if (this.isPaused() || this.purchases.empOwned || this.economy.getCoins() < cost) {
@@ -541,7 +541,7 @@ export class ShopController {
     this.refresh();
   }
 
-  // Открывает клавишу 4. Ход луча считает CombatSystem.
+  // Клавиша 4 запускает луч IonAbility.
   buyIon(): void {
     const cost = shopPrice(IonCannon.shop.cost);
     if (this.isPaused() || this.purchases.ionOwned || this.economy.getCoins() < cost) {
@@ -594,7 +594,7 @@ export class ShopController {
     this.refresh();
   }
 
-  // Открывает клавишу 3. Падение и взрыв считает CombatSystem.
+  // Клавиша 3 вызывает атомный удар NuclearAbility.
   buyNuclear(): void {
     const cost = shopPrice(NuclearStrike.shop.cost);
     if (this.isPaused() || this.purchases.nuclearOwned || this.economy.getCoins() < cost) {
@@ -627,7 +627,7 @@ export class ShopController {
     this.refresh();
   }
 
-  // Открывает клавишу 5. Завесу и срок считает CombatSystem.
+  // Клавиша 5 поднимает завесу WallAbility.
   buyWall(): void {
     const cost = shopPrice(EnergyWall.shop.cost);
     if (this.isPaused() || this.purchases.wallOwned || this.economy.getCoins() < cost) {
@@ -680,7 +680,7 @@ export class ShopController {
     this.refresh();
   }
 
-  // Открывает клавишу 2. Постановку и подрыв считает CombatSystem.
+  // Клавиша 2 ставит заряды MinesAbility.
   buyMines(): void {
     const cost = shopPrice(Mines.shop.cost);
     if (this.isPaused() || this.purchases.minesOwned || this.economy.getCoins() < cost) {
@@ -795,7 +795,7 @@ export class ShopController {
     });
   }
 
-  // Открывает клавишу 6. Пролёт и перезарядку считает CombatSystem.
+  // Клавиша 6 вызывает самолёт BomberAbility.
   buyBomber(): void {
     const cost = shopPrice(BomberStrike.shop.cost);
     if (this.isPaused() || this.purchases.bomberOwned || this.economy.getCoins() < cost) {

@@ -7,9 +7,14 @@ import { ProgressSave, type SavedProgress } from './ProgressSave';
 
 const DEBUG_KEY = 'tank-penetration-progress:debug';
 const STARTING_PURCHASES = [
-  ['autoFire', 'autoFireOn'],
-  ['autoAim', 'autoAimOn'],
-  ['autoShop', 'autoShopOn'],
+  ['autoFire', 'autoFireOn', true],
+  ['autoAim', 'autoAimOn', true],
+  ['autoShop', 'autoShopOn', true],
+  ['autoArtillery', 'autoArtilleryOn', false],
+  ['autoMines', 'autoMinesOn', false],
+  ['autoIon', 'autoIonOn', false],
+  ['autoWall', 'autoWallOn', false],
+  ['autoBomber', 'autoBomberOn', false],
 ] as const;
 
 export class DebugProgressSave extends ProgressSave {
@@ -17,14 +22,14 @@ export class DebugProgressSave extends ProgressSave {
     return DEBUG_KEY;
   }
 
-  // В старой записи выдаём только недостающие покупки. Выключенные игроком режимы оставляем как есть.
+  // В старой записи выдаём только недостающие покупки, сохраняя выбор игрока для остальных.
   override load(): SavedProgress {
     const progress = super.load();
     let changed = false;
-    for (const [owned, enabled] of STARTING_PURCHASES) {
+    for (const [owned, enabled, enabledByDefault] of STARTING_PURCHASES) {
       if (!progress[owned]) {
         progress[owned] = true;
-        progress[enabled] = true;
+        progress[enabled] = enabledByDefault;
         changed = true;
       }
     }
@@ -34,7 +39,7 @@ export class DebugProgressSave extends ProgressSave {
     return progress;
   }
 
-  // «Новая игра» стирает покупки. Возвращаем все три режима в тот же объект прогресса.
+  // «Новая игра» стирает покупки. Возвращаем их в тот же объект прогресса.
   override reset(): void {
     super.reset();
     this.load();

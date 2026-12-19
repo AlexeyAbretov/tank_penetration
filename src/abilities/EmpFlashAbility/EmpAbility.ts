@@ -4,7 +4,7 @@ import type Phaser from 'phaser';
 import type { BattleEffects } from '@/sounds/BattleEffects';
 import type { CombatBonuses } from '@/systems/combat/combatBonuses';
 import type { WavePurchases } from '@/shops/WavePurchases';
-import type { AbilityStatus } from '../Ability.definitions';
+import { BattleAbility } from '../BattleAbility';
 import { cooldownFor } from '../Ability.utils';
 import { EmpFlash } from './EmpFlash';
 import { EmpFlashAbilityConfig } from './EmpFlashAbilityConfig';
@@ -12,8 +12,7 @@ import { EmpFlashAbilityConfig } from './EmpFlashAbilityConfig';
 type EmpPurchases = Readonly<Pick<WavePurchases, 'empOwned' | 'empCooldownLevel' | 'empStunLevel'>>;
 type EmpBonuses = Pick<CombatBonuses, 'empCooldownLevel' | 'empStunLevel'>;
 
-export class EmpAbility {
-  private cooldownMs = 0;
+export class EmpAbility extends BattleAbility {
   private flash?: EmpFlash;
   private elapsedMs = 0;
   private spreadPlayed = false;
@@ -24,27 +23,22 @@ export class EmpAbility {
     private readonly bonuses: EmpBonuses,
     private readonly effects: Pick<BattleEffects, 'descent' | 'empSpread'>,
     private readonly onPulse: (stunMs: number) => void,
-  ) {}
+  ) { super(); }
 
-  private get durationMs(): number {
+  get owned(): boolean {
+    return this.purchases.empOwned;
+  }
+
+  protected get durationMs(): number {
     return cooldownFor(this.purchases.empCooldownLevel, this.bonuses.empCooldownLevel, EmpFlashAbilityConfig);
   }
 
-  status(): AbilityStatus {
-    return { owned: this.purchases.empOwned, remainingMs: this.cooldownMs, durationMs: this.durationMs };
-  }
-
-  setCooldown(ms: number): void {
-    this.cooldownMs = Math.min(this.durationMs, Math.max(0, ms));
-  }
-
-  tick(deltaMs: number): void {
-    if (!this.purchases.empOwned) {
+  override tick(deltaMs: number, fighting: boolean): void {
+    if (!this.owned) {
       this.cancel();
       return;
     }
-    // Улучшение в магазине сразу ограничивает остаток новой длительностью.
-    this.setCooldown(this.cooldownMs - deltaMs);
+    super.tick(deltaMs, fighting);
     const flash = this.flash;
     if (!flash) {
       return;
@@ -63,11 +57,11 @@ export class EmpAbility {
     }
   }
 
-  activate(canActivate: boolean): void {
-    if (!canActivate || !this.purchases.empOwned || this.cooldownMs > 0 || this.flash) {
+  protected launch(): void {
+    if (this.flash) {
       return;
     }
-    this.cooldownMs = this.durationMs;
+    this.startCooldown();
     this.elapsedMs = 0;
     this.spreadPlayed = false;
     const flash = new EmpFlash(this.scene);

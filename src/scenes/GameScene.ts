@@ -72,7 +72,7 @@ export class GameScene extends Phaser.Scene {
   // При смене вида паузы верхняя берёт часы раньше, чем нижняя их отпустит.
   private holdDepth = 0;
   // Клавиша + и плюс на цифровом блоке. Обе крутят темп врагов.
-  // Клавиша 2 — мины, её слушает CombatSystem.
+  // Клавишу 2 для постановки мин слушает BattleAbilities.
   private hasteKey?: Phaser.Input.Keyboard.Key;
   private hasteNumpad?: Phaser.Input.Keyboard.Key;
   private pauseKey?: Phaser.Input.Keyboard.Key;
@@ -612,11 +612,11 @@ export class GameScene extends Phaser.Scene {
 
   // Знак питания на иконке и сам вызов читают одну покупку прогресса.
   private applyAutoStrikes(): void {
-    this.combat.setAutoArtillery(this.progressShop.autoArtilleryEnabled());
-    this.combat.setAutoMines(this.progressShop.autoMinesEnabled());
-    this.combat.setAutoIon(this.progressShop.autoIonEnabled());
-    this.combat.setAutoBomber(this.progressShop.autoBomberEnabled());
-    this.combat.setAutoWall(this.progressShop.autoWallEnabled());
+    this.combat.abilities.setAuto('artillery', this.progressShop.autoArtilleryEnabled());
+    this.combat.abilities.setAuto('mines', this.progressShop.autoMinesEnabled());
+    this.combat.abilities.setAuto('ion', this.progressShop.autoIonEnabled());
+    this.combat.abilities.setAuto('bomber', this.progressShop.autoBomberEnabled());
+    this.combat.abilities.setAuto('wall', this.progressShop.autoWallEnabled());
   }
 
   private paintAutoStrikes(): void {
