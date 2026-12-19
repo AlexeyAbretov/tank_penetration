@@ -45,18 +45,14 @@ import type { WorldPoint } from '@/types/WorldPoint';
 import type { CombatBonuses } from './combat/combatBonuses';
 import { BattleAbilities } from './combat/BattleAbilities';
 import { BurnSystem } from './combat/BurnSystem';
+import { resolveShellHits, type ShellHitbox } from './combat/resolveShellHits';
 
-// pierce — ближайший враг получит урон без взрыва, снаряд полетит дальше.
+// pierce — первая цель на пути получит урон без взрыва снаряда, он полетит дальше.
 // passed — кого этот снаряд уже прошил. Повторно его не бьём и осколками того же разрыва не задеваем.
 type ShellFlight = {
   pierce: boolean;
   passed: Infantry | null;
 };
-
-// Ударный дрон на пути снаряда — такая же цель, как пехота: ближний забирает прошивку или разрыв.
-type ShellStrike =
-  | { kind: 'unit'; unit: Infantry; dist: number; along: number }
-  | { kind: 'drone'; drone: StrikeDrone; dist: number; along: number };
 
 type FlamePoint = { x: number; y: number };
 
@@ -233,23 +229,6 @@ export class CombatSystem implements Combat {
     this.mgBurstLeft = 0;
     this.stopFlame();
     this.burns.clear();
-  }
-
-  setupOverlap(): void {
-    this.scene.physics.add.overlap(
-      this.shells,
-      this.infantry,
-      (shellObj, infObj) => {
-        const shell = this.asImage(shellObj);
-        const unit = this.asInfantry(infObj);
-        if (!shell || !unit) {
-          return;
-        }
-        this.deliverShell(shell, unit);
-      },
-      undefined,
-      this,
-    );
   }
 
   // Дебаг глушит пушку с пулемётом, лазер, огнемёт или РСЗО. В обычной партии все стреляют.
@@ -534,8 +513,7 @@ export class CombatSystem implements Combat {
     if (allowFire) {
       this.handleFireInput(this.scene.input.activePointer);
     }
-    this.resolveShellHits();
-    this.cleanupShells();
+    this.tickShells();
     this.tickMachineGun(delta);
     this.tickLaser(delta);
     this.tickFlame(delta);
@@ -547,15 +525,13 @@ export class CombatSystem implements Combat {
     this.checkBaseReach();
   }
 
-  detonateShell(shell: Phaser.Physics.Arcade.Image, direct?: Infantry): void {
+  private detonateShell(shell: Phaser.Physics.Arcade.Image, x: number, y: number, direct?: Infantry): void {
     if (!shell.active) {
       return;
     }
 
     const passed = this.shellFlights.get(shell)?.passed ?? null;
     this.shellFlights.delete(shell);
-    const x = shell.x;
-    const y = shell.y;
     shell.destroy();
     this.playBlast(x, y);
     // Один удар на снаряд. Осколки взрыва второй раз не звенят.
@@ -619,104 +595,65 @@ export class CombatSystem implements Combat {
     this.hurtInfantry(unit, this.shellDamage(), false, undefined, 'shell');
   }
 
-  private resolveShellHits(): void {
+  private tickShells(): void {
     const shells = this.shells.getChildren() as Phaser.Physics.Arcade.Image[];
+    if (shells.length === 0) {
+      return;
+    }
     const units = this.infantry.getChildren() as Infantry[];
+    const shots = this.enemyShots.getChildren();
 
     for (const shell of shells) {
       if (!shell.active) {
         continue;
       }
       const flight = this.shellFlights.get(shell);
-      const step = this.mgStep(shell);
-      const hit: ShellStrike[] = [];
+      const step = this.projectileStep(shell);
+      // Предыдущий снаряд мог сдвинуть или уничтожить цель. При равном входе юниты идут раньше дронов.
+      const circles: ShellHitbox<Infantry | StrikeDrone>[] = [];
       for (const unit of units) {
-        if (!unit.active || unit.reachedWall) {
-          continue;
+        if (unit.active && !unit.reachedWall && unit !== flight?.passed) {
+          circles.push({ target: unit, ...unit.hitCenter(), radius: unit.shellRadius() });
         }
-        if (flight?.passed === unit) {
-          continue;
-        }
-        if (!this.shellHitsUnit(shell, unit)) {
-          continue;
-        }
-        const center = unit.hitCenter();
-        const at = this.reachAlong(step, center.x, center.y, unit.shellRadius());
-        hit.push({ kind: 'unit', unit, dist: this.hitDistance(shell, unit), along: at ?? 1 });
       }
-      for (const obj of this.enemyShots.getChildren()) {
-        if (!(obj instanceof StrikeDrone) || !obj.active) {
-          continue;
+      for (const shot of shots) {
+        if (shot instanceof StrikeDrone && shot.active) {
+          circles.push({ target: shot, x: shot.x, y: shot.y, radius: StrikeDrone.reach });
         }
-        const along = this.reachAlong(step, obj.x, obj.y, StrikeDrone.reach);
-        const dist = Phaser.Math.Distance.Between(shell.x, shell.y, obj.x, obj.y);
-        if (along === null && dist > StrikeDrone.reach) {
-          continue;
-        }
-        hit.push({ kind: 'drone', drone: obj, dist, along: along ?? 1 });
       }
-      // Без дрона порядок прежний: ближний к снаряду. С дроном раньше тот, кого отрезок полёта задел первым.
-      const orderByPath = hit.some((strike) => strike.kind === 'drone');
-      hit.sort((a, b) => (orderByPath ? a.along - b.along || a.dist - b.dist : a.dist - b.dist));
-      for (const strike of hit) {
-        if (!shell.active) {
-          break;
+
+      for (const { target, along } of resolveShellHits(step, circles)) {
+        if (flight?.pierce) {
+          flight.pierce = false;
+          if (target instanceof StrikeDrone) {
+            this.downDrone(target, true);
+          } else {
+            flight.passed = target;
+            this.hurtInfantry(target, this.shellDamage(), false, undefined, 'shell');
+          }
+          continue;
         }
-        if (strike.kind === 'unit') {
-          this.deliverShell(shell, strike.unit);
+
+        // Дрон рвётся в своём центре. По юниту осколки расходятся от точки входа в круг.
+        if (target instanceof StrikeDrone) {
+          const { x, y } = target;
+          this.downDrone(target, false);
+          this.detonateShell(shell, x, y);
         } else {
-          this.deliverShellDrone(shell, strike.drone);
+          const x = step.x0 + (step.x1 - step.x0) * along;
+          const y = step.y0 + (step.y1 - step.y0) * along;
+          this.detonateShell(shell, x, y, target);
         }
+        break;
       }
-    }
-  }
 
-  // Прошивка тратится на дрона и рвёт его без взрыва снаряда. Обычное касание взрывается на дроне.
-  private deliverShellDrone(shell: Phaser.Physics.Arcade.Image, drone: StrikeDrone): void {
-    if (!shell.active || !drone.active) {
-      return;
-    }
-    const flight = this.shellFlights.get(shell);
-    if (flight?.pierce) {
-      flight.pierce = false;
-      this.downDrone(drone, true);
-      return;
-    }
-    // Кадр мог пронести снаряд сквозь круг. Разрыв остаётся на дроне, а не в конце шага.
-    shell.setPosition(drone.x, drone.y);
-    this.downDrone(drone, false);
-    this.detonateShell(shell);
-  }
-
-  // Прошивка тратит заряд и не рвёт снаряд. Обычное касание взрывается как раньше.
-  private deliverShell(shell: Phaser.Physics.Arcade.Image, unit: Infantry): void {
-    if (!shell.active || !unit.active || unit.reachedWall) {
-      return;
-    }
-    if (!this.shellHitsUnit(shell, unit)) {
-      return;
-    }
-    const flight = this.shellFlights.get(shell);
-    if (flight?.passed === unit) {
-      return;
-    }
-    if (flight?.pierce) {
-      flight.pierce = false;
-      flight.passed = unit;
-      this.hurtInfantry(unit, this.shellDamage(), false, undefined, 'shell');
-      return;
-    }
-    this.detonateShell(shell, unit);
-  }
-
-  private cleanupShells(): void {
-    this.shells.getChildren().forEach((obj) => {
-      const shell = obj as Phaser.Physics.Arcade.Image;
-      if (shell.x > GAME.width + 40 || shell.x < 0 || shell.y < 0 || shell.y > GAME.bannerY) {
+      // Даже на последнем шаге снаряд мог задеть цель до вылета за край.
+      const { x1, y1 } = step;
+      if (shell.active && (x1 > GAME.width + 40 || x1 < 0 || y1 < 0 || y1 > GAME.bannerY)) {
         this.shellFlights.delete(shell);
         shell.destroy();
       }
-    });
+    }
   }
 
   // Очередь вдоль ствола. Между пулями короткая пауза, после последней — перезарядка.
@@ -1126,7 +1063,7 @@ export class CombatSystem implements Combat {
       }
       // Картинка ещё в начале шага: тело физика уже сдвинула, и за длинный кадр шагов несколько.
       // Точка на спрайте такой отрезок не видит, и пуля проходит солдата между проверками.
-      const step = this.mgStep(bullet);
+      const step = this.projectileStep(bullet);
       let struck: Infantry | null = null;
       let along = Infinity;
       for (const unit of units) {
@@ -1170,8 +1107,9 @@ export class CombatSystem implements Combat {
     }
   }
 
-  // Куда пуля доедет к отрисовке этого кадра. На кадре выстрела отрезок ещё точка у дула.
-  private mgStep(bullet: Phaser.Physics.Arcade.Image): { x0: number; y0: number; x1: number; y1: number } {
+  // До postUpdate спрайт ещё в начале пути. Arcade прибавит к нему сдвиг тела за весь кадр.
+  // Разность координат не зависит от смещения тела относительно спрайта. У дула она равна нулю.
+  private projectileStep(bullet: Phaser.Physics.Arcade.Image): { x0: number; y0: number; x1: number; y1: number } {
     const body = bullet.body as Phaser.Physics.Arcade.Body;
     const dx = body.position.x - body.prevFrame.x;
     const dy = body.position.y - body.prevFrame.y;
@@ -1210,7 +1148,7 @@ export class CombatSystem implements Combat {
         continue;
       }
       live.add(shot);
-      const step = this.mgStep(shot);
+      const step = this.projectileStep(shot);
       let struck = this.ricochetStruck.get(shot);
       if (!struck) {
         struck = new Set();
@@ -1289,11 +1227,6 @@ export class CombatSystem implements Combat {
       this.tank.containsPoint(nose, chest) ||
       this.tank.containsPoint(nose, unit.y)
     );
-  }
-
-  private shellHitsUnit(shell: Phaser.Physics.Arcade.Image, unit: Infantry): boolean {
-    const center = unit.hitCenter();
-    return Phaser.Math.Distance.Between(shell.x, shell.y, center.x, center.y) <= unit.shellRadius();
   }
 
   private torsoPoint(unit: Infantry): { x: number; y: number } {
@@ -1411,11 +1344,6 @@ export class CombatSystem implements Combat {
     return this.shellFlights.get(shell)?.pierce === true;
   }
 
-  private hitDistance(shell: Phaser.Physics.Arcade.Image, unit: Infantry): number {
-    const center = unit.hitCenter();
-    return Phaser.Math.Distance.Between(shell.x, shell.y, center.x, center.y);
-  }
-
   private playBlast(x: number, y: number): void {
     const radius = this.blastRadius();
     this.blast.emitParticleAt(x, y, radius > 0 ? 16 : 8);
@@ -1441,7 +1369,6 @@ export class CombatSystem implements Combat {
     shell.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
     const body = shell.body as Phaser.Physics.Arcade.Body;
     body.setAllowGravity(false);
-    body.setCircle(18);
 
     const flash = this.scene.add.image(x, y, 'muzzle').setDepth(26).setBlendMode(Phaser.BlendModes.ADD);
     flash.setRotation(angle);
@@ -1452,33 +1379,5 @@ export class CombatSystem implements Combat {
       duration: Tank.muzzleFlash.ms,
       onComplete: () => flash.destroy(),
     });
-  }
-
-  private asImage(
-    obj:
-      | Phaser.Types.Physics.Arcade.GameObjectWithBody
-      | Phaser.Physics.Arcade.Body
-      | Phaser.Physics.Arcade.StaticBody
-      | Phaser.Tilemaps.Tile,
-  ): Phaser.Physics.Arcade.Image | null {
-    const go = 'gameObject' in obj && obj.gameObject ? obj.gameObject : obj;
-    if (!(go instanceof Phaser.Physics.Arcade.Image) || !go.active) {
-      return null;
-    }
-    return go;
-  }
-
-  private asInfantry(
-    obj:
-      | Phaser.Types.Physics.Arcade.GameObjectWithBody
-      | Phaser.Physics.Arcade.Body
-      | Phaser.Physics.Arcade.StaticBody
-      | Phaser.Tilemaps.Tile,
-  ): Infantry | null {
-    const go = 'gameObject' in obj && obj.gameObject ? obj.gameObject : obj;
-    if (!(go instanceof Infantry) || !go.active || go.reachedWall) {
-      return null;
-    }
-    return go;
   }
 }

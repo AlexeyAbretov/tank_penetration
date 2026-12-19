@@ -1,10 +1,10 @@
 // Кандидаты на прямое попадание снаряда в порядке первого входа в круги целей.
 
 type Step = { x0: number; y0: number; x1: number; y1: number };
-type Hitbox<T> = { target: T; x: number; y: number; radius: number };
+export type ShellHitbox<T> = { target: T; x: number; y: number; radius: number };
 type ShellHit<T> = { target: T; along: number };
 
-export function resolveShellHits<T>(step: Step, hitboxes: readonly Hitbox<T>[]): ShellHit<T>[] {
+export function resolveShellHits<T>(step: Step, hitboxes: readonly ShellHitbox<T>[]): ShellHit<T>[] {
   const dx = step.x1 - step.x0;
   const dy = step.y1 - step.y0;
   const lengthSq = dx * dx + dy * dy;

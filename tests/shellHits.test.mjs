@@ -1,4 +1,4 @@
-// Сравниваем оба обработчика попаданий с порядком входа в круги на тех же траекториях.
+// Попадания снаряда в кадре боя и порядок входа в круги без запуска Phaser.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from './load.mjs';
@@ -6,19 +6,15 @@ import { load } from './load.mjs';
 const { CombatSystem, Infantry, Physics, StrikeDrone } = await load('./tests/gameFixture.mjs');
 const { resolveShellHits } = await load('./src/systems/combat/resolveShellHits.ts');
 
-// Полёт начинается в (100, 0). Контакты тел и их порядок задаём на входе
-// в обработчик Arcade. Сам мир Phaser в этих проверках не запускается.
-const startX = 100;
-const step = (to, ...contacts) => ({ to, contacts });
-const soldier = (x, radius = Infantry.shellHitRadius, name = 'солдат') => ({ name, x, radius });
+const soldier = (x, radius = Infantry.shellHitRadius, name = 'солдат', y = 0) => ({ name, x, y, radius });
 const drone = (x, y = 0) => ({ x, y });
 
-function fire({ steps, units = [], target, pierce = false, blastRadius = 0 }, mode) {
+function fire({ steps, units = [], target, pierce = false, blastRadius = 0 }) {
   const hits = [];
   const blasts = [];
-  const soldiers = units.map(({ name, x, radius }) => Object.assign(Object.create(Infantry.prototype), {
-    // При такой высоте hitCenter() и точка урона осколками лежат на линии полёта.
-    name, x, y: 42, displayHeight: 100, hitRadius: radius, active: true, reachedWall: false,
+  const soldiers = units.map(({ name, x, y, radius }) => Object.assign(Object.create(Infantry.prototype), {
+    // hitCenter() и точка урона осколками на 42 пикселя выше ног.
+    name, x, y: y + 42, displayHeight: 100, hitRadius: radius, active: true, reachedWall: false,
     // Цель переживает удар, чтобы повторный урон был виден в журнале.
     hit() { hits.push(name); return false; },
   }));
@@ -26,20 +22,11 @@ function fire({ steps, units = [], target, pierce = false, blastRadius = 0 }, mo
     active: true,
     destroy() { this.active = false; hits.push('дрон'); },
   })] : [];
-  const shell = Object.assign(new Physics.Arcade.Image(null, startX, 0), {
-    setPosition(x, y) { Object.assign(this, { x, y }); },
+  const shell = Object.assign(new Physics.Arcade.Image(null, 100, 0), {
     destroy() { this.active = false; },
   });
   const flight = { pierce, passed: null };
-  let overlap;
   const combat = Object.assign(Object.create(CombatSystem.prototype), {
-    scene: { physics: { add: {
-      overlap(shells, infantry, callback) {
-        assert.equal(shells, combat.shells);
-        assert.equal(infantry, combat.infantry);
-        overlap = callback;
-      },
-    } } },
     shells: { getChildren: () => [shell] },
     shellFlights: new Map([[shell, flight]]),
     infantry: { getChildren: () => soldiers },
@@ -49,157 +36,118 @@ function fire({ steps, units = [], target, pierce = false, blastRadius = 0 }, mo
     shellKnockback: () => 0,
     blastRadius: () => blastRadius,
     playBlast: (x, y) => blasts.push([x, y]),
+    // Из всего кадра оставляем только снаряд танка.
+    tickMachineGun() {}, tickLaser() {}, tickFlame() {}, tickSalvo() {},
+    resolveMgHits() {}, cleanupMgShots() {}, resolveRicochetHits() {}, snareOnWire() {}, checkBaseReach() {},
   });
-  if (mode !== 'resolve') combat.setupOverlap();
-  for (const { to, contacts } of steps) {
-    // До postUpdate спрайт ещё в начале шага, тело уже прошло весь отрезок.
-    shell.body.prevFrame = { x: shell.x, y: shell.y };
-    shell.body.position = { x: to, y: 0 };
-    if (mode !== 'resolve') {
-      for (const name of contacts) {
-        const unit = soldiers.find(unit => unit.name === name);
-        assert.ok(unit, name);
-        overlap(shell, unit);
-      }
-    }
-    if (mode !== 'overlap') combat.resolveShellHits();
+  for (const to of steps) {
+    const { x, y, body } = shell;
+    const end = typeof to === 'number' ? { x: to, y: 0 } : to;
+    // До postUpdate спрайт ещё в начале шага. Тело отсчитывает путь от левого верхнего угла.
+    body.prevFrame = { x: x - 27, y: y - 11 };
+    body.position = { x: end.x - 27, y: end.y - 11 };
+    combat.tick(16, false);
+    assert.deepEqual(body.prevFrame, { x: x - 27, y: y - 11 });
     if (!shell.active) break;
-    shell.setPosition(to, 0);
+    // Спрайт выжившего снаряда сдвигает только Arcade.
+    assert.deepEqual([shell.x, shell.y], [x, y]);
+    shell.x += body.position.x - body.prevFrame.x;
+    shell.y += body.position.y - body.prevFrame.y;
   }
-  assert.equal(shell.active, blasts.length === 0);
   assert.equal(combat.shellFlights.has(shell), shell.active);
-  return { hits, blasts, pierce: flight.pierce, passed: flight.passed?.name };
+  return { hits, blasts, active: shell.active, pierce: flight.pierce, passed: flight.passed?.name };
 }
 
-// Для сравнения берём только прямые цели до разрыва. Урон и взрывы не вызываем.
-function trace({ steps, units = [], target: drone, pierce = false }) {
-  const circles = units.map(unit => ({ target: unit, x: unit.x, y: 0, radius: unit.radius }));
-  if (drone) circles.push({ target: { name: 'дрон' }, ...drone, radius: StrikeDrone.reach });
-  const hits = [];
-  let passed;
-  let x0 = startX;
-  for (const { to } of steps) {
-    const candidates = resolveShellHits({ x0, y0: 0, x1: to, y1: 0 }, circles);
-    for (const { target } of candidates) {
-      if (target === passed) continue;
-      hits.push(target.name);
-      if (!pierce || passed) return hits;
-      passed = target;
-    }
-    x0 = to;
-  }
-  return hits;
-}
-
-const miss = { hits: [], blasts: [], pierce: false, passed: undefined };
-const burst = (x, ...hits) => ({ ...miss, hits, blasts: [[x, 0]] });
+const miss = { hits: [], blasts: [], active: true, pierce: false, passed: undefined };
+const burst = (x, ...hits) => ({ ...miss, active: false, hits, blasts: [[x, 0]] });
 const passed = { ...miss, hits: ['солдат'], passed: 'солдат' };
 const onSoldier = burst(100, 'солдат');
-const onDrone = burst(110, 'дрон');
+const narrow = soldier(170, 20);
 
-// Каждый путь получает свежие объекты. В совместном проходе фазы делят один снаряд.
-function compare(title, input, { overlap, resolve, combined, geometry = combined.hits }) {
+function check(title, input, expected) {
   test(title, t => {
     t.mock.method(StrikeDrone, 'burstAt', () => {});
-    assert.deepEqual(fire(input, 'overlap'), overlap, 'только setupOverlap');
-    assert.deepEqual(fire(input, 'resolve'), resolve, 'только resolveShellHits');
-    assert.deepEqual(fire(input, 'combined'), combined, 'setupOverlap перед resolveShellHits');
-    assert.deepEqual(trace(input), geometry, 'порядок первого входа в круги');
+    assert.deepEqual(fire(input), expected);
   });
 }
 
-const narrow = soldier(170, 20);
-compare('короткие шаги попадают в солдата на пути от 100 до 240', {
-  units: [narrow], steps: [step(140), step(160, 'солдат'), step(180, 'солдат'), step(240)],
-}, {
-  overlap: burst(160, 'солдат'), resolve: burst(160, 'солдат'), combined: burst(160, 'солдат'),
-});
+for (const steps of [[240], [140, 160, 180, 240], [150, 160, 192, 240]]) {
+  const path = [100, ...steps].join(' → ');
+  check(`взрыв на входе в круг солдата, путь ${path}`, {
+    units: [narrow], steps,
+  }, burst(150, 'солдат'));
 
-compare('один длинный шаг по тому же пути пропускает солдата', {
-  units: [narrow], steps: [step(240)],
-}, { overlap: miss, resolve: miss, combined: miss, geometry: ['солдат'] });
+  check(`солдат закрывает дрона, путь ${path}`, {
+    units: [narrow], target: drone(210), steps,
+  }, burst(150, 'солдат'));
 
-compare('длинный шаг пересекает солдата и сбивает дрона за ним', {
-  units: [narrow], target: drone(210), steps: [step(240)],
-}, { overlap: miss, resolve: burst(210, 'дрон'), combined: burst(210, 'дрон'), geometry: ['солдат'] });
+  check(`прошивание солдата и взрыв на дроне, путь ${path}`, {
+    units: [narrow], target: drone(210), pierce: true, steps,
+  }, { ...burst(210, 'солдат', 'дрон'), passed: 'солдат' });
 
-// Здесь снаряд уже внутри двух кругов. При равном времени входа решает
-// порядок списка в trace — сначала солдаты, следом дрон.
-const droneFirst = { units: [soldier(125)], target: drone(110), steps: [step(130, 'солдат')] };
-compare('дрон перед солдатом проигрывает раннему контакту Arcade', droneFirst, {
-  overlap: onSoldier, resolve: onDrone, combined: onSoldier,
-});
+  check(`прошивание дрона и взрыв на солдате, путь ${path}`, {
+    units: [narrow], target: drone(140), pierce: true, steps,
+  }, burst(150, 'дрон', 'солдат'));
+}
 
-compare('солдат перед дроном получает удар в обоих путях', {
-  units: [soldier(110)], target: drone(125), steps: [step(130, 'солдат')],
-}, { overlap: onSoldier, resolve: onSoldier, combined: onSoldier });
+const both = { units: [soldier(125)], target: drone(110), steps: [130] };
+check('в начале шага снаряд внутри двух кругов, первым в списке стоит солдат', both, onSoldier);
+check('при одновременном входе прошивка достаётся солдату, разрыв — дрону', {
+  ...both, pierce: true,
+}, { ...burst(110, 'солдат', 'дрон'), passed: 'солдат' });
 
-compare('без дрона первый контакт Arcade может опередить ближайшего солдата', {
-  units: [soldier(125, 30, 'дальний'), soldier(110, 15)],
-  steps: [step(120, 'дальний', 'солдат')],
-}, { overlap: burst(100, 'дальний'), resolve: onSoldier, combined: burst(100, 'дальний') });
+check('солдат перед дроном получает первый удар', {
+  units: [soldier(110)], target: drone(125), steps: [130],
+}, onSoldier);
 
-// В начале шага снаряд уже внутри большого круга, до круга дрона ещё 2 пикселя.
-// reachAlong сравнивает проекции центров и ставит дрона первым.
-compare('большой радиус солдата меняет порядок входа, но не порядок центров', {
-  units: [soldier(130, 40)], target: drone(120), steps: [step(135, 'солдат')],
-}, { overlap: onSoldier, resolve: burst(120, 'дрон'), combined: onSoldier });
+check('при двух входах на старте сохраняется порядок группы, даже если второй центр ближе', {
+  units: [soldier(125, 30, 'дальний'), soldier(110, 15)], steps: [120],
+}, burst(100, 'дальний'));
 
-compare('при меньшем радиусе тот же контакт тел ещё не даёт попадания по солдату', {
-  units: [soldier(130, 20)], target: drone(120), steps: [step(135, 'солдат')],
-}, { overlap: miss, resolve: burst(120, 'дрон'), combined: burst(120, 'дрон') });
+check('больший круг с дальним центром задет раньше ближнего', {
+  units: [soldier(155, 5), soldier(170, 30, 'дальний')], steps: [240],
+}, burst(140, 'дальний'));
 
-compare('начало шага точно на краю круга солдата засчитывается', {
-  units: [soldier(120, 20)], steps: [step(115, 'солдат')],
-}, { overlap: onSoldier, resolve: onSoldier, combined: onSoldier });
+check('большой радиус солдата меняет порядок входа при тех же центрах', {
+  units: [soldier(130, 40)], target: drone(120), steps: [135],
+}, onSoldier);
 
-const tangent = { ...miss, hits: ['дрон'], blasts: [[170, StrikeDrone.reach]] };
-compare('касание края дрона в середине отрезка взрывает снаряд на дроне', {
-  target: drone(170, StrikeDrone.reach), steps: [step(240)],
-}, { overlap: miss, resolve: tangent, combined: tangent });
+check('при меньшем радиусе солдата первым задет дрон', {
+  units: [soldier(130, 20)], target: drone(120), steps: [135],
+}, burst(120, 'дрон'));
 
-compare('на пиксель дальше края дрона снаряд проходит мимо', {
-  target: drone(170, StrikeDrone.reach + 1), steps: [step(240)],
-}, { overlap: miss, resolve: miss, combined: miss });
+check('на кадре выстрела точка у дула уже на краю круга солдата', {
+  units: [soldier(120, 20)], steps: [100],
+}, onSoldier);
 
-compare('при прошивании порядок фаз меняет и первую цель, и место взрыва', {
-  ...droneFirst, pierce: true,
-}, {
-  overlap: passed,
-  resolve: burst(100, 'дрон', 'солдат'),
-  combined: { ...burst(110, 'солдат', 'дрон'), passed: 'солдат' },
-});
+check('касание края дрона в середине отрезка взрывает снаряд на дроне', {
+  target: drone(170, StrikeDrone.reach), steps: [240],
+}, { ...burst(170, 'дрон'), blasts: [[170, StrikeDrone.reach]] });
 
-compare('повторный контакт с прошитым солдатом не взрывает снаряд и не повторяет урон', {
-  units: [soldier(110)], pierce: true, steps: [step(105, 'солдат'), step(110, 'солдат')],
-}, { overlap: passed, resolve: passed, combined: passed });
+check('на пиксель дальше края дрона снаряд проходит мимо', {
+  target: drone(170, StrikeDrone.reach + 1), steps: [240],
+}, miss);
 
-const second = { ...burst(110, 'солдат', 'второй'), passed: 'солдат' };
-compare('взрыв на следующей цели не задевает прошитого солдата осколками', {
-  units: [soldier(110), soldier(130, 20, 'второй')], pierce: true, blastRadius: 50,
-  steps: [step(110, 'солдат'), step(120, 'солдат', 'второй')],
-}, { overlap: second, resolve: second, combined: second });
+check('повторный контакт с прошитым солдатом не взрывает снаряд и не повторяет урон', {
+  units: [soldier(110)], pierce: true, steps: [105, 110],
+}, passed);
 
-const flying = { ...miss, pierce: true };
-const throughDrone = { ...miss, hits: ['дрон'] };
-compare('за один шаг прошивающий снаряд входит в круг дрона, затем в круг солдата', {
-  units: [narrow], target: drone(140), pierce: true, steps: [step(240)],
-}, {
-  overlap: flying, resolve: throughDrone, combined: throughDrone, geometry: ['дрон', 'солдат'],
-});
+check('взрыв на следующей цели не задевает прошитого солдата осколками', {
+  units: [soldier(110), soldier(130, 20, 'второй')], pierce: true, blastRadius: 50, steps: [110, 120],
+}, { ...burst(110, 'солдат', 'второй'), passed: 'солдат' });
 
-compare('за один шаг прошивающий снаряд входит в круг солдата, затем в круг дрона', {
-  units: [narrow], target: drone(210), pierce: true, steps: [step(240)],
-}, {
-  overlap: flying, resolve: throughDrone, combined: throughDrone, geometry: ['солдат', 'дрон'],
-});
+check('при наклонном полёте осколки расходятся от точки входа в координатах спрайта', {
+  units: [soldier(130, 10, 'первый', 40), soldier(121, 1, 'рядом', 34)],
+  steps: [{ x: 160, y: 80 }], blastRadius: 4,
+}, { ...burst(124, 'первый', 'рядом'), blasts: [[124, 32]] });
 
-test('разбиение пути на границе круга и внутри него сохраняет обе цели прошивания', () => {
-  const input = { units: [narrow], target: drone(210), pierce: true };
-  const whole = trace({ ...input, steps: [step(240)] });
-  const split = trace({ ...input, steps: [step(150), step(160), step(192), step(240)] });
-  assert.deepEqual(split, whole);
-});
+check('попадание на последнем шаге происходит до уборки снаряда за краем', {
+  units: [narrow], steps: [1400],
+}, burst(150, 'солдат'));
+
+check('за краем поля снаряд исчезает без взрыва в том же кадре', {
+  steps: [1400],
+}, { ...miss, active: false });
 
 test('на наклонном отрезке первым задет дальний центр с большим радиусом', () => {
   const step = { x0: 12, y0: 16, x1: 0, y1: 0 };

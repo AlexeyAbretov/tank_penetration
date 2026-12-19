@@ -101,7 +101,6 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const shop = new Shop(scene, hud, player.tank, wallet, bonuses, actions.nextWave, save, actions.syncMode, ShopView);
   const combat = new Combat(scene, player.tank, infantry, shop.purchases, bonuses, enemyShots,
     { onKill: wallet.reward, onBaseHit: actions.onBaseHit }, fx);
-  combat.setupOverlap();
   const snapshot = new RunSnapshot(campaign.combatSave, {
     registry: scene.registry, wallet, player, shop, combat, waves, hud,
   });
