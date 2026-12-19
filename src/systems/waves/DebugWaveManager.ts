@@ -10,12 +10,12 @@
 
 import Phaser from 'phaser';
 import { DEBUG_RESTART_WAVE_EVENT, DEBUG_SKIP_WAVE_EVENT } from '@/gameConfig';
-import { DebugEnemyFactory } from '@/entities/enemies/DebugEnemyFactory';
+import type { DebugEnemyWaves } from '@/types/EnemyWaves';
 import type { EnemySave } from '@/types/EnemySave';
 import type { WaveUnit } from '@/types/WaveUnit';
 import { WaveManager } from './WaveManager';
 
-export class DebugWaveManager extends WaveManager {
+export class DebugWaveManager extends WaveManager<DebugEnemyWaves> {
   private skipKey?: Phaser.Input.Keyboard.Key;
   private restartKey?: Phaser.Input.Keyboard.Key;
   private addKey?: Phaser.Input.Keyboard.Key;
@@ -107,7 +107,7 @@ export class DebugWaveManager extends WaveManager {
     if (this.enemyWaves.isBossWave(this.wave)) {
       return;
     }
-    if (this.waveSize() >= DebugEnemyFactory.regularMax) {
+    if (this.waveSize() >= this.enemyWaves.regularMax) {
       return;
     }
     this.extra += 1;
@@ -178,10 +178,8 @@ export class DebugWaveManager extends WaveManager {
     // После выхода платим хвост: первые места уже стоят на поле и получили монеты выше.
     const start = this.announced ? 0 : Math.max(0, this.locked - this.remainingToSpawn);
     for (let i = 0; i < this.remainingToSpawn; i += 1) {
-      this.onKill(
-        DebugEnemyFactory.coinReward(this.wave, start + i),
-        DebugEnemyFactory.scoreReward(this.wave, start + i),
-      );
+      const { coins, score } = this.enemyWaves.rewardAt(this.wave, start + i);
+      this.onKill(coins, score);
     }
   }
 
@@ -217,7 +215,7 @@ export class DebugWaveManager extends WaveManager {
     }
     // Уже стоящие и ещё не вышедшие держат потолок. Поле настроек после загрузки его не сужает.
     this.locked = Math.min(
-      DebugEnemyFactory.regularMax,
+      this.enemyWaves.regularMax,
       this.remainingToSpawn + enemies.length,
     );
   }
@@ -227,8 +225,7 @@ export class DebugWaveManager extends WaveManager {
     return super.capture();
   }
 
-  // База читает фабрику второй раз, когда назначает выходы. Сначала подтягиваем счётчик,
-  // иначе короткая волна не кончится, а длинная закроется раньше последних врагов.
+  // Перед первым выходом фиксируем размер очереди с учётом изменений на баннере.
   protected override onRelease(startIndex: number): void {
     if (startIndex === 0) {
       this.pullCount();
@@ -243,7 +240,7 @@ export class DebugWaveManager extends WaveManager {
     if (!this.announced) {
       return;
     }
-    const room = DebugEnemyFactory.regularMax - this.extra;
+    const room = this.enemyWaves.regularMax - this.extra;
     const wanted = this.enemyWaves.count(this.wave);
     this.remainingToSpawn = Math.min(wanted, Math.max(0, room));
   }

@@ -1,0 +1,102 @@
+// Очередь обычной партии в порядке выхода. Для расчёта нужны только правила видов.
+import type { EnemySaveKind } from '@/types/EnemySave';
+
+export const MAX_WAVE_SIZE = 100;
+const START_COUNT = 5;
+const STEP_EVERY = 5;
+const REINFORCEMENTS = ['truck', 'rocket', 'buggy', 'heli'] as const;
+
+type Debut = { readonly debutWave: number };
+type Boss = { appearanceOn(wave: number): number };
+type WaveKinds = Record<(typeof REINFORCEMENTS)[number], Debut> & {
+  gunner: Debut;
+  super: Boss;
+  carrier: Boss & Debut & { readonly maxOnField: number };
+  btr: Debut;
+};
+
+// До начала общей шкалы выходит ровно один босс с особыми запасом и наградой.
+const INTRO = { 10: 'super', 20: 'tank', 30: 'carrier', 40: 'btr' } as const;
+
+export function introBoss(wave: number) {
+  return Object.hasOwn(INTRO, wave) ? INTRO[wave as keyof typeof INTRO] : null;
+}
+
+export function isBossWave(wave: number): boolean {
+  return wave > 0 && wave % 10 === 0;
+}
+
+// После четырёх ознакомительных волн 50-я считается как 10-я и для состава, и для урона.
+export function scaledBossWave(wave: number): number {
+  return wave - 40;
+}
+
+// Каждые три выхода добавляется одно тело до предела вида.
+export function bossGroupSize(appearance: number, limit = 5): number {
+  return Math.min(limit, 1 + Math.floor((appearance - 1) / 3));
+}
+
+function planBosses(wave: number, kinds: WaveKinds): EnemySaveKind[] {
+  const intro = introBoss(wave);
+  if (intro) {
+    return [intro];
+  }
+  const scaled = scaledBossWave(wave);
+  const appearance = kinds.super.appearanceOn(scaled);
+  // Ведущий чередуется. Место второго и следующих танков занимает суперсолдат.
+  const tankSlot = appearance % 2 === 0 ? 0 : 1;
+  const units: EnemySaveKind[] = [];
+  const count = bossGroupSize(appearance);
+  for (let i = 0; i < count; i += 1) {
+    units.push(i === tankSlot ? 'tank' : 'super');
+  }
+  const { carrier, btr } = kinds;
+  if (scaled >= carrier.debutWave) {
+    const carriers = bossGroupSize(carrier.appearanceOn(scaled), carrier.maxOnField);
+    for (let i = 0; i < carriers; i += 1) {
+      units.push('carrier');
+    }
+  }
+  if (scaled >= btr.debutWave) {
+    units.push('btr');
+  }
+  return units;
+}
+
+export function planWave(wave: number, kinds: WaveKinds): EnemySaveKind[] {
+  if (wave < 1) {
+    return [];
+  }
+  if (isBossWave(wave)) {
+    return planBosses(wave, kinds);
+  }
+
+  const gunner = kinds.gunner.debutWave;
+  const units: EnemySaveKind[] = Array(START_COUNT).fill('assault');
+  if (gunner <= 1) {
+    units[START_COUNT - 1] = 'gunner';
+  }
+  // История отряда включает дебют на босс-волне, даже если на поле вышли только боссы.
+  const pool: EnemySaveKind[] = ['assault', 'gunner'];
+  for (let w = 1; w <= wave && units.length < MAX_WAVE_SIZE; w += 1) {
+    if (w > 1 && w <= gunner) {
+      units.push(w === gunner ? 'gunner' : 'assault');
+    }
+    // Дебют заменяет очередной шаг. При совпадении дат в отряд сразу попадает
+    // только первый вид, а со следующей волны в круг входят все дебютанты.
+    let debut: EnemySaveKind | undefined;
+    for (const kind of REINFORCEMENTS) {
+      if (kinds[kind].debutWave === w) {
+        debut ??= kind;
+        pool.push(kind);
+      }
+    }
+    if (debut && units.length < MAX_WAVE_SIZE) {
+      units.push(debut);
+    } else if (w > gunner && w > 1 && (w - gunner) % STEP_EVERY === 0) {
+      const step = (w - gunner) / STEP_EVERY;
+      units.push(pool[step % pool.length]);
+    }
+  }
+  return units;
+}

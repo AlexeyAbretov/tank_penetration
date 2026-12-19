@@ -9,7 +9,7 @@ import type { TroopKind } from '@/types/SpawnContext';
 import type { WaveUnit } from '@/types/WaveUnit';
 import type { WorldPoint } from '@/types/WorldPoint';
 
-export class WaveManager {
+export class WaveManager<Waves extends EnemyWaves = EnemyWaves> {
   // Номер текущей волны. 0 — бой ещё не начался, сохранять такую партию нечего.
   wave = 0;
   // Сколько врагов из списка ещё не вышло. 0 значит, что спавн этой волны закончен.
@@ -46,7 +46,7 @@ export class WaveManager {
 
   // Фабрика и размер холста известны до сцены. Группы и колбэки появляются в create(), их ставит bind().
   constructor(
-    protected readonly enemyWaves: EnemyWaves,
+    protected readonly enemyWaves: Waves,
     private readonly game: { width: number },
   ) {}
 
@@ -182,7 +182,6 @@ export class WaveManager {
 
     this.wave += 1;
     this.awaitingClear = false;
-    // Длина списка на этот номер. Босс-волна даёт 1.
     this.remainingToSpawn = this.enemyWaves.count(this.wave);
     this.onWaveBegan(this.wave, {
       boss: this.enemyWaves.isBossWave(this.wave),

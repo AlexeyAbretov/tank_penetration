@@ -28,3 +28,9 @@ export type EnemyWaves = {
     dropped?: number,
   ): WaveUnit;
 };
+
+// При пропуске оплачиваются и те места очереди, для которых ещё нет спрайтов.
+export type DebugEnemyWaves = EnemyWaves & {
+  readonly regularMax: number;
+  rewardAt(wave: number, index: number): { coins: number; score: number };
+};

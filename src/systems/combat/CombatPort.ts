@@ -2,9 +2,9 @@
 // Класс CombatSystem сюда не входит.
 
 import type { AbilityController } from '@/abilities/Ability.definitions';
-import type { WorldPoint } from './WorldPoint';
+import type { WorldPoint } from '@/types/WorldPoint';
 
-export type CombatSystem = {
+export type CombatPort = {
   readonly abilities: AbilityController;
   readonly flameCooldown: number;
   setFlameCooldown(ms: number): void;

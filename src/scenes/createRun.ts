@@ -18,10 +18,10 @@ import type { WavePurchases } from '@/shops/WavePurchases';
 import type { BattleEffects } from '@/sounds/BattleEffects';
 import type { BattleMusic } from '@/sounds/BattleMusic';
 import { combatBonuses, type CombatBonuses } from '@/systems/combat/combatBonuses';
-import { ProjectileSystem } from '@/systems/ProjectileSystem';
-import type { WaveManager } from '@/systems/WaveManager';
-import type { CombatCallbacks } from '@/types/CombatCallbacks';
-import type { CombatSystem } from '@/types/CombatSystem';
+import { ProjectileSystem } from '@/systems/combat/ProjectileSystem';
+import type { WaveManager } from '@/systems/waves/WaveManager';
+import type { CombatCallbacks } from '@/systems/combat/CombatCallbacks';
+import type { CombatPort } from '@/systems/combat/CombatPort';
 import { DifficultyPanel } from '@/ui/difficulty/DifficultyPanel';
 import type { GameHud } from '@/ui/huds/GameHud';
 import type { SettingsPanel } from '@/ui/settings/SettingsPanel';
@@ -45,7 +45,7 @@ export type GameProfile = {
     enemyShots: Phaser.Physics.Arcade.Group,
     callbacks: CombatCallbacks,
     effects: BattleEffects,
-  ) => CombatSystem;
+  ) => CombatPort;
   pauses: PauseStack;
   SettingsView: typeof SettingsPanel;
   Player: typeof PlayerController;

@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import { ABILITY_IDS, AUTO_APPLY_IDS, type AutoApplyId } from '@/abilities/Ability.definitions';
 import type { ProgressShopController } from '@/controllers/ProgressShopController';
-import type { CombatSystem } from '@/types/CombatSystem';
+import type { CombatPort } from '@/systems/combat/CombatPort';
 import type { GameHud } from '@/ui/huds/GameHud';
 
 export type CommandActions = {
@@ -19,14 +19,14 @@ export type CommandActions = {
 export type CommandBindings = {
   scene: Phaser.Scene;
   hud: GameHud;
-  combat: CombatSystem;
+  combat: CombatPort;
   progress: ProgressShopController;
   actions: CommandActions;
 };
 
 export class RunCommands {
   private readonly hud: GameHud;
-  private readonly combat: CombatSystem;
+  private readonly combat: CombatPort;
   private readonly progress: ProgressShopController;
   private readonly hasteKey?: Phaser.Input.Keyboard.Key;
   private readonly hasteNumpad?: Phaser.Input.Keyboard.Key;

@@ -26,10 +26,10 @@ import { ScreenPause } from '@/controllers/ScreenPause';
 import { DebugProgressShopController } from '@/controllers/DebugProgressShopController';
 import { DebugShopController } from '@/controllers/DebugShopController';
 import { ProgressShopController } from '@/controllers/ProgressShopController';
-import { DebugWaveManager } from '@/systems/DebugWaveManager';
-import { WaveManager } from '@/systems/WaveManager';
-import { DebugCombatSystem } from '@/systems/DebugCombatSystem';
-import { CombatSystem } from '@/systems/CombatSystem';
+import { DebugWaveManager } from '@/systems/waves/DebugWaveManager';
+import { WaveManager } from '@/systems/waves/WaveManager';
+import { DebugCombatSystem } from '@/systems/combat/DebugCombatSystem';
+import { CombatSystem } from '@/systems/combat/CombatSystem';
 import { DebugGameHud } from '@/ui/huds/DebugGameHud';
 import { GameHud } from '@/ui/huds/GameHud';
 import { DebugSettingsPanel } from '@/ui/settings/DebugSettingsPanel';
@@ -62,7 +62,7 @@ export class GameSceneFactory {
     const game = new GameScene({
       campaign, createAudio, Hud,
       progressShop: debug ? new DebugProgressShopController(campaign) : new ProgressShopController(campaign),
-      waves: debug ? new DebugWaveManager(enemyWaves, GAME) : new WaveManager(enemyWaves, GAME),
+      waves: debug ? new DebugWaveManager(DebugEnemyFactory, GAME) : new WaveManager(EnemyFactory, GAME),
       pauses: new PauseStack(debug ? [new ScreenPause(), new DebugQuietPause()] : [new ScreenPause()]),
       Combat: debug ? DebugCombatSystem : CombatSystem,
       SettingsView: debug ? DebugSettingsPanel : SettingsPanel,

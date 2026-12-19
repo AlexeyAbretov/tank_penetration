@@ -14,13 +14,15 @@
    - `RunCommands.ts` связывает клавиши и кнопки HUD с командами и передаёт иконкам состояние способностей. `DebugRunCommands.ts` добавляет проигрыш и перезапуск волны.
    - `RunWallet.ts` хранит очки и монеты партии. `RunSnapshot.ts` восстанавливает партию и объединяет изменения кадра в одну запись после `updateFrame()`.
 3. `src/systems/` — правила боя. Сцена их вызывает, сама почти ничего не рисует.
-   - `CombatSystem` — снаряды танка, пулемёт, лазер, огнемёт, РСЗО, взрывы, проволока, выбор целей и урон от способностей.
+   - `combat/CombatPort.ts` задаёт, что сцена может запросить у боя. Через `combat/CombatCallbacks.ts` бой сообщает о гибели врага и уроне базе.
+   - `combat/CombatSystem.ts` — снаряды танка, пулемёт, лазер, огнемёт, РСЗО, взрывы, проволока, выбор целей и урон от способностей.
    - `CombatSystem.tickShells` проверяет весь путь снаряда танка за кадр. `combat/resolveShellHits.ts` без Phaser вычисляет порядок входа в круги врагов и ударных дронов. Прошивание, урон и взрыв применяет `CombatSystem`.
    - `combat/combatBonuses.ts` собирает постоянные бонусы из прогресса на старте партии. `RunWallet`, бой и магазин волны используют один снимок `CombatBonuses`.
    - `combat/BattleAbilities.ts` принимает команды клавиш и иконок, обновляет способности в порядке иконок и отдаёт `RunCommands` готовые значения для HUD. Ручная команда имеет приоритет перед автоприменением. Для ЭМИ `CombatSystem` выбирает цели в момент импульса.
    - `combat/BurnSystem.ts` хранит горящие цели одного боя и сообщает `CombatSystem`, когда наносить урон. Огонь и дым на цели рисует `BurnEffect` в `src/gfx/flame.ts`.
-   - `ProjectileSystem` — пули и ракеты, которые летят в танк. Поглощение отводит патрон без урона. Стоящая стена гасит выстрел на своём крае.
-   - `WaveManager` — надпись волны, выход врагов и магазин после зачистки.
+   - `combat/ProjectileSystem.ts` — пули и ракеты, которые летят в танк. Поглощение отводит патрон без урона. Стоящая стена гасит выстрел на своём крае.
+   - `waves/WaveManager.ts` объявляет волну, выпускает врагов через `EnemyWaves` и сообщает о зачистке.
+   - `waves/planWave.ts` рассчитывает порядок выхода врагов без Phaser. Для отладочного круга очередь собирает `waves/planDebugWave.ts`.
 4. `src/controllers/` — игрок, пауза и оба магазина.
    - `PlayerController` — танк и здоровье базы. Запас новой партии начинает со 100, его держит `src/entities/tank/TankBaseHp.ts`. Магазин очков поднимает запас шагами по 10 до 500. В дебаге `DebugPlayerController` показывает урон над башней.
    - `ShopController` списывает монеты между волнами. Уровни, флаги покупок и установленное оружие лежат в `src/shops/WavePurchases.ts`. Технику после покупки и загрузки ставит `src/shops/wave/installEquipment.ts`.
@@ -49,7 +51,7 @@
    - `enemies/EnemyUnit.ts` — общий предок врагов. Ведёт движение и здоровье. Флаг `outOfCombat` означает, что враг погиб или дошёл до базы. По `mechanical()` выбираются знак оглушения и звук гибели.
    - `AssaultInfantry`, `GunnerInfantry`, `RocketInfantry`, `PickupTruck`, `RocketBuggy`, `Helicopter`, `SuperSoldier`, `HeavyTank`, `DroneCarrier`, `Btr` — виды врагов в `enemies/`.
    - `RangedEnemy` — общая стрельба для тех, кто доходит до рубежа и встаёт. Суперсолдат, вертолёт и дрономатка этот класс не наследуют: у каждого свой цикл. БТР наследует его и ведёт свой маршрут.
-   - `enemies/EnemyFactory.ts` — кто именно выйдет в этой волне и с каким здоровьем. В дебаге `DebugEnemyFactory` подключает `src/debug/EnemyHealthOverlay.ts` для показа здоровья и урона над врагом.
+   - `enemies/EnemyFactory.ts` создаёт врага по коду вида из очереди или сохранения и задаёт здоровье. В дебаге `DebugEnemyFactory` подключает `src/debug/EnemyHealthOverlay.ts` для показа здоровья и урона над врагом.
    - `projectiles/EnemyShot.ts` — общий предок вражеских снарядов. В той же папке лежат снаряд тяжёлого танка `HeavyShell` и класс `AirShot`, который считает время полёта ракет и ударных дронов `StrikeDrone`. Ракетчик выпускает `Rocket`, багги и вертолёт — самонаводящуюся `GuidedRocket`.
    - `BarbedWire`, `MachineGun`, `LaserDefense`, `FlameTank`, `RocketSalvo`, `BomberStrike`, `IonCannon`, `Mines`, `NuclearStrike`, `EnergyWall` — покупки на поле. Иконки способностей лежат в `public`.
 7. В `src/abilities/` лежат способности игрока. `Ability.definitions.ts` задаёт идентификаторы, порядок иконок, цифры для боя и справки, типы `Ability`, `AbilityConfig`, `AbilityStatus` и контракт `AbilityController`. `AbilityList.ts` собирает иконки в этом порядке для загрузки и показа на ленте. `BattleAbility.ts` задаёт общий откат и ожидание автоприменения. `ArtilleryStrikeAbility` ведёт залпы, `MinesAbility` хранит заряды, `NuclearAbility` следит за падением бомбы и временем облака. `IonAbility` ведёт луч и след, `WallAbility` выбирает момент для завесы, `BomberAbility` управляет пролётом и разрывами бомб. В папке `EmpFlashAbility` класс `EmpAbility` ведёт откат и сообщает бою об импульсе, `EmpFlash` рисует луч и полусферу. `AutoFireAbilityIcon`, `AutoAimAbilityIcon`, `AutoShopAbilityIcon` — круги справа, покупка и выключатель лежат в прогрессе. `EnemyDamageDebugAbility` — флаг урона врагов, только дебаг-партия.
@@ -57,7 +59,7 @@
 9. `src/gfx/` — цвета, огонь, воронки, гриб, разрыв авиабомбы, искры и разрез спрайта. `ensureGameTextures.ts` запускает прогрев картинок перед боем. `bake.ts` сохраняет рисунок как текстуру Phaser.
 10. `src/saves/CombatSave.ts` — запись партии. `src/saves/abilityCooldowns.ts` переносит остатки откатов между `AbilityController` и полями записи `v1`, включая `empCooldownMs`. `ProgressSave` — очки и постоянные уровни. `GameSceneFactory` передаёт меню и бою общую кампанию. В `src/saves/campaignResume.ts` она проверяет доступность «Продолжить» и сбрасывает обе записи после выбора сложности для новой игры. `src/difficulty.ts` — список сложностей и выбранная строка. `src/shopPrice.ts` подменяет любую цену на 1 в сборке `build:html:gift`, иначе множит её этой строкой.
 
-Числа баланса лежат рядом с тем, кто их использует. Состав волны — `EnemyFactory.wave` и поле `debutWave` у врага. Выстрел танка — класс `Tank`. Перезарядка и полёт пулемёта — класс `MachineGun`. Разовые цены за монеты — поле `shop` у покупки. Откат и залп артиллерии — `ArtilleryStrikeAbilityConfig`. Откат и глушение ЭМИ — `EmpFlashAbilityConfig`. Цены уровней и авторежимов см. в [карте изменений](../architecture.md#куда-класть-изменение).
+Числа баланса лежат рядом с тем, кто их использует. Состав волны — `planWave.ts` и поле `debutWave` у врага. Выстрел танка — класс `Tank`. Перезарядка и полёт пулемёта — класс `MachineGun`. Разовые цены за монеты — поле `shop` у покупки. Откат и залп артиллерии — `ArtilleryStrikeAbilityConfig`. Откат и глушение ЭМИ — `EmpFlashAbilityConfig`. Цены уровней и авторежимов см. в [карте изменений](../architecture.md#куда-класть-изменение).
 
 Однофайловая сборка хранит список игровых ресурсов `packedFiles` в `vite.singlefile.config.ts`. После сборки кода `vite.packedFiles.ts` сверяет пути по именам и вшивает файлы в HTML. Пометка `'debug'` оставляет ресурс только в отладочном HTML. Иконки оболочек из `public/icons/` исключены из проверки.
 

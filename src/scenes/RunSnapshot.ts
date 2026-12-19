@@ -5,8 +5,8 @@ import type { ShopController } from '@/controllers/ShopController';
 import { ENEMY_HASTE, enemyHasteOf } from '@/gameConfig';
 import { captureAbilityCooldowns, restoreAbilityCooldowns } from '@/saves/abilityCooldowns';
 import type { CombatSave, SavedRun } from '@/saves/CombatSave';
-import type { WaveManager } from '@/systems/WaveManager';
-import type { CombatSystem } from '@/types/CombatSystem';
+import type { WaveManager } from '@/systems/waves/WaveManager';
+import type { CombatPort } from '@/systems/combat/CombatPort';
 import type { GameHud } from '@/ui/huds/GameHud';
 import type { RunWallet } from './RunWallet';
 
@@ -14,7 +14,7 @@ type RunState = {
   registry: Phaser.Data.DataManager;
   player: PlayerController;
   shop: ShopController;
-  combat: CombatSystem;
+  combat: CombatPort;
   waves: WaveManager;
   hud: GameHud;
   wallet: RunWallet;

@@ -33,13 +33,13 @@ import { createShellBlast } from '@/gfx/particles';
 import { playBoom } from '@/sounds/BoomSounds';
 import type { BattleEffects } from '@/sounds/BattleEffects';
 import type { WavePurchases } from '@/shops/WavePurchases';
-import type { CombatCallbacks } from '@/types/CombatCallbacks';
-import type { CombatSystem as Combat } from '@/types/CombatSystem';
 import type { WorldPoint } from '@/types/WorldPoint';
-import type { CombatBonuses } from './combat/combatBonuses';
-import { BattleAbilities } from './combat/BattleAbilities';
-import { BurnSystem } from './combat/BurnSystem';
-import { resolveShellHits, type ShellHitbox } from './combat/resolveShellHits';
+import type { CombatCallbacks } from './CombatCallbacks';
+import type { CombatPort } from './CombatPort';
+import type { CombatBonuses } from './combatBonuses';
+import { BattleAbilities } from './BattleAbilities';
+import { BurnSystem } from './BurnSystem';
+import { resolveShellHits, type ShellHitbox } from './resolveShellHits';
 
 // pierce — первая цель на пути получит урон без взрыва снаряда, он полетит дальше.
 // passed — кого этот снаряд уже прошил. Повторно его не бьём и осколками того же разрыва не задеваем.
@@ -75,7 +75,7 @@ type FlamePatch = {
   left?: number;
 };
 
-export class CombatSystem implements Combat {
+export class CombatSystem implements CombatPort {
   private readonly blast: Phaser.GameObjects.Particles.ParticleEmitter;
   protected readonly shells: Phaser.Physics.Arcade.Group;
   private readonly shellFlights = new Map<Phaser.Physics.Arcade.Image, ShellFlight>();

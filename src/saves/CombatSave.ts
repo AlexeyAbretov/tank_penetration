@@ -12,10 +12,10 @@ import { IonCannon } from '@/entities/IonCannon';
 import { MachineGun } from '@/entities/MachineGun';
 import { Mines } from '@/entities/Mines';
 import { NuclearStrike } from '@/entities/NuclearStrike';
-import { EnemyFactory } from '@/entities/enemies/EnemyFactory';
 import { Tank } from '@/entities/tank/Tank';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
 import { ENEMY_HASTE, GAME } from '@/gameConfig';
+import { MAX_WAVE_SIZE } from '@/systems/waves/planWave';
 import {
   ENEMY_KINDS,
   type EnemySave,
@@ -219,8 +219,8 @@ function parseRun(value: unknown, hpMax: number): SavedRun | null {
     phase === 'shop'
       ? 0
       : Math.min(
-          EnemyFactory.wave.maxCount,
-          Math.max(enemies.length, requiredInt(value.spawned, 0, EnemyFactory.wave.maxCount) ?? 0),
+          MAX_WAVE_SIZE,
+          Math.max(enemies.length, requiredInt(value.spawned, 0, MAX_WAVE_SIZE) ?? 0),
         );
 
   return {
@@ -410,7 +410,7 @@ function parseEnemies(value: unknown): EnemySave[] {
   }
   const enemies: EnemySave[] = [];
   for (const entry of value) {
-    if (enemies.length >= EnemyFactory.wave.maxCount || !isRecord(entry)) {
+    if (enemies.length >= MAX_WAVE_SIZE || !isRecord(entry)) {
       continue;
     }
     const kind = enemyKind(entry.kind);
