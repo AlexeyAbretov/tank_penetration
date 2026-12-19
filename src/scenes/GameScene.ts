@@ -31,6 +31,7 @@ import type { PauseStack } from '@/controllers/PauseStack';
 import type { ProgressShopController } from '@/controllers/ProgressShopController';
 import { PlayerController } from '@/controllers/PlayerController';
 import { ProjectileSystem } from '@/systems/ProjectileSystem';
+import { captureAbilityCooldowns, restoreAbilityCooldowns } from '@/saves/abilityCooldowns';
 import type { Campaign } from '@/saves/campaignResume';
 import type { SavedRun } from '@/saves/CombatSave';
 import { ShopController } from '@/controllers/ShopController';
@@ -950,13 +951,7 @@ export class GameScene extends Phaser.Scene {
     this.player.restoreHealth(saved.hp);
     this.shop.restore(saved.shop);
     this.shop.syncTankStats();
-    this.combat.setArtilleryCooldown(saved.artilleryCooldownMs);
-    this.combat.setMinesCooldown(saved.minesCooldownMs);
-    this.combat.setNuclearCooldown(saved.nuclearCooldownMs);
-    this.combat.setIonCooldown(saved.ionCooldownMs);
-    this.combat.setWallCooldown(saved.wallCooldownMs);
-    this.combat.setBomberCooldown(saved.bomberCooldownMs);
-    this.combat.setEmpCooldown(saved.empCooldownMs);
+    restoreAbilityCooldowns(this.combat.abilities, saved);
     this.combat.setFlameCooldown(saved.flameCooldownMs);
     this.combat.restoreMines(saved.plantedMines);
     this.combat.restoreFlameWall(saved.flameWall);
@@ -992,13 +987,7 @@ export class GameScene extends Phaser.Scene {
       coins: this.coins,
       hp: this.player.health,
       haste: enemyHasteOf(this.registry),
-      artilleryCooldownMs: Math.round(this.combat.artilleryCooldown),
-      minesCooldownMs: Math.round(this.combat.minesCooldown),
-      nuclearCooldownMs: Math.round(this.combat.nuclearCooldown),
-      ionCooldownMs: Math.round(this.combat.ionCooldown),
-      wallCooldownMs: Math.round(this.combat.wallCooldown),
-      bomberCooldownMs: Math.round(this.combat.bomberCooldown),
-      empCooldownMs: Math.round(this.combat.empCooldown),
+      ...captureAbilityCooldowns(this.combat.abilities),
       flameCooldownMs: Math.round(this.combat.flameCooldown),
       flameWall: this.combat.captureFlameWall(),
       plantedMines: this.combat.captureMines(),

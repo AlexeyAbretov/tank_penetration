@@ -14,6 +14,8 @@ export interface AbilityController {
   request(id: AbilityId): void;
   tick(deltaMs: number, canActivate: boolean): void;
   status(id: AbilityId): AbilityStatus;
+  // Загрузка партии и сброс в дебаге меняют только таймер, без запуска эффекта.
+  setCooldown(id: AbilityId, ms: number): void;
 }
 
 // Одна цифра для верхнего ряда, цифрового блока и подсказки в окне клавиш.

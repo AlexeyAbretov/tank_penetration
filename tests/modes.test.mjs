@@ -88,9 +88,8 @@ test('в магазине семь откатов и начатая вспышк
   abilities.tick(0, true);
   abilities.tick(EmpFlash.playMs - 100, true);
   for (const id of ABILITY_IDS) {
-    const name = id[0].toUpperCase() + id.slice(1);
     game.shop[id + 'Owned'] = true;
-    combat['set' + name + 'Cooldown'](100);
+    abilities.setCooldown(id, 100);
   }
   game.shop.open();
   game.pauses.tick(true);

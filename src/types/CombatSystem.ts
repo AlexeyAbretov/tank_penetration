@@ -6,21 +6,7 @@ import type { WorldPoint } from './WorldPoint';
 
 export type CombatSystem = {
   readonly abilities: AbilityController;
-  readonly artilleryCooldown: number;
-  readonly minesCooldown: number;
-  readonly nuclearCooldown: number;
-  readonly ionCooldown: number;
-  readonly wallCooldown: number;
-  readonly bomberCooldown: number;
-  readonly empCooldown: number;
   readonly flameCooldown: number;
-  setArtilleryCooldown(ms: number): void;
-  setMinesCooldown(ms: number): void;
-  setNuclearCooldown(ms: number): void;
-  setIonCooldown(ms: number): void;
-  setWallCooldown(ms: number): void;
-  setBomberCooldown(ms: number): void;
-  setEmpCooldown(ms: number): void;
   setFlameCooldown(ms: number): void;
   nuclearCloudLeft(): number;
   bomberBlastLeft(): number;

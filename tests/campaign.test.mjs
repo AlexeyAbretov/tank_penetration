@@ -167,6 +167,101 @@ test('сброс в дебаге сохраняет запас здоровья 
   }
 });
 
+// Сцена записывает настоящий магазин и бой. Волна и интерфейс обходятся без холста.
+function abilityBattle({ GameSceneFactory, abilityCombat }) {
+  const [, , , game] = GameSceneFactory.scenes();
+  game.persistEnabled = true;
+  game.registry = new Map();
+  game.player = { health: 100, isGameOver: false, restoreHealth(hp) { this.health = hp; } };
+  game.hud = { setScore() {}, setCoins() {}, setHaste() {}, setTankStats() {} };
+  game.waves.capture = () => ({ wave: 4, phase: 'combat', spawned: 0, enemies: [] });
+  game.waves.resumeCombat = () => {};
+  game.shop = new game.Shop(game, game.hud, { setFireRateLevel() {} }, {}, {},
+    () => {}, () => {}, () => {}, class {});
+  const { combat, sounds, holds, keys } = abilityCombat(game);
+  game.combat = combat;
+  return { game, abilities: combat.abilities, sounds, holds, keys };
+}
+
+test('v1 без empCooldownMs даёт готовый ЭМИ, загрузка во время вспышки возвращает только откат', async () => {
+  const old = JSON.parse(oldRun);
+  Object.assign(old.shop, { emp: true, empCooldown: 1 });
+  const data = new Map([
+    [combatKey, JSON.stringify(old)],
+    [progressKey, JSON.stringify({ version: 1, empCooldown: 2 })],
+  ]);
+  const fixture = await loadGame(data);
+  const first = abilityBattle(fixture);
+  const saved = first.game.campaign.combatSave.load();
+  assert.equal(saved.empCooldownMs, 0);
+  first.game.continueRun(saved);
+  first.abilities.request('emp');
+  first.abilities.tick(0, true);
+  first.abilities.tick(123.75, true);
+  assert.deepEqual(first.sounds, ['descent']);
+  assert.deepEqual(first.holds, []);
+  first.game.onPageHide();
+  const raw = JSON.parse(data.get(combatKey));
+  assert.equal(raw.version, 1);
+  assert.equal(raw.empCooldownMs, 176876);
+  assert.equal(raw.shop.empCooldown, 1);
+
+  const next = abilityBattle(fixture);
+  next.game.continueRun(next.game.campaign.combatSave.load());
+  assert.deepEqual(next.abilities.status('emp'), { owned: true, remainingMs: 176876, durationMs: 177000 });
+  next.abilities.request('emp');
+  next.abilities.tick(1, true);
+  next.abilities.tick(176875, true);
+  assert.equal(next.abilities.status('emp').remainingMs, 0);
+  assert.deepEqual(next.sounds, []);
+  assert.deepEqual(next.holds, []);
+});
+
+test('загрузка ограничивает откат ЭМИ покупками обоих магазинов и сохраняет остальные таймеры', async () => {
+  const old = JSON.parse(oldRun);
+  Object.assign(old.shop, { emp: true, empCooldown: 4 });
+  const timers = {
+    artilleryCooldownMs: 101, minesCooldownMs: 202, nuclearCooldownMs: 303, ionCooldownMs: 404,
+    wallCooldownMs: 505, bomberCooldownMs: 606, flameCooldownMs: 707,
+  };
+  const data = new Map([
+    [combatKey, JSON.stringify({ ...old, ...timers, empCooldownMs: 180000 })],
+    [progressKey, JSON.stringify({ version: 1, empCooldown: 2 })],
+  ]);
+  const fixture = await loadGame(data);
+  const { game, abilities } = abilityBattle(fixture);
+  game.continueRun(game.campaign.combatSave.load());
+  assert.deepEqual(abilities.status('emp'), { owned: true, remainingMs: 174000, durationMs: 174000 });
+  for (const id of fixture.ABILITY_IDS) {
+    if (id !== 'emp') assert.equal(abilities.status(id).remainingMs, timers[id + 'CooldownMs'], id);
+  }
+  game.onPageHide();
+  const raw = JSON.parse(data.get(combatKey));
+  assert.equal(raw.empCooldownMs, 174000);
+  for (const [key, ms] of Object.entries(timers)) assert.equal(raw[key], ms, key);
+});
+
+test('двойное нажатие в дебаге записывает нулевой откат ЭМИ только в свой профиль', async t => {
+  const data = new Map([[combatKey, oldRun]]);
+  const { game, abilities, keys, sounds, holds } = abilityBattle(await loadGame(data, true));
+  game.shop.empOwned = true;
+  abilities.setCooldown('emp', 5000);
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  for (const [time, remaining] of [[0, 5000], [401, 5000], [801, 0]]) {
+    now = time;
+    keys.get(55).justDown = true;
+    abilities.tick(0, true);
+    assert.equal(abilities.status('emp').remainingMs, remaining);
+  }
+  game.onPageHide();
+  assert.equal(JSON.parse(data.get('tank-penetration-combat:debug')).empCooldownMs, 0);
+  assert.equal(game.campaign.combatSave.load().empCooldownMs, 0);
+  assert.equal(data.get(combatKey), oldRun);
+  assert.deepEqual(sounds, []);
+  assert.deepEqual(holds, []);
+});
+
 async function battle(count, debug = false) {
   const key = debug ? 'tank-penetration-combat:debug' : combatKey;
   const data = new Map([[key, oldRun]]);

@@ -8,6 +8,7 @@ import {
 type AbilityHandler = {
   tick(deltaMs: number, canActivate: boolean, requested: boolean): void;
   status(): AbilityStatus;
+  setCooldown(ms: number): void;
 };
 
 export class BattleAbilities implements AbilityController {
@@ -55,6 +56,10 @@ export class BattleAbilities implements AbilityController {
 
   status(id: AbilityId): AbilityStatus {
     return this.handlers[id].status();
+  }
+
+  setCooldown(id: AbilityId, ms: number): void {
+    this.handlers[id].setCooldown(ms);
   }
 
   clearRequests(): void {

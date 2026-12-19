@@ -38,7 +38,7 @@ for (const input of ['иконка', 'клавиша 7', 'цифровой бл�
 }
 
 test('покупка сокращает текущий откат, запрещённые запросы не переносятся', () => {
-  const { abilities, shop, combat, sounds } = battle();
+  const { abilities, shop, sounds } = battle();
   shop.empOwned = false;
   abilities.request('emp');
   abilities.tick(1, true);
@@ -48,26 +48,26 @@ test('покупка сокращает текущий откат, запрещ�
   abilities.tick(1, false);
   abilities.tick(1, true);
   assert.deepEqual(sounds, []);
-  combat.setEmpCooldown(177000);
+  abilities.setCooldown('emp', 177000);
   shop.empCooldownLevel++;
   abilities.request('emp');
   abilities.tick(10, true);
   assert.deepEqual(abilities.status('emp'), { owned: true, remainingMs: 176000, durationMs: 176000 });
   abilities.tick(176000, true);
-  assert.equal(combat.empCooldown, 0);
+  assert.equal(abilities.status('emp').remainingMs, 0);
   assert.deepEqual(sounds, []);
 });
 
 test('в дебаге одновременные вводы дают одну команду, повтор сбрасывает только откат', () => {
-  const { abilities, combat, keys, holds, sounds } = battle('?debug');
+  const { abilities, keys, holds, sounds } = battle('?debug');
   abilities.request('emp');
   keys.get(55).justDown = keys.get(103).justDown = true;
   abilities.tick(0, true);
   abilities.tick(10, true);
-  assert.equal(combat.empCooldown, 176990);
+  assert.equal(abilities.status('emp').remainingMs, 176990);
   abilities.request('emp');
   abilities.tick(10, true);
-  assert.equal(combat.empCooldown, 0);
+  assert.equal(abilities.status('emp').remainingMs, 0);
   abilities.request('emp');
   abilities.tick(10, true);
   abilities.tick(EmpFlash.playMs, true);
@@ -97,7 +97,7 @@ test('с листом кадров импульс ждёт конца ролик
   sprites[0].emit('animationcomplete');
   assert.equal(sprites[0].destroyed, true);
   assert.deepEqual(holds, [2100]);
-  combat.setEmpCooldown(0);
+  abilities.setCooldown('emp', 0);
   abilities.request('emp');
   abilities.tick(0, true);
   abilities.request('emp');

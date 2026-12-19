@@ -208,38 +208,44 @@ export class CombatSystem implements Combat {
     this.abilities = new BattleAbilities(scene.input.keyboard, {
       artillery: {
         tick: this.updateArtillery.bind(this),
+        setCooldown: this.setArtilleryCooldown.bind(this),
         status: () => ({
-          owned: this.shop.artilleryOwned, remainingMs: this.artilleryCooldown, durationMs: this.artillerySpan(),
+          owned: this.shop.artilleryOwned, remainingMs: this.artilleryCooldownMs, durationMs: this.artillerySpan(),
         }),
       },
       mines: {
         tick: this.updateMines.bind(this),
+        setCooldown: this.setMinesCooldown.bind(this),
         status: () => ({
-          owned: this.shop.minesOwned, remainingMs: this.minesCooldown, durationMs: this.minesSpan(),
+          owned: this.shop.minesOwned, remainingMs: this.minesCooldownMs, durationMs: this.minesSpan(),
         }),
       },
       nuclear: {
         tick: this.updateNuclear.bind(this),
+        setCooldown: this.setNuclearCooldown.bind(this),
         status: () => ({
-          owned: this.shop.nuclearOwned, remainingMs: this.nuclearCooldown, durationMs: this.nuclearSpan(),
+          owned: this.shop.nuclearOwned, remainingMs: this.nuclearCooldownMs, durationMs: this.nuclearSpan(),
         }),
       },
       ion: {
         tick: this.updateIon.bind(this),
+        setCooldown: this.setIonCooldown.bind(this),
         status: () => ({
-          owned: this.shop.ionOwned, remainingMs: this.ionCooldown, durationMs: this.ionSpan(),
+          owned: this.shop.ionOwned, remainingMs: this.ionCooldownMs, durationMs: this.ionSpan(),
         }),
       },
       wall: {
         tick: this.updateWall.bind(this),
+        setCooldown: this.setWallCooldown.bind(this),
         status: () => ({
-          owned: this.shop.wallOwned, remainingMs: this.wallCooldown, durationMs: this.wallSpan(),
+          owned: this.shop.wallOwned, remainingMs: this.wallCooldownMs, durationMs: this.wallSpan(),
         }),
       },
       bomber: {
         tick: this.updateBomber.bind(this),
+        setCooldown: this.setBomberCooldown.bind(this),
         status: () => ({
-          owned: this.shop.bomberOwned, remainingMs: this.bomberCooldown, durationMs: this.bomberSpan(),
+          owned: this.shop.bomberOwned, remainingMs: this.bomberCooldownMs, durationMs: this.bomberSpan(),
         }),
       },
       emp: {
@@ -250,6 +256,7 @@ export class CombatSystem implements Combat {
           }
         },
         status: () => this.emp.status(),
+        setCooldown: (ms) => this.emp.setCooldown(ms),
       },
     });
     this.wall = new EnergyWall(scene);
@@ -260,26 +267,6 @@ export class CombatSystem implements Combat {
 
   protected afterConstruct(): void { }
 
-  get artilleryCooldown(): number {
-    return this.artilleryCooldownMs;
-  }
-
-  setArtilleryCooldown(ms: number): void {
-    this.artilleryCooldownMs = Math.min(this.artillerySpan(), Math.max(0, ms));
-  }
-
-  get minesCooldown(): number {
-    return this.minesCooldownMs;
-  }
-
-  setMinesCooldown(ms: number): void {
-    this.minesCooldownMs = Math.min(this.minesSpan(), Math.max(0, ms));
-  }
-
-  get nuclearCooldown(): number {
-    return this.nuclearCooldownMs;
-  }
-
   get flameCooldown(): number {
     return this.flameCooldownMs;
   }
@@ -288,40 +275,28 @@ export class CombatSystem implements Combat {
     this.flameCooldownMs = Math.max(0, ms);
   }
 
-  setNuclearCooldown(ms: number): void {
+  private setArtilleryCooldown(ms: number): void {
+    this.artilleryCooldownMs = Math.min(this.artillerySpan(), Math.max(0, ms));
+  }
+
+  private setMinesCooldown(ms: number): void {
+    this.minesCooldownMs = Math.min(this.minesSpan(), Math.max(0, ms));
+  }
+
+  private setNuclearCooldown(ms: number): void {
     this.nuclearCooldownMs = Math.min(this.nuclearSpan(), Math.max(0, ms));
   }
 
-  get ionCooldown(): number {
-    return this.ionCooldownMs;
-  }
-
-  setIonCooldown(ms: number): void {
+  private setIonCooldown(ms: number): void {
     this.ionCooldownMs = Math.min(this.ionSpan(), Math.max(0, ms));
   }
 
-  get wallCooldown(): number {
-    return this.wallCooldownMs;
-  }
-
-  setWallCooldown(ms: number): void {
+  private setWallCooldown(ms: number): void {
     this.wallCooldownMs = Math.min(this.wallSpan(), Math.max(0, ms));
   }
 
-  get bomberCooldown(): number {
-    return this.bomberCooldownMs;
-  }
-
-  setBomberCooldown(ms: number): void {
+  private setBomberCooldown(ms: number): void {
     this.bomberCooldownMs = Math.min(this.bomberSpan(), Math.max(0, ms));
-  }
-
-  get empCooldown(): number {
-    return this.emp.status().remainingMs;
-  }
-
-  setEmpCooldown(ms: number): void {
-    this.emp.setCooldown(ms);
   }
 
   // Правый край завесы. Пока её нет, чужой выстрел летит до танка.
@@ -517,8 +492,7 @@ export class CombatSystem implements Combat {
       return;
     }
     // Покупка короче текущего ожидания: дольше нового отката ждать не нужно.
-    const artillerySpan = this.artillerySpan();
-    this.artilleryCooldownMs = Math.min(artillerySpan, Math.max(0, this.artilleryCooldownMs - delta));
+    this.setArtilleryCooldown(this.artilleryCooldownMs - delta);
     if (requested) {
       this.useArtillery(canFire);
       if (this.artilleryCooldownMs > 0) {
@@ -565,8 +539,7 @@ export class CombatSystem implements Combat {
       return;
     }
     // Покупка короче текущего ожидания: дольше нового отката ждать не нужно.
-    const minesSpan = this.minesSpan();
-    this.minesCooldownMs = Math.min(minesSpan, Math.max(0, this.minesCooldownMs - delta));
+    this.setMinesCooldown(this.minesCooldownMs - delta);
     if (canFire) {
       this.touchMines();
     }
@@ -618,8 +591,7 @@ export class CombatSystem implements Combat {
       return;
     }
     // Покупка короче текущего ожидания: дольше нового отката ждать не нужно.
-    const span = this.nuclearSpan();
-    this.nuclearCooldownMs = Math.min(span, Math.max(0, this.nuclearCooldownMs - delta));
+    this.setNuclearCooldown(this.nuclearCooldownMs - delta);
     if (!requested) {
       return;
     }
@@ -642,8 +614,7 @@ export class CombatSystem implements Combat {
       this.ionReadyMs = 0;
       return;
     }
-    const span = this.ionSpan();
-    this.ionCooldownMs = Math.min(span, Math.max(0, this.ionCooldownMs - delta));
+    this.setIonCooldown(this.ionCooldownMs - delta);
     if (requested) {
       this.useIon(canFire);
       if (this.ionCooldownMs > 0) {
@@ -709,8 +680,7 @@ export class CombatSystem implements Combat {
       this.wallReadyMs = 0;
       return;
     }
-    const span = this.wallSpan();
-    this.wallCooldownMs = Math.min(span, Math.max(0, this.wallCooldownMs - delta));
+    this.setWallCooldown(this.wallCooldownMs - delta);
     if (requested) {
       this.useWall(canFire);
       if (this.wallCooldownMs > 0) {
@@ -800,8 +770,7 @@ export class CombatSystem implements Combat {
       this.bomberReadyMs = 0;
       return;
     }
-    const span = this.bomberSpan();
-    this.bomberCooldownMs = Math.min(span, Math.max(0, this.bomberCooldownMs - delta));
+    this.setBomberCooldown(this.bomberCooldownMs - delta);
     if (requested) {
       this.useBomber(canFire);
       if (this.bomberCooldownMs > 0) {

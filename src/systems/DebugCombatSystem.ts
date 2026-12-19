@@ -109,67 +109,61 @@ export class DebugCombatSystem extends CombatSystem {
   }
 
   protected override useArtillery(canFire: boolean): void {
-    if (this.resetsCooldown('artillery', this.artilleryCooldown > 0)) {
-      this.setArtilleryCooldown(0);
+    if (this.resetOnDoubleTap('artillery')) {
       return;
     }
     super.useArtillery(canFire);
   }
 
   protected override useMines(canFire: boolean): void {
-    if (this.resetsCooldown('mines', this.minesCooldown > 0)) {
-      this.setMinesCooldown(0);
+    if (this.resetOnDoubleTap('mines')) {
       return;
     }
     super.useMines(canFire);
   }
 
   protected override useNuclear(canFire: boolean): void {
-    if (this.resetsCooldown('nuclear', this.nuclearCooldown > 0)) {
-      this.setNuclearCooldown(0);
+    if (this.resetOnDoubleTap('nuclear')) {
       return;
     }
     super.useNuclear(canFire);
   }
 
   protected override useIon(canFire: boolean): void {
-    if (this.resetsCooldown('ion', this.ionCooldown > 0)) {
-      this.setIonCooldown(0);
+    if (this.resetOnDoubleTap('ion')) {
       return;
     }
     super.useIon(canFire);
   }
 
   protected override useWall(canFire: boolean): void {
-    if (this.resetsCooldown('wall', this.wallCooldown > 0)) {
-      this.setWallCooldown(0);
+    if (this.resetOnDoubleTap('wall')) {
       return;
     }
     super.useWall(canFire);
   }
 
   protected override useBomber(canFire: boolean): void {
-    if (this.resetsCooldown('bomber', this.bomberCooldown > 0)) {
-      this.setBomberCooldown(0);
+    if (this.resetOnDoubleTap('bomber')) {
       return;
     }
     super.useBomber(canFire);
   }
 
   protected override useEmp(canFire: boolean): void {
-    if (this.resetsCooldown('emp', this.empCooldown > 0)) {
-      this.setEmpCooldown(0);
+    if (this.resetOnDoubleTap('emp')) {
       return;
     }
     super.useEmp(canFire);
   }
 
-  private resetsCooldown(ability: AbilityId, cooling: boolean): boolean {
+  private resetOnDoubleTap(ability: AbilityId): boolean {
     const now = performance.now();
     const last = this.tappedAt[ability];
     const doubled = last !== undefined && now - last <= DOUBLE_MS;
-    if (doubled && cooling) {
+    if (doubled && this.abilities.status(ability).remainingMs > 0) {
       delete this.tappedAt[ability];
+      this.abilities.setCooldown(ability, 0);
       return true;
     }
     this.tappedAt[ability] = now;
