@@ -52,4 +52,5 @@ const Input = {
 };
 const Animations = { Events: { ANIMATION_COMPLETE: 'animationcomplete' } };
 const BlendModes = { ADD: 1 };
-export default { Scene, GameObjects, Physics, Scale, Scenes, Textures, Input, Animations, BlendModes, Math: math };
+const Geom = { Rectangle: class {}, Circle: class {} };
+export default { Scene, GameObjects, Physics, Scale, Scenes, Textures, Input, Animations, BlendModes, Geom, Math: math };

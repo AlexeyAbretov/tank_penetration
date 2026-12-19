@@ -53,7 +53,7 @@ export class ShopController {
     this.panel = new Panel(scene, this, GAME);
   }
 
-  // Снимок покупок для сохранения партии. Монеты и номер волны пишет сцена, не этот метод.
+  // К покупкам партии RunSnapshot добавит монеты из кошелька и номер волны из WaveManager.
   capture(): ShopSave {
     const { purchases } = this;
     return {

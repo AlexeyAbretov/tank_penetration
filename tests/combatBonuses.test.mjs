@@ -19,21 +19,21 @@ class Panel {
 
 function battle(levels) {
   const [, , , game] = GameSceneFactory.scenes();
-  const progress = Object.assign(game.campaign.progressSave.load(), levels);
-  game.bonuses = combatBonuses(progress);
+  const progress = Object.assign(game.profile.campaign.progressSave.load(), levels);
+  const bonuses = combatBonuses(progress);
   const hud = { setCoins() {}, setTankStats() {} };
   const economy = { getCoins: () => 10000, spendCoins: () => true };
-  game.shop = new game.Shop(game, hud, {}, economy, game.bonuses, () => {}, () => {}, () => {}, Panel);
-  const { combat } = abilityCombat(game);
-  return { game, progress, combat, shop: game.shop };
+  const shop = new game.profile.Shop(game, hud, {}, economy, bonuses, () => {}, () => {}, () => {}, Panel);
+  const { combat } = abilityCombat(game.profile, shop.purchases, bonuses);
+  return { profile: game.profile, progress, combat, shop, bonuses };
 }
 
 test('покупка волны сразу меняет бой, сброс прогресса влияет только на новый снимок', () => {
-  const { game, combat, shop, progress } = battle({
+  const { profile, combat, shop, progress, bonuses } = battle({
     artilleryDamage: 7, minesDamage: 3, minesCooldown: 4, bomberCooldown: 2,
     bullets: 2, laserShots: 1, salvoRockets: 4, artilleryShells: 1, minesCount: 2,
   });
-  const { mgBullets, laserShots, salvoRockets, artilleryShells, mineCount } = game.bonuses;
+  const { mgBullets, laserShots, salvoRockets, artilleryShells, mineCount } = bonuses;
   assert.deepEqual([mgBullets, laserShots, salvoRockets, artilleryShells, mineCount], [3, 2, 7, 4, 5]);
   shop.open();
   const mines = shop.panel.view.tabs.find(tab => tab.id === 'mines');
@@ -43,7 +43,7 @@ test('покупка волны сразу меняет бой, сброс пр�
   assert.equal(combat.artilleryDamage(), 27);
   assert.equal(combat.minesDamage(), 13);
 
-  game.campaign.progressSave.reset();
+  profile.campaign.progressSave.reset();
   const next = battle(progress);
   assert.equal(next.combat.abilities.status('mines').durationMs, 60000);
   assert.equal(next.combat.abilities.status('bomber').durationMs, 180000);
@@ -69,9 +69,9 @@ test('загрузка ограничивает покупки остатком 
 });
 
 test('магазин очков учитывает предел атомного взрыва именно завершённой партии', () => {
-  const { game, shop, progress } = battle({ score: 10000 });
+  const { profile, shop, progress, bonuses } = battle({ score: 10000 });
   shop.restore({ ...shop.capture(), nuclear: true, nuclearCooldown: 60 });
-  const points = game.progressShop;
+  const points = profile.progressShop;
   points.panel = new Panel();
   points.open(shop.purchases);
   shop.reset();
@@ -82,6 +82,6 @@ test('магазин очков учитывает предел атомного
   assert.equal(points.panel.nuclear.canBuy, true);
   points.panel.nuclear.buy();
   assert.equal(progress.nuclearCooldown, 1);
-  assert.equal(game.bonuses.nuclearCooldownLevel, 0);
+  assert.equal(bonuses.nuclearCooldownLevel, 0);
   assert.equal(combatBonuses(progress).nuclearCooldownLevel, 1);
 });

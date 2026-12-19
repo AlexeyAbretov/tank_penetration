@@ -1,5 +1,7 @@
 // Снимки боя без Phaser. Оставляем настоящие обработчики урона, волн и сохранений.
 import EventEmitter from 'eventemitter3';
+import { RunSnapshot } from '@/scenes/RunSnapshot';
+import { RunWallet } from '@/scenes/RunWallet';
 import { GameSceneFactory } from '@/scenes/GameSceneFactory';
 import { combatBonuses } from '@/systems/combat/combatBonuses';
 
@@ -25,7 +27,7 @@ export { GameObjects } from './phaserStub.mjs';
 export { EmpFlash } from '@/abilities/EmpFlashAbility/EmpFlash';
 
 // Настоящий конструктор боя связывает клавиши, способности и обработчик импульса.
-export function abilityCombat(game) {
+export function abilityCombat(profile, purchases, bonuses) {
   const keys = new Map();
   const sounds = [];
   const holds = [];
@@ -44,11 +46,11 @@ export function abilityCombat(game) {
       return key;
     } } },
   };
-  class Combat extends game.Combat {
+  class Combat extends profile.Combat {
     // Отладочные рамки требуют холста.
     afterConstruct() {}
   }
-  const combat = new Combat(scene, {}, { getChildren: () => units }, game.shop.purchases, game.bonuses,
+  const combat = new Combat(scene, {}, { getChildren: () => units }, purchases, bonuses,
     { getChildren: () => shots }, {}, {
       descent: { play: () => sounds.push('descent') },
       empSpread: { play: () => sounds.push('spread') },
@@ -80,15 +82,25 @@ export function soldier(slot) {
   };
 }
 
+// Снимок использует те же объекты, которые меняются при попадании и восстановлении.
+export function prepareSnapshot(game, bonuses) {
+  const { campaign, waves } = game.profile;
+  const run = game.run;
+  run.wallet = new RunWallet(run.hud, bonuses, () => run.snapshot.request(), () => run.snapshot.write());
+  run.snapshot = new RunSnapshot(campaign.combatSave, { ...run, registry: game.registry, waves });
+  run.snapshot.enable();
+}
+
 export function prepareCombat(units, shop, progress = {}) {
   const [, , , game] = GameSceneFactory.scenes();
-  const { waves } = game;
-  game.bonuses = combatBonuses(Object.assign(game.campaign.progressSave.load(), progress));
-  game.persistEnabled = true;
+  const { profile } = game;
+  const { waves } = profile;
+  const bonuses = combatBonuses(Object.assign(profile.campaign.progressSave.load(), progress));
+  const run = game.run = { commands: { forfeitPressed: () => false, pausePressed: () => false } };
   game.registry = new Map();
-  game.hud = { setScore() {}, setCoins() {} };
-  game.shop = { capture: () => shop };
-  game.player = {
+  run.hud = { setScore() {}, setCoins() {} };
+  run.shop = { capture: () => shop };
+  run.player = {
     health: 100, isGameOver: false,
     damage(amount) {
       this.health -= amount;
@@ -96,16 +108,16 @@ export function prepareCombat(units, shop, progress = {}) {
     },
   };
   // Ранний выход проверяет запись урона от таймера или физики до update.
-  game.difficulty = { isOpen: () => false };
+  run.difficulty = { isOpen: () => false };
   game.settingsOpen = true;
   game.time = { now: 0, delayedCall() {} };
   const infantry = { getChildren: () => units, add: unit => units.push(unit) };
   const enemyShots = { getChildren: () => [] };
-  const onKill = (coins, score) => game.onEnemyKill(coins, score);
+  const onKill = (coins, score) => run.wallet.reward(coins, score);
   // Клавиши дебага и события сцены в этих проверках не нужны.
   waves.onBound = () => {};
-  waves.bind(game, infantry, enemyShots, {}, () => game.player.isGameOver,
-    () => {}, () => game.requestSave(), () => {}, onKill);
+  waves.bind(game, infantry, enemyShots, {}, () => run.player.isGameOver,
+    () => {}, () => run.snapshot.request(), () => {}, onKill);
   waves.wave = 1;
   waves.awaitingClear = false;
   waves.remainingToSpawn = waves.enemies.count(1) - units.length;
@@ -113,7 +125,7 @@ export function prepareCombat(units, shop, progress = {}) {
   waves.enemies.restore = (_kind, ctx, hp, paceRank, slot) => ({
     ...soldier(slot), x: ctx.x, y: ctx.y, hp, paceRank,
   });
-  game.combat = Object.assign(Object.create(game.Combat.prototype), {
+  run.combat = Object.assign(Object.create(profile.Combat.prototype), {
     scene: game, infantry, enemyShots, callbacks: { onKill },
     effects: { infantryDeath: { play() {} } },
     abilities: { status: () => ({ remainingMs: 0 }) }, flameCooldownMs: 0,
@@ -121,5 +133,6 @@ export function prepareCombat(units, shop, progress = {}) {
     captureMines: () => [],
     captureFlameWall: () => null,
   });
+  prepareSnapshot(game, bonuses);
   return game;
 }

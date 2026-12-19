@@ -15,9 +15,8 @@ function battle(ids, search = '') {
   const [, , , game] = GameSceneFactory.scenes();
   const purchases = new WavePurchases();
   for (const id of ids) purchases[id + 'Owned'] = true;
-  game.shop = { purchases };
-  game.bonuses = combatBonuses(game.campaign.progressSave.load());
-  const fixture = abilityCombat(game);
+  const bonuses = combatBonuses(game.profile.campaign.progressSave.load());
+  const fixture = abilityCombat(game.profile, purchases, bonuses);
   fixture.units.length = 0;
   fixture.scene.add.graphics = () => ({
     setDepth() { return this; }, setVisible() {}, setAlpha() {}, clear() {}, fillStyle() {}, fillRect() {},

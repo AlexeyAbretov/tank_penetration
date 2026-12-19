@@ -97,7 +97,7 @@ function recordClips(game) {
 test('пауза во время перехода к боссу останавливает и возвращает оба трека', () => {
   const [, , , game] = GameSceneFactory.scenes();
   const clips = recordClips(game);
-  const { music, effects } = game.createAudio(game);
+  const { music, effects } = game.profile.createAudio(game);
   music.playForWave(1);
   music.playForWave(10);
   const tracks = [clips.get('music-wave'), clips.get('music-boss')];
@@ -118,7 +118,7 @@ for (const search of ['', '?debug']) {
     menu.musicGain.setVolume(0);
     menu.effectsGain.setVolume(0);
 
-    const first = game.createAudio(game);
+    const first = game.profile.createAudio(game);
     first.music.playForWave(1);
     first.effects.tankShot.play();
     const wave = clips.get('music-wave');
@@ -136,7 +136,7 @@ for (const search of ['', '?debug']) {
     assert.equal(menu.musicGain.volume, 0.7);
     assert.equal(menu.effectsGain.volume, 0.5);
 
-    const next = game.createAudio(game);
+    const next = game.profile.createAudio(game);
     next.music.playForWave(1);
     next.effects.tankShot.play();
     assert.notEqual(clips.get('music-wave'), wave);

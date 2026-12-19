@@ -1,0 +1,49 @@
+// Очки и монеты принадлежат одной партии. Постоянные прибавки фиксируются при её запуске.
+import type { CombatBonuses } from '@/systems/combat/combatBonuses';
+import type { GameHud } from '@/ui/huds/GameHud';
+
+export class RunWallet {
+  score = 0;
+  private coins = 0;
+
+  constructor(
+    private readonly hud: Pick<GameHud, 'setScore' | 'setCoins'>,
+    private readonly bonuses: Pick<CombatBonuses, 'points' | 'coins'>,
+    private readonly onReward: () => void,
+    private readonly onGrant: () => void,
+  ) {}
+
+  setBalance(score: number, coins: number): void {
+    this.score = score;
+    this.coins = coins;
+    this.hud.setScore(score);
+    this.hud.setCoins(coins);
+  }
+
+  readonly reward = (coinReward: number, scoreReward: number): void => {
+    this.setBalance(
+      this.score + scoreReward + this.bonuses.points,
+      this.coins + coinReward + this.bonuses.coins,
+    );
+    this.onReward();
+  };
+
+  getCoins(): number {
+    return this.coins;
+  }
+
+  // После серии покупок магазин сам обновит счёт и запросит запись один раз.
+  spendCoins(amount: number): boolean {
+    if (this.coins < amount) {
+      return false;
+    }
+    this.coins -= amount;
+    return true;
+  }
+
+  addCoins(amount: number): void {
+    this.coins += Math.max(0, Math.round(amount));
+    this.hud.setCoins(this.coins);
+    this.onGrant();
+  }
+}

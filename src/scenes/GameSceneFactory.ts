@@ -4,6 +4,8 @@
 // и дебаг-классы из бандла выпадают. Сборка build:html:debug оставляет эту ветку.
 
 import type Phaser from 'phaser';
+import { PlayerController } from '@/controllers/PlayerController';
+import { ShopController } from '@/controllers/ShopController';
 import { DebugPlayerController } from '@/controllers/DebugPlayerController';
 import { DebugEnemyFactory } from '@/entities/DebugEnemyFactory';
 import { EnemyFactory } from '@/entities/EnemyFactory';
@@ -32,6 +34,10 @@ import { DebugGameHud } from '@/ui/huds/DebugGameHud';
 import { GameHud } from '@/ui/huds/GameHud';
 import { DebugSettingsPanel } from '@/ui/settings/DebugSettingsPanel';
 import { DebugShopPanel } from '@/ui/shops/DebugShopPanel';
+import { SettingsPanel } from '@/ui/settings/SettingsPanel';
+import { ShopPanel } from '@/ui/shops/ShopPanel';
+import { DebugRunCommands } from './DebugRunCommands';
+import { RunCommands } from './RunCommands';
 import { GameScene } from './GameScene';
 import { BootScene } from './BootScene';
 import { MainMenuScene } from './MainMenuScene';
@@ -53,32 +59,18 @@ export class GameSceneFactory {
       music: new BattleMusic(scene, enemies, musicGain),
       effects: new BattleEffects(scene, effectsGain),
     });
-    let game: GameScene;
-    if (debug) {
-      game = new GameScene(
-        campaign,
-        new DebugProgressShopController(campaign),
-        new DebugWaveManager(enemies, GAME),
-        createAudio,
-        Hud,
-        DebugCombatSystem,
-        new PauseStack([new ScreenPause(), new DebugQuietPause()]),
-        DebugSettingsPanel,
-        DebugPlayerController,
-        DebugShopPanel,
-        DebugShopController,
-      );
-    } else {
-      game = new GameScene(
-        campaign,
-        new ProgressShopController(campaign),
-        new WaveManager(enemies, GAME),
-        createAudio,
-        Hud,
-        CombatSystem,
-        new PauseStack([new ScreenPause()]),
-      );
-    }
+    const game = new GameScene({
+      campaign, createAudio, Hud,
+      progressShop: debug ? new DebugProgressShopController(campaign) : new ProgressShopController(campaign),
+      waves: debug ? new DebugWaveManager(enemies, GAME) : new WaveManager(enemies, GAME),
+      pauses: new PauseStack(debug ? [new ScreenPause(), new DebugQuietPause()] : [new ScreenPause()]),
+      Combat: debug ? DebugCombatSystem : CombatSystem,
+      SettingsView: debug ? DebugSettingsPanel : SettingsPanel,
+      Player: debug ? DebugPlayerController : PlayerController,
+      ShopView: debug ? DebugShopPanel : ShopPanel,
+      Shop: debug ? DebugShopController : ShopController,
+      Commands: debug ? DebugRunCommands : RunCommands,
+    });
     const menu = new MainMenuScene(campaign, musicGain, effectsGain);
     return [new BootScene(), new PreloadScene(Hud), menu, game];
   }

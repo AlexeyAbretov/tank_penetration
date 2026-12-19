@@ -12,6 +12,7 @@ import {
 } from '@/gameConfig';
 import { GameHud } from './GameHud';
 import type { HudFrame } from './GameHud.types';
+import { drawMetalPlate } from './hudControls';
 
 // Тот же красный, что у надписи DEBUG. Золотые знаки остаются у обычных кнопок.
 const debugMark = '#ff5a48';
@@ -26,8 +27,6 @@ export class DebugGameHud extends GameHud {
   }
 
   private readonly debugLabel: Phaser.GameObjects.Text;
-  private readonly enemyDamageRoot: Phaser.GameObjects.Container;
-  private readonly enemyDamageGlow: Phaser.GameObjects.Image;
   private readonly quietPlate: Phaser.GameObjects.Rectangle;
   private readonly quietFace: Phaser.GameObjects.Graphics;
   private readonly quietLeft: Phaser.GameObjects.Rectangle;
@@ -54,7 +53,6 @@ export class DebugGameHud extends GameHud {
       debug.restart,
       debug.skip,
       debug.lose,
-      debug.enemyDamage,
     ];
   }
 
@@ -102,16 +100,9 @@ export class DebugGameHud extends GameHud {
       scene.events.off('quiet-pause', onQuietPause);
     });
 
-    GameHud.nearest(scene, EnemyDamageDebugAbilityIcon.iconKey);
-    const icon = this.bindRoundIcon(EnemyDamageDebugAbilityIcon.iconKey, this.rightSkillRoots().length, 53);
-    
-    this.enemyDamageRoot = icon.root;
-    this.enemyDamageGlow = icon.glow;
-    this.showRoundToggle(icon.root, icon.glow, true, EnemyDamageDebugAbility.isEnabled);
-
-    icon.root.on('pointerup', () => {
-      this.showRoundToggle(this.enemyDamageRoot, this.enemyDamageGlow, true, EnemyDamageDebugAbility.toggle());
-    });
+    const damage = this.abilityRow.addToggle(EnemyDamageDebugAbilityIcon.iconKey);
+    damage.set(true, EnemyDamageDebugAbility.isEnabled);
+    damage.onClick(() => damage.set(true, EnemyDamageDebugAbility.toggle()));
 
     // Выше магазина (70), ниже списка клавиш (82), настроек (88) и плашки паузы (90).
     // Иначе проигрыш не нажать, пока между волнами висит витрина.
@@ -146,20 +137,6 @@ export class DebugGameHud extends GameHud {
 
     this.placeDebugRow();
     this.placeDebugLabel();
-    this.enemyDamageRoot.setPosition(this.edgeIconX(this.rightSkillRoots().length), this.skillY());
-  }
-
-  override coversEnemyDamage(pointer: Phaser.Input.Pointer): boolean {
-    return (
-      this.enemyDamageRoot.visible &&
-      this.enemyDamageRoot.getBounds().contains(pointer.worldX, pointer.worldY)
-    );
-  }
-
-  override coversDebugPlates(pointer: Phaser.Input.Pointer): boolean {
-    return [this.quietPlate, this.restartPlate, this.skipPlate, this.losePlate].some((plate) =>
-      plate.getBounds().contains(pointer.worldX, pointer.worldY),
-    );
   }
 
   // По центру, пока слово помещается. «DEBUG  ПАУЗА» длиннее зазора до шестерёнки
@@ -195,7 +172,8 @@ export class DebugGameHud extends GameHud {
       .setDepth(80)
       .setInteractive({ useHandCursor: true });
     const face = scene.add.graphics().setPosition(0, this.plateY).setDepth(80);
-    this.drawMetalPlate(face);
+    drawMetalPlate(face);
+    this.plates.push(plate);
     plate.on('pointerup', () => {
       this.hideKeys();
       fire();

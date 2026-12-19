@@ -2,7 +2,7 @@
 
 Основание — [архитектурное ревью версии 1.22.0](architecture-review.md), коммит `1479327`. Этапы 1–4 реализованы. Действующие правила остаются в [конституции](constitution.md) и [архитектуре](architecture.md).
 
-**Следующий пункт — 5.4.** Разделить обязанности сцены и HUD.
+**Следующий пункт — 5.5.** Убрать оставшиеся прямые проверки `isDebugRun()` из боевых классов.
 
 | Этап | Результат | От чего зависит |
 | --- | --- | --- |
@@ -20,8 +20,8 @@
 
 ### 1.1. Общий прогресс для меню и боя
 
-- [x] В [GameSceneFactory.scenes](../src/scenes/GameSceneFactory.ts#L38) один раз выбрать обычные или отладочные `ProgressSave` и `CombatSave`. Передать те же экземпляры в меню и бой. [DebugProgressShopController](../src/controllers/DebugProgressShopController.ts#L14) должен получать свой экземпляр снаружи. Сохранить обновление объекта прогресса на месте, пока контроллер хранит ссылку на него.
-- [x] В [campaignResume.ts](../src/saves/campaignResume.ts) собрать две операции над переданными хранилищами. `canResumeCampaign()` проверяет партию и `awaitingShop`. `startNewCampaign(id)` применяет сложность, сбрасывает прогресс и очищает партию. Вызвать её из [меню](../src/scenes/MainMenuScene.ts#L227) и [боя](../src/scenes/GameScene.ts#L1053) только после подтверждения. Сцены сами выбирают `start` или `restart`. В бою до очистки отключить автозапись старой партии.
+- [x] В [GameSceneFactory.scenes](../src/scenes/GameSceneFactory.ts#L48) один раз выбрать обычные или отладочные `ProgressSave` и `CombatSave`. Передать те же экземпляры в меню и бой. [DebugProgressShopController](../src/controllers/DebugProgressShopController.ts#L14) должен получать свой экземпляр снаружи. Сохранить обновление объекта прогресса на месте, пока контроллер хранит ссылку на него.
+- [x] В [campaignResume.ts](../src/saves/campaignResume.ts) собрать две операции над переданными хранилищами. `canResumeCampaign()` проверяет партию и `awaitingShop`. `startNewCampaign(id)` применяет сложность, сбрасывает прогресс и очищает партию. Вызвать её из [меню](../src/scenes/MainMenuScene.ts#L227) и [боя](../src/scenes/GameScene.ts#L335) только после подтверждения. Сцены сами выбирают `start` или `restart`. В бою до очистки отключить автозапись старой партии.
 
 Проверки сохранений без запуска игры — `node --test tests/campaign.test.mjs`. В [тестах](../tests/campaign.test.mjs) есть примеры записей `v1` и ожидаемые значения после сброса. Переходы между экранами и старт первой волны остаются для ручной приёмки.
 
@@ -38,7 +38,7 @@
 ### 1.2. Согласованная запись убийства
 
 - [x] В [WaveManager.capture](../src/systems/WaveManager.ts#L87) исключить цели с нулевым здоровьем. В местах `hurtInfantry`, `hurtIon` и `detonateNuclear` в [CombatSystem](../src/systems/CombatSystem.ts) завершать выбытие до уведомления о награде. Сохранить особые эффекты гибели и поведение пропуска волны в дебаге.
-- [x] В [GameScene](../src/scenes/GameScene.ts#L648) разделить начисление награды и запись. Собрать изменения от массового урона в один снимок после обработки кадра. Учесть ранние выходы из `update`, переход в магазин, уход со страницы и поражение. Отложенная запись не должна вернуть очищенную партию.
+- [x] В [GameScene](../src/scenes/GameScene.ts#L70) разделить начисление награды и запись. Собрать изменения от массового урона в один снимок после обработки кадра. Учесть ранние выходы из `update`, переход в магазин, уход со страницы и поражение. Отложенная запись не должна вернуть очищенную партию.
 
 Проверки без запуска игры — `node --test tests/campaign.test.mjs`. [Тесты](../tests/campaign.test.mjs) перехватывают каждую запись партии и проверяют первый JSON, очередь после загрузки, переход в магазин, уход со страницы, поражение и пропуск волны в дебаге. Визуальные эффекты и звук остаются для ручной приёмки.
 
@@ -81,7 +81,7 @@
 - [x] **5.1. Сборка боя.** При старте партии [combatBonuses](../src/systems/combat/combatBonuses.ts) собирает неизменяемый снимок для боя и магазина волны. [CombatSystem](../src/systems/CombatSystem.ts) получает его вместо 14 чисел, а текущие покупки читает через [`Readonly<WavePurchases>`](../src/shops/WavePurchases.ts). Оружие получает уровни явно. Магазин очков копирует нужные для карточек уровни завершённой партии. [Проверки бонусов](../tests/combatBonuses.test.mjs) без запуска игры — `node --test tests/combatBonuses.test.mjs`.
 - [x] **5.2. Способности.** Все семь способностей ведут собственные эффекты и используют общий [откат и автоприменение](../src/abilities/BattleAbility.ts). [BattleAbilities](../src/systems/combat/BattleAbilities.ts) обходит их в порядке иконок `ABILITY_IDS`. [Стена](../src/abilities/WallAbility.ts) ждёт подходящий выстрел без расхода отката. [Проверки способностей](../tests/abilities.test.mjs) без запуска игры — `node --test tests/abilities.test.mjs tests/emp.test.mjs tests/modes.test.mjs`.
 - [x] **5.3. Магазины.** [Предложения за монеты](../src/shops/wave/waveOffers.ts) и [предложения за очки](../src/shops/progress/progressOffers.ts) используются при показе и повторно при клике. [Установка техники](../src/shops/wave/installEquipment.ts) общая для покупки и восстановления. Карточки собирают [waveShopView](../src/controllers/waveShopView.ts) и [progressShopView](../src/controllers/progressShopView.ts). `ProgressSave` отвечает за запись `v1`, её чтение, проверку и сброс на месте. [Проверки магазинов](../tests/shops.test.mjs), включая автопокупку и режим `gift`, без запуска игры — `node --test tests/shops.test.mjs tests/empShop.test.mjs tests/combatBonuses.test.mjs tests/campaign.test.mjs`.
-- [ ] **5.4. Сцена и HUD.** Выделить сборку партии, привязку команд и запись снимка. В `GameScene` оставить переходы и порядок кадра. Из `GameHud` отдельно вынести ряд способностей, справку и экран паузы. Объединить проверку попадания указателя по элементам HUD.
+- [x] **5.4. Сцена и HUD.** [GameScene](../src/scenes/GameScene.ts) управляет переходами и порядком кадра. [createRun](../src/scenes/createRun.ts) собирает партию, [RunCommands](../src/scenes/RunCommands.ts) связывает команды, [RunWallet](../src/scenes/RunWallet.ts) хранит награды, [RunSnapshot](../src/scenes/RunSnapshot.ts) записывает и восстанавливает партию. Из HUD выделены [ряд способностей](../src/ui/huds/AbilityRow.ts), [справка](../src/ui/huds/KeyHelp.ts) и [экран паузы](../src/ui/huds/PauseScreen.ts). Для всех элементов, включая отладочные, сцена вызывает `GameHud.coversPointer()`. [Проверки HUD](../tests/hud.test.mjs), режимов и сохранений без запуска игры — `node --test tests/hud.test.mjs tests/modes.test.mjs tests/campaign.test.mjs tests/subscriptions.test.mjs`.
 - [ ] **5.5. Отладка.** Убрать прямые проверки `isDebugRun()` из поведения боевых классов через предусмотренные фабрикой подстановки. Сохранить защиту обычного профиля и исключение отладочного кода из сборок для игроков.
 
 **Готово, когда** бой не принимает целиком контроллеры магазинов, сцена не вычисляет длительность отката, постоянные бонусы не приходится повторно назначать при покупке и сбросе. Добавление способности обходится без новой пары `requestX` и `tickX` в контракте сцены. Сокращение длины файлов оцениваем вместе с сокращением числа этих зависимостей.

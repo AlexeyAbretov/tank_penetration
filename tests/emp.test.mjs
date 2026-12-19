@@ -12,9 +12,8 @@ function battle(search = '') {
   const [, , , game] = GameSceneFactory.scenes();
   const purchases = new WavePurchases();
   Object.assign(purchases, { empOwned: true, empCooldownLevel: 1 });
-  game.shop = { purchases };
-  game.bonuses = combatBonuses({ ...game.campaign.progressSave.load(), empCooldown: 2, empStun: 1 });
-  const fixture = abilityCombat(game);
+  const bonuses = combatBonuses({ ...game.profile.campaign.progressSave.load(), empCooldown: 2, empStun: 1 });
+  const fixture = abilityCombat(game.profile, purchases, bonuses);
   return { ...fixture, shop: purchases, abilities: fixture.combat.abilities };
 }
 

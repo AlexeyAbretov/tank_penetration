@@ -1,0 +1,97 @@
+// Снимок одной партии объединяет изменения кадра и восстанавливает их в порядке зависимостей.
+import type Phaser from 'phaser';
+import type { PlayerController } from '@/controllers/PlayerController';
+import type { ShopController } from '@/controllers/ShopController';
+import { ENEMY_HASTE, enemyHasteOf } from '@/gameConfig';
+import { captureAbilityCooldowns, restoreAbilityCooldowns } from '@/saves/abilityCooldowns';
+import type { CombatSave, SavedRun } from '@/saves/CombatSave';
+import type { WaveManager } from '@/systems/WaveManager';
+import type { CombatSystem } from '@/types/CombatSystem';
+import type { GameHud } from '@/ui/huds/GameHud';
+import type { RunWallet } from './RunWallet';
+
+type RunState = {
+  registry: Phaser.Data.DataManager;
+  player: PlayerController;
+  shop: ShopController;
+  combat: CombatSystem;
+  waves: WaveManager;
+  hud: GameHud;
+  wallet: RunWallet;
+};
+
+export class RunSnapshot {
+  private enabled = false;
+  private pending = false;
+  private elapsedMs = 0;
+
+  constructor(private readonly store: CombatSave, private readonly state: RunState) {}
+
+  restore(saved: SavedRun): void {
+    const { wallet, player, shop, combat, registry, hud } = this.state;
+    wallet.setBalance(saved.score, saved.coins);
+    player.restoreHealth(saved.hp);
+    // Пределы откатов зависят от уже восстановленных покупок.
+    shop.restore(saved.shop);
+    shop.syncTankStats();
+    restoreAbilityCooldowns(combat.abilities, saved);
+    combat.setFlameCooldown(saved.flameCooldownMs);
+    combat.restoreMines(saved.plantedMines);
+    combat.restoreFlameWall(saved.flameWall);
+    registry.set(ENEMY_HASTE.key, saved.haste);
+    hud.setHaste(saved.haste);
+  }
+
+  enable(): void {
+    this.enabled = true;
+  }
+
+  // Между очисткой и restart() страница ещё может прислать pagehide.
+  stop(): void {
+    this.enabled = false;
+    this.pending = false;
+    this.elapsedMs = 0;
+  }
+
+  request(): void {
+    this.pending = this.enabled;
+  }
+
+  advance(delta: number): void {
+    this.elapsedMs += delta;
+  }
+
+  // Физика и таймеры могут нанести урон ещё до update, даже если пауза прервёт кадр.
+  endFrame(): void {
+    if (this.pending || this.elapsedMs >= 400) {
+      this.write();
+    }
+  }
+
+  readonly write = (): void => {
+    this.pending = false;
+    this.elapsedMs = 0;
+    const { player, waves, wallet, registry, combat, shop } = this.state;
+    if (!this.enabled || player.isGameOver) {
+      return;
+    }
+    // До объявления первой волны снимок восстановился бы как пустой магазин.
+    const wave = waves.capture();
+    if (!wave) {
+      return;
+    }
+    this.store.save({
+      version: 1,
+      score: wallet.score,
+      coins: wallet.getCoins(),
+      hp: player.health,
+      haste: enemyHasteOf(registry),
+      ...captureAbilityCooldowns(combat.abilities),
+      flameCooldownMs: Math.round(combat.flameCooldown),
+      flameWall: combat.captureFlameWall(),
+      plantedMines: combat.captureMines(),
+      ...wave,
+      shop: shop.capture(),
+    });
+  };
+}

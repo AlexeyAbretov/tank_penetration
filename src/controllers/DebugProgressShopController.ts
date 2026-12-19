@@ -26,12 +26,13 @@ export class DebugProgressShopController extends ProgressShopController {
   };
 
   override bind(
-    scene: Phaser.Scene & { paintAutoFire: () => void },
+    scene: Phaser.Scene,
     onContinue: () => void,
     onNewGame: () => void,
+    onAutoFire: () => void,
   ): void {
     this.drop();
-    super.bind(scene, onContinue, onNewGame);
+    super.bind(scene, onContinue, onNewGame, onAutoFire);
     const keyboard = scene.input.keyboard;
     if (keyboard) {
       this.fundsKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.M);

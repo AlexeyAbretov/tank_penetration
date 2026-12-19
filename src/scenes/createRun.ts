@@ -1,0 +1,227 @@
+// При каждом create() собирает объекты партии и связывает их с общими для кампании службами.
+import Phaser from 'phaser';
+import { BattleClock } from '@/controllers/BattleClock';
+import { FocusPause } from '@/controllers/FocusPause';
+import type { PauseStack } from '@/controllers/PauseStack';
+import type { PlayerController } from '@/controllers/PlayerController';
+import type { ProgressShopController } from '@/controllers/ProgressShopController';
+import type { ShopController } from '@/controllers/ShopController';
+import type { EnemyShot } from '@/entities/EnemyShot';
+import type { Infantry } from '@/entities/Infantry';
+import { Tank } from '@/entities/Tank/Tank';
+import { ENEMY_HASTE, GAME, enemyHasteOf } from '@/gameConfig';
+import { ensureGameTextures } from '@/gfx/ensureGameTextures';
+import { createAmbientEmbers } from '@/gfx/particles';
+import { onLanguage } from '@/locale';
+import type { Campaign } from '@/saves/campaignResume';
+import type { WavePurchases } from '@/shops/WavePurchases';
+import type { BattleEffects } from '@/sounds/BattleEffects';
+import type { BattleMusic } from '@/sounds/BattleMusic';
+import { combatBonuses, type CombatBonuses } from '@/systems/combat/combatBonuses';
+import { ProjectileSystem } from '@/systems/ProjectileSystem';
+import type { WaveManager } from '@/systems/WaveManager';
+import type { CombatCallbacks } from '@/types/CombatCallbacks';
+import type { CombatSystem } from '@/types/CombatSystem';
+import { DifficultyPanel } from '@/ui/difficulty/DifficultyPanel';
+import type { GameHud } from '@/ui/huds/GameHud';
+import type { SettingsPanel } from '@/ui/settings/SettingsPanel';
+import type { ShopPanel } from '@/ui/shops/ShopPanel';
+import type { CommandActions, RunCommands } from './RunCommands';
+import { RunSnapshot } from './RunSnapshot';
+import { RunWallet } from './RunWallet';
+
+export type GameProfile = {
+  campaign: Campaign;
+  progressShop: ProgressShopController;
+  waves: WaveManager;
+  createAudio: (scene: Phaser.Scene) => { music: BattleMusic; effects: BattleEffects };
+  Hud: typeof GameHud;
+  Combat: new (
+    scene: Phaser.Scene,
+    tank: Tank,
+    infantry: Phaser.Physics.Arcade.Group,
+    purchases: Readonly<WavePurchases>,
+    bonuses: CombatBonuses,
+    enemyShots: Phaser.Physics.Arcade.Group,
+    callbacks: CombatCallbacks,
+    effects: BattleEffects,
+  ) => CombatSystem;
+  pauses: PauseStack;
+  SettingsView: typeof SettingsPanel;
+  Player: typeof PlayerController;
+  ShopView: typeof ShopPanel;
+  Shop: typeof ShopController;
+  Commands: typeof RunCommands;
+};
+
+type RunActions = CommandActions & {
+  syncMode(): void;
+  closeSettings(): void;
+  openDefeatShop(): void;
+  continueAfterDefeat(): void;
+  openWaveShop(): void;
+  nextWave(): void;
+  onBaseHit(amount: number): void;
+};
+
+export type GameRun = ReturnType<typeof createRun>;
+
+export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: RunActions) {
+  const { campaign, progressShop, waves, Hud, Player, Shop, ShopView, Combat, Commands } = profile;
+  ensureGameTextures(scene);
+  scene.registry.set(ENEMY_HASTE.key, 1);
+  // Полоска и игрок должны получить один и тот же запас уже с учётом прогресса.
+  campaign.syncHp();
+  const bonuses = combatBonuses(campaign.progressSave.load());
+  const field = scene.add.image(GAME.width / 2, GAME.height / 2, 'battlefield').setDepth(0);
+  field.setDisplaySize(GAME.width, GAME.height);
+  createAmbientEmbers(scene);
+  scene.input.mouse?.disableContextMenu();
+  const enemyShots = scene.physics.add.group();
+  const infantry = scene.physics.add.group();
+
+  const hud = new Hud(scene, GAME, Player.baseHp());
+  const difficulty = new DifficultyPanel(scene, GAME);
+  progressShop.bind(scene, actions.continueAfterDefeat, actions.askDifficulty, () => commands.syncAutoFire());
+  hud.setHaste(1);
+
+  const { music, effects: fx } = profile.createAudio(scene);
+  const clock = new BattleClock(scene, music, fx);
+  const player = new Player(scene, hud, {
+    enemyShots, infantry,
+    stopCombat: actions.syncMode,
+    clearPlayerCombat: () => combat.clearProjectiles(),
+  }, actions.openDefeatShop, fx.tankDeath);
+  player.reset();
+
+  // Покупка и досыпка монет пишутся сразу. Награды за всех убитых за кадр попадут в один снимок.
+  const save = (): void => snapshot.write();
+  const requestSave = (): void => snapshot.request();
+  const wallet = new RunWallet(hud, bonuses, requestSave, save);
+  const shop = new Shop(scene, hud, player.tank, wallet, bonuses, actions.nextWave, save, actions.syncMode, ShopView);
+  const combat = new Combat(scene, player.tank, infantry, shop.purchases, bonuses, enemyShots,
+    { onKill: wallet.reward, onBaseHit: actions.onBaseHit }, fx);
+  combat.setupOverlap();
+  const snapshot = new RunSnapshot(campaign.combatSave, {
+    registry: scene.registry, wallet, player, shop, combat, waves, hud,
+  });
+  const settings = createSettings(scene, profile.SettingsView, music, fx, actions.closeSettings);
+  const commands = new Commands({ scene, hud, combat, progress: progressShop, actions });
+  waves.bind(
+    scene, infantry, enemyShots, Tank.aimPoint(), () => player.isGameOver,
+    actions.openWaveShop, requestSave,
+    (wave, banner) => {
+      hud.setWave(wave);
+      if (banner) {
+        hud.showWaveBanner(wave, banner.boss, banner.title);
+      }
+      music.playForWave(wave);
+    },
+    wallet.reward,
+  );
+  const projectiles = new ProjectileSystem(
+    scene, player.tank, enemyShots, bonuses.absorbChance, actions.onBaseHit, fx,
+    () => combat.shieldFace(), y => combat.shieldGlint(y),
+  );
+  applyCameraFx(scene);
+
+  function cycleHaste(): void {
+    const current = enemyHasteOf(scene.registry);
+    const next = current >= ENEMY_HASTE.max ? 1 : current + 1;
+    scene.registry.set(ENEMY_HASTE.key, next);
+    hud.setHaste(next);
+    snapshot.request();
+    for (const unit of infantry.getChildren() as Infantry[]) {
+      if (unit.active) {
+        unit.syncPace();
+      }
+    }
+    for (const shot of enemyShots.getChildren() as EnemyShot[]) {
+      if (shot.active) {
+        shot.syncPace();
+      }
+    }
+  }
+
+  let fieldWidth = GAME.width;
+  function layout(): void {
+    const previous = fieldWidth;
+    fieldWidth = GAME.width;
+    field.setPosition(GAME.width / 2, GAME.height / 2);
+    field.setDisplaySize(GAME.width, GAME.height);
+    hud.layout();
+    difficulty.layout();
+    settings.layout();
+    shop.panel.place();
+    progressShop.layout();
+    combat.pullMines();
+    combat.pullField(previous);
+  }
+
+  const stopLanguage = onLanguage(() => {
+    hud.applyLanguage();
+    difficulty.applyLanguage();
+    settings.applyLanguage();
+    shop.applyLanguage();
+    progressShop.applyLanguage();
+  });
+  scene.scale.on(Phaser.Scale.Events.RESIZE, layout);
+  window.addEventListener('pagehide', snapshot.write);
+  window.addEventListener('beforeunload', snapshot.write);
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+    stopLanguage();
+    scene.scale.off(Phaser.Scale.Events.RESIZE, layout);
+    window.removeEventListener('pagehide', snapshot.write);
+    window.removeEventListener('beforeunload', snapshot.write);
+    snapshot.stop();
+    clock.shutdown();
+    music.destroy();
+    fx.destroy();
+  });
+
+  return {
+    hud, player, combat, projectiles, shop, settings, difficulty, clock, music, fx,
+    commands, snapshot, wallet, cycleHaste,
+  };
+}
+
+function createSettings(
+  scene: Phaser.Scene,
+  View: typeof SettingsPanel,
+  music: BattleMusic,
+  effects: BattleEffects,
+  close: () => void,
+): SettingsPanel {
+  let previewAt = 0;
+  const settings = new View(scene, GAME, level => music.setVolume(level), level => {
+    effects.setVolume(level);
+    // Во время перетаскивания ползунка даём предыдущему удару прозвучать.
+    const now = performance.now();
+    if (now - previewAt >= 180) {
+      previewAt = now;
+      effects.impacts.play();
+    }
+  }, on => FocusPause.setEnabled(on), close);
+  settings.setMusic(music.volume);
+  settings.setEffects(effects.volume);
+  settings.setFocusPause(FocusPause.enabled);
+  return settings;
+}
+
+function applyCameraFx(scene: Phaser.Scene): void {
+  const camera = scene.cameras.main;
+  try {
+    camera.filters.internal.addVignette(0.5, 0.5, 0.85, 0.18);
+  } catch {
+    // Виньетка необязательна.
+  }
+  try {
+    Phaser.Actions.AddEffectBloom(camera, {
+      threshold: 0.62,
+      blurRadius: 1.2,
+      blurSteps: 3,
+    });
+  } catch {
+    // Bloom необязателен.
+  }
+}

@@ -19,7 +19,7 @@ class Panel {
 
 function shops({ difficulty = 'normal', owned = true, waveLevel = 0, progressLevel = 0 } = {}) {
   const [, , , game] = GameSceneFactory.scenes();
-  const { campaign, progressShop } = game;
+  const { campaign, progressShop } = game.profile;
   campaign.startNewCampaign(difficulty);
   const progress = campaign.progressSave.load();
   Object.assign(progress, { score: 10000, empStun: progressLevel });
@@ -38,7 +38,7 @@ function shops({ difficulty = 'normal', owned = true, waveLevel = 0, progressLev
   };
   const hud = { setCoins() {}, setTankStats() {} };
   const changed = [];
-  const wave = new game.Shop(game, hud, {}, economy, combatBonuses(progress),
+  const wave = new game.profile.Shop(game, hud, {}, economy, combatBonuses(progress),
     () => {}, () => changed.push([wallet.coins, wave.capture().empStun]), () => {}, Panel);
   Object.assign(wave.purchases, { empOwned: owned, empStunLevel: waveLevel });
   progressShop.open(wave.purchases);

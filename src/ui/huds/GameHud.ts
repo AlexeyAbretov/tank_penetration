@@ -1,21 +1,15 @@
-// Счёт, полоска HP, баннер волны и окно клавиш. Плашка поражения — магазин между проигрышами.
-
+// Счёт, здоровье, баннер и кнопки боя. HUD объединяет свои зоны ввода для сцены.
 import Phaser from 'phaser';
-import { cooldownLabel } from '@/abilities/Ability.utils';
-import { ABILITY_DIGITS, AUTO_APPLY_IDS, type Ability, type AbilityId, type AutoApplyId } from '@/abilities/Ability.definitions';
-import { AbilityList } from '@/abilities/AbilityList';
-import { AutoAimAbilityIcon } from '@/abilities/AutoAimAbilityIcon';
-import { AutoFireAbilityIcon } from '@/abilities/AutoFireAbilityIcon';
-import { AutoShopAbilityIcon } from '@/abilities/AutoShopAbilityIcon';
 import { t, type KeyLine } from '@/locale';
 import { coinMarkKey } from '@/gfx/coinMark';
 import { scoreMarkKey } from '@/gfx/scoreMark';
-import { hpMarkColor, preloadTextures } from '@/gfx/textures';
+import { hpMarkColor } from '@/gfx/textures';
 import { gameVersion } from '@/gameVersion';
-import type { AbilityIcon, AutoApplyBadge, HudFrame } from './GameHud.types';
-import { fieldInk, fieldInkStroke, fieldPaper, paintFieldPlate, paintFieldRule, paintOrderBar } from '../militaryDialog';
-
-const AUTO_POWER_HIT = 16;
+import { AbilityRow } from './AbilityRow';
+import type { HudFrame } from './GameHud.types';
+import { covers, drawMetalPlate, nearest } from './hudControls';
+import { KeyHelp } from './KeyHelp';
+import { PauseScreen } from './PauseScreen';
 
 export class GameHud {
   // Ключ текстуры ленты. Путь к файлу — только в preload, строка буквальная для singlefile.
@@ -23,37 +17,12 @@ export class GameHud {
 
   // Качает плитку ленты. Сам загрузчик сцены этот путь не знает.
   static preload(scene: Phaser.Scene): void {
-    AutoAimAbilityIcon.preload(scene);
-    AutoFireAbilityIcon.preload(scene);
-    AutoShopAbilityIcon.preload(scene);
-
-    AbilityList.forEach((ability) => {
-      preloadTextures(scene, ability.texture, ability.path);
-    });
-    
+    AbilityRow.preload(scene);
     if (scene.textures.exists(GameHud.bannerKey)) {
       return;
     }
 
     scene.load.image(GameHud.bannerKey, 'assets/banner.png');
-  }
-
-  // Ближайший пиксель, чтобы плитка и иконки не мылились.
-  static ensureTextures(scene: Phaser.Scene): void {
-    GameHud.nearest(scene, GameHud.bannerKey);
-    for (const ability of AbilityList) {
-      GameHud.nearest(scene, ability.texture);
-    }
-    GameHud.nearest(scene, AutoAimAbilityIcon.iconKey);
-    GameHud.nearest(scene, AutoFireAbilityIcon.iconKey);
-    GameHud.nearest(scene, AutoShopAbilityIcon.iconKey);
-  }
-
-  protected static nearest(scene: Phaser.Scene, key: string): void {
-    if (!scene.textures.exists(key)) {
-      return;
-    }
-    scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
   }
 
   private readonly scoreText: Phaser.GameObjects.Text;
@@ -86,18 +55,10 @@ export class GameHud {
   private readonly hpTrack: Phaser.GameObjects.Rectangle;
   private readonly hpFill: Phaser.GameObjects.Rectangle;
   private readonly waveBanner: Phaser.GameObjects.Text;
-  private readonly keysButton: Phaser.GameObjects.Rectangle;
-  private readonly keysFace: Phaser.GameObjects.Graphics;
-  private readonly keysMark: Phaser.GameObjects.Text;
-  private readonly keysDim: Phaser.GameObjects.Rectangle;
-  private readonly keysOverlay: Phaser.GameObjects.Container;
-  private readonly keysPanel: Phaser.GameObjects.Rectangle;
-  private readonly keysPlate: Phaser.GameObjects.Graphics;
-  private readonly keysClose: Phaser.GameObjects.Container;
-  private readonly keysTitle: Phaser.GameObjects.Text;
-  private readonly keysRule: Phaser.GameObjects.Graphics;
-  private keyRows: Phaser.GameObjects.Text[] = [];
-  private readonly abilities: AbilityIcon[];
+  readonly abilityRow: AbilityRow;
+  readonly pauseScreen: PauseScreen;
+  private readonly keys: KeyHelp;
+  protected readonly plates: Phaser.GameObjects.Rectangle[];
   private readonly hastePlate: Phaser.GameObjects.Rectangle;
   private readonly hasteFace: Phaser.GameObjects.Graphics;
   private readonly hasteIcon: Phaser.GameObjects.Graphics;
@@ -108,12 +69,6 @@ export class GameHud {
   private readonly settingsPlate: Phaser.GameObjects.Rectangle;
   private readonly settingsFace: Phaser.GameObjects.Graphics;
   private readonly settingsGear: Phaser.GameObjects.Graphics;
-  private readonly pauseOverlay: Phaser.GameObjects.Container;
-  private readonly pauseDim: Phaser.GameObjects.Rectangle;
-  private pauseTitle!: Phaser.GameObjects.Text;
-  private pauseHint!: Phaser.GameObjects.Text;
-  private pauseFresh!: Phaser.GameObjects.Text;
-  private pauseMainMenu!: Phaser.GameObjects.Text;
   private wave = 0;
   private bannerWave = 0;
   private bannerBoss = false;
@@ -123,23 +78,7 @@ export class GameHud {
   private maxHp: number;
   private hasteCycle?: () => void;
   private pauseRequest?: () => void;
-  private resumeRequest?: () => void;
   private settingsRequest?: () => void;
-  private autoFireRequest?: () => void;
-  private autoFireRoot?: Phaser.GameObjects.Container;
-  private autoFireGlow?: Phaser.GameObjects.Image;
-  private autoFireOwned = false;
-  private autoAimRoot?: Phaser.GameObjects.Container;
-  private autoAimGlow?: Phaser.GameObjects.Image;
-  private autoAimOwned = false;
-  private autoAimRequest?: () => void;
-  private autoShopRoot?: Phaser.GameObjects.Container;
-  private autoShopGlow?: Phaser.GameObjects.Image;
-  private autoShopOwned = false;
-  private autoShopRequest?: () => void;
-  private autoApplies: AutoApplyBadge[] = [];
-  private newGameRequest?: () => void;
-  private mainMenuRequest?: () => void;
 
   protected readonly statusY = 28;
   // Ряд плашек у полоски HP.
@@ -161,9 +100,7 @@ export class GameHud {
     const pauseX = hasteX - this.plateGap - icon;
     return pauseX - slots * (this.plateGap + icon);
   }
-  // Шаг и отступ ряда способностей. Один и тот же слева и справа.
-  private readonly skillStep = 88;
-  private readonly skillInset = 56;
+
   protected readonly statusStyle = {
     fontSize: '18px',
     stroke: '#2a0a08',
@@ -174,7 +111,7 @@ export class GameHud {
     this.frame = frame;
     this.maxHp = maxHp;
 
-    GameHud.ensureTextures(scene);
+    nearest(scene, GameHud.bannerKey);
 
     this.banner = scene.add
       .tileSprite(frame.width / 2, 677, frame.width, 86, GameHud.bannerKey)
@@ -263,7 +200,7 @@ export class GameHud {
       .setDepth(53)
       .setInteractive({ useHandCursor: true });
     this.hasteFace = scene.add.graphics().setPosition(hasteX, iconY).setDepth(53);
-    this.drawMetalPlate(this.hasteFace);
+    drawMetalPlate(this.hasteFace);
     this.hasteIcon = scene.add.graphics().setPosition(hasteX, iconY).setDepth(54);
     this.drawSpeedometer(1);
     this.hastePlate.on('pointerup', () => this.hasteCycle?.());
@@ -273,13 +210,13 @@ export class GameHud {
       .setDepth(53)
       .setInteractive({ useHandCursor: true });
     this.pauseFace = scene.add.graphics().setPosition(pauseX, iconY).setDepth(53);
-    this.drawMetalPlate(this.pauseFace);
+    drawMetalPlate(this.pauseFace);
     // Обычные прямоугольники, не Graphics: скруглённая заливка узкой полоски
     // сдвигает её низ в сторону.
     this.pauseLeft = scene.add.rectangle(pauseX - 4, iconY, 4, 16, 0xf0d56a).setDepth(54);
     this.pauseRight = scene.add.rectangle(pauseX + 4, iconY, 4, 16, 0xf0d56a).setDepth(54);
     this.pausePlate.on('pointerup', () => {
-      this.setKeysOpen(false);
+      this.hideKeys();
       this.pauseRequest?.();
     });
 
@@ -290,143 +227,24 @@ export class GameHud {
       .setDepth(80)
       .setInteractive({ useHandCursor: true });
     this.settingsFace = scene.add.graphics().setPosition(settingsX, iconY).setDepth(80);
-    this.drawMetalPlate(this.settingsFace);
+    drawMetalPlate(this.settingsFace);
     this.settingsGear = scene.add.graphics().setPosition(settingsX, iconY).setDepth(81);
     this.drawGear(this.settingsGear);
     this.settingsPlate.on('pointerup', () => {
-      this.setKeysOpen(false);
+      this.hideKeys();
       this.settingsRequest?.();
     });
 
-    this.abilities = AbilityList.map((spec, index) => this.makeAbility(scene, index, spec));
-    this.autoApplies = AUTO_APPLY_IDS.map((id) => this.makeAutoApply(scene, id));
-
-    // Справа на ленте. Прямоугольник только ловит клик: рисунок — отдельная пластина.
-    const keysX = frame.width - 56;
-    const keysY = 677;
-    this.keysButton = scene.add
-      .rectangle(keysX, keysY, 40, 40, 0x000000, 0)
-      .setDepth(80)
-      .setInteractive({ useHandCursor: true });
-    this.keysFace = scene.add.graphics().setPosition(keysX, keysY).setDepth(81);
-    this.drawMetalPlate(this.keysFace);
-    this.keysMark = scene.add
-      .text(keysX, keysY, '?', {
-        fontSize: '24px',
-        color: '#f0d56a',
-      })
-      .setOrigin(0.5)
-      .setDepth(82);
-    this.keysButton.on('pointerup', () => {
-      if (!this.keysOverlay.visible) {
-        this.setKeysOpen(true);
-      }
-    });
-
-    // Выше ленты и магазина (70), ниже поражения (85), настроек (88) и паузы (90).
-    // Затемнение слабое: окно само полупрозрачное, поле за ним должно остаться узнаваемым.
-    this.keysDim = scene.add.rectangle(0, 0, frame.width, frame.height, 0x000000, 0.28).setInteractive();
-    // Прямоугольник только ловит клик. Рисунок — полевая карточка, её высота меняется со списком.
-    this.keysPanel = scene.add.rectangle(0, 0, 540, 320, 0x000000, 0);
-    this.keysPanel.setInteractive();
-    this.keysPlate = scene.add.graphics();
-    this.keysClose = this.makeKeysClose(scene);
-    this.keysTitle = scene.add
-      .text(0, 0, t().hud.keys, {
-        fontSize: '32px',
-        color: fieldInk,
-        stroke: fieldInkStroke,
-        strokeThickness: 5,
-      })
-      .setOrigin(0.5);
-    this.keysRule = scene.add.graphics();
-    this.keysOverlay = scene.add
-      .container(frame.width / 2, frame.height / 2, [
-        this.keysDim,
-        this.keysPlate,
-        this.keysPanel,
-        this.keysTitle,
-        this.keysRule,
-        this.keysClose,
-      ])
-      .setDepth(82)
-      .setVisible(false);
-    this.layoutKeys();
+    this.plates = [this.hastePlate, this.pausePlate, this.settingsPlate];
+    this.abilityRow = new AbilityRow(scene, frame, () => this.keys.refresh());
+    this.keys = new KeyHelp(scene, frame, () => this.controlHints());
 
     this.hpFrame = scene.add.image(1128, 28, 'hp-frame').setDepth(51);
     this.hpTrack = scene.add.rectangle(1018, 28, 236, 10, 0x1a2214).setOrigin(0, 0.5).setDepth(51);
     this.hpFill = scene.add.rectangle(1018, 28, 236, 10, hpMarkColor).setOrigin(0, 0.5).setDepth(52);
 
-    this.pauseOverlay = scene.add.container(frame.width / 2, frame.height / 2).setDepth(90).setVisible(false);
-    this.pauseDim = scene.add.rectangle(0, 0, frame.width, frame.height, 0x000000, 0.45).setInteractive();
-    const pauseW = 520;
-    const pauseH = 340;
-    const pausePlateY = 8;
-    const pausePlate = scene.add.graphics().setPosition(0, pausePlateY);
-    paintFieldPlate(pausePlate, pauseW, pauseH);
-    const pauseRule = scene.add.graphics();
-    paintFieldRule(pauseRule, -32, 180);
-    const hudCopy = t().hud;
-    const pauseTitle = scene.add
-      .text(0, -70, hudCopy.pause, {
-        fontSize: '48px',
-        color: fieldInk,
-        stroke: fieldInkStroke,
-        strokeThickness: 6,
-      })
-      .setOrigin(0.5);
-    this.pauseTitle = pauseTitle;
-    const pauseHint = scene.add
-      .text(0, -8, hudCopy.resume, {
-        fontSize: '20px',
-        color: fieldPaper,
-      })
-      .setOrigin(0.5);
-    this.pauseHint = pauseHint;
-    const fresh = scene.add.container(0, 72);
-    const freshFace = scene.add.graphics();
-    paintOrderBar(freshFace, 300, 52);
-    const freshLabel = scene.add
-      .text(0, 0, hudCopy.newGame, {
-        fontSize: '18px',
-        color: fieldInk,
-      })
-      .setOrigin(0.5);
-    this.pauseFresh = freshLabel;
-    fresh.add([freshFace, freshLabel]);
-    fresh.setInteractive({
-      hitArea: new Phaser.Geom.Rectangle(-150, -26, 300, 52),
-      hitAreaCallback: Phaser.Geom.Rectangle.Contains,
-      useHandCursor: true,
-    });
-    fresh.on('pointerup', () => this.newGameRequest?.());
-    const menu = scene.add.container(0, 130);
-    const menuFace = scene.add.graphics();
-    paintOrderBar(menuFace, 300, 52);
-    const menuLabel = scene.add
-      .text(0, 0, hudCopy.mainMenu, {
-        fontSize: '18px',
-        color: fieldInk,
-      })
-      .setOrigin(0.5);
-    this.pauseMainMenu = menuLabel;
-    menu.add([menuFace, menuLabel]);
-    menu.setInteractive({
-      hitArea: new Phaser.Geom.Rectangle(-150, -26, 300, 52),
-      hitAreaCallback: Phaser.Geom.Rectangle.Contains,
-      useHandCursor: true,
-    });
-    menu.on('pointerup', () => this.mainMenuRequest?.());
-    // На телефоне нет Esc. Крестик продолжает бой, кнопки ниже его не заменяют.
-    const pauseClose = this.makeCornerClose(scene, () => this.resumeRequest?.());
-    pauseClose.setPosition(pauseW / 2 - 40, pausePlateY - pauseH / 2 + 38);
-    this.pauseOverlay.add([this.pauseDim, pausePlate, pauseRule, pauseTitle, pauseHint, fresh, menu, pauseClose]);
-    
+    this.pauseScreen = new PauseScreen(scene, frame);
     this.placeHud();
-
-    this.installAutoAim(AutoAimAbilityIcon.iconKey);
-    this.installAutoFire(AutoFireAbilityIcon.iconKey);
-    this.installAutoShop(AutoShopAbilityIcon.iconKey);
   }
 
   // Широкое окно сдвигает правый край. Полоска, кнопки и затемнения едут за ним.
@@ -436,7 +254,6 @@ export class GameHud {
 
   private placeHud(): void {
     const width = this.frame.width;
-    const height = this.frame.height;
     const icon = this.plateSize;
     const hpCenter = width - 152;
     const barLeft = hpCenter - 110;
@@ -448,7 +265,8 @@ export class GameHud {
     // setSize удлиняет ленту. setDisplaySize растянул бы саму плитку.
     this.banner.setPosition(width / 2, 677).setSize(width, 86);
     this.title.setX(width / 2);
-    this.placeVersion(width);
+    this.keys.layout();
+    this.placeVersion();
     this.waveBanner.setX(width / 2);
 
     this.hastePlate.setPosition(hasteX, y);
@@ -461,48 +279,28 @@ export class GameHud {
     this.settingsPlate.setPosition(settingsX, y);
     this.settingsFace.setPosition(settingsX, y);
     this.settingsGear.setPosition(settingsX, y);
-    // Широкое окно сдвигает ряд вместе с полем. Некупленный круг слот не держит.
-    this.placeSkillRow();
-    this.placeAutoApplies();
+    this.abilityRow.layout();
+    this.pauseScreen.layout();
 
     this.hpFrame.setPosition(hpCenter, 28);
     this.hpTrack.setPosition(barLeft, 28);
     this.hpFill.setPosition(barLeft, 28);
-
-    const keysX = width - 56;
-    this.keysButton.setPosition(keysX, 677);
-    this.keysFace.setPosition(keysX, 677);
-    this.keysMark.setPosition(keysX, 677);
-
-    this.keysDim.setSize(width, height);
-    this.keysOverlay.setPosition(width / 2, height / 2);
-    this.pauseDim.setSize(width, height);
-    this.pauseOverlay.setPosition(width / 2, height / 2);
   }
 
-  // Плашка той плитки, что справа от названия и левее кнопки «?».
-  // На широком окне плитки повторяются, и номер не залезает ни на название, ни на кнопку.
-  private placeVersion(width: number): void {
+  // Берём последнюю полную плашку перед «?». Если она заходит на название,
+  // сдвигаем узор ленты вместе с номером в середину свободного промежутка.
+  private placeVersion(): void {
     const frame = this.banner.frame;
     const scale = 86 / frame.height;
-    const tileW = frame.width * scale;
     const plate = this.versionPlate;
-    const plateLeft = plate.left * scale;
-    const plateRight = plate.right * scale;
-    const titleRight = this.title.x + this.title.width / 2;
-    const keysLeft = width - 56 - 20;
-    let chosen = -1;
-    for (let tile = 0; tile < 16; tile += 1) {
-      const left = tile * tileW + plateLeft;
-      const right = tile * tileW + plateRight;
-      if (left >= titleRight + 12 && right <= keysLeft - 8) {
-        chosen = tile;
-      }
-    }
-    if (chosen < 0) {
-      chosen = Math.max(0, Math.floor(this.title.x / tileW));
-    }
-    const x = chosen * tileW + (plateLeft + plateRight) / 2;
+    const halfWidth = Math.max((plate.right - plate.left) * scale, this.versionText.width) / 2;
+    const left = this.title.x + this.title.width / 2 + 12;
+    const right = this.keys.buttonLeft - 8;
+    const center = (plate.left + plate.right) / 2;
+    const tile = Math.floor(((right - halfWidth) / scale - center) / frame.width);
+    const naturalX = (tile * frame.width + center) * scale;
+    const x = naturalX - halfWidth >= left ? naturalX : (left + right) / 2;
+    this.banner.tilePositionX = (naturalX - x) / scale;
     const y = 677 - 43 + ((plate.top + plate.bottom) / 2) * scale;
     this.versionText.setPosition(Math.round(x), Math.round(y));
   }
@@ -588,14 +386,8 @@ export class GameHud {
     if (this.tankStatsReady) {
       this.paintTankStats();
     }
-    this.pauseTitle.setText(copy.pause);
-    this.pauseHint.setText(copy.resume);
-    this.pauseFresh.setText(copy.newGame);
-    this.pauseMainMenu.setText(copy.mainMenu);
-    this.keysTitle.setText(copy.keys);
-    if (this.keysOverlay.visible) {
-      this.layoutKeys();
-    }
+    this.pauseScreen.applyLanguage();
+    this.keys.applyLanguage();
     if (this.bannerLive && this.waveBanner.alpha > 0.05) {
       this.paintWaveBanner(this.bannerWave, this.bannerBoss, this.bannerTitle);
     }
@@ -610,249 +402,23 @@ export class GameHud {
   }
 
   onResume(request: () => void): void {
-    this.resumeRequest = request;
+    this.pauseScreen.onResume(request);
   }
 
   onSettings(request: () => void): void {
     this.settingsRequest = request;
   }
 
-  onAutoFire(request: () => void): void {
-    this.autoFireRequest = request;
-  }
-
-  // Картинка уже прогрета. Правый ряд, на той же высоте, что удары.
-  // Глубина как у ударов: магазин волны её накрывает.
-  installAutoFire(texture: string): void {
-    if (this.autoFireRoot) {
-      return;
-    }
-
-    const icon = this.bindRoundIcon(texture, 1, 53);
-
-    icon.root.on('pointerup', () => this.autoFireRequest?.());
-
-    this.autoFireRoot = icon.root;
-    this.autoFireGlow = icon.glow;
-  }
-
-  // Картинка уже прогрета. В правом ряду между автопокупкой и автострельбой, если те куплены.
-  installAutoAim(texture: string): void {
-    if (this.autoAimRoot) {
-      return;
-    }
-
-    const icon = this.bindRoundIcon(texture, 0, 53);
-
-    icon.root.on('pointerup', () => this.autoAimRequest?.());
-
-    this.autoAimRoot = icon.root;
-    this.autoAimGlow = icon.glow;
-  }
-
-  // Круг навыка: картинка и её светлая копия. fromRight 0 — у правого края.
-  // 53 прячется под магазин волны (70). 80 остаётся над ним.
-  protected bindRoundIcon(texture: string, fromRight: number, depth = 80): {
-    root: Phaser.GameObjects.Container;
-    glow: Phaser.GameObjects.Image;
-  } {
-    const scene = this.scoreText.scene;
-    const glyph = scene.add.image(0, 0, texture);
-    const glow = scene.add
-      .image(0, 0, texture)
-      .setBlendMode(Phaser.BlendModes.ADD)
-      .setAlpha(0.5)
-      .setVisible(false);
-    const root = scene.add
-      .container(this.edgeIconX(fromRight), this.skillY(), [glyph, glow])
-      .setDepth(depth)
-      .setVisible(false);
-    return { root, glow };
-  }
-
-  // Купленные круги правого ряда, от края влево: автопокупка, автонаведение, автострельба.
-  protected rightSkillRoots(): Phaser.GameObjects.Container[] {
-    const roots: Phaser.GameObjects.Container[] = [];
-    const take = (owned: boolean, root?: Phaser.GameObjects.Container): void => {
-      if (owned && root) {
-        roots.push(root);
-      }
-    };
-    take(this.autoShopOwned, this.autoShopRoot);
-    take(this.autoAimOwned, this.autoAimRoot);
-    take(this.autoFireOwned, this.autoFireRoot);
-    return roots;
-  }
-
-  // 0 стоит у правого края. Шаг тот же, что у ударов слева.
-  protected edgeIconX(fromRight: number): number {
-    return this.frame.width - this.skillInset - fromRight * this.skillStep;
-  }
-
-  protected skillY(): number {
-    return this.frame.bannerY - 48;
-  }
-
-  // Слева купленные удары идут от края вправо. Справа круги — от края влево. Дыр между ними нет.
-  private placeSkillRow(): void {
-    const y = this.skillY();
-    let fromLeft = 0;
-    for (const icon of this.abilities) {
-      if (!icon.owned) {
-        continue;
-      }
-      icon.root.setPosition(this.skillInset + fromLeft * this.skillStep, y);
-      fromLeft += 1;
-    }
-    this.rightSkillRoots().forEach((root, fromRight) => {
-      root.setPosition(this.edgeIconX(fromRight), y);
-    });
-  }
-
-  onAutoAim(request: () => void): void {
-    this.autoAimRequest = request;
-  }
-
-  // Картинка уже прогрета. Крайняя справа и выше магазина волны: за секунду её ещё можно выключить.
-  installAutoShop(texture: string): void {
-    if (this.autoShopRoot) {
-      return;
-    }
-
-    const icon = this.bindRoundIcon(texture, 0, 80);
-
-    icon.root.on('pointerup', () => this.autoShopRequest?.());
-
-    this.autoShopRoot = icon.root;
-    this.autoShopGlow = icon.glow;
-  }
-
-  onAutoShop(request: () => void): void {
-    this.autoShopRequest = request;
-  }
-
-  // Кнопка появляется после покупки и встаёт у правого края. Остальные круги сдвигаются влево.
-  setAutoShopToggle(owned: boolean, enabled: boolean): void {
-    if (this.autoShopOwned !== owned) {
-      this.autoShopOwned = owned;
-      this.layout();
-      this.syncControls();
-    }
-    this.showRoundToggle(this.autoShopRoot, this.autoShopGlow, owned, enabled);
-  }
-
-  // Скрытая кнопка не занимает место: до покупки курсор над ней всё ещё стреляет.
-  setAutoAimToggle(owned: boolean, enabled: boolean): void {
-    if (this.autoAimOwned !== owned) {
-      this.autoAimOwned = owned;
-      this.layout();
-      this.syncControls();
-    }
-    this.showRoundToggle(this.autoAimRoot, this.autoAimGlow, owned, enabled);
-  }
-
-  onAbility(id: AbilityId, request: () => void): void {
-    const icon = this.ability(id);
-    if (icon) {
-      icon.request = request;
-    }
-  }
-
-  onAutoApply(id: AutoApplyId, request: () => void): void {
-    const badge = this.autoApplyBadge(id);
-    if (badge) {
-      badge.request = request;
-    }
-  }
-
-  // Выключатель есть, когда автоприменение куплено и сама способность уже стоит на поле.
-  setAutoApply(id: AutoApplyId, purchased: boolean, enabled: boolean): void {
-    const badge = this.autoApplyBadge(id);
-    const ability = this.ability(id);
-    if (!badge || !ability) {
-      return;
-    }
-    const shown = purchased && ability.owned;
-    const appeared = badge.shown !== shown;
-    if (appeared) {
-      badge.shown = shown;
-      badge.root.setVisible(shown);
-      if (shown) {
-        if (!badge.root.input?.enabled) {
-          badge.root.setInteractive({
-            hitArea: new Phaser.Geom.Circle(0, 0, AUTO_POWER_HIT),
-            hitAreaCallback: Phaser.Geom.Circle.Contains,
-            useHandCursor: true,
-          });
-        }
-      } else if (badge.root.input?.enabled) {
-        badge.root.disableInteractive();
-      }
-      this.syncControls();
-    }
-    if (!shown || (!appeared && badge.enabled === enabled)) {
-      return;
-    }
-    badge.enabled = enabled;
-    this.paintAutoApply(badge);
-  }
-
-  // Кнопка появляется после покупки. Тусклая, пока режим выключен, и светится, когда включён.
-  setAutoFireToggle(owned: boolean, enabled: boolean): void {
-    if (this.autoFireOwned !== owned) {
-      this.autoFireOwned = owned;
-      this.layout();
-      this.syncControls();
-    }
-    this.showRoundToggle(this.autoFireRoot, this.autoFireGlow, owned, enabled);
-  }
-
-  // До покупки круга нет. Выключенный режим остаётся на месте, но гаснет.
-  protected showRoundToggle(
-    root: Phaser.GameObjects.Container | undefined,
-    glow: Phaser.GameObjects.Image | undefined,
-    owned: boolean,
-    enabled: boolean,
-  ): void {
-    if (!root || !glow) {
-      return;
-    }
-    root.setVisible(owned);
-    if (!owned) {
-      if (root.input?.enabled) {
-        root.disableInteractive();
-      }
-      return;
-    }
-    if (!root.input?.enabled) {
-      root.setInteractive({
-        hitArea: new Phaser.Geom.Rectangle(-32, -32, 64, 64),
-        hitAreaCallback: Phaser.Geom.Rectangle.Contains,
-        useHandCursor: true,
-      });
-    }
-    root.setAlpha(enabled ? 1 : 0.72);
-    glow.setVisible(enabled);
-  }
-
-  onNewGame(request: () => void): void {
-    this.newGameRequest = request;
-  }
-
-  onMainMenu(request: () => void): void {
-    this.mainMenuRequest = request;
-  }
-
   setPaused(paused: boolean): void {
-    this.pauseOverlay.setVisible(paused);
+    this.pauseScreen.setPaused(paused);
     if (paused) {
-      this.setKeysOpen(false);
+      this.hideKeys();
     }
   }
 
   // Экран поражения лежит выше списка. Пока окно открыто, его затемнение перехватывало бы клики магазина.
   hideKeys(): void {
-    this.setKeysOpen(false);
+    this.keys.setKeysOpen(false);
   }
 
   setHaste(multiplier: number): void {
@@ -898,89 +464,12 @@ export class GameHud {
     g.strokePath();
   }
 
-  // Клик по кнопке списка и по открытому окну не должен быть выстрелом танка.
-  coversKeys(pointer: Phaser.Input.Pointer): boolean {
-    if (this.keysOverlay.visible) {
-      return true;
-    }
-    return this.keysButton.getBounds().contains(pointer.worldX, pointer.worldY);
-  }
-
-  // Клик по плашке темпа не должен быть выстрелом танка.
-  coversHaste(pointer: Phaser.Input.Pointer): boolean {
-    return this.hastePlate.getBounds().contains(pointer.worldX, pointer.worldY);
-  }
-
-  // Клик по кнопке паузы не должен быть выстрелом танка.
-  coversPause(pointer: Phaser.Input.Pointer): boolean {
-    return this.pausePlate.getBounds().contains(pointer.worldX, pointer.worldY);
-  }
-
-  // Клик по шестерёнке не должен быть выстрелом танка.
-  coversSettings(pointer: Phaser.Input.Pointer): boolean {
-    return this.settingsPlate.getBounds().contains(pointer.worldX, pointer.worldY);
-  }
-
-  // В обычной партии между шестерёнкой и паузой пусто. Дебаг перекрывает своими кнопками.
-  coversDebugPlates(_pointer: Phaser.Input.Pointer): boolean {
-    return false;
-  }
-
-  // Скрытая иконка не занимает место: до покупки курсор над ней всё ещё стреляет.
-  coversAutoFire(pointer: Phaser.Input.Pointer): boolean {
-    const root = this.autoFireRoot;
-    return !!root && root.visible && root.getBounds().contains(pointer.worldX, pointer.worldY);
-  }
-
-  // Скрытая иконка не занимает место: до покупки курсор над ней всё ещё стреляет.
-  coversAutoShop(pointer: Phaser.Input.Pointer): boolean {
-    const root = this.autoShopRoot;
-    return !!root && root.visible && root.getBounds().contains(pointer.worldX, pointer.worldY);
-  }
-
-  // Скрытая иконка не занимает место: до покупки курсор над ней всё ещё стреляет.
-  coversAutoAim(pointer: Phaser.Input.Pointer): boolean {
-    const root = this.autoAimRoot;
-    return !!root && root.visible && root.getBounds().contains(pointer.worldX, pointer.worldY);
-  }
-
-  // В обычной партии круга нет. Дебаг перекрывает клик своей иконкой урона.
-  coversEnemyDamage(_pointer: Phaser.Input.Pointer): boolean {
-    return false;
-  }
-
-  // Скрытая иконка не занимает место: до покупки курсор над ней всё ещё стреляет.
-  coversAbility(pointer: Phaser.Input.Pointer): boolean {
-    if (this.coversAutoApply(pointer)) {
-      return true;
-    }
-    return this.abilities.some(
-      (icon) => icon.root.visible && icon.root.getBounds().contains(pointer.worldX, pointer.worldY),
-    );
-  }
-
-  // Круг шире штриха: в край дуги тоже надо попадать.
-  private coversAutoApply(pointer: Phaser.Input.Pointer): boolean {
-    return this.autoApplies.some((badge) => {
-      if (!badge.root.visible) {
-        return false;
-      }
-      const dx = pointer.worldX - badge.root.x;
-      const dy = pointer.worldY - badge.root.y;
-      return dx * dx + dy * dy <= AUTO_POWER_HIT * AUTO_POWER_HIT;
-    });
-  }
-
-  setAbility(id: AbilityId, owned: boolean, cooldownMs: number, spanMs?: number): void {
-    const icon = this.ability(id);
-    if (!icon) {
-      return;
-    }
-    // Полный круг затемнения — текущий откат покупки, а не всегда базовые 3 минуты.
-    if (spanMs !== undefined && spanMs > 0) {
-      icon.cooldownMs = spanMs;
-    }
-    this.paintAbility(icon, owned, cooldownMs);
+  // Справка перекрывает всё поле. Скрытые иконки оставляют его доступным для выстрела.
+  coversPointer(pointer: Phaser.Input.Pointer): boolean {
+    return this.pauseScreen.visible
+      || this.keys.coversPointer(pointer)
+      || this.plates.some(plate => covers(plate, pointer))
+      || this.abilityRow.coversPointer(pointer);
   }
 
   setMaxHp(maxHp: number): void {
@@ -1024,280 +513,9 @@ export class GameHud {
     this.waveBanner.setText(name);
   }
 
-  private syncControls(): void {
-    this.layoutKeys();
-  }
-
-  // Строки окна. Купленная способность дописывает свою, пока её нет — в списке её нет.
   protected controlHints(): readonly KeyLine[] {
     const keys = t().keys;
-    const hints: KeyLine[] = [keys.aim, keys.fire, keys.haste, keys.pause, keys.sound];
-    if (this.autoShopOwned) {
-      hints.push(keys.autoShop);
-    }
-    if (this.autoFireOwned) {
-      hints.push(keys.autoFire);
-    }
-    if (this.autoAimOwned) {
-      hints.push(this.autoShopOwned ? keys.autoAimBeside : keys.autoAimEdge);
-    }
-    for (const icon of this.abilities) {
-      if (icon.owned) {
-        hints.push({ key: String(ABILITY_DIGITS[icon.id]), action: keys.ability[icon.id] });
-      }
-    }
-    for (const badge of this.autoApplies) {
-      if (badge.shown) {
-        hints.push(keys[`${badge.id}Switch`]);
-      }
-    }
-    return hints;
-  }
-
-  private setKeysOpen(open: boolean): void {
-    if (open) {
-      this.layoutKeys();
-    }
-    this.keysOverlay.setVisible(open);
-  }
-
-  // Высота карточки растёт вместе со списком: у дебага и купленных способностей строк больше.
-  private layoutKeys(): void {
-    for (const row of this.keyRows) {
-      row.destroy();
-    }
-    this.keyRows = [];
-
-    const hints = this.controlHints();
-    const rowH = 34;
-    const titleBand = 68;
-    const padBottom = 28;
-    const w = 540;
-    const h = titleBand + hints.length * rowH + padBottom;
-    this.keysPanel.setSize(w, h);
-    paintFieldPlate(this.keysPlate, w, h, 0.88);
-    this.keysTitle.setY(-h / 2 + 34);
-    this.keysClose.setPosition(w / 2 - 40, -h / 2 + 38);
-
-    this.keysRule.clear();
-    paintFieldRule(this.keysRule, -h / 2 + 58, w / 2 - 28);
-
-    const scene = this.keysTitle.scene;
-    const keyX = -w / 2 + 40;
-    const actionX = -w / 2 + 248;
-    const firstY = -h / 2 + titleBand + rowH / 2;
-    const keyStyle = {
-      fontSize: '20px',
-      color: fieldInk,
-      stroke: fieldInkStroke,
-      strokeThickness: 3,
-    };
-    const actionStyle = { ...keyStyle, color: fieldPaper };
-
-    hints.forEach((line, index) => {
-      const y = firstY + index * rowH;
-      const keyText = scene.add.text(keyX, y, line.key, keyStyle).setOrigin(0, 0.5);
-      const actionText = scene.add.text(actionX, y, line.action, actionStyle).setOrigin(0, 0.5);
-      this.keysOverlay.add([keyText, actionText]);
-      this.keyRows.push(keyText, actionText);
-    });
-  }
-
-  // Крестик в правом верхнем углу карточки. Клик мимо окна её не закрывает.
-  private makeKeysClose(scene: Phaser.Scene): Phaser.GameObjects.Container {
-    return this.makeCornerClose(scene, () => this.setKeysOpen(false));
-  }
-
-  // Та же метка, что у окна клавиш. Зона шире глифа: на телефоне в 36 px трудно попасть.
-  private makeCornerClose(scene: Phaser.Scene, onClose: () => void): Phaser.GameObjects.Container {
-    const hit = scene.add.rectangle(0, 0, 48, 48, 0x000000, 0.001).setInteractive({ useHandCursor: true });
-    const mark = scene.add
-      .text(0, -1, '×', {
-        fontSize: '32px',
-        color: fieldInk,
-      })
-      .setOrigin(0.5);
-    hit.on('pointerup', () => onClose());
-    return scene.add.container(0, 0, [hit, mark]);
-  }
-
-  // Ряд над баннером. Пока круг скрыт, место черновое: купленные соберёт placeSkillRow.
-  private makeAbility(scene: Phaser.Scene, index: number, spec: Ability): AbilityIcon {
-    const glyph = scene.add.image(0, 0, spec.texture);
-    // Вторая копия в сложении светлит только готовую кнопку. На перезарядке её нет.
-    const glow = scene.add.image(0, 0, spec.texture).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.5).setVisible(false);
-    const sweep = scene.add.graphics();
-    const time = scene.add
-      .text(0, 2, '', {
-        fontSize: '22px',
-        color: '#f3d56a',
-        stroke: '#2a0a08',
-        strokeThickness: 4,
-      })
-      .setOrigin(0.5);
-    const root = scene.add
-      .container(this.skillInset + index * this.skillStep, this.skillY(), [glyph, glow, sweep, time])
-      .setDepth(53)
-      .setVisible(false);
-    const icon: AbilityIcon = {
-      id: spec.id,
-      root,
-      glow,
-      sweep,
-      time,
-      lit: false,
-      owned: false,
-      cooldownMs: spec.cooldownMs,
-      iconRadius: spec.iconRadius,
-    };
-    root.on('pointerup', (pointer: Phaser.Input.Pointer) => {
-      // Знак питания лежит на ободе. Его клик способность не вызывает.
-      if (this.coversAutoApply(pointer)) {
-        return;
-      }
-      icon.request?.();
-    });
-    return icon;
-  }
-
-  private ability(id: AbilityId): AbilityIcon | undefined {
-    return this.abilities.find((icon) => icon.id === id);
-  }
-
-  private autoApplyBadge(id: AutoApplyId): AutoApplyBadge | undefined {
-    return this.autoApplies.find((badge) => badge.id === id);
-  }
-
-  // На ободе иконки, сверху справа. Глубина 54: выше способности (53) и ниже магазина волны (70).
-  private placeAutoApplies(): void {
-    for (const badge of this.autoApplies) {
-      const ability = this.ability(badge.id);
-      if (!ability) {
-        continue;
-      }
-      badge.root.setPosition(ability.root.x + 15, ability.root.y - 22);
-    }
-  }
-
-  private makeAutoApply(scene: Phaser.Scene, id: AutoApplyId): AutoApplyBadge {
-    const disc = scene.add.graphics();
-    const root = scene.add.container(0, 0, [disc]).setDepth(54).setVisible(false);
-    const badge: AutoApplyBadge = { id, root, disc, shown: false, enabled: false };
-    root.on(
-      'pointerup',
-      (_pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
-        event.stopPropagation();
-        badge.request?.();
-      },
-    );
-    return badge;
-  }
-
-  // Тот же знак питания. Золото — включено, песочный — выключено. Тёмная кромка держит его на траве и на ободе.
-  private paintAutoApply(badge: AutoApplyBadge): void {
-    const g = badge.disc;
-    g.clear();
-    this.paintPowerMark(g, 0x2a0a08, 5.4);
-    this.paintPowerMark(g, badge.enabled ? 0xf3d56a : 0xc4b49a, 3.2);
-  }
-
-  // Дуга с разрывом сверху и черта в этом разрыве. Концы штриха круглые.
-  private paintPowerMark(g: Phaser.GameObjects.Graphics, color: number, stroke: number): void {
-    const arcR = 7.5;
-    const cy = 1;
-    const gap = 0.62;
-    const start = -Math.PI / 2 + gap;
-    const end = -Math.PI / 2 - gap;
-    g.lineStyle(stroke, color, 1);
-    g.beginPath();
-    g.arc(0, cy, arcR, start, end, false);
-    g.strokePath();
-    g.fillStyle(color, 1);
-    g.fillCircle(Math.cos(start) * arcR, cy + Math.sin(start) * arcR, stroke / 2);
-    g.fillCircle(Math.cos(end) * arcR, cy + Math.sin(end) * arcR, stroke / 2);
-    const stemTop = cy - arcR - 2.2;
-    const stemBottom = cy;
-    g.fillCircle(0, stemTop, stroke / 2);
-    g.fillCircle(0, stemBottom, stroke / 2);
-    g.fillRect(-stroke / 2, stemTop, stroke, stemBottom - stemTop);
-  }
-
-  private paintAbility(icon: AbilityIcon, owned: boolean, cooldownMs: number): void {
-    if (icon.owned !== owned) {
-      icon.owned = owned;
-      icon.root.setVisible(owned);
-      this.layout();
-      this.syncControls();
-      if (owned) {
-        if (!icon.root.input?.enabled) {
-          icon.root.setInteractive({
-            hitArea: new Phaser.Geom.Rectangle(-32, -32, 64, 64),
-            hitAreaCallback: Phaser.Geom.Rectangle.Contains,
-            useHandCursor: true,
-          });
-        }
-      } else if (icon.root.input?.enabled) {
-        icon.root.disableInteractive();
-      }
-    }
-    if (!owned) {
-      return;
-    }
-
-    const cooling = cooldownMs > 0;
-    const lit = !cooling;
-    if (icon.lit !== lit) {
-      icon.lit = lit;
-      icon.glow.setVisible(lit);
-    }
-    // Дольше минуты три цифры секунд не влезают в кружок, поэтому 3:00.
-    const label = cooling ? cooldownLabel(cooldownMs, false, false) : '';
-    if (icon.time.text !== label) {
-      icon.time.setText(label);
-    }
-
-    icon.sweep.clear();
-    if (!cooling) {
-      return;
-    }
-    const ratio = Math.min(1, cooldownMs / icon.cooldownMs);
-    const radius = icon.iconRadius - 4;
-    icon.sweep.fillStyle(0x000000, 0.62);
-    if (ratio > 0.98) {
-      icon.sweep.fillCircle(0, 0, radius);
-      return;
-    }
-    icon.sweep.slice(0, 0, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio, false);
-    icon.sweep.fillPath();
-  }
-
-  // Та же пластина, что у кнопки клавиш: тёмный металл, толстая латунь, пробоины по углам.
-  protected drawMetalPlate(g: Phaser.GameObjects.Graphics): void {
-    const size = 40;
-    const left = -size / 2;
-    const top = -size / 2;
-
-    g.fillStyle(0xc4a15a, 1);
-    g.fillRect(left, top, size, size);
-    g.fillStyle(0x1a1814, 1);
-    g.fillRect(left + 3, top + 3, size - 6, size - 6);
-    g.fillStyle(0x2a261f, 1);
-    g.fillRect(left + 6, top + 6, size - 12, size - 12);
-
-    const bulletHole = (x: number, y: number): void => {
-      g.fillStyle(0x4a4336, 1);
-      g.fillCircle(x + 0.5, y + 0.6, 3.3);
-      g.fillStyle(0x8a7a56, 1);
-      g.fillCircle(x - 0.6, y - 0.7, 2.3);
-      g.fillStyle(0x12100c, 1);
-      g.fillCircle(x + 0.3, y + 0.3, 1.7);
-      g.fillStyle(0x050403, 1);
-      g.fillCircle(x + 0.6, y + 0.7, 1);
-    };
-    bulletHole(left + 7, top + 7);
-    bulletHole(left + size - 7, top + 7);
-    bulletHole(left + 7, top + size - 7);
-    bulletHole(left + size - 7, top + size - 7);
+    return [keys.aim, keys.fire, keys.haste, keys.pause, ...this.abilityRow.controlHints()];
   }
 
   // Сплошной обод и короткие зубцы. Лучи из центра читались как штурвал.

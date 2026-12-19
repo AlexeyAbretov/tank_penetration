@@ -19,7 +19,7 @@ class Panel {
 
 function shops({ difficulty = 'normal', coins = 1000000, levels = {}, module = fixture } = {}) {
   const [, , , game] = module.GameSceneFactory.scenes();
-  const { campaign, progressShop: points } = game;
+  const { campaign, progressShop: points } = game.profile;
   campaign.startNewCampaign(difficulty);
   const progress = Object.assign(campaign.progressSave.load(), { score: 1000000 }, levels);
   const saves = [];
@@ -45,7 +45,7 @@ function shops({ difficulty = 'normal', coins = 1000000, levels = {}, module = f
     sendToBack() {}, bringToTop() {},
   };
   const hud = { setCoins() {}, setTankStats() {} };
-  const wave = new game.Shop(scene, hud, tank, wallet, module.combatBonuses(progress),
+  const wave = new game.profile.Shop(scene, hud, tank, wallet, module.combatBonuses(progress),
     () => {}, () => changes.push({ coins: wallet.coins, ...wave.capture() }), () => {}, Panel);
   wave.open();
   points.panel = new Panel();
@@ -114,7 +114,7 @@ test('общий предел и отдельные цены лазера, по�
   assert.equal(progress.laserCooldown, 2);
   const auto = points.panel.card('tank', 8);
   let paints = 0;
-  points.scene = { paintAutoFire() { paints += 1; } };
+  points.onAutoFire = () => { paints += 1; };
   auto.buy();
   points.toggleAutoFire();
   auto.buy();

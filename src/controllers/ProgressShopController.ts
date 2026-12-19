@@ -1,6 +1,7 @@
 // Магазин после поражения списывает очки, сохраняет покупки и обновляет интерфейс.
 
 import type Phaser from 'phaser';
+import type { AutoApplyId } from '@/abilities/Ability.definitions';
 import { GAME } from '@/gameConfig';
 import type { Campaign } from '@/saves/campaignResume';
 import type { SavedProgress } from '@/saves/ProgressSave';
@@ -11,13 +12,22 @@ import {
 import { ProgressShopPanel, type ProgressShopDelegate, type ProgressShopView } from '@/ui/shops/ProgressShopPanel';
 import { progressShopView } from './progressShopView';
 
+// Названия в записи v1 отличаются от идентификаторов боевых способностей.
+const autoApplyKeys = {
+  artillery: 'autoArtillery',
+  mines: 'autoMines',
+  ion: 'autoIon',
+  wall: 'autoWall',
+  bomber: 'autoBomber',
+} as const satisfies Record<AutoApplyId, AutoMode>;
+
 const SCORE_MAX = 100_000_000;
 
 export class ProgressShopController {
   private wave!: DefeatLevels;
   // Панель и интерфейс живут только пока жива сцена. restart() их уничтожает, bind() собирает заново.
   private panel!: ProgressShopPanel;
-  private scene?: Phaser.Scene & { paintAutoFire: () => void };
+  private onAutoFire?: () => void;
   private readonly progress: SavedProgress;
   // Пауза сцены. Покупки очков ждут продолжения. «В бой» паузу не спрашивает.
   private paused = false;
@@ -39,14 +49,15 @@ export class ProgressShopController {
   // До create() нет scene.add. Сюда сцена приходит уже запущенной и отдаёт свежий интерфейс.
   // «В бой» продолжает ту же сложность. «Новая игра» сначала спрашивает её у сцены.
   bind(
-    scene: Phaser.Scene & { paintAutoFire: () => void },
+    scene: Phaser.Scene,
     onContinue: () => void,
     onNewGame: () => void,
+    onAutoFire: () => void,
   ): void {
     this.onContinue = onContinue;
     this.onNewGame = onNewGame;
     this.paused = false;
-    this.scene = scene;
+    this.onAutoFire = onAutoFire;
     this.panel = new this.Panel(scene, this, GAME);
   }
 
@@ -105,88 +116,21 @@ export class ProgressShopController {
     this.campaign.progressSave.save(this.progress);
   }
 
-  autoArtilleryOwned(): boolean {
-    return this.progress.autoArtillery;
+  autoApplyOwned(id: AutoApplyId): boolean {
+    return this.progress[autoApplyKeys[id]];
   }
 
-  // Куплено и включено выключателем на иконке удара.
-  autoArtilleryEnabled(): boolean {
-    return this.progress.autoArtillery && this.progress.autoArtilleryOn;
+  autoApplyEnabled(id: AutoApplyId): boolean {
+    const key = autoApplyKeys[id];
+    return this.progress[key] && this.progress[`${key}On`];
   }
 
-  toggleAutoArtillery(): void {
-    if (this.paused || !this.progress.autoArtillery) {
+  toggleAutoApply(id: AutoApplyId): void {
+    if (this.paused || !this.autoApplyOwned(id)) {
       return;
     }
-    this.progress.autoArtilleryOn = !this.progress.autoArtilleryOn;
-    this.campaign.progressSave.save(this.progress);
-  }
-
-  autoMinesOwned(): boolean {
-    return this.progress.autoMines;
-  }
-
-  // Куплено и включено выключателем на иконке мин.
-  autoMinesEnabled(): boolean {
-    return this.progress.autoMines && this.progress.autoMinesOn;
-  }
-
-  toggleAutoMines(): void {
-    if (this.paused || !this.progress.autoMines) {
-      return;
-    }
-    this.progress.autoMinesOn = !this.progress.autoMinesOn;
-    this.campaign.progressSave.save(this.progress);
-  }
-
-  autoIonOwned(): boolean {
-    return this.progress.autoIon;
-  }
-
-  // Куплено и включено выключателем на иконке луча.
-  autoIonEnabled(): boolean {
-    return this.progress.autoIon && this.progress.autoIonOn;
-  }
-
-  toggleAutoIon(): void {
-    if (this.paused || !this.progress.autoIon) {
-      return;
-    }
-    this.progress.autoIonOn = !this.progress.autoIonOn;
-    this.campaign.progressSave.save(this.progress);
-  }
-
-  autoBomberOwned(): boolean {
-    return this.progress.autoBomber;
-  }
-
-  // Куплено и включено выключателем на иконке бомбардировщика.
-  autoBomberEnabled(): boolean {
-    return this.progress.autoBomber && this.progress.autoBomberOn;
-  }
-
-  toggleAutoBomber(): void {
-    if (this.paused || !this.progress.autoBomber) {
-      return;
-    }
-    this.progress.autoBomberOn = !this.progress.autoBomberOn;
-    this.campaign.progressSave.save(this.progress);
-  }
-
-  autoWallOwned(): boolean {
-    return this.progress.autoWall;
-  }
-
-  // Куплено и включено выключателем на иконке стены.
-  autoWallEnabled(): boolean {
-    return this.progress.autoWall && this.progress.autoWallOn;
-  }
-
-  toggleAutoWall(): void {
-    if (this.paused || !this.progress.autoWall) {
-      return;
-    }
-    this.progress.autoWallOn = !this.progress.autoWallOn;
+    const flag = `${autoApplyKeys[id]}On` as const;
+    this.progress[flag] = !this.progress[flag];
     this.campaign.progressSave.save(this.progress);
   }
 
@@ -277,7 +221,7 @@ export class ProgressShopController {
     this.progress[`${key}On`] = true;
     this.campaign.progressSave.save(this.progress);
     if (key === 'autoFire') {
-      this.scene?.paintAutoFire();
+      this.onAutoFire?.();
     }
     this.panel.refresh(this.view());
   }

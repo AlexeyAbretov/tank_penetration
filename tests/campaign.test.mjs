@@ -42,10 +42,10 @@ test('сброс из меню сразу виден магазину боя и 
   const [, , menu, game] = factory.scenes();
   const { campaign } = menu;
   const progress = campaign.progressSave.load();
-  assert.equal(campaign, game.campaign);
+  assert.equal(campaign, game.profile.campaign);
   assert.equal(campaign.canResumeCampaign(), true);
-  assert.equal(game.progressShop.isAwaitingShop(), true);
-  assert.equal(game.progressShop.progress.damage, 3);
+  assert.equal(game.profile.progressShop.isAwaitingShop(), true);
+  assert.equal(game.profile.progressShop.progress.damage, 3);
   const choice = difficultyChoice(menu);
   menu.askNewGame();
   choice.cancel();
@@ -56,8 +56,8 @@ test('сброс из меню сразу виден магазину боя и 
   menu.askNewGame();
   choice.pick('hard');
   assert.equal(campaign.progressSave.load(), progress);
-  assert.equal(game.progressShop.progress.damage, 0);
-  assert.equal(game.progressShop.isAwaitingShop(), false);
+  assert.equal(game.profile.progressShop.progress.damage, 0);
+  assert.equal(game.profile.progressShop.isAwaitingShop(), false);
   assert.equal(progress.score, 0);
   assert.equal(campaign.canResumeCampaign(), false);
   assert.equal(data.get(difficultyKey), 'hard');
@@ -68,29 +68,29 @@ test('сброс из меню сразу виден магазину боя и 
 
 test('отмена сохраняет волну, подтверждение отключает автозапись до очистки', async () => {
   const data = new Map([[combatKey, oldRun]]);
-  const { GameSceneFactory: factory } = await loadGame(data);
+  const { GameSceneFactory: factory, prepareSnapshot } = await loadGame(data);
   const [, , menu, game] = factory.scenes();
-  const choice = difficultyChoice(game);
-  game.persistEnabled = true;
-  game.requestSave();
+  game.run = { player: { isGameOver: false }, commands: { pausePressed: () => false, forfeitPressed: () => false } };
+  const choice = difficultyChoice(game.run);
+  prepareSnapshot(game, {});
+  game.run.snapshot.request();
   game.askDifficulty();
   choice.cancel();
   assert.equal(menu.campaign.canResumeCampaign(), true);
   assert.equal(data.get(combatKey), oldRun);
-  assert.equal(game.persistEnabled, true);
-  const { combatSave } = game.campaign;
+  assert.equal(game.run.snapshot.enabled, true);
+  const { combatSave } = game.profile.campaign;
   const clear = combatSave.clear.bind(combatSave);
   combatSave.clear = () => {
-    assert.equal(game.persistEnabled, false);
+    assert.equal(game.run.snapshot.enabled, false);
     clear();
   };
   game.scene = { restart() {} };
   game.askDifficulty();
   choice.pick('normal');
-  game.player = { isGameOver: false };
   game.settingsOpen = true;
   game.update(0, 16);
-  game.onPageHide();
+  game.run.snapshot.write();
   assert.equal(data.has(combatKey), false);
   assert.equal(menu.campaign.canResumeCampaign(), false);
 });
@@ -99,10 +99,10 @@ test('открытый магазин не начисляет награду д�
   const data = new Map([[progressKey, oldProgress], [difficultyKey, 'hard']]);
   const { GameSceneFactory: factory } = await loadGame(data);
   const [, , menu, game] = factory.scenes();
-  game.progressShop.bank(100);
+  game.profile.progressShop.bank(100);
   assert.equal(menu.campaign.progressSave.load().score, 1200);
-  game.progressShop.panel = { hide() {} };
-  game.progressShop.closeAndRestart();
+  game.profile.progressShop.panel = { hide() {} };
+  game.profile.progressShop.closeAndRestart();
   const saved = JSON.parse(data.get(progressKey));
   assert.equal(saved.awaitingShop, false);
   assert.equal(saved.score, 1200);
@@ -115,18 +115,18 @@ test('в новом дебаге все три режима включены, п
   const data = new Map();
   const { GameSceneFactory: factory } = await loadGame(data, true);
   const [, , , game] = factory.scenes();
-  const shop = game.progressShop;
+  const shop = game.profile.progressShop;
   assert.equal(shop.autoFireEnabled(), true);
   assert.equal(shop.autoAimEnabled(), true);
   assert.equal(shop.autoShopEnabled(), true);
   shop.toggleAutoAim();
   shop.toggleAutoShop();
   const [, , , reloaded] = factory.scenes();
-  assert.equal(reloaded.progressShop.autoFireEnabled(), true);
-  assert.equal(reloaded.progressShop.autoAimOwned(), true);
-  assert.equal(reloaded.progressShop.autoAimEnabled(), false);
-  assert.equal(reloaded.progressShop.autoShopOwned(), true);
-  assert.equal(reloaded.progressShop.autoShopEnabled(), false);
+  assert.equal(reloaded.profile.progressShop.autoFireEnabled(), true);
+  assert.equal(reloaded.profile.progressShop.autoAimOwned(), true);
+  assert.equal(reloaded.profile.progressShop.autoAimEnabled(), false);
+  assert.equal(reloaded.profile.progressShop.autoShopOwned(), true);
+  assert.equal(reloaded.profile.progressShop.autoShopEnabled(), false);
   assert.equal(data.has(progressKey), false);
 });
 
@@ -145,42 +145,43 @@ test('сброс в дебаге сохраняет запас здоровья 
   data.set('tank-penetration-tank-hp:debug', '765');
   const { GameSceneFactory: factory } = await loadGame(data, true);
   const [, , menu, game] = factory.scenes();
-  assert.equal(game.progressShop.progress.damage, 3);
-  assert.equal(game.progressShop.autoFireEnabled(), false);
-  assert.equal(game.progressShop.autoAimEnabled(), true);
-  assert.equal(game.progressShop.autoShopEnabled(), true);
+  assert.equal(game.profile.progressShop.progress.damage, 3);
+  assert.equal(game.profile.progressShop.autoFireEnabled(), false);
+  assert.equal(game.profile.progressShop.autoAimEnabled(), true);
+  assert.equal(game.profile.progressShop.autoShopEnabled(), true);
   assert.equal(menu.campaign.progressSave.load().score, 1200);
-  game.progressShop.toggleAutoAim();
-  game.progressShop.toggleAutoShop();
+  game.profile.progressShop.toggleAutoAim();
+  game.profile.progressShop.toggleAutoShop();
   menu.campaign.startNewCampaign('hard');
-  assert.equal(game.progressShop.isAwaitingShop(), false);
-  assert.equal(game.progressShop.progress.damage, 0);
-  assert.equal(game.progressShop.autoFireEnabled(), true);
-  assert.equal(game.progressShop.autoAimEnabled(), true);
-  assert.equal(game.progressShop.autoShopEnabled(), true);
+  assert.equal(game.profile.progressShop.isAwaitingShop(), false);
+  assert.equal(game.profile.progressShop.progress.damage, 0);
+  assert.equal(game.profile.progressShop.autoFireEnabled(), true);
+  assert.equal(game.profile.progressShop.autoAimEnabled(), true);
+  assert.equal(game.profile.progressShop.autoShopEnabled(), true);
   assert.deepEqual(JSON.parse(data.get('tank-penetration-progress:debug')), menu.campaign.progressSave.load());
   assert.equal(data.get('tank-penetration-difficulty:debug'), 'hard');
   assert.equal(data.has('tank-penetration-combat:debug'), false);
-  assert.equal(game.campaign.combatSave.load().hp, 765);
+  assert.equal(game.profile.campaign.combatSave.load().hp, 765);
   for (const [key, value] of player) {
     assert.equal(data.get(key), value);
   }
 });
 
 // Сцена записывает настоящий магазин и бой. Волна и интерфейс обходятся без холста.
-function abilityBattle({ GameSceneFactory, abilityCombat, combatBonuses }) {
+function abilityBattle({ GameSceneFactory, abilityCombat, combatBonuses, prepareSnapshot }) {
   const [, , , game] = GameSceneFactory.scenes();
-  game.persistEnabled = true;
+  game.run = {};
   game.registry = new Map();
-  game.player = { health: 100, isGameOver: false, restoreHealth(hp) { this.health = hp; } };
-  game.hud = { setScore() {}, setCoins() {}, setHaste() {}, setTankStats() {} };
-  game.waves.capture = () => ({ wave: 4, phase: 'combat', spawned: 0, enemies: [] });
-  game.waves.resumeCombat = () => {};
-  game.bonuses = combatBonuses(game.campaign.progressSave.load());
-  game.shop = new game.Shop(game, game.hud, {}, {}, game.bonuses,
+  game.run.player = { health: 100, isGameOver: false, restoreHealth(hp) { this.health = hp; } };
+  game.run.hud = { setScore() {}, setCoins() {}, setHaste() {}, setTankStats() {} };
+  game.profile.waves.capture = () => ({ wave: 4, phase: 'combat', spawned: 0, enemies: [] });
+  game.profile.waves.resumeCombat = () => {};
+  const bonuses = combatBonuses(game.profile.campaign.progressSave.load());
+  game.run.shop = new game.profile.Shop(game, game.run.hud, {}, {}, bonuses,
     () => {}, () => {}, () => {}, class {});
-  const { combat, sounds, holds, keys } = abilityCombat(game);
-  game.combat = combat;
+  const { combat, sounds, holds, keys } = abilityCombat(game.profile, game.run.shop.purchases, bonuses);
+  game.run.combat = combat;
+  prepareSnapshot(game, bonuses);
   return { game, abilities: combat.abilities, sounds, holds, keys };
 }
 
@@ -193,7 +194,7 @@ test('v1 без empCooldownMs даёт готовый ЭМИ, загрузка �
   ]);
   const fixture = await loadGame(data);
   const first = abilityBattle(fixture);
-  const saved = first.game.campaign.combatSave.load();
+  const saved = first.game.profile.campaign.combatSave.load();
   assert.equal(saved.empCooldownMs, 0);
   first.game.continueRun(saved);
   first.abilities.request('emp');
@@ -201,14 +202,14 @@ test('v1 без empCooldownMs даёт готовый ЭМИ, загрузка �
   first.abilities.tick(123.75, true);
   assert.deepEqual(first.sounds, ['descent']);
   assert.deepEqual(first.holds, []);
-  first.game.onPageHide();
+  first.game.run.snapshot.write();
   const raw = JSON.parse(data.get(combatKey));
   assert.equal(raw.version, 1);
   assert.equal(raw.empCooldownMs, 176876);
   assert.equal(raw.shop.empCooldown, 1);
 
   const next = abilityBattle(fixture);
-  next.game.continueRun(next.game.campaign.combatSave.load());
+  next.game.continueRun(next.game.profile.campaign.combatSave.load());
   assert.deepEqual(next.abilities.status('emp'), { owned: true, remainingMs: 176876, durationMs: 177000 });
   next.abilities.request('emp');
   next.abilities.tick(1, true);
@@ -231,12 +232,12 @@ test('загрузка ограничивает откат ЭМИ покупка
   ]);
   const fixture = await loadGame(data);
   const { game, abilities } = abilityBattle(fixture);
-  game.continueRun(game.campaign.combatSave.load());
+  game.continueRun(game.profile.campaign.combatSave.load());
   assert.deepEqual(abilities.status('emp'), { owned: true, remainingMs: 174000, durationMs: 174000 });
   for (const id of fixture.ABILITY_IDS) {
     if (id !== 'emp') assert.equal(abilities.status(id).remainingMs, timers[id + 'CooldownMs'], id);
   }
-  game.onPageHide();
+  game.run.snapshot.write();
   const raw = JSON.parse(data.get(combatKey));
   assert.equal(raw.empCooldownMs, 174000);
   for (const [key, ms] of Object.entries(timers)) assert.equal(raw[key], ms, key);
@@ -245,7 +246,7 @@ test('загрузка ограничивает откат ЭМИ покупка
 test('двойное нажатие в дебаге записывает нулевой откат ЭМИ только в свой профиль', async t => {
   const data = new Map([[combatKey, oldRun]]);
   const { game, abilities, keys, sounds, holds } = abilityBattle(await loadGame(data, true));
-  game.shop.purchases.empOwned = true;
+  game.run.shop.purchases.empOwned = true;
   abilities.setCooldown('emp', 5000);
   let now = 0;
   t.mock.method(performance, 'now', () => now);
@@ -255,9 +256,9 @@ test('двойное нажатие в дебаге записывает нул�
     abilities.tick(0, true);
     assert.equal(abilities.status('emp').remainingMs, remaining);
   }
-  game.onPageHide();
+  game.run.snapshot.write();
   assert.equal(JSON.parse(data.get('tank-penetration-combat:debug')).empCooldownMs, 0);
-  assert.equal(game.campaign.combatSave.load().empCooldownMs, 0);
+  assert.equal(game.profile.campaign.combatSave.load().empCooldownMs, 0);
   assert.equal(data.get(combatKey), oldRun);
   assert.deepEqual(sounds, []);
   assert.deepEqual(holds, []);
@@ -283,17 +284,17 @@ test('массовый урон до update даёт один снимок с н
   const { game, units, writes } = await battle(3, false, { points: 2, coins: 1 });
   const [first, second, survivor] = units;
   // Изменение прогресса после старта не меняет награды уже собранного боя.
-  Object.assign(game.campaign.progressSave.load(), { points: 0, coins: 0 });
+  Object.assign(game.profile.campaign.progressSave.load(), { points: 0, coins: 0 });
   const blast = { x: 510, y: 320 };
   const order = [];
-  const reward = game.combat.callbacks.onKill;
-  game.combat.callbacks.onKill = (...args) => {
+  const reward = game.run.combat.callbacks.onKill;
+  game.run.combat.callbacks.onKill = (...args) => {
     order.push(units.filter(unit => unit.reachedWall).length);
     reward(...args);
   };
-  game.combat.hurtInfantry(first, 1, false, blast);
-  game.combat.hurtIon(second, 0.5);
-  game.combat.hurtInfantry(first, 1);
+  game.run.combat.hurtInfantry(first, 1, false, blast);
+  game.run.combat.hurtIon(second, 0.5);
+  game.run.combat.hurtInfantry(first, 1);
   assert.deepEqual(order, [1, 2]);
   assert.equal(first.blastAt, blast);
   assert.equal(second.angle, 0.5);
@@ -308,31 +309,31 @@ test('массовый урон до update даёт один снимок с н
     { kind: 'assault', x: survivor.x, y: survivor.y, hp: 1, pace: 1, slot: 2 },
   ]);
 
-  const saved = game.campaign.combatSave.load();
+  const saved = game.profile.campaign.combatSave.load();
   const queued = [];
   game.time.delayedCall = (_delay, fn) => queued.push(fn);
   units.length = 0;
-  game.waves.resumeCombat(saved.wave, saved.spawned, saved.enemies);
-  assert.deepEqual(game.waves.capture().enemies, snapshot.enemies);
+  game.profile.waves.resumeCombat(saved.wave, saved.spawned, saved.enemies);
+  assert.deepEqual(game.profile.waves.capture().enemies, snapshot.enemies);
   const slots = [];
-  game.waves.spawnInfantry = slot => slots.push(slot);
+  game.profile.waves.spawnInfantry = slot => slots.push(slot);
   queued.forEach(fn => fn());
   assert.deepEqual(slots, [3, 4]);
 });
 
 test('атомный удар, урон базе, зачистка и автозапись дают один снимок магазина', async () => {
   const { game, units, writes } = await battle(5);
-  const reward = game.combat.callbacks.onKill;
+  const reward = game.run.combat.callbacks.onKill;
   let killed = 0;
-  game.combat.callbacks.onKill = (...args) => {
+  game.run.combat.callbacks.onKill = (...args) => {
     assert.equal(units[killed++].reachedWall, true);
     reward(...args);
   };
-  game.autosaveMs = 400;
+  game.run.snapshot.advance(400);
   game.updateFrame = () => {
-    game.combat.detonateNuclear();
+    game.run.combat.detonateNuclear();
     game.onBaseHit(5);
-    game.waves.tick();
+    game.profile.waves.tick();
     assert.equal(writes.length, 0);
   };
   game.update(0, 16);
@@ -349,11 +350,11 @@ test('атомный удар, урон базе, зачистка и автоз
 test('ноль здоровья исключает цель из снимка и из старой записи v1 без spawned', async () => {
   const { game, units, data } = await battle(1);
   units[0].hp = 0;
-  assert.deepEqual(game.waves.capture().enemies, []);
+  assert.deepEqual(game.profile.waves.capture().enemies, []);
   data.set(combatKey, JSON.stringify({
     ...JSON.parse(oldRun), enemies: [{ kind: 'assault', x: 500, y: 300, hp: 0, pace: 1 }],
   }));
-  const saved = game.campaign.combatSave.load();
+  const saved = game.profile.campaign.combatSave.load();
   assert.equal(saved.spawned, 1);
   assert.deepEqual(saved.enemies, []);
   assert.equal(saved.score, 100);
@@ -361,8 +362,8 @@ test('ноль здоровья исключает цель из снимка и
 
 test('уход со страницы пишет награду сразу и снимает запрос кадра', async () => {
   const { game, units, writes } = await battle(1);
-  game.combat.hurtInfantry(units[0], 1);
-  game.onPageHide();
+  game.run.combat.hurtInfantry(units[0], 1);
+  game.run.snapshot.write();
   assert.equal(writes.length, 1);
   assert.equal(writes[0].score, 10);
   assert.deepEqual(writes[0].enemies, []);
@@ -372,10 +373,10 @@ test('уход со страницы пишет награду сразу и с�
 
 test('гибель базы в том же кадре сохраняет очки и исключает запись боя', async () => {
   const { game, units, data, writes } = await battle(1);
-  game.combat.hurtInfantry(units[0], 1);
+  game.run.combat.hurtInfantry(units[0], 1);
   game.onBaseHit(100);
   game.update(0, 16);
-  game.onPageHide();
+  game.run.snapshot.write();
   assert.equal(data.has(combatKey), false);
   assert.equal(writes.length, 0);
   assert.equal(JSON.parse(data.get(progressKey)).score, 10);
@@ -383,8 +384,8 @@ test('гибель базы в том же кадре сохраняет очк�
 
 test('пропуск в дебаге оплачивает живых и очередь один раз и сразу пишет следующую волну', async () => {
   const { game, units, writes } = await battle(2, true);
-  game.combat.hurtInfantry(units[0], 1);
-  game.waves.skipToNext();
+  game.run.combat.hurtInfantry(units[0], 1);
+  game.profile.waves.skipToNext();
   game.update(0, 16);
   assert.equal(writes.length, 1);
   assert.equal(writes[0].wave, 2);

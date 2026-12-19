@@ -37,63 +37,76 @@ function battle(search = '') {
   Object.assign(game, {
     time: {}, registry: new Map(), physics: { world }, tweens: animations(), anims: animations(),
     children: { each: visit => visit(emitter) }, input: {}, events: new EventEmitter(),
+  });
+  const run = game.run = {
+    snapshot: { request() {}, stop() {} },
     music: audio(), fx: audio(), player: { isGameOver: false },
     settings: { setOpen() {} }, difficulty: { isOpen: () => false },
     hud: {
       onPause() {}, onResume() {}, setPaused() {}, hideKeys() {},
-      setAbility() {}, setAutoApply() {}, setAutoAimToggle() {}, setAutoShopToggle() {}, setAutoFireToggle() {},
+      onHasteCycle() {}, onSettings() {}, setAutoFireMode() {},
+      pauseScreen: { onNewGame() {}, onMainMenu() {} },
+      abilityRow: {
+        setAbility() {}, setAutoApply() {}, onAbility() {}, onAutoApply() {},
+        autoAim: { set() {}, onClick() {} }, autoShop: { set() {}, onClick() {} }, autoFire: { set() {}, onClick() {} },
+      },
     },
-  });
-  game.clock = new BattleClock(game, game.music, game.fx);
-  game.progressShop.panel = { setPaused() {} };
-  game.bonuses = combatBonuses(game.campaign.progressSave.load());
-  game.shop = new game.Shop(game, game.hud, {}, {}, game.bonuses, () => {}, () => {}, () => game.syncMode(),
+  };
+  game.run.clock = new BattleClock(game, game.run.music, game.run.fx);
+  game.profile.progressShop.panel = { setPaused() {} };
+  const bonuses = combatBonuses(game.profile.campaign.progressSave.load());
+  game.run.shop = new game.profile.Shop(game, game.run.hud, {}, {}, bonuses, () => {}, () => {}, () => game.syncMode(),
     class { show() {} hide() {} setPaused() {} coverForPause() {} });
-  game.shop.view = () => ({});
+  game.run.shop.view = () => ({});
+  const fixture = abilityCombat(game.profile, run.shop.purchases, bonuses);
+  run.combat = fixture.combat;
+  run.commands = new game.profile.Commands({
+    scene: game, hud: run.hud, combat: run.combat, progress: game.profile.progressShop,
+    actions: { forfeit() {}, restartWave() {} },
+  });
   game.attachPauses();
 
   function check({ fighting = false, frozen = false, silent = false } = {}) {
-    assert.equal(game.clock.fighting, fighting);
+    assert.equal(game.run.clock.fighting, fighting);
     assert.equal(game.registry.get('combat'), fighting);
     assert.equal(world.isPaused, !fighting);
     assert.equal(game.time.paused, frozen);
     assert.equal(game.tweens.paused, frozen);
     assert.equal(game.anims.paused, frozen);
     assert.equal(emitter.active, !frozen);
-    assert.equal(game.music.paused, silent);
-    assert.equal(game.fx.paused, silent);
+    assert.equal(game.run.music.paused, silent);
+    assert.equal(game.run.fx.paused, silent);
   }
-  return { game, world, check };
+  return { game, world, check, fixture };
 }
 
 test('настройки останавливают поле и оставляют музыку, Esc возвращает в бой', () => {
   const { game, check } = battle();
   check({ fighting: true });
   game.openSettings();
-  game.pauses.onHidden();
+  game.profile.pauses.onHidden();
   check({ frozen: true });
-  game.pausePressed = () => true;
+  game.run.commands.pausePressed = () => true;
   game.updateFrame(16);
   check({ fighting: true });
 });
 
 test('в магазине семь откатов и начатая вспышка идут только при закрытых настройках', () => {
-  const { game, world, check } = battle();
-  const { combat, holds } = abilityCombat(game);
+  const { game, world, check, fixture } = battle();
+  const { combat, holds } = fixture;
   const { abilities } = combat;
-  game.combat = combat;
   const icons = new Map();
-  game.hud.setAbility = (id, ...values) => icons.set(id, values);
-  game.shop.purchases.empOwned = true;
+  game.run.hud.abilityRow.setAbility = (id, ...values) => icons.set(id, values);
+  game.run.shop.purchases.empOwned = true;
   abilities.request('emp');
   abilities.tick(0, true);
   abilities.tick(EmpFlash.playMs - 100, true);
   for (const id of ABILITY_IDS) {
-    game.shop.purchases[id + 'Owned'] = true;
+    game.run.shop.purchases[id + 'Owned'] = true;
     abilities.setCooldown(id, 100);
   }
-  game.shop.open();
-  game.pauses.tick(true);
+  game.run.shop.open();
+  game.profile.pauses.tick(true);
   check();
   game.updateFrame(40);
   game.openSettings();
@@ -113,7 +126,7 @@ test('в магазине семь откатов и начатая вспышк
   game.updateFrame(60);
   assert.deepEqual(holds, [2000]);
   for (const id of ABILITY_IDS) assert.equal(abilities.status(id).remainingMs, 0, id);
-  game.shop.closeAndContinue();
+  game.run.shop.closeAndContinue();
   check({ fighting: true });
   assert.equal(world.resumes, 1);
 });
@@ -123,31 +136,31 @@ test('обычная пауза сменяет тихую без промежу�
   const paused = { frozen: true, silent: true };
   game.events.emit('debug-quiet-pause');
   check(paused);
-  game.pauses.tick(true);
+  game.profile.pauses.tick(true);
   check(paused);
   assert.equal(world.resumes, 0);
-  game.pauses.yieldAll();
+  game.profile.pauses.yieldAll();
   check({ fighting: true });
   assert.equal(world.resumes, 1);
 });
 
 test('поражение из настроек над магазином не возобновляет бой', () => {
   const { game, world, check } = battle();
-  game.shop.open();
+  game.run.shop.open();
   game.openSettings();
-  game.progressShop.open = () => {};
+  game.profile.progressShop.open = () => {};
   game.openDefeatShop();
   check();
-  assert.equal(game.shop.shopOpen, false);
+  assert.equal(game.run.shop.shopOpen, false);
   assert.equal(world.resumes, 0);
-  assert.ok(game.music.stopped && game.fx.stopped);
+  assert.ok(game.run.music.stopped && game.run.fx.stopped);
 });
 
 test('остановка сцены на паузе освобождает часы и анимации без обращения к миру', () => {
   const { game } = battle();
-  game.pauses.tick(true);
+  game.profile.pauses.tick(true);
   game.physics.world = null;
-  game.clock.shutdown();
+  game.run.clock.shutdown();
   assert.equal(game.time.paused, false);
   assert.equal(game.tweens.paused, false);
   assert.equal(game.anims.paused, false);
