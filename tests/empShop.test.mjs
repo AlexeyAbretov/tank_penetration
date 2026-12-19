@@ -8,7 +8,7 @@ Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
   value: { getItem: () => null, setItem() {}, removeItem() {} },
 });
-const { GameSceneFactory } = await load('./tests/gameFixture.mjs');
+const { GameSceneFactory, combatBonuses } = await load('./tests/gameFixture.mjs');
 
 class Panel {
   show(view) { this.view = view; }
@@ -26,7 +26,6 @@ function shops({ difficulty = 'normal', owned = true, waveLevel = 0, progressLev
   const saved = [];
   campaign.progressSave.save = data => saved.push([data.score, data.empStun]);
   progressShop.panel = new Panel();
-  progressShop.open();
 
   const wallet = { coins: 10000, refuse: false };
   const economy = {
@@ -39,9 +38,10 @@ function shops({ difficulty = 'normal', owned = true, waveLevel = 0, progressLev
   };
   const hud = { setCoins() {}, setTankStats() {} };
   const changed = [];
-  const wave = new game.Shop(game, hud, {}, economy, { empStunLevel: progressLevel, empCooldownLevel: 0 },
+  const wave = new game.Shop(game, hud, {}, economy, combatBonuses(progress),
     () => {}, () => changed.push([wallet.coins, wave.capture().empStun]), () => {}, Panel);
-  Object.assign(wave, { empOwned: owned, empStunLevel: waveLevel });
+  Object.assign(wave.purchases, { empOwned: owned, empStunLevel: waveLevel });
+  progressShop.open(wave.purchases);
   wave.open();
   return { wave, wallet, changed, progressShop, progress, saved };
 }
@@ -53,7 +53,7 @@ test('без ЭМИ закрыта только покупка за монеты
   assert.equal(card.open, false);
   assert.equal(card.canBuy, false);
   card.buy();
-  assert.deepEqual([wallet.coins, wave.empStunLevel, changed], [10000, 0, []]);
+  assert.deepEqual([wallet.coins, wave.purchases.empStunLevel, changed], [10000, 0, []]);
   assert.equal(progressShop.panel.stun.canBuy, true);
 });
 
@@ -77,7 +77,7 @@ test('клик повторно проверяет баланс, паузу и �
   progressShop.setPaused(false);
   wallet.refuse = true;
   coins.buy();
-  assert.deepEqual([wallet.coins, wave.empStunLevel, changed], [1000, 0, []]);
+  assert.deepEqual([wallet.coins, wave.purchases.empStunLevel, changed], [1000, 0, []]);
   assert.deepEqual([progress.score, progress.empStun, saved], [500, 0, []]);
   wallet.refuse = false;
   coins.buy();

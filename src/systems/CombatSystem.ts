@@ -40,12 +40,12 @@ import { inPatch, inStream, layScorchedPath, placeCampfires, revealScorchedPath,
 import { createShellBlast } from '@/gfx/particles';
 import { playArtilleryShot, playBoom } from '@/sounds/BoomSounds';
 import type { BattleEffects } from '@/sounds/BattleEffects';
-import type { ShopController } from '@/controllers/ShopController';
+import type { WavePurchases } from '@/shops/WavePurchases';
 import type { CombatCallbacks } from '@/types/CombatCallbacks';
 import type { CombatSystem as Combat } from '@/types/CombatSystem';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { calculateImpacts } from '@/utils';
-import type { ProgressShopController } from '@/controllers/ProgressShopController';
+import type { CombatBonuses } from './combat/combatBonuses';
 import { BattleAbilities } from './combat/BattleAbilities';
 import { BurnSystem } from './combat/BurnSystem';
 
@@ -181,77 +181,63 @@ export class CombatSystem implements Combat {
     protected readonly scene: Phaser.Scene,
     protected readonly tank: Tank,
     protected readonly infantry: Phaser.Physics.Arcade.Group,
-    protected readonly shop: ShopController,
-    protected readonly progressShop: ProgressShopController,
+    protected readonly purchases: Readonly<WavePurchases>,
+    private readonly bonuses: CombatBonuses,
     private readonly enemyShots: Phaser.Physics.Arcade.Group,
     private readonly callbacks: CombatCallbacks,
-    private readonly progressDamage: number,
-    private readonly progressBlast: number,
-    private readonly progressKnockback: number,
-    private readonly progressPierce: number,
-    private readonly mgBullets: number,
-    private readonly progressMgDamage: number,
-    private readonly progressSalvoDamage: number,
-    private readonly progressArtilleryDamage: number,
-    private readonly progressMinesDamage: number,
-    private readonly progressWireDamage: number,
-    private readonly progressFlameDamage: number,
-    private readonly progressIonDamage: number,
-    private readonly progressBomberDamage: number,
-    private readonly laserShots: number,
     private readonly effects: BattleEffects,
   ) {
     this.blast = createShellBlast(scene);
     this.shells = scene.physics.add.group();
     this.mgShots = scene.physics.add.group();
-    this.emp = new EmpAbility(scene, shop, progressShop, effects, (ms) => this.pulseEmp(ms));
+    this.emp = new EmpAbility(scene, purchases, bonuses, effects, (ms) => this.pulseEmp(ms));
     this.abilities = new BattleAbilities(scene.input.keyboard, {
       artillery: {
         tick: this.updateArtillery.bind(this),
         setCooldown: this.setArtilleryCooldown.bind(this),
         status: () => ({
-          owned: this.shop.artilleryOwned, remainingMs: this.artilleryCooldownMs, durationMs: this.artillerySpan(),
+          owned: this.purchases.artilleryOwned, remainingMs: this.artilleryCooldownMs, durationMs: this.artillerySpan(),
         }),
       },
       mines: {
         tick: this.updateMines.bind(this),
         setCooldown: this.setMinesCooldown.bind(this),
         status: () => ({
-          owned: this.shop.minesOwned, remainingMs: this.minesCooldownMs, durationMs: this.minesSpan(),
+          owned: this.purchases.minesOwned, remainingMs: this.minesCooldownMs, durationMs: this.minesSpan(),
         }),
       },
       nuclear: {
         tick: this.updateNuclear.bind(this),
         setCooldown: this.setNuclearCooldown.bind(this),
         status: () => ({
-          owned: this.shop.nuclearOwned, remainingMs: this.nuclearCooldownMs, durationMs: this.nuclearSpan(),
+          owned: this.purchases.nuclearOwned, remainingMs: this.nuclearCooldownMs, durationMs: this.nuclearSpan(),
         }),
       },
       ion: {
         tick: this.updateIon.bind(this),
         setCooldown: this.setIonCooldown.bind(this),
         status: () => ({
-          owned: this.shop.ionOwned, remainingMs: this.ionCooldownMs, durationMs: this.ionSpan(),
+          owned: this.purchases.ionOwned, remainingMs: this.ionCooldownMs, durationMs: this.ionSpan(),
         }),
       },
       wall: {
         tick: this.updateWall.bind(this),
         setCooldown: this.setWallCooldown.bind(this),
         status: () => ({
-          owned: this.shop.wallOwned, remainingMs: this.wallCooldownMs, durationMs: this.wallSpan(),
+          owned: this.purchases.wallOwned, remainingMs: this.wallCooldownMs, durationMs: this.wallSpan(),
         }),
       },
       bomber: {
         tick: this.updateBomber.bind(this),
         setCooldown: this.setBomberCooldown.bind(this),
         status: () => ({
-          owned: this.shop.bomberOwned, remainingMs: this.bomberCooldownMs, durationMs: this.bomberSpan(),
+          owned: this.purchases.bomberOwned, remainingMs: this.bomberCooldownMs, durationMs: this.bomberSpan(),
         }),
       },
       emp: {
         tick: (delta, canFire, requested) => {
           this.emp.tick(delta);
-          if (requested && this.shop.empOwned) {
+          if (requested && this.purchases.empOwned) {
             this.useEmp(canFire);
           }
         },
@@ -339,29 +325,29 @@ export class CombatSystem implements Combat {
 
   // Купленный откат. Круг на иконке и следующий вызов берут одно число.
   private artillerySpan(): number {
-    return cooldownFor(this.shop.artilleryCooldownLevel,
-      this.progressShop.artilleryCooldownLevel(),
+    return cooldownFor(this.purchases.artilleryCooldownLevel,
+      this.bonuses.artilleryCooldownLevel,
       ArtilleryStrikeAbilityConfig);
   }
 
   private minesSpan(): number {
-    return Mines.cooldownFor(this.shop.minesCooldownLevel);
+    return Mines.cooldownFor(this.purchases.minesCooldownLevel, this.bonuses.minesCooldownLevel);
   }
 
   private nuclearSpan(): number {
-    return NuclearStrike.cooldownFor(this.shop.nuclearCooldownLevel);
+    return NuclearStrike.cooldownFor(this.purchases.nuclearCooldownLevel, this.bonuses.nuclearCooldownLevel);
   }
 
   private ionSpan(): number {
-    return IonCannon.cooldownFor(this.shop.ionCooldownLevel);
+    return IonCannon.cooldownFor(this.purchases.ionCooldownLevel, this.bonuses.ionCooldownLevel);
   }
 
   private wallSpan(): number {
-    return EnergyWall.cooldownFor(this.shop.wallCooldownLevel);
+    return EnergyWall.cooldownFor(this.purchases.wallCooldownLevel, this.bonuses.wallCooldownLevel);
   }
 
   private bomberSpan(): number {
-    return BomberStrike.cooldownFor(this.shop.bomberCooldownLevel);
+    return BomberStrike.cooldownFor(this.purchases.bomberCooldownLevel, this.bonuses.bomberCooldownLevel);
   }
 
   // Сколько миллисекунд гриб ещё будет на поле. Магазин волны ждёт это, чтобы не закрыть взрыв.
@@ -428,7 +414,7 @@ export class CombatSystem implements Combat {
     if (!this.weaponLive('tank')) {
       return;
     }
-    const shot = this.tank.tryFire();
+    const shot = this.tank.tryFire(this.purchases.fireRateLevel, this.bonuses.speedLevel);
     if (shot) {
       this.fireShell(shot.x, shot.y, shot.angle);
       this.effects.tankShot.play();
@@ -487,7 +473,7 @@ export class CombatSystem implements Combat {
 
   // Перезарядка идёт и в магазине. Выстрел — в бою, по клавише 1, по иконке или сам через секунду после готовности.
   private updateArtillery(delta: number, canFire: boolean, requested: boolean): void {
-    if (!this.shop.artilleryOwned) {
+    if (!this.purchases.artilleryOwned) {
       this.artilleryReadyMs = 0;
       return;
     }
@@ -534,7 +520,7 @@ export class CombatSystem implements Combat {
   // Перезарядка идёт и в магазине. Постановка — в бою, по клавише 2, по иконке или сама через секунду после готовности.
   // Уже лежащие мины в магазине молчат: физика на паузе, пехота не шагает.
   private updateMines(delta: number, canFire: boolean, requested: boolean): void {
-    if (!this.shop.minesOwned) {
+    if (!this.purchases.minesOwned) {
       this.minesReadyMs = 0;
       return;
     }
@@ -587,7 +573,7 @@ export class CombatSystem implements Combat {
 
   // Перезарядка идёт и в магазине. Взрыв — только в бою, по клавише 3 или по иконке.
   private updateNuclear(delta: number, canFire: boolean, requested: boolean): void {
-    if (!this.shop.nuclearOwned) {
+    if (!this.purchases.nuclearOwned) {
       return;
     }
     // Покупка короче текущего ожидания: дольше нового отката ждать не нужно.
@@ -610,7 +596,7 @@ export class CombatSystem implements Combat {
   // Уже идущий столб в магазине не замирает: пятно доходит до второго края.
   private updateIon(delta: number, canFire: boolean, requested: boolean): void {
     this.stepIon(delta);
-    if (!this.shop.ionOwned) {
+    if (!this.purchases.ionOwned) {
       this.ionReadyMs = 0;
       return;
     }
@@ -654,7 +640,7 @@ export class CombatSystem implements Combat {
 
   // Правый край купленной проволоки. Без неё левый край поля не закрыт.
   private ionLimitX(): number {
-    return this.shop.wireOwned ? BarbedWire.bounds.face : 0;
+    return this.purchases.wireOwned ? BarbedWire.bounds.face : 0;
   }
 
   // Место одного живого врага. Пушка проводит через него прямую и дальше эту точку не спрашивает.
@@ -676,7 +662,7 @@ export class CombatSystem implements Combat {
   // Уже стоящая стена в магазине не замирает: срок догорает сам.
   private updateWall(delta: number, canFire: boolean, requested: boolean): void {
     this.wall.tick(delta);
-    if (!this.shop.wallOwned) {
+    if (!this.purchases.wallOwned) {
       this.wallReadyMs = 0;
       return;
     }
@@ -715,7 +701,7 @@ export class CombatSystem implements Combat {
   // Отскочивший патрон завеса не гасит. Далёкий, который не долетит за её срок, откат не тратит.
   private wallCanAbsorb(): boolean {
     const face = EnergyWall.outerFace(BarbedWire.bounds.face + EnergyWall.ahead);
-    const durationMs = EnergyWall.durationFor(this.shop.wallDurationLevel);
+    const durationMs = EnergyWall.durationFor(this.purchases.wallDurationLevel, this.bonuses.wallDurationLevel);
     for (const obj of this.enemyShots.getChildren()) {
       if (!(obj instanceof EnemyShot) || !obj.active || obj.hasBounced()) {
         continue;
@@ -758,7 +744,7 @@ export class CombatSystem implements Combat {
     this.wallCooldownMs = this.wallSpan();
     this.wall.raise(
       BarbedWire.bounds.face + EnergyWall.ahead,
-      EnergyWall.durationFor(this.shop.wallDurationLevel),
+      EnergyWall.durationFor(this.purchases.wallDurationLevel, this.bonuses.wallDurationLevel),
     );
     // Тот же клип, что у луча: короткое включение энергии.
     this.effects.laserShot.play();
@@ -766,7 +752,7 @@ export class CombatSystem implements Combat {
 
   // Перезарядка идёт и в магазине. Пролёт — в бою, по клавише 6, по иконке или сам через секунду после готовности.
   private updateBomber(delta: number, canFire: boolean, requested: boolean): void {
-    if (!this.shop.bomberOwned) {
+    if (!this.purchases.bomberOwned) {
       this.bomberReadyMs = 0;
       return;
     }
@@ -848,7 +834,7 @@ export class CombatSystem implements Combat {
   // Ракеты защиты и нападения. Пули и снаряд тяжёлого танка не ракеты: они летят дальше.
   private burstRockets(): boolean {
     let burst = false;
-    const salvo = this.shop.salvo?.burstInFlight() ?? [];
+    const salvo = this.purchases.salvo?.burstInFlight() ?? [];
     for (const point of salvo) {
       burst = true;
       airBurstAt(this.scene, point.x, point.y);
@@ -909,6 +895,7 @@ export class CombatSystem implements Combat {
     const course = IonCannon.course(
       this.ionLimitX(),
       this.ionMark(),
+      this.bonuses.ionWidthLevel,
       Math.ceil(craterReach()),
       Math.ceil(craterHalfHeight()),
     );
@@ -921,7 +908,7 @@ export class CombatSystem implements Combat {
     this.ionRun = {
       course,
       elapsed: 0,
-      sweepMs: IonCannon.sweepFor(this.shop.ionSweepLevel),
+      sweepMs: IonCannon.sweepFor(this.purchases.ionSweepLevel, this.bonuses.ionSweepLevel),
       hitGround: false,
       prev: from,
       nextHit: new Map(),
@@ -929,7 +916,7 @@ export class CombatSystem implements Combat {
       earth,
       crater,
     };
-    IonCannon.poseBeam(beam, from);
+    IonCannon.poseBeam(beam, from, this.bonuses.ionWidthLevel);
     beam.play(IonCannon.beamGrowKey);
     beam.once(Phaser.Animations.Events.ANIMATION_COMPLETE, (anim: Phaser.Animations.Animation) => {
       if (anim.key !== IonCannon.beamGrowKey || !beam.active || this.ionRun?.beam !== beam) {
@@ -955,7 +942,7 @@ export class CombatSystem implements Combat {
     }
     const t = Math.min(1, run.elapsed / run.sweepMs);
     const at = IonCannon.pointAt(run.course, t);
-    IonCannon.poseBeam(run.beam, at);
+    IonCannon.poseBeam(run.beam, at, this.bonuses.ionWidthLevel);
     revealScorchedPath(
       run.earth,
       Phaser.Math.Distance.Between(run.course.from.x, run.course.from.y, at.x, at.y),
@@ -997,7 +984,7 @@ export class CombatSystem implements Combat {
 
   // У солдата подошва растёт с шириной луча. Крупный вид отдаёт свой круг, если он шире подошвы.
   private ionReach(unit: Infantry): number {
-    const sole = IonCannon.reach();
+    const sole = IonCannon.reach(this.bonuses.ionWidthLevel);
     const body = unit.ionSole();
     return body === null ? sole : Math.max(sole, body);
   }
@@ -1125,7 +1112,7 @@ export class CombatSystem implements Combat {
 
   // Чаша не заходит на витки: центр сдвигается вправо, если луч встал у проволоки.
   private ionCraterPoint(from: WorldPoint): WorldPoint {
-    if (!this.shop.wireOwned) {
+    if (!this.purchases.wireOwned) {
       return from;
     }
     const minX = Math.ceil(BarbedWire.bounds.face + craterReach());
@@ -1145,7 +1132,7 @@ export class CombatSystem implements Combat {
   // true — хотя бы одна мина встала. Пустое поле кулдаун не тратит.
   private layMines(): boolean {
     const occupied = this.mines.map((mine) => ({ x: mine.x, y: mine.y }));
-    const spots = Mines.spots(this.mineKeepOut(), occupied);
+    const spots = Mines.spots(this.mineKeepOut(), occupied, this.bonuses.mineCount);
     if (spots.length === 0) {
       return false;
     }
@@ -1179,7 +1166,7 @@ export class CombatSystem implements Combat {
         maxY: field.maxY,
       },
     ];
-    if (this.shop.wire) {
+    if (this.purchases.wire) {
       const bounds = BarbedWire.bounds;
       // Центр мины так, чтобы общая чаша не ушла за проволоку.
       zones.push({
@@ -1343,7 +1330,7 @@ export class CombatSystem implements Combat {
   private armSpots(): ArtillerySpot[] {
     const minX = Math.ceil(BarbedWire.bounds.face + craterReach());
     const spots = calculateImpacts(
-      this.progressShop.shellCount(),
+      this.bonuses.artilleryShells,
       minX,
       ArtilleryStrikeAbilityConfig.blastRadius * 2,
       ArtilleryStrikeAbility.field).map((point) => ({
@@ -1651,7 +1638,7 @@ export class CombatSystem implements Combat {
   // Очередь вдоль ствола. Между пулями короткая пауза, после последней — перезарядка.
   // Без покупок это 3 с. Магазины укорачивают её до 0,20 с.
   private tickMachineGun(delta: number): void {
-    const mg = this.shop.machineGun;
+    const mg = this.purchases.machineGun;
     if (!mg) {
       return;
     }
@@ -1660,15 +1647,16 @@ export class CombatSystem implements Combat {
       return;
     }
     if (this.mgBurstLeft <= 0) {
-      this.mgBurstLeft = this.mgBullets;
+      this.mgBurstLeft = this.bonuses.mgBullets;
     }
     this.mgBurstLeft -= 1;
     const shot = mg.muzzle();
     this.fireMgBullet(shot.x, shot.y, shot.angle);
     mg.dropCasing();
     this.effects.tankMgShot.play();
-    this.mgCooldown =
-      this.mgBurstLeft > 0 ? MachineGun.burstGap : MachineGun.fireDelayFor(this.shop.mgFireRateLevel);
+    this.mgCooldown = this.mgBurstLeft > 0
+      ? MachineGun.burstGap
+      : MachineGun.fireDelayFor(this.purchases.mgFireRateLevel, this.bonuses.mgSpeedLevel);
   }
 
   // Очередь лучей. Между лучами короткая пауза, после последнего — перезарядка установки.
@@ -1676,7 +1664,7 @@ export class CombatSystem implements Combat {
   // Каждый луч берёт другую ракету, которая уже летит minFlightMs: предыдущая уже сбита.
   // Пока очередь не начата, пустое небо перезарядку не тратит. Пустой слот уже начатой очереди проходит молча.
   private tickLaser(delta: number): void {
-    const laser = this.shop.laser;
+    const laser = this.purchases.laser;
     if (!laser) {
       return;
     }
@@ -1689,13 +1677,13 @@ export class CombatSystem implements Combat {
       if (!target) {
         return;
       }
-      this.laserBurstLeft = this.laserShots;
+      this.laserBurstLeft = this.bonuses.laserShots;
     }
     if (target) {
       this.shootLaser(laser, target);
     }
     this.laserBurstLeft -= 1;
-    this.laserCooldown = this.laserBurstLeft > 0 ? LaserDefense.burstGap : LaserDefense.fireIntervalFor();
+    this.laserCooldown = this.laserBurstLeft > 0 ? LaserDefense.burstGap : this.bonuses.laserIntervalMs;
   }
 
   private shootLaser(laser: LaserDefense, target: AirShot): void {
@@ -1717,7 +1705,7 @@ export class CombatSystem implements Combat {
   // Секунда горения снимает долю базового урона. Костры гаснут вместе, сжимаясь к основанию.
   private tickFlame(delta: number): void {
     this.hurtBurns(this.burns.tick(delta));
-    const flame = this.shop.flame;
+    const flame = this.purchases.flame;
     if (!flame) {
       this.stopFlame();
       return;
@@ -1948,7 +1936,7 @@ export class CombatSystem implements Combat {
 
   // Струя и пятно. База у них одна, сверху уровень партии и магазин очков.
   private flameHit(base: number): number {
-    return base + this.shop.flameDamageLevel + this.progressFlameDamage;
+    return base + this.purchases.flameDamageLevel + this.bonuses.flameDamage;
   }
 
   // Доля базы струи, вверх до целого. Покупки урона струи и пятна сюда не входят.
@@ -1995,12 +1983,12 @@ export class CombatSystem implements Combat {
     this.flameSweep = undefined;
     this.clearPatch();
     this.flameAngle = 0;
-    this.shop.flame?.setAim(0);
+    this.purchases.flame?.setAim(0);
   }
 
   // Раз в fireIntervalMs три ракеты в случайные точки. Сейчас это 5 с. Дуга и огонь в шахтах — у установки.
   private tickSalvo(delta: number): void {
-    const salvo = this.shop.salvo;
+    const salvo = this.purchases.salvo;
     if (!salvo) {
       return;
     }
@@ -2008,7 +1996,7 @@ export class CombatSystem implements Combat {
     if (this.salvoCooldown > 0 || !this.weaponLive('salvo')) {
       return;
     }
-    salvo.fire(RocketSalvo.impacts(), (x, y) => this.detonateSalvo(x, y));
+    salvo.fire(RocketSalvo.impacts(this.bonuses.salvoRockets), (x, y) => this.detonateSalvo(x, y));
     this.salvoCooldown = RocketSalvo.shop.fireIntervalMs;
   }
 
@@ -2046,7 +2034,7 @@ export class CombatSystem implements Combat {
     bullet.setDepth(14);
     bullet.setBlendMode(Phaser.BlendModes.ADD);
     bullet.setRotation(angle);
-    const speed = MachineGun.bulletSpeedFor(this.shop.mgFlightLevel);
+    const speed = MachineGun.bulletSpeedFor(this.purchases.mgFlightLevel, this.bonuses.mgFlightLevel);
     bullet.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
     const body = bullet.body as Phaser.Physics.Arcade.Body;
     body.setAllowGravity(false);
@@ -2188,7 +2176,7 @@ export class CombatSystem implements Combat {
   }
 
   private snareOnWire(delta: number): void {
-    const wire = this.shop.wire;
+    const wire = this.purchases.wire;
     if (!wire) {
       return;
     }
@@ -2292,50 +2280,50 @@ export class CombatSystem implements Combat {
   }
 
   private shellDamage(): number {
-    return Infantry.shellDamage + this.shop.damageLevel + this.progressDamage;
+    return Infantry.shellDamage + this.purchases.damageLevel + this.bonuses.damage;
   }
 
   private mgDamage(): number {
-    return MachineGun.shop.damage + this.shop.mgDamageLevel + this.progressMgDamage;
+    return MachineGun.shop.damage + this.purchases.mgDamageLevel + this.bonuses.mgDamage;
   }
 
   // База ракеты плюс покупки партии и постоянный урон из магазина очков.
   private salvoDamage(): number {
-    return RocketSalvo.shop.damage + this.shop.salvoDamageLevel + this.progressSalvoDamage;
+    return RocketSalvo.shop.damage + this.purchases.salvoDamageLevel + this.bonuses.salvoDamage;
   }
 
   private artilleryDamage(): number {
-    return ArtilleryStrikeAbilityConfig.shop.damage + this.shop.artilleryDamageLevel + this.progressArtilleryDamage;
+    return ArtilleryStrikeAbilityConfig.shop.damage + this.purchases.artilleryDamageLevel + this.bonuses.artilleryDamage;
   }
 
   private minesDamage(): number {
-    return Mines.shop.damage + this.shop.minesDamageLevel + this.progressMinesDamage;
+    return Mines.shop.damage + this.purchases.minesDamageLevel + this.bonuses.minesDamage;
   }
 
   private ionDamage(): number {
-    return IonCannon.shop.damage + this.shop.ionDamageLevel + this.progressIonDamage;
+    return IonCannon.shop.damage + this.purchases.ionDamageLevel + this.bonuses.ionDamage;
   }
 
   private bomberDamage(): number {
-    return BomberStrike.shop.damage + this.shop.bomberDamageLevel + this.progressBomberDamage;
+    return BomberStrike.shop.damage + this.purchases.bomberDamageLevel + this.bonuses.bomberDamage;
   }
 
   // База проволоки плюс покупки партии и постоянный урон из магазина очков.
   private wireDamage(): number {
-    return BarbedWire.shop.damage + this.shop.wireDamageLevel + this.progressWireDamage;
+    return BarbedWire.shop.damage + this.purchases.wireDamageLevel + this.bonuses.wireDamage;
   }
 
   protected blastRadius(): number {
-    return Tank.blastRadiusFor(this.shop.blastLevel + this.progressBlast);
+    return Tank.blastRadiusFor(this.purchases.blastLevel + this.bonuses.blast);
   }
 
   private shellKnockback(): number {
-    return Tank.knockbackPxFor(this.shop.knockbackLevel, this.progressKnockback);
+    return Tank.knockbackPxFor(this.purchases.knockbackLevel, this.bonuses.knockback);
   }
 
   // Шанс берётся один раз, в момент выстрела. Прошитый враг заряд тратит.
   private rollPierce(): boolean {
-    const chance = Tank.pierceChanceFor(this.shop.pierceLevel, this.progressPierce);
+    const chance = Tank.pierceChanceFor(this.purchases.pierceLevel, this.bonuses.pierce);
     if (chance <= 0) {
       return false;
     }
@@ -2373,7 +2361,7 @@ export class CombatSystem implements Combat {
     shell.setDepth(15);
     shell.setBlendMode(Phaser.BlendModes.ADD);
     shell.setRotation(angle);
-    const speed = Tank.shellSpeedFor(this.shop.flightLevel);
+    const speed = Tank.shellSpeedFor(this.purchases.flightLevel, this.bonuses.flightLevel);
     shell.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
     const body = shell.body as Phaser.Physics.Arcade.Body;
     body.setAllowGravity(false);

@@ -35,20 +35,12 @@ export class RocketSalvo extends GameObjects.Container {
 
   // Залп из магазина после проигрыша. Без покупок три ракеты, каждая покупка добавляет ещё одну.
   static readonly rocketMax = 8;
-  static progressRocketLevel = 0;
 
   static get maxRocketLevel(): number {
     return RocketSalvo.rocketMax - RocketSalvo.shop.rockets;
   }
 
-  static setProgressRocketLevel(level: number): void {
-    RocketSalvo.progressRocketLevel = Math.min(
-      RocketSalvo.maxRocketLevel,
-      Math.max(0, Math.round(level)),
-    );
-  }
-
-  static rocketCount(level = RocketSalvo.progressRocketLevel): number {
+  static rocketCount(level: number): number {
     const extra = Math.max(0, Math.round(level));
     return Math.min(RocketSalvo.rocketMax, RocketSalvo.shop.rockets + extra);
   }
@@ -135,10 +127,10 @@ export class RocketSalvo extends GameObjects.Container {
   }
 
   // Точки с зазором, чтобы воронки не легли друг на друга.
-  static impacts(): Point[] {
+  static impacts(count: number): Point[] {
     const minGap = RocketSalvo.shop.blastRadius * 2;
     const points: Point[] = [];
-    for (let i = 0; i < RocketSalvo.rocketCount(); i += 1) {
+    for (let i = 0; i < count; i += 1) {
       let point = RocketSalvo.randomPoint();
       for (let attempt = 0; attempt < 10; attempt += 1) {
         const clear = points.every(

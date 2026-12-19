@@ -22,6 +22,8 @@ import { GAME } from '@/gameConfig';
 import { t } from '@/locale';
 import { shopPrice } from '@/shopPrice';
 import { waveEmpStunOffer } from '@/shops/empStunOffer';
+import { WavePurchases } from '@/shops/WavePurchases';
+import type { CombatBonuses } from '@/systems/combat/combatBonuses';
 import { stunLabel } from '@/ui/shops/stunLabel';
 import {
   coinCostPrefix,
@@ -36,34 +38,6 @@ import type { ShopSave } from '@/saves/CombatSave';
 
 type GearId = 'wire' | 'machineGun' | 'laser' | 'flame' | 'salvo' | 'artillery' | 'ion' | 'mines' | 'nuclear' | 'wall' | 'bomber' | 'emp';
 
-type PermanentBonuses = {
-  damage: number;
-  blast: number;
-  // Постоянное отталкивание снаряда из магазина после гибели. К пикселям партии прибавляется на карточке.
-  knockback: number;
-  // Постоянный шанс прошивания из магазина после гибели. К процентам партии прибавляется на карточке.
-  pierce: number;
-  coins: number;
-  points: number;
-  // Постоянный урон пули из магазина после гибели. К урону партии прибавляется на карточке.
-  mg: number;
-  // Постоянный урон проволоки из магазина после гибели. К урону на карточке прибавляется, лестницу цены не двигает.
-  wire: number;
-  // Постоянный урон огнемёта. К струе и пятну на карточке прибавляется, лестницу цены не двигает.
-  flame: number;
-  // Постоянный урон ракеты, снаряда и мины. К урону на карточке прибавляется, лестницу цены не двигает.
-  salvo: number;
-  artillery: number;
-  artilleryShells: number;
-  artilleryCooldownLevel: number;
-  empCooldownLevel: number;
-  empStunLevel: number;
-  mines: number;
-  ion: number;
-  // Постоянный урон авиабомбы. К урону на карточке прибавляется, лестницу цены не двигает.
-  bomber: number;
-};
-
 type Economy = {
   getCoins: () => number;
   spendCoins: (amount: number) => boolean;
@@ -72,50 +46,7 @@ type Economy = {
 
 export class ShopController {
   readonly panel: ShopPanel;
-
-  blastLevel = 0;
-  damageLevel = 0;
-  fireRateLevel = 0;
-  flightLevel = 0;
-  knockbackLevel = 0;
-  pierceLevel = 0;
-  wireOwned = false;
-  wire?: BarbedWire;
-  machineGunOwned = false;
-  machineGun?: MachineGun;
-  laserOwned = false;
-  laser?: LaserDefense;
-  flameOwned = false;
-  flame?: FlameTank;
-  salvoOwned = false;
-  salvo?: RocketSalvo;
-  artilleryOwned = false;
-  artilleryCooldownLevel = 0;
-  ionOwned = false;
-  ionCooldownLevel = 0;
-  ionSweepLevel = 0;
-  minesOwned = false;
-  minesCooldownLevel = 0;
-  nuclearOwned = false;
-  nuclearCooldownLevel = 0;
-  wallOwned = false;
-  wallDurationLevel = 0;
-  wallCooldownLevel = 0;
-  mgDamageLevel = 0;
-  mgFireRateLevel = 0;
-  mgFlightLevel = 0;
-  wireDamageLevel = 0;
-  flameDamageLevel = 0;
-  salvoDamageLevel = 0;
-  artilleryDamageLevel = 0;
-  ionDamageLevel = 0;
-  minesDamageLevel = 0;
-  bomberOwned = false;
-  bomberCooldownLevel = 0;
-  bomberDamageLevel = 0;
-  empOwned = false;
-  empCooldownLevel = 0;
-  empStunLevel = 0;
+  readonly purchases = new WavePurchases();
   private visible = false;
   // Пауза сцены. Покупки и «следующая волна» ждут продолжения.
   private paused = false;
@@ -127,7 +58,7 @@ export class ShopController {
     private readonly hud: GameHud,
     private readonly tank: Tank,
     protected readonly economy: Economy,
-    private readonly bonuses: PermanentBonuses,
+    private readonly bonuses: CombatBonuses,
     private readonly onContinue: () => void,
     private readonly onChanged: () => void,
     private readonly onVisibilityChange: () => void,
@@ -139,176 +70,114 @@ export class ShopController {
     ) => ShopPanel = ShopPanel,
   ) {
     this.panel = new Panel(scene, this, GAME);
-    IonCannon.setShopCooldownLevel(0);
-    IonCannon.setShopSweepLevel(0);
-    Mines.setShopCooldownLevel(0);
-    NuclearStrike.setShopCooldownLevel(0);
-    EnergyWall.setShopDurationLevel(0);
-    EnergyWall.setShopCooldownLevel(0);
-    BomberStrike.setShopCooldownLevel(0);
   }
 
   // Снимок покупок для сохранения партии. Монеты и номер волны пишет сцена, не этот метод.
   capture(): ShopSave {
+    const { purchases } = this;
     return {
-      blast: this.blastLevel,
-      damage: this.damageLevel,
-      fireRate: this.fireRateLevel,
-      flight: this.flightLevel,
-      knockback: this.knockbackLevel,
-      pierce: this.pierceLevel,
-      wire: this.wireOwned,
-      machineGun: this.machineGunOwned,
-      laser: this.laserOwned,
-      flame: this.flameOwned,
-      salvo: this.salvoOwned,
-      artillery: this.artilleryOwned,
-      artilleryCooldown: this.artilleryCooldownLevel,
-      ion: this.ionOwned,
-      ionCooldown: this.ionCooldownLevel,
-      ionSweep: this.ionSweepLevel,
-      mines: this.minesOwned,
-      minesCooldown: this.minesCooldownLevel,
-      nuclear: this.nuclearOwned,
-      nuclearCooldown: this.nuclearCooldownLevel,
-      wall: this.wallOwned,
-      wallDuration: this.wallDurationLevel,
-      wallCooldown: this.wallCooldownLevel,
-      mgDamage: this.mgDamageLevel,
-      mgFireRate: this.mgFireRateLevel,
-      mgFlight: this.mgFlightLevel,
-      wireDamage: this.wireDamageLevel,
-      flameDamage: this.flameDamageLevel,
-      salvoDamage: this.salvoDamageLevel,
-      artilleryDamage: this.artilleryDamageLevel,
-      ionDamage: this.ionDamageLevel,
-      minesDamage: this.minesDamageLevel,
-      bomber: this.bomberOwned,
-      bomberCooldown: this.bomberCooldownLevel,
-      bomberDamage: this.bomberDamageLevel,
-      emp: this.empOwned,
-      empCooldown: this.empCooldownLevel,
-      empStun: this.empStunLevel,
+      blast: purchases.blastLevel,
+      damage: purchases.damageLevel,
+      fireRate: purchases.fireRateLevel,
+      flight: purchases.flightLevel,
+      knockback: purchases.knockbackLevel,
+      pierce: purchases.pierceLevel,
+      wire: purchases.wireOwned,
+      machineGun: purchases.machineGunOwned,
+      laser: purchases.laserOwned,
+      flame: purchases.flameOwned,
+      salvo: purchases.salvoOwned,
+      artillery: purchases.artilleryOwned,
+      artilleryCooldown: purchases.artilleryCooldownLevel,
+      ion: purchases.ionOwned,
+      ionCooldown: purchases.ionCooldownLevel,
+      ionSweep: purchases.ionSweepLevel,
+      mines: purchases.minesOwned,
+      minesCooldown: purchases.minesCooldownLevel,
+      nuclear: purchases.nuclearOwned,
+      nuclearCooldown: purchases.nuclearCooldownLevel,
+      wall: purchases.wallOwned,
+      wallDuration: purchases.wallDurationLevel,
+      wallCooldown: purchases.wallCooldownLevel,
+      mgDamage: purchases.mgDamageLevel,
+      mgFireRate: purchases.mgFireRateLevel,
+      mgFlight: purchases.mgFlightLevel,
+      wireDamage: purchases.wireDamageLevel,
+      flameDamage: purchases.flameDamageLevel,
+      salvoDamage: purchases.salvoDamageLevel,
+      artilleryDamage: purchases.artilleryDamageLevel,
+      ionDamage: purchases.ionDamageLevel,
+      minesDamage: purchases.minesDamageLevel,
+      bomber: purchases.bomberOwned,
+      bomberCooldown: purchases.bomberCooldownLevel,
+      bomberDamage: purchases.bomberDamageLevel,
+      emp: purchases.empOwned,
+      empCooldown: purchases.empCooldownLevel,
+      empStun: purchases.empStunLevel,
     };
   }
 
   // Покупки уже оплачены в прошлой сессии: монеты не списываем, вещи сразу ставим на поле.
   restore(saved: ShopSave): void {
-    this.blastLevel = Math.min(saved.blast, Tank.maxShopBlastLevel);
-    this.damageLevel = saved.damage;
-    this.fireRateLevel = Math.min(saved.fireRate, Tank.maxFireRateLevel);
-    this.flightLevel = Math.min(saved.flight, Tank.maxShopFlightLevel);
-    this.knockbackLevel = Math.min(saved.knockback, Tank.maxShopKnockbackLevel);
-    this.pierceLevel = Math.min(saved.pierce, Tank.maxShopPierceLevel);
-    this.tank.setFireRateLevel(this.fireRateLevel);
-    this.wireOwned = saved.wire;
+    const { purchases, bonuses } = this;
+    purchases.blastLevel = Math.min(saved.blast, Tank.maxShopBlastLevel(bonuses.blast));
+    purchases.damageLevel = saved.damage;
+    purchases.fireRateLevel = Math.min(saved.fireRate, Tank.maxFireRateLevel(bonuses.speedLevel));
+    purchases.flightLevel = Math.min(saved.flight, Tank.maxShopFlightLevel(bonuses.flightLevel));
+    purchases.knockbackLevel = Math.min(saved.knockback, Tank.maxShopKnockbackLevel(bonuses.knockback));
+    purchases.pierceLevel = Math.min(saved.pierce, Tank.maxShopPierceLevel(bonuses.pierce));
+    purchases.wireOwned = saved.wire;
     if (saved.wire) {
-      this.wire = new BarbedWire(this.scene);
+      purchases.wire = new BarbedWire(this.scene);
     }
-    this.machineGunOwned = saved.machineGun;
+    purchases.machineGunOwned = saved.machineGun;
     if (saved.machineGun) {
-      this.machineGun = this.installMachineGun();
+      purchases.machineGun = this.installMachineGun();
     }
-    this.laserOwned = saved.laser;
+    purchases.laserOwned = saved.laser;
     if (saved.laser) {
-      this.laser = this.installLaser();
+      purchases.laser = this.installLaser();
     }
-    this.flameOwned = saved.flame;
+    purchases.flameOwned = saved.flame;
     if (saved.flame) {
-      this.flame = this.installFlame();
+      purchases.flame = this.installFlame();
     }
-    this.salvoOwned = saved.salvo;
+    purchases.salvoOwned = saved.salvo;
     if (saved.salvo) {
-      this.salvo = this.installSalvo();
+      purchases.salvo = this.installSalvo();
     }
-    this.artilleryOwned = saved.artillery;
-    this.artilleryCooldownLevel = Math.min(saved.artilleryCooldown, ArtilleryStrikeAbilityConfig.maxShopCooldownLevel());
-    this.ionOwned = saved.ion;
-    this.ionCooldownLevel = Math.min(saved.ionCooldown, IonCannon.maxShopCooldownLevel);
-    IonCannon.setShopCooldownLevel(this.ionCooldownLevel);
-    this.ionSweepLevel = Math.min(saved.ionSweep, IonCannon.maxShopSweepLevel);
-    IonCannon.setShopSweepLevel(this.ionSweepLevel);
-    this.minesOwned = saved.mines;
-    this.minesCooldownLevel = Math.min(saved.minesCooldown, Mines.maxShopCooldownLevel);
-    Mines.setShopCooldownLevel(this.minesCooldownLevel);
-    this.nuclearOwned = saved.nuclear;
-    this.nuclearCooldownLevel = Math.min(saved.nuclearCooldown, NuclearStrike.maxShopCooldownLevel);
-    NuclearStrike.setShopCooldownLevel(this.nuclearCooldownLevel);
-    this.wallOwned = saved.wall;
-    this.wallDurationLevel = Math.min(saved.wallDuration, EnergyWall.maxShopDurationLevel);
-    EnergyWall.setShopDurationLevel(this.wallDurationLevel);
-    this.wallCooldownLevel = Math.min(saved.wallCooldown, EnergyWall.maxShopCooldownLevel);
-    EnergyWall.setShopCooldownLevel(this.wallCooldownLevel);
-    this.mgDamageLevel = saved.mgDamage;
-    this.mgFireRateLevel = Math.min(saved.mgFireRate, MachineGun.maxFireRateLevel);
-    this.mgFlightLevel = Math.min(saved.mgFlight, MachineGun.maxShopFlightLevel);
-    this.wireDamageLevel = saved.wireDamage;
-    this.flameDamageLevel = saved.flameDamage;
-    this.salvoDamageLevel = saved.salvoDamage;
-    this.artilleryDamageLevel = saved.artilleryDamage;
-    this.ionDamageLevel = saved.ionDamage;
-    this.minesDamageLevel = saved.minesDamage;
-    this.bomberOwned = saved.bomber;
-    this.bomberCooldownLevel = Math.min(saved.bomberCooldown, BomberStrike.maxShopCooldownLevel);
-    BomberStrike.setShopCooldownLevel(this.bomberCooldownLevel);
-    this.bomberDamageLevel = saved.bomberDamage;
-    this.empOwned = saved.emp;
-    this.empCooldownLevel = Math.min(saved.empCooldown, EmpFlashAbilityConfig.maxShopCooldownLevel());
-    this.empStunLevel = Math.min(saved.empStun, EmpFlashAbilityConfig.maxShopStunLevel());
+    purchases.artilleryOwned = saved.artillery;
+    purchases.artilleryCooldownLevel = Math.min(saved.artilleryCooldown, ArtilleryStrikeAbilityConfig.maxShopCooldownLevel());
+    purchases.ionOwned = saved.ion;
+    purchases.ionCooldownLevel = Math.min(saved.ionCooldown, IonCannon.maxShopCooldownLevel);
+    purchases.ionSweepLevel = Math.min(saved.ionSweep, IonCannon.maxShopSweepLevel);
+    purchases.minesOwned = saved.mines;
+    purchases.minesCooldownLevel = Math.min(saved.minesCooldown, Mines.maxShopCooldownLevel);
+    purchases.nuclearOwned = saved.nuclear;
+    purchases.nuclearCooldownLevel = Math.min(saved.nuclearCooldown, NuclearStrike.maxShopCooldownLevel(bonuses.nuclearCooldownLevel));
+    purchases.wallOwned = saved.wall;
+    purchases.wallDurationLevel = Math.min(saved.wallDuration, EnergyWall.maxShopDurationLevel);
+    purchases.wallCooldownLevel = Math.min(saved.wallCooldown, EnergyWall.maxShopCooldownLevel);
+    purchases.mgDamageLevel = saved.mgDamage;
+    purchases.mgFireRateLevel = Math.min(saved.mgFireRate, MachineGun.maxFireRateLevel(bonuses.mgSpeedLevel));
+    purchases.mgFlightLevel = Math.min(saved.mgFlight, MachineGun.maxShopFlightLevel(bonuses.mgFlightLevel));
+    purchases.wireDamageLevel = saved.wireDamage;
+    purchases.flameDamageLevel = saved.flameDamage;
+    purchases.salvoDamageLevel = saved.salvoDamage;
+    purchases.artilleryDamageLevel = saved.artilleryDamage;
+    purchases.ionDamageLevel = saved.ionDamage;
+    purchases.minesDamageLevel = saved.minesDamage;
+    purchases.bomberOwned = saved.bomber;
+    purchases.bomberCooldownLevel = Math.min(saved.bomberCooldown, BomberStrike.maxShopCooldownLevel);
+    purchases.bomberDamageLevel = saved.bomberDamage;
+    purchases.empOwned = saved.emp;
+    purchases.empCooldownLevel = Math.min(saved.empCooldown, EmpFlashAbilityConfig.maxShopCooldownLevel());
+    purchases.empStunLevel = Math.min(saved.empStun, EmpFlashAbilityConfig.maxShopStunLevel());
   }
 
   // Чистая партия: уровни и постройки обнуляются. Предметы на поле убирает перезапуск сцены.
   reset(): void {
-    this.blastLevel = 0;
-    this.damageLevel = 0;
-    this.fireRateLevel = 0;
-    this.flightLevel = 0;
-    this.knockbackLevel = 0;
-    this.pierceLevel = 0;
-    this.wireOwned = false;
-    this.machineGunOwned = false;
-    this.laserOwned = false;
-    this.flameOwned = false;
-    this.salvoOwned = false;
-    this.artilleryOwned = false;
-    this.artilleryCooldownLevel = 0;
-    this.ionOwned = false;
-    this.ionCooldownLevel = 0;
-    IonCannon.setShopCooldownLevel(0);
-    this.ionSweepLevel = 0;
-    IonCannon.setShopSweepLevel(0);
-    this.minesOwned = false;
-    this.minesCooldownLevel = 0;
-    Mines.setShopCooldownLevel(0);
-    this.nuclearOwned = false;
-    this.nuclearCooldownLevel = 0;
-    NuclearStrike.setShopCooldownLevel(0);
-    this.wallOwned = false;
-    this.wallDurationLevel = 0;
-    EnergyWall.setShopDurationLevel(0);
-    this.wallCooldownLevel = 0;
-    EnergyWall.setShopCooldownLevel(0);
-    this.mgDamageLevel = 0;
-    this.mgFireRateLevel = 0;
-    this.mgFlightLevel = 0;
-    this.wireDamageLevel = 0;
-    this.flameDamageLevel = 0;
-    this.salvoDamageLevel = 0;
-    this.artilleryDamageLevel = 0;
-    this.ionDamageLevel = 0;
-    this.minesDamageLevel = 0;
-    this.bomberOwned = false;
-    this.bomberCooldownLevel = 0;
-    BomberStrike.setShopCooldownLevel(0);
-    this.bomberDamageLevel = 0;
-    this.empOwned = false;
-    this.empCooldownLevel = 0;
-    this.empStunLevel = 0;
-    this.wire = undefined;
-    this.machineGun = undefined;
-    this.laser = undefined;
-    this.flame = undefined;
-    this.salvo = undefined;
+    Object.assign(this.purchases, new WavePurchases());
     this.dismiss();
   }
 
@@ -352,7 +221,7 @@ export class ShopController {
     try {
       let tankBuys = 0;
       for (;;) {
-        if (this.machineGunOwned && tankBuys >= 3 && this.buyFirst(gun)) {
+        if (this.purchases.machineGunOwned && tankBuys >= 3 && this.buyFirst(gun)) {
           tankBuys = 0;
           continue;
         }
@@ -360,7 +229,7 @@ export class ShopController {
           tankBuys += 1;
           continue;
         }
-        if (this.machineGunOwned && this.buyFirst(gun)) {
+        if (this.purchases.machineGunOwned && this.buyFirst(gun)) {
           tankBuys = 0;
           continue;
         }
@@ -397,11 +266,11 @@ export class ShopController {
     if (this.isPaused() || this.blastOfferLevel() >= Tank.maxBlastLevel) {
       return;
     }
-    const cost = ShopController.upgradeCost(this.blastLevel);
+    const cost = ShopController.upgradeCost(this.purchases.blastLevel);
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.blastLevel += 1;
+    this.purchases.blastLevel += 1;
     this.refresh();
   }
 
@@ -411,11 +280,11 @@ export class ShopController {
     if (this.isPaused()) {
       return;
     }
-    const cost = ShopController.upgradeCost(this.damageLevel);
+    const cost = ShopController.upgradeCost(this.purchases.damageLevel);
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.damageLevel += 1;
+    this.purchases.damageLevel += 1;
     this.refresh();
   }
 
@@ -423,113 +292,112 @@ export class ShopController {
   // Цена от уровня этой кнопки. Прогресс секунды снимает, но лестницу цены не двигает:
   // его шаг 0,01 с, а у партии 0,02 с.
   buyFireRate(): void {
-    if (this.isPaused() || this.fireRateLevel >= Tank.maxFireRateLevel) {
+    if (this.isPaused() || this.purchases.fireRateLevel >= Tank.maxFireRateLevel(this.bonuses.speedLevel)) {
       return;
     }
-    const cost = ShopController.upgradeCost(this.fireRateLevel);
+    const cost = ShopController.upgradeCost(this.purchases.fireRateLevel);
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.fireRateLevel += 1;
-    this.tank.setFireRateLevel(this.fireRateLevel);
+    this.purchases.fireRateLevel += 1;
     this.refresh();
   }
 
   // Короче полёт снаряда через поле. Выше Tank.maxShopFlightLevel уровень не поднимается.
   // Цена от уже купленного уровня этой кнопки: 300 × 1,15.
   buyFlight(): void {
-    if (this.isPaused() || this.flightLevel >= Tank.maxShopFlightLevel) {
+    if (this.isPaused() || this.purchases.flightLevel >= Tank.maxShopFlightLevel(this.bonuses.flightLevel)) {
       return;
     }
-    const cost = ShopController.flightCost(this.flightLevel);
+    const cost = ShopController.flightCost(this.purchases.flightLevel);
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.flightLevel += 1;
+    this.purchases.flightLevel += 1;
     this.refresh();
   }
 
   // +3 px отталкивания снарядом. Вместе с прогрессом не выше Tank.maxKnockbackPx.
   // Цена от уже купленного уровня этой кнопки: 100 × 1,15.
   buyKnockback(): void {
-    if (this.isPaused() || this.knockbackLevel >= Tank.maxShopKnockbackLevel) {
+    if (this.isPaused() || this.purchases.knockbackLevel >= Tank.maxShopKnockbackLevel(this.bonuses.knockback)) {
       return;
     }
-    const cost = ShopController.knockbackCost(this.knockbackLevel);
+    const cost = ShopController.knockbackCost(this.purchases.knockbackLevel);
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.knockbackLevel += 1;
+    this.purchases.knockbackLevel += 1;
     this.refresh();
   }
 
   // +1% шанса прошивания. Вместе с прогрессом не выше Tank.maxPierceChance.
   // Цена от уже купленного уровня этой кнопки: 100 × 1,15.
   buyPierce(): void {
-    if (this.isPaused() || this.pierceLevel >= Tank.maxShopPierceLevel) {
+    if (this.isPaused() || this.purchases.pierceLevel >= Tank.maxShopPierceLevel(this.bonuses.pierce)) {
       return;
     }
-    const cost = ShopController.pierceCost(this.pierceLevel);
+    const cost = ShopController.pierceCost(this.purchases.pierceLevel);
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.pierceLevel += 1;
+    this.purchases.pierceLevel += 1;
     this.refresh();
   }
 
   // Одна полоса проволоки на партию. Повторный вызов ничего не ставит.
   buyWire(): void {
     const cost = shopPrice(BarbedWire.shop.cost);
-    if (this.isPaused() || this.wireOwned || this.economy.getCoins() < cost) {
+    if (this.isPaused() || this.purchases.wireOwned || this.economy.getCoins() < cost) {
       return;
     }
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.wireOwned = true;
-    this.wire = new BarbedWire(this.scene);
+    this.purchases.wireOwned = true;
+    this.purchases.wire = new BarbedWire(this.scene);
     this.refresh();
   }
 
   // Ствол на башне. Стрельбу по таймеру считает CombatSystem, здесь только факт покупки.
   buyMachineGun(): void {
     const cost = shopPrice(MachineGun.shop.cost);
-    if (this.isPaused() || this.machineGunOwned || this.economy.getCoins() < cost) {
+    if (this.isPaused() || this.purchases.machineGunOwned || this.economy.getCoins() < cost) {
       return;
     }
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.machineGunOwned = true;
-    this.machineGun = this.installMachineGun();
+    this.purchases.machineGunOwned = true;
+    this.purchases.machineGun = this.installMachineGun();
     this.refresh();
   }
 
   // Установка под днищем танка. Стрельбу по таймеру считает CombatSystem.
   buyLaser(): void {
     const cost = shopPrice(LaserDefense.shop.cost);
-    if (this.isPaused() || this.laserOwned || this.economy.getCoins() < cost) {
+    if (this.isPaused() || this.purchases.laserOwned || this.economy.getCoins() < cost) {
       return;
     }
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.laserOwned = true;
-    this.laser = this.installLaser();
+    this.purchases.laserOwned = true;
+    this.purchases.laser = this.installLaser();
     this.refresh();
   }
 
   // Машина между крышей танка и РСЗО. Струю по таймеру считает CombatSystem.
   buyFlame(): void {
     const cost = shopPrice(FlameTank.shop.cost);
-    if (this.isPaused() || this.flameOwned || this.economy.getCoins() < cost) {
+    if (this.isPaused() || this.purchases.flameOwned || this.economy.getCoins() < cost) {
       return;
     }
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.flameOwned = true;
-    this.flame = this.installFlame();
+    this.purchases.flameOwned = true;
+    this.purchases.flame = this.installFlame();
     this.refresh();
   }
 
@@ -543,14 +411,14 @@ export class ShopController {
   // Установка над крышей танка. Стрельбу по таймеру считает CombatSystem.
   buySalvo(): void {
     const cost = shopPrice(RocketSalvo.shop.cost);
-    if (this.isPaused() || this.salvoOwned || this.economy.getCoins() < cost) {
+    if (this.isPaused() || this.purchases.salvoOwned || this.economy.getCoins() < cost) {
       return;
     }
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.salvoOwned = true;
-    this.salvo = this.installSalvo();
+    this.purchases.salvoOwned = true;
+    this.purchases.salvo = this.installSalvo();
     this.refresh();
   }
 
@@ -573,8 +441,8 @@ export class ShopController {
       hull.y - FlameTank.mount.aboveRoof - FlameTank.layout.trackY,
     );
     this.tank.add(flame);
-    if (this.salvo) {
-      this.tank.bringToTop(this.salvo);
+    if (this.purchases.salvo) {
+      this.tank.bringToTop(this.purchases.salvo);
     }
     return flame;
   }
@@ -594,70 +462,70 @@ export class ShopController {
   // Открывает клавишу 1. Залп и перезарядку считает CombatSystem.
   buyArtillery(): void {
     const cost = shopPrice(ArtilleryStrikeAbilityConfig.shop.cost);
-    if (this.isPaused() || this.artilleryOwned || this.economy.getCoins() < cost) {
+    if (this.isPaused() || this.purchases.artilleryOwned || this.economy.getCoins() < cost) {
       return;
     }
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.artilleryOwned = true;
+    this.purchases.artilleryOwned = true;
     this.refresh();
   }
 
   // −1 с к откату артиллерии. Партия снимает свои 20 с и останавливается на 40 с без очков.
   buyArtilleryCooldown(): void {
-    if (this.isPaused() || !this.artilleryOwned) {
+    if (this.isPaused() || !this.purchases.artilleryOwned) {
       return;
     }
-    if (this.artilleryCooldownLevel >= ArtilleryStrikeAbilityConfig.maxShopCooldownLevel()) {
+    if (this.purchases.artilleryCooldownLevel >= ArtilleryStrikeAbilityConfig.maxShopCooldownLevel()) {
       return;
     }
-    const now = cooldownFor(this.artilleryCooldownLevel,
+    const now = cooldownFor(this.purchases.artilleryCooldownLevel,
       this.bonuses.artilleryCooldownLevel,
       ArtilleryStrikeAbilityConfig);
-    if (cooldownFor(this.artilleryCooldownLevel + 1,
+    if (cooldownFor(this.purchases.artilleryCooldownLevel + 1,
       this.bonuses.artilleryCooldownLevel,
       ArtilleryStrikeAbilityConfig) >= now) {
       return;
     }
-    const cost = ShopController.artilleryCooldownCost(this.artilleryCooldownLevel);
+    const cost = ShopController.artilleryCooldownCost(this.purchases.artilleryCooldownLevel);
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.artilleryCooldownLevel += 1;
+    this.purchases.artilleryCooldownLevel += 1;
     this.refresh();
   }
 
   // Открывает клавишу 7. Вспышку и глушение считает CombatSystem.
   buyEmp(): void {
     const cost = shopPrice(EmpFlashAbilityConfig.shop.cost);
-    if (this.isPaused() || this.empOwned || this.economy.getCoins() < cost) {
+    if (this.isPaused() || this.purchases.empOwned || this.economy.getCoins() < cost) {
       return;
     }
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.empOwned = true;
+    this.purchases.empOwned = true;
     this.refresh();
   }
 
   // −1 с к откату ЭМИ. Партия снимает свою минуту и останавливается на 2:00 без очков.
   buyEmpCooldown(): void {
-    if (this.isPaused() || !this.empOwned) {
+    if (this.isPaused() || !this.purchases.empOwned) {
       return;
     }
-    if (this.empCooldownLevel >= EmpFlashAbilityConfig.maxShopCooldownLevel()) {
+    if (this.purchases.empCooldownLevel >= EmpFlashAbilityConfig.maxShopCooldownLevel()) {
       return;
     }
-    const now = cooldownFor(this.empCooldownLevel, this.bonuses.empCooldownLevel, EmpFlashAbilityConfig);
-    if (cooldownFor(this.empCooldownLevel + 1, this.bonuses.empCooldownLevel, EmpFlashAbilityConfig) >= now) {
+    const now = cooldownFor(this.purchases.empCooldownLevel, this.bonuses.empCooldownLevel, EmpFlashAbilityConfig);
+    if (cooldownFor(this.purchases.empCooldownLevel + 1, this.bonuses.empCooldownLevel, EmpFlashAbilityConfig) >= now) {
       return;
     }
-    const cost = ShopController.empCooldownCost(this.empCooldownLevel);
+    const cost = ShopController.empCooldownCost(this.purchases.empCooldownLevel);
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.empCooldownLevel += 1;
+    this.purchases.empCooldownLevel += 1;
     this.refresh();
   }
 
@@ -665,197 +533,191 @@ export class ShopController {
     if (this.isPaused()) {
       return;
     }
-    const offer = waveEmpStunOffer(this, this.bonuses.empStunLevel, this.economy.getCoins());
+    const offer = waveEmpStunOffer(this.purchases, this.bonuses.empStunLevel, this.economy.getCoins());
     if (!offer.canBuy || !this.economy.spendCoins(offer.price)) {
       return;
     }
-    this.empStunLevel = offer.level + 1;
+    this.purchases.empStunLevel = offer.level + 1;
     this.refresh();
   }
 
   // Открывает клавишу 4. Ход луча считает CombatSystem.
   buyIon(): void {
     const cost = shopPrice(IonCannon.shop.cost);
-    if (this.isPaused() || this.ionOwned || this.economy.getCoins() < cost) {
+    if (this.isPaused() || this.purchases.ionOwned || this.economy.getCoins() < cost) {
       return;
     }
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.ionOwned = true;
+    this.purchases.ionOwned = true;
     this.refresh();
   }
 
   // −1 с к откату ионной пушки. Партия снимает свои 20 с и останавливается на 40 с без очков.
   buyIonCooldown(): void {
-    if (this.isPaused() || !this.ionOwned) {
+    if (this.isPaused() || !this.purchases.ionOwned) {
       return;
     }
-    if (this.ionCooldownLevel >= IonCannon.maxShopCooldownLevel) {
+    if (this.purchases.ionCooldownLevel >= IonCannon.maxShopCooldownLevel) {
       return;
     }
-    const now = IonCannon.cooldownFor(this.ionCooldownLevel);
-    if (IonCannon.cooldownFor(this.ionCooldownLevel + 1) >= now) {
+    const now = IonCannon.cooldownFor(this.purchases.ionCooldownLevel, this.bonuses.ionCooldownLevel);
+    if (IonCannon.cooldownFor(this.purchases.ionCooldownLevel + 1, this.bonuses.ionCooldownLevel) >= now) {
       return;
     }
-    const cost = ShopController.ionCooldownCost(this.ionCooldownLevel);
+    const cost = ShopController.ionCooldownCost(this.purchases.ionCooldownLevel);
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.ionCooldownLevel += 1;
-    IonCannon.setShopCooldownLevel(this.ionCooldownLevel);
+    this.purchases.ionCooldownLevel += 1;
     this.refresh();
   }
 
   // −0,10 с к ходу ионной пушки. Партия снимает свою 1 с и останавливается на 4 с без очков.
   buyIonSweep(): void {
-    if (this.isPaused() || !this.ionOwned) {
+    if (this.isPaused() || !this.purchases.ionOwned) {
       return;
     }
-    if (this.ionSweepLevel >= IonCannon.maxShopSweepLevel) {
+    if (this.purchases.ionSweepLevel >= IonCannon.maxShopSweepLevel) {
       return;
     }
-    const now = IonCannon.sweepFor(this.ionSweepLevel);
-    if (IonCannon.sweepFor(this.ionSweepLevel + 1) >= now) {
+    const now = IonCannon.sweepFor(this.purchases.ionSweepLevel, this.bonuses.ionSweepLevel);
+    if (IonCannon.sweepFor(this.purchases.ionSweepLevel + 1, this.bonuses.ionSweepLevel) >= now) {
       return;
     }
-    const cost = ShopController.ionSweepCost(this.ionSweepLevel);
+    const cost = ShopController.ionSweepCost(this.purchases.ionSweepLevel);
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.ionSweepLevel += 1;
-    IonCannon.setShopSweepLevel(this.ionSweepLevel);
+    this.purchases.ionSweepLevel += 1;
     this.refresh();
   }
 
   // Открывает клавишу 3. Падение и взрыв считает CombatSystem.
   buyNuclear(): void {
     const cost = shopPrice(NuclearStrike.shop.cost);
-    if (this.isPaused() || this.nuclearOwned || this.economy.getCoins() < cost) {
+    if (this.isPaused() || this.purchases.nuclearOwned || this.economy.getCoins() < cost) {
       return;
     }
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.nuclearOwned = true;
+    this.purchases.nuclearOwned = true;
     this.refresh();
   }
 
   // −1 с к откату атомного взрыва. Партия добивает остаток до 2 минут.
   buyNuclearCooldown(): void {
-    if (this.isPaused() || !this.nuclearOwned) {
+    if (this.isPaused() || !this.purchases.nuclearOwned) {
       return;
     }
-    if (this.nuclearCooldownLevel >= NuclearStrike.maxShopCooldownLevel) {
+    if (this.purchases.nuclearCooldownLevel >= NuclearStrike.maxShopCooldownLevel(this.bonuses.nuclearCooldownLevel)) {
       return;
     }
-    const now = NuclearStrike.cooldownFor(this.nuclearCooldownLevel);
-    if (NuclearStrike.cooldownFor(this.nuclearCooldownLevel + 1) >= now) {
+    const now = NuclearStrike.cooldownFor(this.purchases.nuclearCooldownLevel, this.bonuses.nuclearCooldownLevel);
+    if (NuclearStrike.cooldownFor(this.purchases.nuclearCooldownLevel + 1, this.bonuses.nuclearCooldownLevel) >= now) {
       return;
     }
-    const cost = ShopController.nuclearCooldownCost(this.nuclearCooldownLevel);
+    const cost = ShopController.nuclearCooldownCost(this.purchases.nuclearCooldownLevel);
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.nuclearCooldownLevel += 1;
-    NuclearStrike.setShopCooldownLevel(this.nuclearCooldownLevel);
+    this.purchases.nuclearCooldownLevel += 1;
     this.refresh();
   }
 
   // Открывает клавишу 5. Завесу и срок считает CombatSystem.
   buyWall(): void {
     const cost = shopPrice(EnergyWall.shop.cost);
-    if (this.isPaused() || this.wallOwned || this.economy.getCoins() < cost) {
+    if (this.isPaused() || this.purchases.wallOwned || this.economy.getCoins() < cost) {
       return;
     }
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.wallOwned = true;
+    this.purchases.wallOwned = true;
     this.refresh();
   }
 
   // +0,10 с к завесе. Партия прибавляет свою 1 с и останавливается на 2 с без очков.
   buyWallDuration(): void {
-    if (this.isPaused() || !this.wallOwned) {
+    if (this.isPaused() || !this.purchases.wallOwned) {
       return;
     }
-    if (this.wallDurationLevel >= EnergyWall.maxShopDurationLevel) {
+    if (this.purchases.wallDurationLevel >= EnergyWall.maxShopDurationLevel) {
       return;
     }
-    const now = EnergyWall.durationFor(this.wallDurationLevel);
-    if (EnergyWall.durationFor(this.wallDurationLevel + 1) <= now) {
+    const now = EnergyWall.durationFor(this.purchases.wallDurationLevel, this.bonuses.wallDurationLevel);
+    if (EnergyWall.durationFor(this.purchases.wallDurationLevel + 1, this.bonuses.wallDurationLevel) <= now) {
       return;
     }
-    const cost = ShopController.wallDurationCost(this.wallDurationLevel);
+    const cost = ShopController.wallDurationCost(this.purchases.wallDurationLevel);
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.wallDurationLevel += 1;
-    EnergyWall.setShopDurationLevel(this.wallDurationLevel);
+    this.purchases.wallDurationLevel += 1;
     this.refresh();
   }
 
   // −0,10 с к откату стены. Партия снимает свои 0,5 с и останавливается на 2:59,5 без очков.
   buyWallCooldown(): void {
-    if (this.isPaused() || !this.wallOwned) {
+    if (this.isPaused() || !this.purchases.wallOwned) {
       return;
     }
-    if (this.wallCooldownLevel >= EnergyWall.maxShopCooldownLevel) {
+    if (this.purchases.wallCooldownLevel >= EnergyWall.maxShopCooldownLevel) {
       return;
     }
-    const now = EnergyWall.cooldownFor(this.wallCooldownLevel);
-    if (EnergyWall.cooldownFor(this.wallCooldownLevel + 1) >= now) {
+    const now = EnergyWall.cooldownFor(this.purchases.wallCooldownLevel, this.bonuses.wallCooldownLevel);
+    if (EnergyWall.cooldownFor(this.purchases.wallCooldownLevel + 1, this.bonuses.wallCooldownLevel) >= now) {
       return;
     }
-    const cost = ShopController.wallCooldownCost(this.wallCooldownLevel);
+    const cost = ShopController.wallCooldownCost(this.purchases.wallCooldownLevel);
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.wallCooldownLevel += 1;
-    EnergyWall.setShopCooldownLevel(this.wallCooldownLevel);
+    this.purchases.wallCooldownLevel += 1;
     this.refresh();
   }
 
   // Открывает клавишу 2. Постановку и подрыв считает CombatSystem.
   buyMines(): void {
     const cost = shopPrice(Mines.shop.cost);
-    if (this.isPaused() || this.minesOwned || this.economy.getCoins() < cost) {
+    if (this.isPaused() || this.purchases.minesOwned || this.economy.getCoins() < cost) {
       return;
     }
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.minesOwned = true;
+    this.purchases.minesOwned = true;
     this.refresh();
   }
 
   // −1 с к откату мин. Партия снимает свои 20 с и останавливается на 40 с без очков.
   buyMinesCooldown(): void {
-    if (this.isPaused() || !this.minesOwned) {
+    if (this.isPaused() || !this.purchases.minesOwned) {
       return;
     }
-    if (this.minesCooldownLevel >= Mines.maxShopCooldownLevel) {
+    if (this.purchases.minesCooldownLevel >= Mines.maxShopCooldownLevel) {
       return;
     }
-    const now = Mines.cooldownFor(this.minesCooldownLevel);
-    if (Mines.cooldownFor(this.minesCooldownLevel + 1) >= now) {
+    const now = Mines.cooldownFor(this.purchases.minesCooldownLevel, this.bonuses.minesCooldownLevel);
+    if (Mines.cooldownFor(this.purchases.minesCooldownLevel + 1, this.bonuses.minesCooldownLevel) >= now) {
       return;
     }
-    const cost = ShopController.minesCooldownCost(this.minesCooldownLevel);
+    const cost = ShopController.minesCooldownCost(this.purchases.minesCooldownLevel);
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.minesCooldownLevel += 1;
-    Mines.setShopCooldownLevel(this.minesCooldownLevel);
+    this.purchases.minesCooldownLevel += 1;
     this.refresh();
   }
 
   // +1 к пуле. Пока ствола нет, уровень не растёт: прибавка не к чему.
   // Цена — от уровня этой кнопки. Прогресс урон поднимает, лестницу не двигает.
   buyMgDamage(): void {
-    this.buyDamageLevel(this.machineGunOwned, this.mgDamageLevel, (level) => {
-      this.mgDamageLevel = level;
+    this.buyDamageLevel(this.purchases.machineGunOwned, this.purchases.mgDamageLevel, (level) => {
+      this.purchases.mgDamageLevel = level;
     });
   }
 
@@ -863,118 +725,123 @@ export class ShopController {
   // Цена от уровня этой кнопки. Прогресс секунды снимает, но лестницу цены не двигает:
   // его шаг 0,01 с, а у партии 0,02 с.
   buyMgFireRate(): void {
-    if (this.isPaused() || !this.machineGunOwned || this.mgFireRateLevel >= MachineGun.maxFireRateLevel) {
+    if (
+      this.isPaused() || !this.purchases.machineGunOwned ||
+      this.purchases.mgFireRateLevel >= MachineGun.maxFireRateLevel(this.bonuses.mgSpeedLevel)
+    ) {
       return;
     }
-    const cost = ShopController.upgradeCost(this.mgFireRateLevel);
+    const cost = ShopController.upgradeCost(this.purchases.mgFireRateLevel);
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.mgFireRateLevel += 1;
+    this.purchases.mgFireRateLevel += 1;
     this.refresh();
   }
 
   // Короче полёт пули через поле. Выше MachineGun.maxShopFlightLevel уровень не поднимается.
   // Цена от уже купленного уровня этой кнопки: 300 × 1,15.
   buyMgFlight(): void {
-    if (this.isPaused() || !this.machineGunOwned || this.mgFlightLevel >= MachineGun.maxShopFlightLevel) {
+    if (
+      this.isPaused() || !this.purchases.machineGunOwned ||
+      this.purchases.mgFlightLevel >= MachineGun.maxShopFlightLevel(this.bonuses.mgFlightLevel)
+    ) {
       return;
     }
-    const cost = ShopController.flightCost(this.mgFlightLevel);
+    const cost = ShopController.flightCost(this.purchases.mgFlightLevel);
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.mgFlightLevel += 1;
+    this.purchases.mgFlightLevel += 1;
     this.refresh();
   }
 
   // Цена — от уровня этой кнопки. Прогресс урон поднимает, лестницу не двигает.
   buyWireDamage(): void {
-    this.buyDamageLevel(this.wireOwned, this.wireDamageLevel, (level) => {
-      this.wireDamageLevel = level;
+    this.buyDamageLevel(this.purchases.wireOwned, this.purchases.wireDamageLevel, (level) => {
+      this.purchases.wireDamageLevel = level;
     });
   }
 
   // Струя и пятно на земле получают одну и ту же прибавку.
   buyFlameDamage(): void {
-    this.buyDamageLevel(this.flameOwned, this.flameDamageLevel, (level) => {
-      this.flameDamageLevel = level;
+    this.buyDamageLevel(this.purchases.flameOwned, this.purchases.flameDamageLevel, (level) => {
+      this.purchases.flameDamageLevel = level;
     });
   }
 
   // Цена — от уровня этой кнопки. Прогресс урон поднимает, лестницу не двигает.
   buySalvoDamage(): void {
-    this.buyDamageLevel(this.salvoOwned, this.salvoDamageLevel, (level) => {
-      this.salvoDamageLevel = level;
+    this.buyDamageLevel(this.purchases.salvoOwned, this.purchases.salvoDamageLevel, (level) => {
+      this.purchases.salvoDamageLevel = level;
     });
   }
 
   buyArtilleryDamage(): void {
-    this.buyDamageLevel(this.artilleryOwned, this.artilleryDamageLevel, (level) => {
-      this.artilleryDamageLevel = level;
+    this.buyDamageLevel(this.purchases.artilleryOwned, this.purchases.artilleryDamageLevel, (level) => {
+      this.purchases.artilleryDamageLevel = level;
     });
   }
 
   buyIonDamage(): void {
-    this.buyDamageLevel(this.ionOwned, this.ionDamageLevel, (level) => {
-      this.ionDamageLevel = level;
+    this.buyDamageLevel(this.purchases.ionOwned, this.purchases.ionDamageLevel, (level) => {
+      this.purchases.ionDamageLevel = level;
     });
   }
 
   buyMinesDamage(): void {
-    this.buyDamageLevel(this.minesOwned, this.minesDamageLevel, (level) => {
-      this.minesDamageLevel = level;
+    this.buyDamageLevel(this.purchases.minesOwned, this.purchases.minesDamageLevel, (level) => {
+      this.purchases.minesDamageLevel = level;
     });
   }
 
   // Открывает клавишу 6. Пролёт и перезарядку считает CombatSystem.
   buyBomber(): void {
     const cost = shopPrice(BomberStrike.shop.cost);
-    if (this.isPaused() || this.bomberOwned || this.economy.getCoins() < cost) {
+    if (this.isPaused() || this.purchases.bomberOwned || this.economy.getCoins() < cost) {
       return;
     }
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.bomberOwned = true;
+    this.purchases.bomberOwned = true;
     this.refresh();
   }
 
   // −0,1 мин к откату бомбардировщика. Партия снимает свою минуту и останавливается на 2:00 без очков.
   buyBomberCooldown(): void {
-    if (this.isPaused() || !this.bomberOwned) {
+    if (this.isPaused() || !this.purchases.bomberOwned) {
       return;
     }
-    if (this.bomberCooldownLevel >= BomberStrike.maxShopCooldownLevel) {
+    if (this.purchases.bomberCooldownLevel >= BomberStrike.maxShopCooldownLevel) {
       return;
     }
-    const now = BomberStrike.cooldownFor(this.bomberCooldownLevel);
-    if (BomberStrike.cooldownFor(this.bomberCooldownLevel + 1) >= now) {
+    const now = BomberStrike.cooldownFor(this.purchases.bomberCooldownLevel, this.bonuses.bomberCooldownLevel);
+    if (BomberStrike.cooldownFor(this.purchases.bomberCooldownLevel + 1, this.bonuses.bomberCooldownLevel) >= now) {
       return;
     }
-    const cost = ShopController.bomberCooldownCost(this.bomberCooldownLevel);
+    const cost = ShopController.bomberCooldownCost(this.purchases.bomberCooldownLevel);
     if (!this.economy.spendCoins(cost)) {
       return;
     }
-    this.bomberCooldownLevel += 1;
-    BomberStrike.setShopCooldownLevel(this.bomberCooldownLevel);
+    this.purchases.bomberCooldownLevel += 1;
     this.refresh();
   }
 
   buyBomberDamage(): void {
-    this.buyDamageLevel(this.bomberOwned, this.bomberDamageLevel, (level) => {
-      this.bomberDamageLevel = level;
+    this.buyDamageLevel(this.purchases.bomberOwned, this.purchases.bomberDamageLevel, (level) => {
+      this.purchases.bomberDamageLevel = level;
     });
   }
 
   // Строка характеристик над полем: урон и взрыв партии плюс постоянные уровни.
   syncTankStats(): void {
     this.hud.setTankStats(
-      Infantry.shellDamage + this.damageLevel + this.bonuses.damage,
-      Tank.blastRadiusFor(this.blastLevel + this.bonuses.blast),
-      Tank.pierceChanceFor(this.pierceLevel, this.bonuses.pierce),
-      Tank.fireDelayFor(this.fireRateLevel),
-      Tank.flightMsFor(this.flightLevel),
+      Infantry.shellDamage + this.purchases.damageLevel + this.bonuses.damage,
+      Tank.blastRadiusFor(this.purchases.blastLevel + this.bonuses.blast),
+      Tank.pierceChanceFor(this.purchases.pierceLevel, this.bonuses.pierce),
+      Tank.fireDelayFor(this.purchases.fireRateLevel, this.bonuses.speedLevel),
+      Tank.flightMsFor(this.purchases.flightLevel, this.bonuses.flightLevel),
       this.bonuses.coins,
       this.bonuses.points,
     );
@@ -1112,43 +979,43 @@ export class ShopController {
   // Сумма партии и прогресса: число на карточке и потолок взрыва.
   // Номер кнопки и цена считают только покупки партии.
   private blastOfferLevel(): number {
-    return this.blastLevel + this.bonuses.blast;
+    return this.purchases.blastLevel + this.bonuses.blast;
   }
 
   private damageOfferLevel(): number {
-    return this.damageLevel + this.bonuses.damage;
+    return this.purchases.damageLevel + this.bonuses.damage;
   }
 
   private mgDamageOfferLevel(): number {
-    return this.mgDamageLevel + this.bonuses.mg;
+    return this.purchases.mgDamageLevel + this.bonuses.mgDamage;
   }
 
   private wireDamageOfferLevel(): number {
-    return this.wireDamageLevel + this.bonuses.wire;
+    return this.purchases.wireDamageLevel + this.bonuses.wireDamage;
   }
 
   private flameDamageOfferLevel(): number {
-    return this.flameDamageLevel + this.bonuses.flame;
+    return this.purchases.flameDamageLevel + this.bonuses.flameDamage;
   }
 
   private salvoDamageOfferLevel(): number {
-    return this.salvoDamageLevel + this.bonuses.salvo;
+    return this.purchases.salvoDamageLevel + this.bonuses.salvoDamage;
   }
 
   private artilleryDamageOfferLevel(): number {
-    return this.artilleryDamageLevel + this.bonuses.artillery;
+    return this.purchases.artilleryDamageLevel + this.bonuses.artilleryDamage;
   }
 
   private ionDamageOfferLevel(): number {
-    return this.ionDamageLevel + this.bonuses.ion;
+    return this.purchases.ionDamageLevel + this.bonuses.ionDamage;
   }
 
   private minesDamageOfferLevel(): number {
-    return this.minesDamageLevel + this.bonuses.mines;
+    return this.purchases.minesDamageLevel + this.bonuses.minesDamage;
   }
 
   private bomberDamageOfferLevel(): number {
-    return this.bomberDamageLevel + this.bonuses.bomber;
+    return this.purchases.bomberDamageLevel + this.bonuses.bomberDamage;
   }
 
   private view(): ShopView {
@@ -1167,11 +1034,11 @@ export class ShopController {
         this.tab('gun', t().tabs.gun, [
           this.gearCard('machineGun', coins),
           this.weaponDamageCard(
-            this.mgDamageLevel,
+            this.purchases.mgDamageLevel,
             this.mgDamageNow(),
             () => this.buyMgDamage(),
             coins,
-            this.machineGunOwned,
+            this.purchases.machineGunOwned,
             t().card.afterInstall,
           ),
           this.mgFireRateCard(coins),
@@ -1180,11 +1047,11 @@ export class ShopController {
         this.tab('wire', t().tabs.wire, [
           this.gearCard('wire', coins),
           this.weaponDamageCard(
-            this.wireDamageLevel,
+            this.purchases.wireDamageLevel,
             BarbedWire.shop.damage + this.wireDamageOfferLevel(),
             () => this.buyWireDamage(),
             coins,
-            this.wireOwned,
+            this.purchases.wireOwned,
             t().card.afterInstall,
           ),
         ]),
@@ -1194,22 +1061,22 @@ export class ShopController {
         this.tab('salvo', t().tabs.salvo, [
           this.gearCard('salvo', coins),
           this.weaponDamageCard(
-            this.salvoDamageLevel,
+            this.purchases.salvoDamageLevel,
             RocketSalvo.shop.damage + this.salvoDamageOfferLevel(),
             () => this.buySalvoDamage(),
             coins,
-            this.salvoOwned,
+            this.purchases.salvoOwned,
             t().card.afterBuy,
           ),
         ]),
         this.tab('artillery', t().tabs.artillery, [
           this.gearCard('artillery', coins),
           this.weaponDamageCard(
-            this.artilleryDamageLevel,
+            this.purchases.artilleryDamageLevel,
             ArtilleryStrikeAbilityConfig.shop.damage + this.artilleryDamageOfferLevel(),
             () => this.buyArtilleryDamage(),
             coins,
-            this.artilleryOwned,
+            this.purchases.artilleryOwned,
             t().card.afterBuy,
           ),
           this.artilleryCooldownCard(coins),
@@ -1217,11 +1084,11 @@ export class ShopController {
         this.tab('ion', t().tabs.ion, [
           this.gearCard('ion', coins),
           this.weaponDamageCard(
-            this.ionDamageLevel,
+            this.purchases.ionDamageLevel,
             IonCannon.shop.damage + this.ionDamageOfferLevel(),
             () => this.buyIonDamage(),
             coins,
-            this.ionOwned,
+            this.purchases.ionOwned,
             t().card.afterBuy,
           ),
           this.ionCooldownCard(coins),
@@ -1230,11 +1097,11 @@ export class ShopController {
         this.tab('mines', t().tabs.mines, [
           this.gearCard('mines', coins),
           this.weaponDamageCard(
-            this.minesDamageLevel,
+            this.purchases.minesDamageLevel,
             Mines.shop.damage + this.minesDamageOfferLevel(),
             () => this.buyMinesDamage(),
             coins,
-            this.minesOwned,
+            this.purchases.minesOwned,
             t().card.afterBuy,
           ),
           this.minesCooldownCard(coins),
@@ -1251,11 +1118,11 @@ export class ShopController {
         this.tab('bomber', t().tabs.bomber, [
           this.gearCard('bomber', coins),
           this.weaponDamageCard(
-            this.bomberDamageLevel,
+            this.purchases.bomberDamageLevel,
             BomberStrike.shop.damage + this.bomberDamageOfferLevel(),
             () => this.buyBomberDamage(),
             coins,
-            this.bomberOwned,
+            this.purchases.bomberOwned,
             t().card.afterBuy,
           ),
           this.bomberCooldownCard(coins),
@@ -1281,15 +1148,15 @@ export class ShopController {
   private flameDamageCard(coins: number): ShopCardView {
     const now = FlameTank.shop.streamDamage + this.flameDamageOfferLevel();
     const card = this.weaponDamageCard(
-      this.flameDamageLevel,
+      this.purchases.flameDamageLevel,
       now,
       () => this.buyFlameDamage(),
       coins,
-      this.flameOwned,
+      this.purchases.flameOwned,
       t().card.afterBuy,
     );
-    if (this.flameOwned) {
-      card.info = t().phrase.flameBoth(this.flameDamageLevel, now);
+    if (this.purchases.flameOwned) {
+      card.info = t().phrase.flameBoth(this.purchases.flameDamageLevel, now);
     }
     return card;
   }
@@ -1351,7 +1218,7 @@ export class ShopController {
           card.install,
           () => this.buyWire(),
           coins,
-          this.wireOwned,
+          this.purchases.wireOwned,
           shopPrice(BarbedWire.shop.cost),
           phrase.ahead,
           phrase.holds,
@@ -1361,9 +1228,9 @@ export class ShopController {
           card.install,
           () => this.buyMachineGun(),
           coins,
-          this.machineGunOwned,
+          this.purchases.machineGunOwned,
           shopPrice(MachineGun.shop.cost),
-          phrase.queue(this.formatSeconds(MachineGun.fireDelayFor(this.mgFireRateLevel))),
+          phrase.queue(this.formatSeconds(MachineGun.fireDelayFor(this.purchases.mgFireRateLevel, this.bonuses.mgSpeedLevel))),
           phrase.alongAim,
         );
       case 'laser':
@@ -1371,9 +1238,9 @@ export class ShopController {
           card.buy,
           () => this.buyLaser(),
           coins,
-          this.laserOwned,
+          this.purchases.laserOwned,
           shopPrice(LaserDefense.shop.cost),
-          phrase.rocketEvery(cooldownLabel(LaserDefense.fireIntervalFor())),
+          phrase.rocketEvery(cooldownLabel(this.bonuses.laserIntervalMs)),
           phrase.downsRpg,
         );
       case 'flame':
@@ -1381,7 +1248,7 @@ export class ShopController {
           card.buy,
           () => this.buyFlame(),
           coins,
-          this.flameOwned,
+          this.purchases.flameOwned,
           shopPrice(FlameTank.shop.cost),
           phrase.stream,
           phrase.quarter,
@@ -1391,9 +1258,9 @@ export class ShopController {
           card.buy,
           () => this.buySalvo(),
           coins,
-          this.salvoOwned,
+          this.purchases.salvoOwned,
           shopPrice(RocketSalvo.shop.cost),
-          phrase.salvoEvery(t().rockets(RocketSalvo.rocketCount()), RocketSalvo.shop.fireIntervalMs / 1000),
+          phrase.salvoEvery(t().rockets(this.bonuses.salvoRockets), RocketSalvo.shop.fireIntervalMs / 1000),
           phrase.salvoField,
         );
       case 'artillery':
@@ -1414,7 +1281,7 @@ export class ShopController {
   }
 
   private blastCard(coins: number): ShopCardView {
-    const level = this.blastLevel;
+    const level = this.purchases.blastLevel;
     const total = this.blastOfferLevel();
     const price = ShopController.upgradeCost(level);
     const radius = Tank.blastRadiusFor(total);
@@ -1432,7 +1299,7 @@ export class ShopController {
   }
 
   private damageCard(coins: number): ShopCardView {
-    const level = this.damageLevel;
+    const level = this.purchases.damageLevel;
     const price = ShopController.upgradeCost(level);
     const now = Infantry.shellDamage + this.damageOfferLevel();
     return {
@@ -1448,9 +1315,9 @@ export class ShopController {
 
   private mgFireRateCard(coins: number): ShopCardView {
     const buy = () => this.buyMgFireRate();
-    const level = this.mgFireRateLevel;
+    const level = this.purchases.mgFireRateLevel;
     const price = ShopController.upgradeCost(level);
-    if (!this.machineGunOwned) {
+    if (!this.purchases.machineGunOwned) {
       return {
         title: t().card.reload002,
         buy,
@@ -1461,9 +1328,9 @@ export class ShopController {
         owned: false,
       };
     }
-    const delay = this.formatSeconds(MachineGun.fireDelayFor(level));
-    const next = this.formatSeconds(MachineGun.fireDelayFor(level + 1));
-    const maxed = level >= MachineGun.maxFireRateLevel;
+    const delay = this.formatSeconds(MachineGun.fireDelayFor(level, this.bonuses.mgSpeedLevel));
+    const next = this.formatSeconds(MachineGun.fireDelayFor(level + 1, this.bonuses.mgSpeedLevel));
+    const maxed = level >= MachineGun.maxFireRateLevel(this.bonuses.mgSpeedLevel);
     return {
       title: t().card.reload002,
       buy,
@@ -1477,9 +1344,9 @@ export class ShopController {
 
   private mgFlightCard(coins: number): ShopCardView {
     const buy = () => this.buyMgFlight();
-    const level = this.mgFlightLevel;
+    const level = this.purchases.mgFlightLevel;
     const price = ShopController.flightCost(level);
-    if (!this.machineGunOwned) {
+    if (!this.purchases.machineGunOwned) {
       return {
         title: t().card.flight01,
         buy,
@@ -1490,9 +1357,9 @@ export class ShopController {
         owned: false,
       };
     }
-    const now = this.formatSeconds(MachineGun.flightMsFor(level));
-    const next = this.formatSeconds(MachineGun.flightMsFor(level + 1));
-    const maxed = level >= MachineGun.maxShopFlightLevel;
+    const now = this.formatSeconds(MachineGun.flightMsFor(level, this.bonuses.mgFlightLevel));
+    const next = this.formatSeconds(MachineGun.flightMsFor(level + 1, this.bonuses.mgFlightLevel));
+    const maxed = level >= MachineGun.maxShopFlightLevel(this.bonuses.mgFlightLevel);
     return {
       title: t().card.flight01,
       buy,
@@ -1505,11 +1372,11 @@ export class ShopController {
   }
 
   private fireRateCard(coins: number): ShopCardView {
-    const level = this.fireRateLevel;
+    const level = this.purchases.fireRateLevel;
     const price = ShopController.upgradeCost(level);
-    const delay = this.formatSeconds(Tank.fireDelayFor(this.fireRateLevel));
-    const next = this.formatSeconds(Tank.fireDelayFor(this.fireRateLevel + 1));
-    const maxed = this.fireRateLevel >= Tank.maxFireRateLevel;
+    const delay = this.formatSeconds(Tank.fireDelayFor(level, this.bonuses.speedLevel));
+    const next = this.formatSeconds(Tank.fireDelayFor(level + 1, this.bonuses.speedLevel));
+    const maxed = level >= Tank.maxFireRateLevel(this.bonuses.speedLevel);
     return {
       title: t().card.reload002,
       buy: () => this.buyFireRate(),
@@ -1522,11 +1389,11 @@ export class ShopController {
   }
 
   private flightCard(coins: number): ShopCardView {
-    const level = this.flightLevel;
+    const level = this.purchases.flightLevel;
     const price = ShopController.flightCost(level);
-    const now = this.formatSeconds(Tank.flightMsFor(level));
-    const next = this.formatSeconds(Tank.flightMsFor(level + 1));
-    const maxed = level >= Tank.maxShopFlightLevel;
+    const now = this.formatSeconds(Tank.flightMsFor(level, this.bonuses.flightLevel));
+    const next = this.formatSeconds(Tank.flightMsFor(level + 1, this.bonuses.flightLevel));
+    const maxed = level >= Tank.maxShopFlightLevel(this.bonuses.flightLevel);
     return {
       title: t().card.flight01,
       buy: () => this.buyFlight(),
@@ -1539,11 +1406,11 @@ export class ShopController {
   }
 
   private knockbackCard(coins: number): ShopCardView {
-    const level = this.knockbackLevel;
+    const level = this.purchases.knockbackLevel;
     const price = ShopController.knockbackCost(level);
     const now = Tank.knockbackPxFor(level, this.bonuses.knockback);
     const next = Tank.knockbackPxFor(level + 1, this.bonuses.knockback);
-    const maxed = level >= Tank.maxShopKnockbackLevel;
+    const maxed = level >= Tank.maxShopKnockbackLevel(this.bonuses.knockback);
     return {
       title: t().card.knock3,
       buy: () => this.buyKnockback(),
@@ -1556,11 +1423,11 @@ export class ShopController {
   }
 
   private pierceCard(coins: number): ShopCardView {
-    const level = this.pierceLevel;
+    const level = this.purchases.pierceLevel;
     const price = ShopController.pierceCost(level);
     const now = Tank.pierceChanceFor(level, this.bonuses.pierce);
     const next = Tank.pierceChanceFor(level + 1, this.bonuses.pierce);
-    const maxed = level >= Tank.maxShopPierceLevel;
+    const maxed = level >= Tank.maxShopPierceLevel(this.bonuses.pierce);
     return {
       title: t().card.pierce1,
       buy: () => this.buyPierce(),
@@ -1575,14 +1442,14 @@ export class ShopController {
   private artilleryCard(coins: number): ShopCardView {
     const offer = ArtilleryStrikeAbilityConfig.shop;
     const price = shopPrice(offer.cost);
-    const reload = cooldownLabel(cooldownFor(this.artilleryCooldownLevel,
+    const reload = cooldownLabel(cooldownFor(this.purchases.artilleryCooldownLevel,
       this.bonuses.artilleryCooldownLevel,
       ArtilleryStrikeAbilityConfig));
-    if (this.artilleryOwned) {
+    if (this.purchases.artilleryOwned) {
       return {
         title: t().card.buy,
         buy: () => this.buyArtillery(),
-        info: t().phrase.volley(this.bonuses.artilleryShells, offer.damage + this.bonuses.artillery, reload),
+        info: t().phrase.volley(this.bonuses.artilleryShells, offer.damage + this.bonuses.artilleryDamage, reload),
         cost: '',
         open: false,
         canBuy: false,
@@ -1592,7 +1459,7 @@ export class ShopController {
     return {
       title: t().card.buy,
       buy: () => this.buyArtillery(),
-      info: t().phrase.volley(this.bonuses.artilleryShells, offer.damage + this.bonuses.artillery, reload),
+      info: t().phrase.volley(this.bonuses.artilleryShells, offer.damage + this.bonuses.artilleryDamage, reload),
       cost: this.coin(price),
       open: true,
       canBuy: coins >= price,
@@ -1609,8 +1476,10 @@ export class ShopController {
   private bomberCard(coins: number): ShopCardView {
     const offer = BomberStrike.shop;
     const price = shopPrice(offer.cost);
-    const reload = cooldownLabel(BomberStrike.cooldownFor(this.bomberCooldownLevel));
-    if (this.bomberOwned) {
+    const reload = cooldownLabel(
+      BomberStrike.cooldownFor(this.purchases.bomberCooldownLevel, this.bonuses.bomberCooldownLevel),
+    );
+    if (this.purchases.bomberOwned) {
       return {
         title: t().card.buy,
         buy: () => this.buyBomber(),
@@ -1624,7 +1493,7 @@ export class ShopController {
     return {
       title: t().card.buy,
       buy: () => this.buyBomber(),
-      info: t().phrase.volley(this.bomberBombCount(), offer.damage + this.bonuses.bomber, reload),
+      info: t().phrase.volley(this.bomberBombCount(), offer.damage + this.bonuses.bomberDamage, reload),
       cost: this.coin(price),
       open: true,
       canBuy: coins >= price,
@@ -1635,12 +1504,12 @@ export class ShopController {
   private empCard(coins: number): ShopCardView {
     const price = shopPrice(EmpFlashAbilityConfig.shop.cost);
     const stun = stunLabel(
-      EmpFlashAbilityConfig.stunFor(this.empStunLevel, this.bonuses.empStunLevel),
+      EmpFlashAbilityConfig.stunFor(this.purchases.empStunLevel, this.bonuses.empStunLevel),
     );
     const reload = cooldownLabel(
-      cooldownFor(this.empCooldownLevel, this.bonuses.empCooldownLevel, EmpFlashAbilityConfig),
+      cooldownFor(this.purchases.empCooldownLevel, this.bonuses.empCooldownLevel, EmpFlashAbilityConfig),
     );
-    if (this.empOwned) {
+    if (this.purchases.empOwned) {
       return {
         title: t().card.buy,
         buy: () => this.buyEmp(),
@@ -1664,9 +1533,9 @@ export class ShopController {
 
   private empCooldownCard(coins: number): ShopCardView {
     const buy = () => this.buyEmpCooldown();
-    const level = this.empCooldownLevel;
+    const level = this.purchases.empCooldownLevel;
     const price = ShopController.empCooldownCost(level);
-    if (!this.empOwned) {
+    if (!this.purchases.empOwned) {
       return {
         title: t().card.reload1,
         buy,
@@ -1692,7 +1561,7 @@ export class ShopController {
   }
 
   private empStunCard(coins: number): ShopCardView {
-    const offer = waveEmpStunOffer(this, this.bonuses.empStunLevel, coins);
+    const offer = waveEmpStunOffer(this.purchases, this.bonuses.empStunLevel, coins);
     return {
       title: t().card.stun,
       buy: () => this.buyEmpStun(),
@@ -1708,9 +1577,9 @@ export class ShopController {
 
   private bomberCooldownCard(coins: number): ShopCardView {
     const buy = () => this.buyBomberCooldown();
-    const level = this.bomberCooldownLevel;
+    const level = this.purchases.bomberCooldownLevel;
     const price = ShopController.bomberCooldownCost(level);
-    if (!this.bomberOwned) {
+    if (!this.purchases.bomberOwned) {
       return {
         title: t().card.reloadMin,
         buy,
@@ -1721,8 +1590,8 @@ export class ShopController {
         owned: false,
       };
     }
-    const now = BomberStrike.cooldownFor(level);
-    const next = BomberStrike.cooldownFor(level + 1);
+    const now = BomberStrike.cooldownFor(level, this.bonuses.bomberCooldownLevel);
+    const next = BomberStrike.cooldownFor(level + 1, this.bonuses.bomberCooldownLevel);
     const maxed = level >= BomberStrike.maxShopCooldownLevel || next >= now;
     return {
       title: t().card.reloadMin,
@@ -1737,9 +1606,9 @@ export class ShopController {
 
   private artilleryCooldownCard(coins: number): ShopCardView {
     const buy = () => this.buyArtilleryCooldown();
-    const level = this.artilleryCooldownLevel;
+    const level = this.purchases.artilleryCooldownLevel;
     const price = ShopController.artilleryCooldownCost(level);
-    if (!this.artilleryOwned) {
+    if (!this.purchases.artilleryOwned) {
       return {
         title: t().card.reload1,
         buy,
@@ -1771,8 +1640,10 @@ export class ShopController {
   private ionCard(coins: number): ShopCardView {
     const offer = IonCannon.shop;
     const price = shopPrice(offer.cost);
-    const reload = cooldownLabel(IonCannon.cooldownFor(this.ionCooldownLevel));
-    if (this.ionOwned) {
+    const reload = cooldownLabel(
+      IonCannon.cooldownFor(this.purchases.ionCooldownLevel, this.bonuses.ionCooldownLevel),
+    );
+    if (this.purchases.ionOwned) {
       return {
         title: t().card.buy,
         buy: () => this.buyIon(),
@@ -1786,7 +1657,7 @@ export class ShopController {
     return {
       title: t().card.buy,
       buy: () => this.buyIon(),
-      info: t().phrase.damageReload(offer.damage + this.bonuses.ion, reload),
+      info: t().phrase.damageReload(offer.damage + this.bonuses.ionDamage, reload),
       cost: this.coin(price),
       open: true,
       canBuy: coins >= price,
@@ -1796,9 +1667,9 @@ export class ShopController {
 
   private ionCooldownCard(coins: number): ShopCardView {
     const buy = () => this.buyIonCooldown();
-    const level = this.ionCooldownLevel;
+    const level = this.purchases.ionCooldownLevel;
     const price = ShopController.ionCooldownCost(level);
-    if (!this.ionOwned) {
+    if (!this.purchases.ionOwned) {
       return {
         title: t().card.reload1,
         buy,
@@ -1809,8 +1680,8 @@ export class ShopController {
         owned: false,
       };
     }
-    const now = IonCannon.cooldownFor(level);
-    const next = IonCannon.cooldownFor(level + 1);
+    const now = IonCannon.cooldownFor(level, this.bonuses.ionCooldownLevel);
+    const next = IonCannon.cooldownFor(level + 1, this.bonuses.ionCooldownLevel);
     const maxed = level >= IonCannon.maxShopCooldownLevel || next >= now;
     return {
       title: t().card.reload1,
@@ -1825,9 +1696,9 @@ export class ShopController {
 
   private ionSweepCard(coins: number): ShopCardView {
     const buy = () => this.buyIonSweep();
-    const level = this.ionSweepLevel;
+    const level = this.purchases.ionSweepLevel;
     const price = ShopController.ionSweepCost(level);
-    if (!this.ionOwned) {
+    if (!this.purchases.ionOwned) {
       return {
         title: t().card.sweep01,
         buy,
@@ -1838,13 +1709,13 @@ export class ShopController {
         owned: false,
       };
     }
-    const now = this.formatSeconds(IonCannon.sweepFor(level));
-    const next = this.formatSeconds(IonCannon.sweepFor(level + 1));
-    const maxed = level >= IonCannon.maxShopSweepLevel || IonCannon.sweepFor(level + 1) >= IonCannon.sweepFor(level);
+    const now = IonCannon.sweepFor(level, this.bonuses.ionSweepLevel);
+    const next = IonCannon.sweepFor(level + 1, this.bonuses.ionSweepLevel);
+    const maxed = level >= IonCannon.maxShopSweepLevel || next >= now;
     return {
       title: t().card.sweep01,
       buy,
-      info: this.step(maxed, level, now, next),
+      info: this.step(maxed, level, this.formatSeconds(now), this.formatSeconds(next)),
       cost: maxed ? t().card.max : this.coin(price),
       open: !maxed,
       canBuy: !maxed && coins >= price,
@@ -1855,8 +1726,10 @@ export class ShopController {
   private minesCard(coins: number): ShopCardView {
     const offer = Mines.shop;
     const price = shopPrice(offer.cost);
-    const reload = cooldownLabel(Mines.cooldownFor(this.minesCooldownLevel));
-    if (this.minesOwned) {
+    const reload = cooldownLabel(
+      Mines.cooldownFor(this.purchases.minesCooldownLevel, this.bonuses.minesCooldownLevel),
+    );
+    if (this.purchases.minesOwned) {
       return {
         title: t().card.buy,
         buy: () => this.buyMines(),
@@ -1870,7 +1743,7 @@ export class ShopController {
     return {
       title: t().card.buy,
       buy: () => this.buyMines(),
-      info: t().phrase.volley(Mines.mineCount(), offer.damage + this.bonuses.mines, reload),
+      info: t().phrase.volley(this.bonuses.mineCount, offer.damage + this.bonuses.minesDamage, reload),
       cost: this.coin(price),
       open: true,
       canBuy: coins >= price,
@@ -1880,9 +1753,9 @@ export class ShopController {
 
   private minesCooldownCard(coins: number): ShopCardView {
     const buy = () => this.buyMinesCooldown();
-    const level = this.minesCooldownLevel;
+    const level = this.purchases.minesCooldownLevel;
     const price = ShopController.minesCooldownCost(level);
-    if (!this.minesOwned) {
+    if (!this.purchases.minesOwned) {
       return {
         title: t().card.reload1,
         buy,
@@ -1893,8 +1766,8 @@ export class ShopController {
         owned: false,
       };
     }
-    const now = Mines.cooldownFor(level);
-    const next = Mines.cooldownFor(level + 1);
+    const now = Mines.cooldownFor(level, this.bonuses.minesCooldownLevel);
+    const next = Mines.cooldownFor(level + 1, this.bonuses.minesCooldownLevel);
     const maxed = level >= Mines.maxShopCooldownLevel || next >= now;
     return {
       title: t().card.reload1,
@@ -1910,8 +1783,10 @@ export class ShopController {
   private nuclearCard(coins: number): ShopCardView {
     const offer = NuclearStrike.shop;
     const price = shopPrice(offer.cost);
-    const reload = cooldownLabel(NuclearStrike.cooldownFor(this.nuclearCooldownLevel));
-    if (this.nuclearOwned) {
+    const reload = cooldownLabel(
+      NuclearStrike.cooldownFor(this.purchases.nuclearCooldownLevel, this.bonuses.nuclearCooldownLevel),
+    );
+    if (this.purchases.nuclearOwned) {
       return {
         title: t().card.buy,
         buy: () => this.buyNuclear(),
@@ -1935,9 +1810,9 @@ export class ShopController {
 
   private nuclearCooldownCard(coins: number): ShopCardView {
     const buy = () => this.buyNuclearCooldown();
-    const level = this.nuclearCooldownLevel;
+    const level = this.purchases.nuclearCooldownLevel;
     const price = ShopController.nuclearCooldownCost(level);
-    if (!this.nuclearOwned) {
+    if (!this.purchases.nuclearOwned) {
       return {
         title: t().card.reload1,
         buy,
@@ -1948,9 +1823,9 @@ export class ShopController {
         owned: false,
       };
     }
-    const now = NuclearStrike.cooldownFor(level);
-    const next = NuclearStrike.cooldownFor(level + 1);
-    const maxed = level >= NuclearStrike.maxShopCooldownLevel || next >= now;
+    const now = NuclearStrike.cooldownFor(level, this.bonuses.nuclearCooldownLevel);
+    const next = NuclearStrike.cooldownFor(level + 1, this.bonuses.nuclearCooldownLevel);
+    const maxed = level >= NuclearStrike.maxShopCooldownLevel(this.bonuses.nuclearCooldownLevel) || next >= now;
     return {
       title: t().card.reload1,
       buy,
@@ -1964,9 +1839,13 @@ export class ShopController {
 
   private wallCard(coins: number): ShopCardView {
     const price = shopPrice(EnergyWall.shop.cost);
-    const reload = cooldownLabel(EnergyWall.cooldownFor(this.wallCooldownLevel));
-    const hold = EnergyWall.durationLabel(EnergyWall.durationFor(this.wallDurationLevel));
-    if (this.wallOwned) {
+    const reload = cooldownLabel(
+      EnergyWall.cooldownFor(this.purchases.wallCooldownLevel, this.bonuses.wallCooldownLevel),
+    );
+    const hold = EnergyWall.durationLabel(
+      EnergyWall.durationFor(this.purchases.wallDurationLevel, this.bonuses.wallDurationLevel),
+    );
+    if (this.purchases.wallOwned) {
       return {
         title: t().card.buy,
         buy: () => this.buyWall(),
@@ -1990,9 +1869,9 @@ export class ShopController {
 
   private wallDurationCard(coins: number): ShopCardView {
     const buy = () => this.buyWallDuration();
-    const level = this.wallDurationLevel;
+    const level = this.purchases.wallDurationLevel;
     const price = ShopController.wallDurationCost(level);
-    if (!this.wallOwned) {
+    if (!this.purchases.wallOwned) {
       return {
         title: t().card.duration,
         buy,
@@ -2003,8 +1882,8 @@ export class ShopController {
         owned: false,
       };
     }
-    const now = EnergyWall.durationFor(level);
-    const next = EnergyWall.durationFor(level + 1);
+    const now = EnergyWall.durationFor(level, this.bonuses.wallDurationLevel);
+    const next = EnergyWall.durationFor(level + 1, this.bonuses.wallDurationLevel);
     const maxed = level >= EnergyWall.maxShopDurationLevel || next <= now;
     return {
       title: t().card.duration,
@@ -2024,9 +1903,9 @@ export class ShopController {
 
   private wallCooldownCard(coins: number): ShopCardView {
     const buy = () => this.buyWallCooldown();
-    const level = this.wallCooldownLevel;
+    const level = this.purchases.wallCooldownLevel;
     const price = ShopController.wallCooldownCost(level);
-    if (!this.wallOwned) {
+    if (!this.purchases.wallOwned) {
       return {
         title: t().card.reload01,
         buy,
@@ -2037,8 +1916,8 @@ export class ShopController {
         owned: false,
       };
     }
-    const now = EnergyWall.cooldownFor(level);
-    const next = EnergyWall.cooldownFor(level + 1);
+    const now = EnergyWall.cooldownFor(level, this.bonuses.wallCooldownLevel);
+    const next = EnergyWall.cooldownFor(level + 1, this.bonuses.wallCooldownLevel);
     const maxed = level >= EnergyWall.maxShopCooldownLevel || next >= now;
     return {
       title: t().card.reload01,

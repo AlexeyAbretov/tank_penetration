@@ -17,6 +17,7 @@ export class ProjectileSystem {
     private readonly scene: Phaser.Scene,
     private readonly tank: Tank,
     private readonly enemyShots: Phaser.Physics.Arcade.Group,
+    private readonly absorbChance: number,
     private readonly onTankDamage: (amount: number) => void,
     private readonly effects: BattleEffects,
     private readonly shieldFace: () => number | null,
@@ -93,7 +94,7 @@ export class ProjectileSystem {
 
   // Свой бросок на каждый патрон и снаряд. Очередь общий шанс не делит.
   private absorbed(): boolean {
-    const chance = Tank.absorbChance();
+    const chance = this.absorbChance;
     if (chance <= 0) {
       return false;
     }

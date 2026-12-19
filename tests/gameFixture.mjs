@@ -1,9 +1,11 @@
 // Снимки боя без Phaser. Оставляем настоящие обработчики урона, волн и сохранений.
 import EventEmitter from 'eventemitter3';
 import { GameSceneFactory } from '@/scenes/GameSceneFactory';
+import { combatBonuses } from '@/systems/combat/combatBonuses';
 import { NuclearStrike } from '@/entities/NuclearStrike';
 
-export { GameSceneFactory };
+export { GameSceneFactory, combatBonuses };
+export { WavePurchases } from '@/shops/WavePurchases';
 export { ABILITY_IDS } from '@/abilities/Ability.definitions';
 export { BattleClock } from '@/controllers/BattleClock';
 export { CombatSystem } from '@/systems/CombatSystem';
@@ -34,8 +36,8 @@ export function abilityCombat(game) {
     // Отладочные рамки требуют холста.
     afterConstruct() {}
   }
-  const combat = new Combat(scene, {}, { getChildren: () => units }, game.shop, game.progressShop,
-    { getChildren: () => [] }, {}, ...Array(14).fill(0), {
+  const combat = new Combat(scene, {}, { getChildren: () => units }, game.shop.purchases, game.bonuses,
+    { getChildren: () => [] }, {}, {
       descent: { play: () => sounds.push('descent') },
       empSpread: { play: () => sounds.push('spread') },
       ionCannon: { stopSweep() {} },
@@ -65,9 +67,10 @@ export function soldier(slot) {
   };
 }
 
-export function prepareCombat(units, shop) {
+export function prepareCombat(units, shop, progress = {}) {
   const [, , , game] = GameSceneFactory.scenes();
   const { waves } = game;
+  game.bonuses = combatBonuses(Object.assign(game.campaign.progressSave.load(), progress));
   game.persistEnabled = true;
   game.registry = new Map();
   game.hud = { setScore() {}, setCoins() {} };

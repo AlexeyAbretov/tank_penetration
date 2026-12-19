@@ -2,13 +2,15 @@
 
 import type Phaser from 'phaser';
 import type { BattleEffects } from '@/sounds/BattleEffects';
+import type { CombatBonuses } from '@/systems/combat/combatBonuses';
+import type { WavePurchases } from '@/shops/WavePurchases';
 import type { AbilityStatus } from '../Ability.definitions';
 import { cooldownFor } from '../Ability.utils';
 import { EmpFlash } from './EmpFlash';
 import { EmpFlashAbilityConfig } from './EmpFlashAbilityConfig';
 
-type EmpShop = Readonly<{ empOwned: boolean; empCooldownLevel: number; empStunLevel: number }>;
-type EmpProgress = { empCooldownLevel(): number; empStunLevel(): number };
+type EmpPurchases = Readonly<Pick<WavePurchases, 'empOwned' | 'empCooldownLevel' | 'empStunLevel'>>;
+type EmpBonuses = Pick<CombatBonuses, 'empCooldownLevel' | 'empStunLevel'>;
 
 export class EmpAbility {
   private cooldownMs = 0;
@@ -18,18 +20,18 @@ export class EmpAbility {
 
   constructor(
     private readonly scene: Phaser.Scene,
-    private readonly shop: EmpShop,
-    private readonly progress: EmpProgress,
+    private readonly purchases: EmpPurchases,
+    private readonly bonuses: EmpBonuses,
     private readonly effects: Pick<BattleEffects, 'descent' | 'empSpread'>,
     private readonly onPulse: (stunMs: number) => void,
   ) {}
 
   private get durationMs(): number {
-    return cooldownFor(this.shop.empCooldownLevel, this.progress.empCooldownLevel(), EmpFlashAbilityConfig);
+    return cooldownFor(this.purchases.empCooldownLevel, this.bonuses.empCooldownLevel, EmpFlashAbilityConfig);
   }
 
   status(): AbilityStatus {
-    return { owned: this.shop.empOwned, remainingMs: this.cooldownMs, durationMs: this.durationMs };
+    return { owned: this.purchases.empOwned, remainingMs: this.cooldownMs, durationMs: this.durationMs };
   }
 
   setCooldown(ms: number): void {
@@ -37,7 +39,7 @@ export class EmpAbility {
   }
 
   tick(deltaMs: number): void {
-    if (!this.shop.empOwned) {
+    if (!this.purchases.empOwned) {
       this.cancel();
       return;
     }
@@ -62,7 +64,7 @@ export class EmpAbility {
   }
 
   activate(canActivate: boolean): void {
-    if (!canActivate || !this.shop.empOwned || this.cooldownMs > 0 || this.flash) {
+    if (!canActivate || !this.purchases.empOwned || this.cooldownMs > 0 || this.flash) {
       return;
     }
     this.cooldownMs = this.durationMs;
@@ -85,6 +87,6 @@ export class EmpAbility {
     }
     this.cancel();
     // Пока шла вспышка, игрок мог купить оглушение в магазине волны.
-    this.onPulse(EmpFlashAbilityConfig.stunFor(this.shop.empStunLevel, this.progress.empStunLevel()));
+    this.onPulse(EmpFlashAbilityConfig.stunFor(this.purchases.empStunLevel, this.bonuses.empStunLevel));
   }
 }

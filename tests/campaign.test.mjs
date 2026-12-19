@@ -45,7 +45,7 @@ test('сброс из меню сразу виден магазину боя и 
   assert.equal(campaign, game.campaign);
   assert.equal(campaign.canResumeCampaign(), true);
   assert.equal(game.progressShop.isAwaitingShop(), true);
-  assert.equal(game.progressShop.damageBonus(), 3);
+  assert.equal(game.progressShop.progress.damage, 3);
   const choice = difficultyChoice(menu);
   menu.askNewGame();
   choice.cancel();
@@ -56,7 +56,7 @@ test('сброс из меню сразу виден магазину боя и 
   menu.askNewGame();
   choice.pick('hard');
   assert.equal(campaign.progressSave.load(), progress);
-  assert.equal(game.progressShop.damageBonus(), 0);
+  assert.equal(game.progressShop.progress.damage, 0);
   assert.equal(game.progressShop.isAwaitingShop(), false);
   assert.equal(progress.score, 0);
   assert.equal(campaign.canResumeCampaign(), false);
@@ -145,7 +145,7 @@ test('сброс в дебаге сохраняет запас здоровья 
   data.set('tank-penetration-tank-hp:debug', '765');
   const { GameSceneFactory: factory } = await loadGame(data, true);
   const [, , menu, game] = factory.scenes();
-  assert.equal(game.progressShop.damageBonus(), 3);
+  assert.equal(game.progressShop.progress.damage, 3);
   assert.equal(game.progressShop.autoFireEnabled(), false);
   assert.equal(game.progressShop.autoAimEnabled(), true);
   assert.equal(game.progressShop.autoShopEnabled(), true);
@@ -154,7 +154,7 @@ test('сброс в дебаге сохраняет запас здоровья 
   game.progressShop.toggleAutoShop();
   menu.campaign.startNewCampaign('hard');
   assert.equal(game.progressShop.isAwaitingShop(), false);
-  assert.equal(game.progressShop.damageBonus(), 0);
+  assert.equal(game.progressShop.progress.damage, 0);
   assert.equal(game.progressShop.autoFireEnabled(), true);
   assert.equal(game.progressShop.autoAimEnabled(), true);
   assert.equal(game.progressShop.autoShopEnabled(), true);
@@ -168,7 +168,7 @@ test('сброс в дебаге сохраняет запас здоровья 
 });
 
 // Сцена записывает настоящий магазин и бой. Волна и интерфейс обходятся без холста.
-function abilityBattle({ GameSceneFactory, abilityCombat }) {
+function abilityBattle({ GameSceneFactory, abilityCombat, combatBonuses }) {
   const [, , , game] = GameSceneFactory.scenes();
   game.persistEnabled = true;
   game.registry = new Map();
@@ -176,7 +176,8 @@ function abilityBattle({ GameSceneFactory, abilityCombat }) {
   game.hud = { setScore() {}, setCoins() {}, setHaste() {}, setTankStats() {} };
   game.waves.capture = () => ({ wave: 4, phase: 'combat', spawned: 0, enemies: [] });
   game.waves.resumeCombat = () => {};
-  game.shop = new game.Shop(game, game.hud, { setFireRateLevel() {} }, {}, {},
+  game.bonuses = combatBonuses(game.campaign.progressSave.load());
+  game.shop = new game.Shop(game, game.hud, {}, {}, game.bonuses,
     () => {}, () => {}, () => {}, class {});
   const { combat, sounds, holds, keys } = abilityCombat(game);
   game.combat = combat;
@@ -244,7 +245,7 @@ test('загрузка ограничивает откат ЭМИ покупка
 test('двойное нажатие в дебаге записывает нулевой откат ЭМИ только в свой профиль', async t => {
   const data = new Map([[combatKey, oldRun]]);
   const { game, abilities, keys, sounds, holds } = abilityBattle(await loadGame(data, true));
-  game.shop.empOwned = true;
+  game.shop.purchases.empOwned = true;
   abilities.setCooldown('emp', 5000);
   let now = 0;
   t.mock.method(performance, 'now', () => now);
@@ -262,12 +263,12 @@ test('двойное нажатие в дебаге записывает нул�
   assert.deepEqual(holds, []);
 });
 
-async function battle(count, debug = false) {
+async function battle(count, debug = false, progress = {}) {
   const key = debug ? 'tank-penetration-combat:debug' : combatKey;
   const data = new Map([[key, oldRun]]);
   const { prepareCombat, soldier } = await loadGame(data, debug);
   const units = Array.from({ length: count }, (_, i) => soldier(i));
-  const game = prepareCombat(units, JSON.parse(oldRun).shop);
+  const game = prepareCombat(units, JSON.parse(oldRun).shop, progress);
   // Собираем все снимки, иначе следующая автозапись может скрыть ошибку в первом.
   const writes = [];
   const setItem = localStorage.setItem;
@@ -279,9 +280,10 @@ async function battle(count, debug = false) {
 }
 
 test('массовый урон до update даёт один снимок с наградами, живыми и очередью', async () => {
-  const { game, units, writes } = await battle(3);
+  const { game, units, writes } = await battle(3, false, { points: 2, coins: 1 });
   const [first, second, survivor] = units;
-  Object.assign(game.campaign.progressSave.load(), { points: 2, coins: 1 });
+  // Изменение прогресса после старта не меняет награды уже собранного боя.
+  Object.assign(game.campaign.progressSave.load(), { points: 0, coins: 0 });
   const blast = { x: 510, y: 320 };
   const order = [];
   const reward = game.combat.callbacks.onKill;

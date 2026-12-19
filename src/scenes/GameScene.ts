@@ -4,16 +4,8 @@
 
 import Phaser from 'phaser';
 import { ABILITY_IDS } from '@/abilities/Ability.definitions';
-import { BomberStrike } from '@/entities/BomberStrike';
-import { IonCannon } from '@/entities/IonCannon';
-import { EnergyWall } from '@/entities/EnergyWall';
 import type { EnemyShot } from '@/entities/EnemyShot';
 import type { Infantry } from '@/entities/Infantry';
-import { LaserDefense } from '@/entities/LaserDefense';
-import { MachineGun } from '@/entities/MachineGun';
-import { Mines } from '@/entities/Mines';
-import { NuclearStrike } from '@/entities/NuclearStrike';
-import { RocketSalvo } from '@/entities/RocketSalvo';
 import { Tank } from '@/entities/Tank/Tank';
 import { DEBUG_FORFEIT_EVENT, DEBUG_RESTART_WAVE_EVENT, ENEMY_HASTE, GAME, enemyHasteOf, isDebugRun } from '@/gameConfig';
 import { boom } from '@/gfx/boom';
@@ -30,6 +22,8 @@ import { onLanguage } from '@/locale';
 import type { PauseStack } from '@/controllers/PauseStack';
 import type { ProgressShopController } from '@/controllers/ProgressShopController';
 import { PlayerController } from '@/controllers/PlayerController';
+import type { WavePurchases } from '@/shops/WavePurchases';
+import { combatBonuses, type CombatBonuses } from '@/systems/combat/combatBonuses';
 import { ProjectileSystem } from '@/systems/ProjectileSystem';
 import { captureAbilityCooldowns, restoreAbilityCooldowns } from '@/saves/abilityCooldowns';
 import type { Campaign } from '@/saves/campaignResume';
@@ -52,6 +46,7 @@ export class GameScene extends Phaser.Scene {
   private player!: PlayerController;
   // Снаряды танка, попадания, проволока, пулемёт, артиллерия, мины, атомный взрыв и энергетическая стена.
   private combat!: CombatSystem;
+  private bonuses!: CombatBonuses;
   private clock!: BattleClock;
   private music!: BattleMusic;
   // Выстрелы, взрывы и крики. Музыка сюда не входит: у неё свой ползунок.
@@ -115,24 +110,10 @@ export class GameScene extends Phaser.Scene {
       scene: Phaser.Scene,
       tank: Tank,
       infantry: Phaser.Physics.Arcade.Group,
-      shop: ShopController,
-      progressShop: ProgressShopController,
+      purchases: Readonly<WavePurchases>,
+      bonuses: CombatBonuses,
       enemyShots: Phaser.Physics.Arcade.Group,
       callbacks: CombatCallbacks,
-      progressDamage: number,
-      progressBlast: number,
-      progressKnockback: number,
-      progressPierce: number,
-      mgBullets: number,
-      progressMgDamage: number,
-      progressSalvoDamage: number,
-      progressArtilleryDamage: number,
-      progressMinesDamage: number,
-      progressWireDamage: number,
-      progressFlameDamage: number,
-      progressIonDamage: number,
-      progressBomberDamage: number,
-      laserShots: number,
       effects: BattleEffects,
     ) => CombatSystem,
     private readonly pauses: PauseStack,
@@ -189,26 +170,8 @@ export class GameScene extends Phaser.Scene {
     this.defeatShop = false;
     // Купленный запас до полоски: интерфейс и игрок читают уже новое число.
     // Дебаг здесь свой запас не трогает — его держит поле в настройках.
-    this.progressShop.syncTankHp();
-    Tank.setProgressSpeedLevel(this.progressShop.speedLevel());
-    Tank.setProgressFlightLevel(this.progressShop.flightLevel());
-    Tank.setProgressBlastLevel(this.progressShop.blastBonus());
-    Tank.setProgressKnockbackLevel(this.progressShop.knockbackBonus());
-    Tank.setProgressPierceLevel(this.progressShop.pierceBonus());
-    Tank.setAbsorbLevel(this.progressShop.absorbBonus());
-    MachineGun.setProgressSpeedLevel(this.progressShop.mgSpeedLevel());
-    MachineGun.setProgressFlightLevel(this.progressShop.mgFlightLevel());
-    RocketSalvo.setProgressRocketLevel(this.progressShop.salvoRocketLevel());
-    Mines.setProgressMineLevel(this.progressShop.minesCountLevel());
-    Mines.setProgressCooldownLevel(this.progressShop.minesCooldownLevel());
-    NuclearStrike.setProgressCooldownLevel(this.progressShop.nuclearCooldownLevel());
-    IonCannon.setProgressCooldownLevel(this.progressShop.ionCooldownLevel());
-    IonCannon.setProgressSweepLevel(this.progressShop.ionSweepLevel());
-    IonCannon.setProgressWidthLevel(this.progressShop.ionWidthLevel());
-    EnergyWall.setProgressDurationLevel(this.progressShop.wallDurationLevel());
-    EnergyWall.setProgressCooldownLevel(this.progressShop.wallCooldownLevel());
-    BomberStrike.setProgressCooldownLevel(this.progressShop.bomberCooldownLevel());
-    LaserDefense.setProgressCooldownLevel(this.progressShop.laserCooldownLevel());
+    this.campaign.progressSave.syncHp();
+    this.bonuses = combatBonuses(this.campaign.progressSave.load());
 
     // Фон на глубине 0. Враги, снаряды и интерфейс рисуются выше.
     this.field = this.add.image(GAME.width / 2, GAME.height / 2, 'battlefield').setDepth(0);
@@ -381,26 +344,7 @@ export class GameScene extends Phaser.Scene {
           this.writeSave();
         },
       },
-      {
-        damage: this.progressShop.damageBonus(),
-        blast: this.progressShop.blastBonus(),
-        knockback: this.progressShop.knockbackBonus(),
-        pierce: this.progressShop.pierceBonus(),
-        coins: this.progressShop.coinBonus(),
-        points: this.progressShop.pointBonus(),
-        mg: this.progressShop.mgDamageBonus(),
-        salvo: this.progressShop.salvoDamageBonus(),
-        artillery: this.progressShop.artilleryDamageBonus(),
-        artilleryShells: this.progressShop.shellCount(),
-        artilleryCooldownLevel: this.progressShop.artilleryCooldownLevel(),
-        empCooldownLevel: this.progressShop.empCooldownLevel(),
-        empStunLevel: this.progressShop.empStunLevel(),
-        mines: this.progressShop.minesDamageBonus(),
-        wire: this.progressShop.wireDamageBonus(),
-        flame: this.progressShop.flameDamageBonus(),
-        ion: this.progressShop.ionDamageBonus(),
-        bomber: this.progressShop.bomberDamageBonus(),
-      },
+      this.bonuses,
       () => {
         this.cancelShopAutoBuy();
         this.waves.beginNextWave();
@@ -415,27 +359,13 @@ export class GameScene extends Phaser.Scene {
       this,
       this.player.tank,
       this.infantry,
-      this.shop,
-      this.progressShop,
+      this.shop.purchases,
+      this.bonuses,
       this.enemyShots,
       {
         onKill: (coins, score) => this.onEnemyKill(coins, score),
         onBaseHit: (amount) => this.onBaseHit(amount),
       },
-      this.progressShop.damageBonus(),
-      this.progressShop.blastBonus(),
-      this.progressShop.knockbackBonus(),
-      this.progressShop.pierceBonus(),
-      this.progressShop.bulletCount(),
-      this.progressShop.mgDamageBonus(),
-      this.progressShop.salvoDamageBonus(),
-      this.progressShop.artilleryDamageBonus(),
-      this.progressShop.minesDamageBonus(),
-      this.progressShop.wireDamageBonus(),
-      this.progressShop.flameDamageBonus(),
-      this.progressShop.ionDamageBonus(),
-      this.progressShop.bomberDamageBonus(),
-      this.progressShop.laserShotCount(),
       fx,
     );
     // Пересечения снарядов танка с пехотой. Без этого выстрел пролетает сквозь спрайт.
@@ -478,6 +408,7 @@ export class GameScene extends Phaser.Scene {
       this,
       this.player.tank,
       this.enemyShots,
+      this.bonuses.absorbChance,
       (amount) => this.onBaseHit(amount),
       fx,
       () => this.combat.shieldFace(),
@@ -874,9 +805,8 @@ export class GameScene extends Phaser.Scene {
 
   private onEnemyKill(coinReward: number, scoreReward: number): void {
     // scoreReward — очки вида: 10 у обычного врага, своё число у босса.
-    this.score += scoreReward + this.progressShop.pointBonus();
-    // coinReward — монеты вида врага. coinBonus() — постоянная прибавка за каждое убийство.
-    this.coins += coinReward + this.progressShop.coinBonus();
+    this.score += scoreReward + this.bonuses.points;
+    this.coins += coinReward + this.bonuses.coins;
     this.hud.setScore(this.score);
     this.hud.setCoins(this.coins);
     this.requestSave();
@@ -921,7 +851,7 @@ export class GameScene extends Phaser.Scene {
     this.persistEnabled = false;
     this.shop.dismiss();
     this.syncMode();
-    this.progressShop.open();
+    this.progressShop.open(this.shop.purchases);
   }
 
   private continueRun(saved: SavedRun | null): void {

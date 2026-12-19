@@ -257,26 +257,7 @@ export class ProgressSave {
     const progress = this.load();
     Object.assign(progress, this.empty());
     this.save(progress);
-    Tank.setProgressSpeedLevel(0);
-    Tank.setProgressFlightLevel(0);
-    MachineGun.setProgressSpeedLevel(0);
-    MachineGun.setProgressFlightLevel(0);
-    Tank.setProgressBlastLevel(0);
-    Tank.setProgressKnockbackLevel(0);
-    Tank.setProgressPierceLevel(0);
-    Tank.setAbsorbLevel(0);
     this.forgetHp();
-    RocketSalvo.setProgressRocketLevel(0);
-    Mines.setProgressMineLevel(0);
-    IonCannon.setProgressCooldownLevel(0);
-    IonCannon.setProgressSweepLevel(0);
-    IonCannon.setProgressWidthLevel(0);
-    Mines.setProgressCooldownLevel(0);
-    NuclearStrike.setProgressCooldownLevel(0);
-    EnergyWall.setProgressDurationLevel(0);
-    EnergyWall.setProgressCooldownLevel(0);
-    BomberStrike.setProgressCooldownLevel(0);
-    LaserDefense.setProgressCooldownLevel(0);
   }
 
   save(data: SavedProgress): void {

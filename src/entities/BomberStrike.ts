@@ -48,16 +48,6 @@ export class BomberStrike {
   static readonly cooldownStepMs = 6_000;
   static readonly shopCutMsMax = 60_000;
   static readonly progressCutMsMax = 60_000;
-  static progressCooldownLevel = 0;
-  // Сколько шагов партия уже докупила в этом заходе. Прогресс читает это, чтобы карточка показывала текущий откат.
-  static shopCooldownLevel = 0;
-
-  static setShopCooldownLevel(level: number): void {
-    BomberStrike.shopCooldownLevel = Math.min(
-      BomberStrike.maxShopCooldownLevel,
-      Math.max(0, Math.round(level)),
-    );
-  }
 
   static get maxShopCooldownLevel(): number {
     return BomberStrike.shopCutMsMax / BomberStrike.cooldownStepMs;
@@ -67,20 +57,12 @@ export class BomberStrike {
     return BomberStrike.progressCutMsMax / BomberStrike.cooldownStepMs;
   }
 
-  static setProgressCooldownLevel(level: number): void {
-    BomberStrike.progressCooldownLevel = Math.min(
-      BomberStrike.maxProgressCooldownLevel,
-      Math.max(0, Math.round(level)),
-    );
-  }
-
   // Свой запас прогресса уже выбран — следующий уровень откат не укорачивает.
-  static progressCooldownShortens(progressLevel: number): boolean {
-    const shop = BomberStrike.shopCooldownLevel;
+  static progressCooldownShortens(progressLevel: number, shop: number): boolean {
     return BomberStrike.cooldownFor(shop, progressLevel + 1) < BomberStrike.cooldownFor(shop, progressLevel);
   }
 
-  static cooldownFor(shopLevel: number, progressLevel = BomberStrike.progressCooldownLevel): number {
+  static cooldownFor(shopLevel: number, progressLevel: number): number {
     const progressCut = Math.min(
       BomberStrike.progressCutMsMax,
       Math.max(0, Math.round(progressLevel)) * BomberStrike.cooldownStepMs,

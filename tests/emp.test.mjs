@@ -5,16 +5,17 @@ import EventEmitter from 'eventemitter3';
 import { load } from './load.mjs';
 
 globalThis.window = { location: { search: '' } };
-const { GameSceneFactory, abilityCombat, EmpFlash } = await load('./tests/gameFixture.mjs');
+const { GameSceneFactory, abilityCombat, EmpFlash, combatBonuses, WavePurchases } = await load('./tests/gameFixture.mjs');
 
 function battle(search = '') {
   window.location.search = search;
   const [, , , game] = GameSceneFactory.scenes();
-  game.shop = { empOwned: true, empCooldownLevel: 1, empStunLevel: 0 };
-  game.progressShop.empCooldownLevel = () => 2;
-  game.progressShop.empStunLevel = () => 1;
+  const purchases = new WavePurchases();
+  Object.assign(purchases, { empOwned: true, empCooldownLevel: 1 });
+  game.shop = { purchases };
+  game.bonuses = combatBonuses({ ...game.campaign.progressSave.load(), empCooldown: 2, empStun: 1 });
   const fixture = abilityCombat(game);
-  return { ...fixture, shop: game.shop, abilities: fixture.combat.abilities };
+  return { ...fixture, shop: purchases, abilities: fixture.combat.abilities };
 }
 
 for (const input of ['иконка', 'клавиша 7', 'цифровой блок']) {

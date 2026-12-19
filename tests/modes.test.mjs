@@ -5,7 +5,7 @@ import EventEmitter from 'eventemitter3';
 import { load } from './load.mjs';
 
 globalThis.window = { location: { search: '' } };
-const { ABILITY_IDS, BattleClock, GameSceneFactory, GameObjects, abilityCombat, EmpFlash } =
+const { ABILITY_IDS, BattleClock, GameSceneFactory, GameObjects, abilityCombat, EmpFlash, combatBonuses } =
   await load('./tests/gameFixture.mjs');
 
 function animations() {
@@ -46,7 +46,8 @@ function battle(search = '') {
   });
   game.clock = new BattleClock(game, game.music, game.fx);
   game.progressShop.panel = { setPaused() {} };
-  game.shop = new game.Shop(game, game.hud, {}, {}, {}, () => {}, () => {}, () => game.syncMode(),
+  game.bonuses = combatBonuses(game.campaign.progressSave.load());
+  game.shop = new game.Shop(game, game.hud, {}, {}, game.bonuses, () => {}, () => {}, () => game.syncMode(),
     class { show() {} hide() {} setPaused() {} coverForPause() {} });
   game.shop.view = () => ({});
   game.attachPauses();
@@ -83,12 +84,12 @@ test('в магазине семь откатов и начатая вспышк
   game.combat = combat;
   const icons = new Map();
   game.hud.setAbility = (id, ...values) => icons.set(id, values);
-  game.shop.empOwned = true;
+  game.shop.purchases.empOwned = true;
   abilities.request('emp');
   abilities.tick(0, true);
   abilities.tick(EmpFlash.playMs - 100, true);
   for (const id of ABILITY_IDS) {
-    game.shop[id + 'Owned'] = true;
+    game.shop.purchases[id + 'Owned'] = true;
     abilities.setCooldown(id, 100);
   }
   game.shop.open();

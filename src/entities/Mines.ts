@@ -142,17 +142,12 @@ export class Mines {
 
   // Постановка из магазина после проигрыша. Без покупок три мины, каждая покупка добавляет ещё одну.
   static readonly mineMax = 6;
-  static progressMineLevel = 0;
 
   static get maxMineLevel(): number {
     return Mines.mineMax - Mines.shop.count;
   }
 
-  static setProgressMineLevel(level: number): void {
-    Mines.progressMineLevel = Math.min(Mines.maxMineLevel, Math.max(0, Math.round(level)));
-  }
-
-  static mineCount(level = Mines.progressMineLevel): number {
+  static mineCount(level: number): number {
     const extra = Math.max(0, Math.round(level));
     return Math.min(Mines.mineMax, Mines.shop.count + extra);
   }
@@ -162,13 +157,6 @@ export class Mines {
   static readonly cooldownStepMs = 1_000;
   static readonly shopCutMsMax = 20_000;
   static readonly progressCutMsMax = 20_000;
-  static progressCooldownLevel = 0;
-  // Сколько секунд партия уже докупила в этом заходе. Прогресс читает это, чтобы карточка показывала текущий откат.
-  static shopCooldownLevel = 0;
-
-  static setShopCooldownLevel(level: number): void {
-    Mines.shopCooldownLevel = Math.min(Mines.maxShopCooldownLevel, Math.max(0, Math.round(level)));
-  }
 
   static get maxShopCooldownLevel(): number {
     return Mines.shopCutMsMax / Mines.cooldownStepMs;
@@ -178,20 +166,12 @@ export class Mines {
     return Mines.progressCutMsMax / Mines.cooldownStepMs;
   }
 
-  static setProgressCooldownLevel(level: number): void {
-    Mines.progressCooldownLevel = Math.min(
-      Mines.maxProgressCooldownLevel,
-      Math.max(0, Math.round(level)),
-    );
-  }
-
   // Свой запас прогресса уже выбран — следующий уровень откат не укорачивает.
-  static progressCooldownShortens(progressLevel: number): boolean {
-    const shop = Mines.shopCooldownLevel;
+  static progressCooldownShortens(progressLevel: number, shop: number): boolean {
     return Mines.cooldownFor(shop, progressLevel + 1) < Mines.cooldownFor(shop, progressLevel);
   }
 
-  static cooldownFor(shopLevel: number, progressLevel = Mines.progressCooldownLevel): number {
+  static cooldownFor(shopLevel: number, progressLevel: number): number {
     const progressCut = Math.min(
       Mines.progressCutMsMax,
       Math.max(0, Math.round(progressLevel)) * Mines.cooldownStepMs,
@@ -240,10 +220,11 @@ export class Mines {
   static spots(
     keepOut: MineKeepOut[],
     occupied: { x: number; y: number }[],
+    count: number,
   ): { x: number; y: number }[] {
     const taken = occupied.slice();
     const points: { x: number; y: number }[] = [];
-    for (let i = 0; i < Mines.mineCount(); i += 1) {
+    for (let i = 0; i < count; i += 1) {
       const point = Mines.findSpot(keepOut, taken);
       if (!point) {
         break;

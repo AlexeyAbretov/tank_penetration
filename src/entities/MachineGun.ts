@@ -30,17 +30,9 @@ export class MachineGun extends GameObjects.Container {
   // Шаг партии 0,02 с, шаг прогресса 0,01 с.
   static readonly fireRateStep = 20;
   static readonly progressSpeedStepMs = 10;
-  static progressSpeedLevel = 0;
 
   static get maxProgressSpeedLevel(): number {
     return (MachineGun.baseFireDelay - MachineGun.minProgressFireDelay) / MachineGun.progressSpeedStepMs;
-  }
-
-  static setProgressSpeedLevel(level: number): void {
-    MachineGun.progressSpeedLevel = Math.min(
-      MachineGun.maxProgressSpeedLevel,
-      Math.max(0, Math.round(level)),
-    );
   }
 
   // Прогресс не уводит паузу ниже 0,50 с, даже если в сохранении уровень выше нового потолка.
@@ -50,16 +42,15 @@ export class MachineGun extends GameObjects.Container {
   }
 
   // Магазин между волнами добивает остаток до 0,20 с. Прогресс сам останавливается на 0,50 с.
-  static get maxFireRateLevel(): number {
+  static maxFireRateLevel(progressLevel: number): number {
     const room =
-      MachineGun.baseFireDelay - MachineGun.progressCutMs(MachineGun.progressSpeedLevel) - MachineGun.minFireDelay;
+      MachineGun.baseFireDelay - MachineGun.progressCutMs(progressLevel) - MachineGun.minFireDelay;
     return Math.max(0, Math.floor(room / MachineGun.fireRateStep));
   }
 
-  static fireDelayFor(level: number, progressSpeed = MachineGun.progressSpeedLevel): number {
+  static fireDelayFor(level: number, progressSpeed: number): number {
     const progressCut = MachineGun.progressCutMs(progressSpeed);
-    const room = MachineGun.baseFireDelay - progressCut - MachineGun.minFireDelay;
-    const maxShop = Math.max(0, Math.floor(room / MachineGun.fireRateStep));
+    const maxShop = MachineGun.maxFireRateLevel(progressSpeed);
     const capped = Math.min(Math.max(0, Math.round(level)), maxShop);
     // Шаг партии 0,02 с, шаг прогресса 0,01 с. На потолке остаток короче шага
     // всё равно добирается до 0,20 с, иначе кнопка пишет «максимум» на 0,21 с.
@@ -81,17 +72,9 @@ export class MachineGun extends GameObjects.Container {
   static readonly minProgressFlightMs = 600;
   // Оба магазина снимают по 0,10 с за уровень.
   static readonly flightStepMs = 100;
-  static progressFlightLevel = 0;
 
   static get maxProgressFlightLevel(): number {
     return (MachineGun.baseFlightMs - MachineGun.minProgressFlightMs) / MachineGun.flightStepMs;
-  }
-
-  static setProgressFlightLevel(level: number): void {
-    MachineGun.progressFlightLevel = Math.min(
-      MachineGun.maxProgressFlightLevel,
-      Math.max(0, Math.round(level)),
-    );
   }
 
   // Прогресс не уводит полёт ниже 0,60 с, даже если в сохранении уровень выше нового потолка.
@@ -101,22 +84,21 @@ export class MachineGun extends GameObjects.Container {
   }
 
   // Магазин между волнами добивает остаток до 0,40 с. Прогресс сам останавливается на 0,60 с.
-  static get maxShopFlightLevel(): number {
+  static maxShopFlightLevel(progressLevel: number): number {
     const room =
-      MachineGun.baseFlightMs - MachineGun.progressFlightCutMs(MachineGun.progressFlightLevel) - MachineGun.minFlightMs;
+      MachineGun.baseFlightMs - MachineGun.progressFlightCutMs(progressLevel) - MachineGun.minFlightMs;
     return Math.max(0, Math.floor(room / MachineGun.flightStepMs));
   }
 
-  static flightMsFor(level: number, progressLevel = MachineGun.progressFlightLevel): number {
+  static flightMsFor(level: number, progressLevel: number): number {
     const progressCut = MachineGun.progressFlightCutMs(progressLevel);
-    const room = MachineGun.baseFlightMs - progressCut - MachineGun.minFlightMs;
-    const maxShop = Math.max(0, Math.floor(room / MachineGun.flightStepMs));
+    const maxShop = MachineGun.maxShopFlightLevel(progressLevel);
     const capped = Math.min(Math.max(0, Math.round(level)), maxShop);
     return Math.max(MachineGun.minFlightMs, MachineGun.baseFlightMs - capped * MachineGun.flightStepMs - progressCut);
   }
 
   // Пиксели в секунду за поле crossPx за время flightMsFor.
-  static bulletSpeedFor(level: number, progressLevel = MachineGun.progressFlightLevel): number {
+  static bulletSpeedFor(level: number, progressLevel: number): number {
     return (MachineGun.crossPx * 1000) / MachineGun.flightMsFor(level, progressLevel);
   }
 

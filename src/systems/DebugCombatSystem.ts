@@ -50,10 +50,10 @@ export class DebugCombatSystem extends CombatSystem {
   override tick(delta: number, allowFire = true): void {
     super.tick(delta, allowFire);
     this.tank.setQuiet(WeaponQuiet.isQuiet('tank'));
-    this.shop.machineGun?.setQuiet(WeaponQuiet.isQuiet('tank'));
-    this.shop.laser?.setQuiet(WeaponQuiet.isQuiet('laser'));
-    this.shop.flame?.setQuiet(WeaponQuiet.isQuiet('flame'));
-    this.shop.salvo?.setQuiet(WeaponQuiet.isQuiet('salvo'));
+    this.purchases.machineGun?.setQuiet(WeaponQuiet.isQuiet('tank'));
+    this.purchases.laser?.setQuiet(WeaponQuiet.isQuiet('laser'));
+    this.purchases.flame?.setQuiet(WeaponQuiet.isQuiet('flame'));
+    this.purchases.salvo?.setQuiet(WeaponQuiet.isQuiet('salvo'));
   }
 
   protected override weaponLive(kind: WeaponTap): boolean {
@@ -90,18 +90,18 @@ export class DebugCombatSystem extends CombatSystem {
 
   // РСЗО выше всех, огнемёт между ней и танком, лазер — под корпусом.
   private weaponUnder(x: number, y: number): WeaponTap | null {
-    const salvo = this.shop.salvo;
+    const salvo = this.purchases.salvo;
     if (salvo?.visible && salvo.containsPoint(x, y)) {
       return 'salvo';
     }
-    const flame = this.shop.flame;
+    const flame = this.purchases.flame;
     if (flame?.visible && flame.containsPoint(x, y)) {
       return 'flame';
     }
     if (this.tank.containsPoint(x, y)) {
       return 'tank';
     }
-    const laser = this.shop.laser;
+    const laser = this.purchases.laser;
     if (laser?.visible && laser.containsPoint(x, y)) {
       return 'laser';
     }

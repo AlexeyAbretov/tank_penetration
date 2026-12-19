@@ -36,18 +36,6 @@ export class NuclearStrike {
   static readonly cooldownStepMs = 1_000;
   // Прогресс снимает не больше полминуты и останавливается на 2:30.
   static readonly progressCutMsMax = 30_000;
-  static progressCooldownLevel = 0;
-  // Сколько секунд партия уже докупила в этом заходе. Прогресс читает это, чтобы не продавать шаг до 2:30 поверх пола.
-  static shopCooldownLevel = 0;
-
-  static setShopCooldownLevel(level: number): void {
-    NuclearStrike.shopCooldownLevel = Math.max(0, Math.round(level));
-  }
-
-  // Сколько секунд партия ещё может докупить до пола 2 минут при уже купленном прогрессе.
-  static get maxShopCooldownLevel(): number {
-    return NuclearStrike.shopLevelsFor(NuclearStrike.progressCooldownLevel);
-  }
 
   static get minProgressCooldownMs(): number {
     return NuclearStrike.shop.cooldownMs - NuclearStrike.progressCutMsMax;
@@ -59,13 +47,6 @@ export class NuclearStrike {
     );
   }
 
-  static setProgressCooldownLevel(level: number): void {
-    NuclearStrike.progressCooldownLevel = Math.min(
-      NuclearStrike.maxProgressCooldownLevel,
-      Math.max(0, Math.round(level)),
-    );
-  }
-
   // Прогресс не уводит откат ниже 2:30, даже если в сохранении уровень выше нового потолка.
   private static progressCutMs(level: number): number {
     const cut = Math.max(0, Math.round(level)) * NuclearStrike.cooldownStepMs;
@@ -73,7 +54,7 @@ export class NuclearStrike {
   }
 
   // Партия забирает всё, что прогресс ещё не снял, вплоть до 2 минут.
-  private static shopLevelsFor(progressLevel: number): number {
+  static maxShopCooldownLevel(progressLevel: number): number {
     const room =
       NuclearStrike.shop.cooldownMs -
       NuclearStrike.progressCutMs(progressLevel) -
@@ -82,16 +63,15 @@ export class NuclearStrike {
   }
 
   // Партия уже у 2 минут — следующий уровень прогресса откат не укорачивает.
-  static progressCooldownShortens(progressLevel: number): boolean {
-    const shop = NuclearStrike.shopCooldownLevel;
+  static progressCooldownShortens(progressLevel: number, shop: number): boolean {
     return (
       NuclearStrike.cooldownFor(shop, progressLevel + 1) < NuclearStrike.cooldownFor(shop, progressLevel)
     );
   }
 
-  static cooldownFor(shopLevel: number, progressLevel = NuclearStrike.progressCooldownLevel): number {
+  static cooldownFor(shopLevel: number, progressLevel: number): number {
     const progressCut = NuclearStrike.progressCutMs(progressLevel);
-    const maxShop = NuclearStrike.shopLevelsFor(progressLevel);
+    const maxShop = NuclearStrike.maxShopCooldownLevel(progressLevel);
     const capped = Math.min(Math.max(0, Math.round(shopLevel)), maxShop);
     return Math.max(
       NuclearStrike.minCooldownMs,

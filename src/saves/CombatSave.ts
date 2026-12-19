@@ -253,13 +253,14 @@ function parseShop(value: unknown): ShopSave | null {
   if (!isRecord(value)) {
     return null;
   }
-  const blast = requiredInt(value.blast, 0, Tank.maxShopBlastLevel);
+  // Здесь проверяем общий потолок. При восстановлении магазин учтёт бонусы этой партии.
+  const blast = requiredInt(value.blast, 0, Tank.maxBlastLevel);
   const damage = requiredInt(value.damage, 0, 500);
-  const fireRate = requiredInt(value.fireRate, 0, Tank.maxFireRateLevel);
+  const fireRate = requiredInt(value.fireRate, 0, Tank.maxFireRateLevel(0));
   // Старые сохранения не писали полёт: снаряд шёл базовые 2 с.
-  const flight = requiredInt(value.flight, 0, Tank.maxShopFlightLevel) ?? 0;
+  const flight = requiredInt(value.flight, 0, Tank.maxShopFlightLevel(0)) ?? 0;
   // Старые сохранения не писали отталкивание: снаряд врагов не толкал.
-  const knockback = requiredInt(value.knockback, 0, Tank.maxShopKnockbackLevel) ?? 0;
+  const knockback = requiredInt(value.knockback, 0, Tank.maxShopKnockbackLevel(0)) ?? 0;
   // Старые сохранения не писали пробивание: снаряд всегда рвался о первого.
   const pierce = requiredInt(value.pierce, 0, Tank.maxPierceChance) ?? 0;
   const wire = flag(value.wire);
@@ -281,7 +282,7 @@ function parseShop(value: unknown): ShopSave | null {
   // Старые сохранения не писали ход ионной пушки: пятно шло базовые 5 с.
   const ionSweep = requiredInt(value.ionSweep, 0, IonCannon.maxShopSweepLevel) ?? 0;
   const minesCooldown = requiredInt(value.minesCooldown, 0, Mines.maxShopCooldownLevel) ?? 0;
-  const nuclearCooldown = requiredInt(value.nuclearCooldown, 0, NuclearStrike.maxShopCooldownLevel) ?? 0;
+  const nuclearCooldown = requiredInt(value.nuclearCooldown, 0, NuclearStrike.maxShopCooldownLevel(0)) ?? 0;
   // Старые сохранения не писали энергетическую стену: этой покупки ещё не было.
   const wall = flag(value.wall) ?? false;
   const wallDuration = requiredInt(value.wallDuration, 0, EnergyWall.maxShopDurationLevel) ?? 0;
@@ -289,8 +290,8 @@ function parseShop(value: unknown): ShopSave | null {
   // Старые сохранения не писали урон партии у пулемёта, проволоки, огнемёта, РСЗО, артиллерии и мин.
   const mgDamage = requiredInt(value.mgDamage, 0, 500) ?? 0;
   // Старые сохранения не писали перезарядку и полёт пулемёта: пауза 3 с, полёт 2 с.
-  const mgFireRate = requiredInt(value.mgFireRate, 0, MachineGun.maxFireRateLevel) ?? 0;
-  const mgFlight = requiredInt(value.mgFlight, 0, MachineGun.maxShopFlightLevel) ?? 0;
+  const mgFireRate = requiredInt(value.mgFireRate, 0, MachineGun.maxFireRateLevel(0)) ?? 0;
+  const mgFlight = requiredInt(value.mgFlight, 0, MachineGun.maxShopFlightLevel(0)) ?? 0;
   const wireDamage = requiredInt(value.wireDamage, 0, 500) ?? 0;
   const flameDamage = requiredInt(value.flameDamage, 0, 500) ?? 0;
   const salvoDamage = requiredInt(value.salvoDamage, 0, 500) ?? 0;

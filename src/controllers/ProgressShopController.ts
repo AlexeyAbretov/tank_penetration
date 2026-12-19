@@ -22,6 +22,7 @@ import { GAME } from '@/gameConfig';
 import { t } from '@/locale';
 import { shopPrice } from '@/shopPrice';
 import { progressEmpStunOffer } from '@/shops/empStunOffer';
+import type { WavePurchases } from '@/shops/WavePurchases';
 import { stunLabel } from '@/ui/shops/stunLabel';
 import {
   ProgressShopPanel,
@@ -73,7 +74,21 @@ type Stat =
   | 'bomberCooldown'
   | 'empCooldown';
 
+// Карточки после поражения учитывают уровни прошедшей партии. Постройки вместе с ними не сохраняем.
+function defeatLevels(purchases: Readonly<WavePurchases>) {
+  return {
+    ionCooldownLevel: purchases.ionCooldownLevel,
+    ionSweepLevel: purchases.ionSweepLevel,
+    wallCooldownLevel: purchases.wallCooldownLevel,
+    wallDurationLevel: purchases.wallDurationLevel,
+    nuclearCooldownLevel: purchases.nuclearCooldownLevel,
+    minesCooldownLevel: purchases.minesCooldownLevel,
+    bomberCooldownLevel: purchases.bomberCooldownLevel,
+  };
+}
+
 export class ProgressShopController {
+  private wave!: ReturnType<typeof defeatLevels>;
   // Панель и интерфейс живут только пока жива сцена. restart() их уничтожает, bind() собирает заново.
   private panel!: ProgressShopPanel;
   private scene?: Phaser.Scene & { paintAutoFire: () => void };
@@ -111,155 +126,6 @@ export class ProgressShopController {
 
   layout(): void {
     this.panel.layout();
-  }
-
-  speedLevel(): number {
-    return this.progress.speed;
-  }
-
-  flightLevel(): number {
-    return this.progress.flight;
-  }
-
-  damageBonus(): number {
-    return this.progress.damage;
-  }
-
-  blastBonus(): number {
-    return this.progress.blast;
-  }
-
-  knockbackBonus(): number {
-    return this.progress.knockback;
-  }
-
-  pierceBonus(): number {
-    return this.progress.pierce;
-  }
-
-  absorbBonus(): number {
-    return this.progress.absorb;
-  }
-
-  // Старт партии подставляет купленный запас до полоски и игрока.
-  syncTankHp(): void {
-    this.progressSave.syncHp();
-  }
-
-  coinBonus(): number {
-    return this.progress.coins;
-  }
-
-  pointBonus(): number {
-    return this.progress.points;
-  }
-
-  bulletCount(): number {
-    return MachineGun.bulletCount(this.progress.bullets);
-  }
-
-  mgDamageBonus(): number {
-    return this.progress.mgDamage;
-  }
-
-  mgSpeedLevel(): number {
-    return this.progress.mgSpeed;
-  }
-
-  mgFlightLevel(): number {
-    return this.progress.mgFlight;
-  }
-
-  laserShotCount(): number {
-    return LaserDefense.shotCount(this.progress.laserShots);
-  }
-
-  laserCooldownLevel(): number {
-    return this.progress.laserCooldown;
-  }
-
-  salvoRocketLevel(): number {
-    return this.progress.salvoRockets;
-  }
-
-  artilleryShellLevel(): number {
-    return this.progress.artilleryShells;
-  }
-
-  minesCountLevel(): number {
-    return this.progress.minesCount;
-  }
-
-  salvoDamageBonus(): number {
-    return this.progress.salvoDamage;
-  }
-
-  artilleryDamageBonus(): number {
-    return this.progress.artilleryDamage;
-  }
-
-  ionDamageBonus(): number {
-    return this.progress.ionDamage;
-  }
-
-  minesDamageBonus(): number {
-    return this.progress.minesDamage;
-  }
-
-  wireDamageBonus(): number {
-    return this.progress.wireDamage;
-  }
-
-  flameDamageBonus(): number {
-    return this.progress.flameDamage;
-  }
-
-  bomberDamageBonus(): number {
-    return this.progress.bomberDamage;
-  }
-
-  bomberCooldownLevel(): number {
-    return this.progress.bomberCooldown;
-  }
-
-  artilleryCooldownLevel(): number {
-    return this.progress.artilleryCooldown;
-  }
-
-  empCooldownLevel(): number {
-    return this.progress.empCooldown;
-  }
-
-  empStunLevel(): number {
-    return this.progress.empStun;
-  }
-
-  ionCooldownLevel(): number {
-    return this.progress.ionCooldown;
-  }
-
-  ionSweepLevel(): number {
-    return this.progress.ionSweep;
-  }
-
-  ionWidthLevel(): number {
-    return this.progress.ionWidth;
-  }
-
-  minesCooldownLevel(): number {
-    return this.progress.minesCooldown;
-  }
-
-  nuclearCooldownLevel(): number {
-    return this.progress.nuclearCooldown;
-  }
-
-  wallDurationLevel(): number {
-    return this.progress.wallDuration;
-  }
-
-  wallCooldownLevel(): number {
-    return this.progress.wallCooldown;
   }
 
   autoFireOwned(): boolean {
@@ -448,7 +314,8 @@ export class ProgressShopController {
     return maxed ? line.times(level, now) : line.timesStep(level, now, next);
   }
 
-  open(): void {
+  open(purchases: Readonly<WavePurchases>): void {
+    this.wave = defeatLevels(purchases);
     this.panel.show(this.view());
   }
 
@@ -811,28 +678,28 @@ export class ProgressShopController {
     if (stat === 'artilleryCooldown' && !this.progressCooldownShortens(level, 0, ArtilleryStrikeAbilityConfig)) {
       return;
     }
-    if (stat === 'ionCooldown' && !IonCannon.progressCooldownShortens(level)) {
+    if (stat === 'ionCooldown' && !IonCannon.progressCooldownShortens(level, this.wave.ionCooldownLevel)) {
       return;
     }
-    if (stat === 'ionSweep' && !IonCannon.progressSweepShortens(level)) {
+    if (stat === 'ionSweep' && !IonCannon.progressSweepShortens(level, this.wave.ionSweepLevel)) {
       return;
     }
     if (stat === 'ionWidth' && !IonCannon.progressWidthGrows(level)) {
       return;
     }
-    if (stat === 'minesCooldown' && !Mines.progressCooldownShortens(level)) {
+    if (stat === 'minesCooldown' && !Mines.progressCooldownShortens(level, this.wave.minesCooldownLevel)) {
       return;
     }
-    if (stat === 'nuclearCooldown' && !NuclearStrike.progressCooldownShortens(level)) {
+    if (stat === 'nuclearCooldown' && !NuclearStrike.progressCooldownShortens(level, this.wave.nuclearCooldownLevel)) {
       return;
     }
-    if (stat === 'wallDuration' && !EnergyWall.progressDurationLengthens(level)) {
+    if (stat === 'wallDuration' && !EnergyWall.progressDurationLengthens(level, this.wave.wallDurationLevel)) {
       return;
     }
-    if (stat === 'wallCooldown' && !EnergyWall.progressCooldownShortens(level)) {
+    if (stat === 'wallCooldown' && !EnergyWall.progressCooldownShortens(level, this.wave.wallCooldownLevel)) {
       return;
     }
-    if (stat === 'bomberCooldown' && !BomberStrike.progressCooldownShortens(level)) {
+    if (stat === 'bomberCooldown' && !BomberStrike.progressCooldownShortens(level, this.wave.bomberCooldownLevel)) {
       return;
     }
     if (stat === 'empCooldown' && !this.progressCooldownShortens(level, 0, EmpFlashAbilityConfig)) {
@@ -844,65 +711,8 @@ export class ProgressShopController {
     }
     this.progress.score -= cost;
     this.progress[stat] += 1;
-    if (stat === 'speed') {
-      Tank.setProgressSpeedLevel(this.progress.speed);
-    }
-    if (stat === 'flight') {
-      Tank.setProgressFlightLevel(this.progress.flight);
-    }
-    if (stat === 'mgSpeed') {
-      MachineGun.setProgressSpeedLevel(this.progress.mgSpeed);
-    }
-    if (stat === 'mgFlight') {
-      MachineGun.setProgressFlightLevel(this.progress.mgFlight);
-    }
-    if (stat === 'blast') {
-      Tank.setProgressBlastLevel(this.progress.blast);
-    }
-    if (stat === 'knockback') {
-      Tank.setProgressKnockbackLevel(this.progress.knockback);
-    }
-    if (stat === 'pierce') {
-      Tank.setProgressPierceLevel(this.progress.pierce);
-    }
-    if (stat === 'absorb') {
-      Tank.setAbsorbLevel(this.progress.absorb);
-    }
     if (stat === 'hp') {
       this.progressSave.applyHp(this.progress.hp);
-    }
-    if (stat === 'salvoRockets') {
-      RocketSalvo.setProgressRocketLevel(this.progress.salvoRockets);
-    }
-    if (stat === 'minesCount') {
-      Mines.setProgressMineLevel(this.progress.minesCount);
-    }
-    if (stat === 'ionCooldown') {
-      IonCannon.setProgressCooldownLevel(this.progress.ionCooldown);
-    }
-    if (stat === 'ionSweep') {
-      IonCannon.setProgressSweepLevel(this.progress.ionSweep);
-    }
-    if (stat === 'ionWidth') {
-      IonCannon.setProgressWidthLevel(this.progress.ionWidth);
-    }
-    if (stat === 'minesCooldown') {
-      Mines.setProgressCooldownLevel(this.progress.minesCooldown);
-    }
-    if (stat === 'nuclearCooldown') {
-      NuclearStrike.setProgressCooldownLevel(this.progress.nuclearCooldown);
-    }
-    if (stat === 'wallDuration') {
-      EnergyWall.setProgressDurationLevel(this.progress.wallDuration);
-    }
-    if (stat === 'wallCooldown') {
-      EnergyWall.setProgressCooldownLevel(this.progress.wallCooldown);
-    }
-    if (stat === 'bomberCooldown') {
-      BomberStrike.setProgressCooldownLevel(this.progress.bomberCooldown);
-    }
-    if (stat === 'laserCooldown') {
-      LaserDefense.setProgressCooldownLevel(this.progress.laserCooldown);
     }
     this.progressSave.save(this.progress);
     this.panel.refresh(this.view());
@@ -1368,9 +1178,9 @@ export class ProgressShopController {
   private bomberCooldownCard(score: number): ProgressCardView {
     const level = this.progress.bomberCooldown;
     const price = this.bomberCooldownPrice(level);
-    const now = BomberStrike.cooldownFor(BomberStrike.shopCooldownLevel, level);
-    const next = BomberStrike.cooldownFor(BomberStrike.shopCooldownLevel, level + 1);
-    const maxed = !BomberStrike.progressCooldownShortens(level);
+    const now = BomberStrike.cooldownFor(this.wave.bomberCooldownLevel, level);
+    const next = BomberStrike.cooldownFor(this.wave.bomberCooldownLevel, level + 1);
+    const maxed = !BomberStrike.progressCooldownShortens(level, this.wave.bomberCooldownLevel);
     return {
       title: t().card.reloadMin,
       buy: () => this.buyBomberCooldown(),
@@ -1430,20 +1240,11 @@ export class ProgressShopController {
     };
   }
 
-  shellCount(level?: number): number {
-    const extra = Math.max(0, Math.round(level || this.progress.artilleryShells));
-
-    return Math.min(
-      ArtilleryStrikeAbilityConfig.shellMax, 
-      ArtilleryStrikeAbilityConfig.shop.shells + extra
-    );
-  }
-
   private artilleryShellsCard(score: number): ProgressCardView {
     const level = this.progress.artilleryShells;
     const price = this.countPrice(level);
-    const now = this.shellCount(level);
-    const next = this.shellCount(level + 1);
+    const now = ArtilleryStrikeAbilityConfig.shellCount(level);
+    const next = ArtilleryStrikeAbilityConfig.shellCount(level + 1);
     const maxed = level >= ArtilleryStrikeAbilityConfig.maxShellLevel();
     return {
       title: t().card.shell,
@@ -1525,9 +1326,9 @@ export class ProgressShopController {
   private ionCooldownCard(score: number): ProgressCardView {
     const level = this.progress.ionCooldown;
     const price = this.ionCooldownPrice(level);
-    const now = IonCannon.cooldownFor(IonCannon.shopCooldownLevel, level);
-    const next = IonCannon.cooldownFor(IonCannon.shopCooldownLevel, level + 1);
-    const maxed = !IonCannon.progressCooldownShortens(level);
+    const now = IonCannon.cooldownFor(this.wave.ionCooldownLevel, level);
+    const next = IonCannon.cooldownFor(this.wave.ionCooldownLevel, level + 1);
+    const maxed = !IonCannon.progressCooldownShortens(level, this.wave.ionCooldownLevel);
     return {
       title: t().card.reload1,
       buy: () => this.buyIonCooldown(),
@@ -1541,9 +1342,9 @@ export class ProgressShopController {
   private ionSweepCard(score: number): ProgressCardView {
     const level = this.progress.ionSweep;
     const price = this.price(level);
-    const now = IonCannon.sweepFor(IonCannon.shopSweepLevel, level);
-    const next = IonCannon.sweepFor(IonCannon.shopSweepLevel, level + 1);
-    const maxed = !IonCannon.progressSweepShortens(level);
+    const now = IonCannon.sweepFor(this.wave.ionSweepLevel, level);
+    const next = IonCannon.sweepFor(this.wave.ionSweepLevel, level + 1);
+    const maxed = !IonCannon.progressSweepShortens(level, this.wave.ionSweepLevel);
     const sweep = this.formatSeconds(now);
     const ahead = this.formatSeconds(next);
     return {
@@ -1575,9 +1376,9 @@ export class ProgressShopController {
   private minesCooldownCard(score: number): ProgressCardView {
     const level = this.progress.minesCooldown;
     const price = this.minesCooldownPrice(level);
-    const now = Mines.cooldownFor(Mines.shopCooldownLevel, level);
-    const next = Mines.cooldownFor(Mines.shopCooldownLevel, level + 1);
-    const maxed = !Mines.progressCooldownShortens(level);
+    const now = Mines.cooldownFor(this.wave.minesCooldownLevel, level);
+    const next = Mines.cooldownFor(this.wave.minesCooldownLevel, level + 1);
+    const maxed = !Mines.progressCooldownShortens(level, this.wave.minesCooldownLevel);
     return {
       title: t().card.reload1,
       buy: () => this.buyMinesCooldown(),
@@ -1591,9 +1392,9 @@ export class ProgressShopController {
   private nuclearCooldownCard(score: number): ProgressCardView {
     const level = this.progress.nuclearCooldown;
     const price = this.nuclearCooldownPrice(level);
-    const now = NuclearStrike.cooldownFor(NuclearStrike.shopCooldownLevel, level);
-    const next = NuclearStrike.cooldownFor(NuclearStrike.shopCooldownLevel, level + 1);
-    const maxed = !NuclearStrike.progressCooldownShortens(level);
+    const now = NuclearStrike.cooldownFor(this.wave.nuclearCooldownLevel, level);
+    const next = NuclearStrike.cooldownFor(this.wave.nuclearCooldownLevel, level + 1);
+    const maxed = !NuclearStrike.progressCooldownShortens(level, this.wave.nuclearCooldownLevel);
     return {
       title: t().card.reload1,
       buy: () => this.buyNuclearCooldown(),
@@ -1607,9 +1408,9 @@ export class ProgressShopController {
   private wallDurationCard(score: number): ProgressCardView {
     const level = this.progress.wallDuration;
     const price = this.wallDurationPrice(level);
-    const now = EnergyWall.durationFor(EnergyWall.shopDurationLevel, level);
-    const next = EnergyWall.durationFor(EnergyWall.shopDurationLevel, level + 1);
-    const maxed = !EnergyWall.progressDurationLengthens(level);
+    const now = EnergyWall.durationFor(this.wave.wallDurationLevel, level);
+    const next = EnergyWall.durationFor(this.wave.wallDurationLevel, level + 1);
+    const maxed = !EnergyWall.progressDurationLengthens(level, this.wave.wallDurationLevel);
     return {
       title: t().card.duration,
       buy: () => this.buyWallDuration(),
@@ -1628,9 +1429,9 @@ export class ProgressShopController {
   private wallCooldownCard(score: number): ProgressCardView {
     const level = this.progress.wallCooldown;
     const price = this.wallCooldownPrice(level);
-    const now = EnergyWall.cooldownFor(EnergyWall.shopCooldownLevel, level);
-    const next = EnergyWall.cooldownFor(EnergyWall.shopCooldownLevel, level + 1);
-    const maxed = !EnergyWall.progressCooldownShortens(level);
+    const now = EnergyWall.cooldownFor(this.wave.wallCooldownLevel, level);
+    const next = EnergyWall.cooldownFor(this.wave.wallCooldownLevel, level + 1);
+    const maxed = !EnergyWall.progressCooldownShortens(level, this.wave.wallCooldownLevel);
     return {
       title: t().card.reload01,
       buy: () => this.buyWallCooldown(),

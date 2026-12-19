@@ -43,24 +43,12 @@ export class EnergyWall {
   static readonly minCooldownMs =
     EnergyWall.shop.cooldownMs - EnergyWall.shopCooldownCutMsMax - EnergyWall.progressCooldownCutMsMax;
 
-  static progressDurationLevel = 0;
-  static shopDurationLevel = 0;
-  static progressCooldownLevel = 0;
-  static shopCooldownLevel = 0;
-
   private x = 0;
   private leftMs = 0;
   private graphic?: Phaser.GameObjects.Graphics;
   private readonly glints: Glint[] = [];
 
   constructor(private readonly scene: Phaser.Scene) {}
-
-  static setShopDurationLevel(level: number): void {
-    EnergyWall.shopDurationLevel = Math.min(
-      EnergyWall.maxShopDurationLevel,
-      Math.max(0, Math.round(level)),
-    );
-  }
 
   static get maxShopDurationLevel(): number {
     return EnergyWall.shopDurationAddMsMax / EnergyWall.shopDurationStepMs;
@@ -70,20 +58,12 @@ export class EnergyWall {
     return EnergyWall.progressDurationAddMsMax / EnergyWall.progressDurationStepMs;
   }
 
-  static setProgressDurationLevel(level: number): void {
-    EnergyWall.progressDurationLevel = Math.min(
-      EnergyWall.maxProgressDurationLevel,
-      Math.max(0, Math.round(level)),
-    );
-  }
-
   // Свой запас прогресса уже выбран — следующий уровень завесу не удлиняет.
-  static progressDurationLengthens(progressLevel: number): boolean {
-    const shop = EnergyWall.shopDurationLevel;
+  static progressDurationLengthens(progressLevel: number, shop: number): boolean {
     return EnergyWall.durationFor(shop, progressLevel + 1) > EnergyWall.durationFor(shop, progressLevel);
   }
 
-  static durationFor(shopLevel: number, progressLevel = EnergyWall.progressDurationLevel): number {
+  static durationFor(shopLevel: number, progressLevel: number): number {
     const shopAdd = Math.min(
       EnergyWall.shopDurationAddMsMax,
       Math.max(0, Math.round(shopLevel)) * EnergyWall.shopDurationStepMs,
@@ -95,13 +75,6 @@ export class EnergyWall {
     return EnergyWall.shop.durationMs + shopAdd + progressAdd;
   }
 
-  static setShopCooldownLevel(level: number): void {
-    EnergyWall.shopCooldownLevel = Math.min(
-      EnergyWall.maxShopCooldownLevel,
-      Math.max(0, Math.round(level)),
-    );
-  }
-
   static get maxShopCooldownLevel(): number {
     return EnergyWall.shopCooldownCutMsMax / EnergyWall.shopCooldownStepMs;
   }
@@ -110,20 +83,12 @@ export class EnergyWall {
     return EnergyWall.progressCooldownCutMsMax / EnergyWall.progressCooldownStepMs;
   }
 
-  static setProgressCooldownLevel(level: number): void {
-    EnergyWall.progressCooldownLevel = Math.min(
-      EnergyWall.maxProgressCooldownLevel,
-      Math.max(0, Math.round(level)),
-    );
-  }
-
   // Свой запас прогресса уже выбран — следующий уровень откат не укорачивает.
-  static progressCooldownShortens(progressLevel: number): boolean {
-    const shop = EnergyWall.shopCooldownLevel;
+  static progressCooldownShortens(progressLevel: number, shop: number): boolean {
     return EnergyWall.cooldownFor(shop, progressLevel + 1) < EnergyWall.cooldownFor(shop, progressLevel);
   }
 
-  static cooldownFor(shopLevel: number, progressLevel = EnergyWall.progressCooldownLevel): number {
+  static cooldownFor(shopLevel: number, progressLevel: number): number {
     const progressCut = Math.min(
       EnergyWall.progressCooldownCutMsMax,
       Math.max(0, Math.round(progressLevel)) * EnergyWall.progressCooldownStepMs,

@@ -1,3 +1,4 @@
+// Числа артиллерийского удара и пределы улучшений для обоих магазинов.
 import type { AbilityConfig } from '../Ability.definitions';
 
 export const ArtilleryStrikeAbilityConfig: AbilityConfig & {
@@ -14,6 +15,7 @@ export const ArtilleryStrikeAbilityConfig: AbilityConfig & {
     maxShopCooldownLevel: () => number;
     maxProgressCooldownLevel: () => number;
     maxShellLevel: () => number;
+    shellCount: (level: number) => number;
 } = {
     minCooldownMs: 20_000,
     cooldownStepMs: 1_000,
@@ -33,6 +35,10 @@ export const ArtilleryStrikeAbilityConfig: AbilityConfig & {
         cost: 100,
         shells: 3,
         damage: 20,
+    },
+
+    shellCount(level: number): number {
+        return Math.min(this.shellMax, this.shop.shells + Math.max(0, Math.round(level)));
     },
 
     maxShellLevel(): number {

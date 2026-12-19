@@ -29,14 +29,9 @@ export class Tank extends GameObjects.Container {
   static readonly fireRateStep = 20;
   // Постоянная скорость из магазина между проигрышами: −0.01 с за уровень.
   static readonly progressSpeedStepMs = 10;
-  static progressSpeedLevel = 0;
 
   static get maxProgressSpeedLevel(): number {
     return (Tank.baseFireDelay - Tank.minProgressFireDelay) / Tank.progressSpeedStepMs;
-  }
-
-  static setProgressSpeedLevel(level: number): void {
-    Tank.progressSpeedLevel = Math.min(Tank.maxProgressSpeedLevel, Math.max(0, Math.round(level)));
   }
 
   // Прогресс не уводит перезарядку ниже 0.50 с, даже если в сохранении уровень выше нового потолка.
@@ -46,15 +41,14 @@ export class Tank extends GameObjects.Container {
   }
 
   // Магазин между волнами добивает остаток до 0.20 с. Прогресс сам останавливается на 0.50 с.
-  static get maxFireRateLevel(): number {
-    const room = Tank.baseFireDelay - Tank.progressCutMs(Tank.progressSpeedLevel) - Tank.minFireDelay;
+  static maxFireRateLevel(progressLevel: number): number {
+    const room = Tank.baseFireDelay - Tank.progressCutMs(progressLevel) - Tank.minFireDelay;
     return Math.max(0, Math.floor(room / Tank.fireRateStep));
   }
 
-  static fireDelayFor(level: number, progressSpeed = Tank.progressSpeedLevel): number {
+  static fireDelayFor(level: number, progressSpeed: number): number {
     const progressCut = Tank.progressCutMs(progressSpeed);
-    const room = Tank.baseFireDelay - progressCut - Tank.minFireDelay;
-    const maxShop = Math.max(0, Math.floor(room / Tank.fireRateStep));
+    const maxShop = Tank.maxFireRateLevel(progressSpeed);
     const capped = Math.min(Math.max(0, Math.round(level)), maxShop);
     // Шаг партии 0,02 с, шаг прогресса 0,01 с. На потолке остаток короче шага
     // всё равно добирается до 0,20 с, иначе кнопка пишет «максимум» на 0,21 с.
@@ -70,17 +64,9 @@ export class Tank extends GameObjects.Container {
   static readonly minProgressFlightMs = 600;
   // Оба магазина снимают по 0,10 с за уровень.
   static readonly flightStepMs = 100;
-  static progressFlightLevel = 0;
 
   static get maxProgressFlightLevel(): number {
     return (Tank.baseFlightMs - Tank.minProgressFlightMs) / Tank.flightStepMs;
-  }
-
-  static setProgressFlightLevel(level: number): void {
-    Tank.progressFlightLevel = Math.min(
-      Tank.maxProgressFlightLevel,
-      Math.max(0, Math.round(level)),
-    );
   }
 
   // Прогресс не уводит полёт ниже 0,60 с, даже если в сохранении уровень выше нового потолка.
@@ -90,22 +76,21 @@ export class Tank extends GameObjects.Container {
   }
 
   // Магазин между волнами добивает остаток до 0,40 с. Прогресс сам останавливается на 0,60 с.
-  static get maxShopFlightLevel(): number {
+  static maxShopFlightLevel(progressLevel: number): number {
     const room =
-      Tank.baseFlightMs - Tank.progressFlightCutMs(Tank.progressFlightLevel) - Tank.minFlightMs;
+      Tank.baseFlightMs - Tank.progressFlightCutMs(progressLevel) - Tank.minFlightMs;
     return Math.max(0, Math.floor(room / Tank.flightStepMs));
   }
 
-  static flightMsFor(level: number, progressLevel = Tank.progressFlightLevel): number {
+  static flightMsFor(level: number, progressLevel: number): number {
     const progressCut = Tank.progressFlightCutMs(progressLevel);
-    const room = Tank.baseFlightMs - progressCut - Tank.minFlightMs;
-    const maxShop = Math.max(0, Math.floor(room / Tank.flightStepMs));
+    const maxShop = Tank.maxShopFlightLevel(progressLevel);
     const capped = Math.min(Math.max(0, Math.round(level)), maxShop);
     return Math.max(Tank.minFlightMs, Tank.baseFlightMs - capped * Tank.flightStepMs - progressCut);
   }
 
   // Пиксели в секунду за тот же отрезок, что shellCrossPx, за время flightMsFor.
-  static shellSpeedFor(level: number, progressLevel = Tank.progressFlightLevel): number {
+  static shellSpeedFor(level: number, progressLevel: number): number {
     return (Tank.shellCrossPx() * 1000) / Tank.flightMsFor(level, progressLevel);
   }
   // Радиус взрыва снаряда без покупок. Уровень магазина и прогресса прибавляет blastRadiusPerLevel.
@@ -114,15 +99,10 @@ export class Tank extends GameObjects.Container {
   // Сумма уровней магазина и прогресса не выше 100. Прогресс сам не выше 50.
   static readonly maxBlastLevel = 100;
   static readonly maxProgressBlastLevel = 50;
-  static progressBlastLevel = 0;
-
-  static setProgressBlastLevel(level: number): void {
-    Tank.progressBlastLevel = Math.min(Tank.maxProgressBlastLevel, Math.max(0, Math.round(level)));
-  }
 
   // Магазин между волнами добивает остаток до общего потолка.
-  static get maxShopBlastLevel(): number {
-    return Math.max(0, Tank.maxBlastLevel - Tank.progressBlastLevel);
+  static maxShopBlastLevel(progressLevel: number): number {
+    return Math.max(0, Tank.maxBlastLevel - progressLevel);
   }
 
   static blastRadiusFor(level: number): number {
@@ -136,26 +116,14 @@ export class Tank extends GameObjects.Container {
   static readonly progressKnockbackPerLevel = 1;
   static readonly maxKnockbackPx = 100;
   static readonly maxProgressKnockbackLevel = 50;
-  static progressKnockbackLevel = 0;
-
-  static setProgressKnockbackLevel(level: number): void {
-    Tank.progressKnockbackLevel = Math.min(
-      Tank.maxProgressKnockbackLevel,
-      Math.max(0, Math.round(level)),
-    );
-  }
 
   // Магазин между волнами добивает остаток до общего потолка шагами по 3 px.
-  static get maxShopKnockbackLevel(): number {
-    const room =
-      Tank.maxKnockbackPx - Tank.progressKnockbackLevel * Tank.progressKnockbackPerLevel;
+  static maxShopKnockbackLevel(progressLevel: number): number {
+    const room = Tank.maxKnockbackPx - progressLevel * Tank.progressKnockbackPerLevel;
     return Math.max(0, Math.floor(room / Tank.shopKnockbackPerLevel));
   }
 
-  static knockbackPxFor(
-    shopLevel: number,
-    progressLevel = Tank.progressKnockbackLevel,
-  ): number {
+  static knockbackPxFor(shopLevel: number, progressLevel: number): number {
     const shop = Math.max(0, Math.round(shopLevel)) * Tank.shopKnockbackPerLevel;
     const progress = Math.max(0, Math.round(progressLevel)) * Tank.progressKnockbackPerLevel;
     return Math.min(Tank.maxKnockbackPx, shop + progress);
@@ -165,24 +133,13 @@ export class Tank extends GameObjects.Container {
   // Уровень партии и прогресса дают по 1%. Вместе не выше 70. Прогресс сам не выше 50.
   static readonly maxPierceChance = 70;
   static readonly maxProgressPierceLevel = 50;
-  static progressPierceLevel = 0;
-
-  static setProgressPierceLevel(level: number): void {
-    Tank.progressPierceLevel = Math.min(
-      Tank.maxProgressPierceLevel,
-      Math.max(0, Math.round(level)),
-    );
-  }
 
   // Магазин между волнами добивает остаток до общего потолка.
-  static get maxShopPierceLevel(): number {
-    return Math.max(0, Tank.maxPierceChance - Tank.progressPierceLevel);
+  static maxShopPierceLevel(progressLevel: number): number {
+    return Math.max(0, Tank.maxPierceChance - progressLevel);
   }
 
-  static pierceChanceFor(
-    shopLevel: number,
-    progressLevel = Tank.progressPierceLevel,
-  ): number {
+  static pierceChanceFor(shopLevel: number, progressLevel: number): number {
     const shop = Math.max(0, Math.round(shopLevel));
     const progress = Math.max(0, Math.round(progressLevel));
     return Math.min(Tank.maxPierceChance, shop + progress);
@@ -192,15 +149,6 @@ export class Tank extends GameObjects.Container {
   // Один уровень — один процент, выше 30 прогресс не ставит.
   // Очередь не делит один бросок: шанс кидают на каждый выстрел отдельно.
   static readonly maxAbsorbChance = 30;
-  static absorbLevel = 0;
-
-  static setAbsorbLevel(level: number): void {
-    Tank.absorbLevel = Tank.absorbChanceFor(level);
-  }
-
-  static absorbChance(): number {
-    return Tank.absorbLevel;
-  }
 
   static absorbChanceFor(level: number): number {
     return Math.min(Tank.maxAbsorbChance, Math.max(0, Math.round(level)));
@@ -363,7 +311,6 @@ export class Tank extends GameObjects.Container {
   private turretHits: PartBox[] = [];
   // Миллисекунды до следующего выстрела. 0 — можно стрелять.
   private cooldown = 0;
-  private fireRateLevel = 0;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     Tank.ensureTextures(scene);
@@ -524,10 +471,6 @@ export class Tank extends GameObjects.Container {
     this.aim.setRotation(Phaser.Math.Clamp(angle, -0.85, 0.85));
   }
 
-  setFireRateLevel(level: number): void {
-    this.fireRateLevel = Math.min(level, Tank.maxFireRateLevel);
-  }
-
   // Деталь под основным стволом: крутится вместе с башней, ствол рисуется поверх.
   // hit — прямоугольник в координатах башни, ещё без поворота.
   attachToTurret(part: Phaser.GameObjects.GameObject, hit: PartBox): void {
@@ -542,12 +485,12 @@ export class Tank extends GameObjects.Container {
   }
 
   // Пытается выстрелить. null — ещё рано. Иначе координаты дула и угол ствола для снаряда.
-  tryFire(): { x: number; y: number; angle: number } | null {
+  tryFire(fireRateLevel: number, progressSpeed: number): { x: number; y: number; angle: number } | null {
     if (this.cooldown > 0) {
       return null;
     }
     // Сразу занимаем кулдаун, чтобы зажатая кнопка мыши не выпускала снаряд каждый кадр.
-    this.cooldown = Tank.fireDelayFor(this.fireRateLevel);
+    this.cooldown = Tank.fireDelayFor(fireRateLevel, progressSpeed);
     const shot = this.getMuzzle();
     // Откат в координатах башни: минус X — назад вдоль ствола, угол башни уже учтён.
     const layout = Tank.layout;

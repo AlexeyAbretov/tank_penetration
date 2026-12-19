@@ -39,17 +39,9 @@ export class LaserDefense extends GameObjects.Container {
   // Магазин очков снимает по секунде. Короче 1 с луч не стреляет.
   static readonly minCooldownMs = 1_000;
   static readonly cooldownStepMs = 1_000;
-  static progressCooldownLevel = 0;
 
   static get maxProgressCooldownLevel(): number {
     return (LaserDefense.shop.fireIntervalMs - LaserDefense.minCooldownMs) / LaserDefense.cooldownStepMs;
-  }
-
-  static setProgressCooldownLevel(level: number): void {
-    LaserDefense.progressCooldownLevel = Math.min(
-      LaserDefense.maxProgressCooldownLevel,
-      Math.max(0, Math.round(level)),
-    );
   }
 
   // Свой запас уже выбран — следующий уровень откат не укорачивает.
@@ -57,7 +49,7 @@ export class LaserDefense extends GameObjects.Container {
     return LaserDefense.fireIntervalFor(progressLevel + 1) < LaserDefense.fireIntervalFor(progressLevel);
   }
 
-  static fireIntervalFor(level = LaserDefense.progressCooldownLevel): number {
+  static fireIntervalFor(level: number): number {
     const cut = Math.max(0, Math.round(level)) * LaserDefense.cooldownStepMs;
     return Math.max(LaserDefense.minCooldownMs, LaserDefense.shop.fireIntervalMs - cut);
   }
