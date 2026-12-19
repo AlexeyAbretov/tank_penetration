@@ -4,7 +4,7 @@
 
 import Phaser from 'phaser';
 import { cooldownFor } from '@/abilities/Ability.utils';
-import { AbilityList } from '@/abilities/AbilityList';
+import { ABILITY_IDS, type AbilityId } from '@/abilities/Ability.definitions';
 import { ArtilleryStrikeAbilityConfig } from '@/abilities/ArtilleryStrikeAbility/ArtilleryStrikeAbilityConfig';
 import { EmpFlashAbilityConfig } from '@/abilities/EmpFlashAbility/EmpFlashAbilityConfig';
 import { BomberStrike } from '@/entities/BomberStrike';
@@ -42,7 +42,6 @@ import { DifficultyPanel } from '@/ui/difficulty/DifficultyPanel';
 import type { GameHud } from '@/ui/huds/GameHud';
 import { SettingsPanel } from '@/ui/settings/SettingsPanel';
 import { ShopPanel, type ShopDelegate } from '@/ui/shops/ShopPanel';
-import type { HudAbility, HudFrame } from '@/ui/huds/GameHud.types';
 import { GAME_SCENE, MENU_SCENE } from './sceneKeys';
 
 export class GameScene extends Phaser.Scene {
@@ -113,14 +112,7 @@ export class GameScene extends Phaser.Scene {
     private readonly progressShop: ProgressShopController,
     private readonly waves: WaveManager,
     private readonly createAudio: (scene: Phaser.Scene) => { music: BattleMusic; effects: BattleEffects },
-    private readonly Hud: (new (
-      scene: Phaser.Scene,
-      frame: HudFrame,
-      maxHp: number,
-      abilities: readonly HudAbility[],
-    ) => GameHud) & {
-      preload(scene: Phaser.Scene): void;
-    },
+    private readonly Hud: typeof GameHud,
     private readonly Combat: new (
       scene: Phaser.Scene,
       tank: Tank,
@@ -230,10 +222,7 @@ export class GameScene extends Phaser.Scene {
     this.enemyShots = this.physics.add.group();
     this.infantry = this.physics.add.group();
 
-    // Следующая покупка — ещё одна строка. Порядок слева направо.
-    this.hud = new this.Hud(this, GAME, this.Player.baseHp(), [
-      ...AbilityList
-    ]);
+    this.hud = new this.Hud(this, GAME, this.Player.baseHp());
     this.difficulty = new DifficultyPanel(this, GAME);
     this.progressShop.bind(
       this,
@@ -287,48 +276,22 @@ export class GameScene extends Phaser.Scene {
       }
     });
     this.hud.setAutoShopToggle(this.progressShop.autoShopOwned(), this.progressShop.autoShopEnabled());
-    this.hud.onAbility('artillery', () => {
-      if (this.blocksPlay()) {
-        return;
-      }
-      this.combat.requestArtillery();
-    });
-    this.hud.onAbility('mines', () => {
-      if (this.blocksPlay()) {
-        return;
-      }
-      this.combat.requestMines();
-    });
-    this.hud.onAbility('nuclear', () => {
-      if (this.blocksPlay()) {
-        return;
-      }
-      this.combat.requestNuclear();
-    });
-    this.hud.onAbility('ion', () => {
-      if (this.blocksPlay()) {
-        return;
-      }
-      this.combat.requestIon();
-    });
-    this.hud.onAbility('wall', () => {
-      if (this.blocksPlay()) {
-        return;
-      }
-      this.combat.requestWall();
-    });
-    this.hud.onAbility('emp', () => {
-      if (this.blocksPlay()) {
-        return;
-      }
-      this.combat.requestEmp();
-    });
-    this.hud.onAbility('bomber', () => {
-      if (this.blocksPlay()) {
-        return;
-      }
-      this.combat.requestBomber();
-    });
+    const requests: Record<AbilityId, () => void> = {
+      artillery: () => this.combat.requestArtillery(),
+      mines: () => this.combat.requestMines(),
+      nuclear: () => this.combat.requestNuclear(),
+      ion: () => this.combat.requestIon(),
+      wall: () => this.combat.requestWall(),
+      bomber: () => this.combat.requestBomber(),
+      emp: () => this.combat.requestEmp(),
+    };
+    for (const id of ABILITY_IDS) {
+      this.hud.onAbility(id, () => {
+        if (!this.blocksPlay()) {
+          requests[id]();
+        }
+      });
+    }
     this.hud.onAutoApply('artillery', () => {
       if (this.blocksPlay()) {
         return;

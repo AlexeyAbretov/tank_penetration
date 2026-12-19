@@ -1,7 +1,7 @@
 // Покупки после проигрыша. Score копится между партиями, уровни не сбрасываются.
 
 import type Phaser from 'phaser';
-import type { AbilityConfig } from '@/abilities/Ability.types';
+import type { AbilityConfig } from '@/abilities/Ability.definitions';
 import { cooldownFor, cooldownLabel } from '@/abilities/Ability.utils';
 import { ArtilleryStrikeAbilityConfig } from '@/abilities/ArtilleryStrikeAbility/ArtilleryStrikeAbilityConfig';
 import { EmpFlashAbilityConfig } from '@/abilities/EmpFlashAbility/EmpFlashAbilityConfig';

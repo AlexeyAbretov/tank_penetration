@@ -2,7 +2,7 @@
 // Откат и длина глушения считаются здесь, магазины только покупают уровни.
 
 import { t } from '@/locale';
-import type { AbilityConfig } from '../Ability.types';
+import type { AbilityConfig } from '../Ability.definitions';
 
 export const EmpFlashAbilityConfig: AbilityConfig & {
   stunMs: number;

@@ -4,7 +4,7 @@
 import { en } from './en';
 import { ru, type Locale } from './ru';
 
-export type { AbilityId, KeyLine, Locale } from './ru';
+export type { KeyLine, Locale } from './ru';
 export { en } from './en';
 export { ru } from './ru';
 

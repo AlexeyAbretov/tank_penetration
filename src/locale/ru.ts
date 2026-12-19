@@ -1,5 +1,7 @@
 // Русские тексты. Форма этого объекта — образец: другой язык обязан повторить ключи.
-// Строка списка клавиш — пара «кнопка / действие», чтобы колонки не зависели от тире.
+// Для способностей переводится только действие. Цифру HUD берёт из назначения клавиш.
+
+import type { AbilityId } from '@/abilities/Ability.definitions';
 
 export const ru = {
   name: 'Русский',
@@ -70,14 +72,14 @@ export const ru = {
     wallSwitch: { key: 'выключатель стены', action: 'автоприменение' },
     bomberSwitch: { key: 'выключатель бомб', action: 'автоприменение' },
     ability: {
-      artillery: { key: '1', action: 'удар' },
-      mines: { key: '2', action: 'мины' },
-      nuclear: { key: '3', action: 'атом' },
-      ion: { key: '4', action: 'луч' },
-      wall: { key: '5', action: 'стена' },
-      bomber: { key: '6', action: 'бомбы' },
-      emp: { key: '7', action: 'ЭМИ' },
-    },
+      artillery: 'удар',
+      mines: 'мины',
+      nuclear: 'атом',
+      ion: 'луч',
+      wall: 'стена',
+      bomber: 'бомбы',
+      emp: 'ЭМИ',
+    } satisfies Record<AbilityId, string>,
   },
 
   shop: {
@@ -260,4 +262,3 @@ type Widen<T> = T extends (...args: infer A) => infer R
 export type Locale = Widen<typeof ru>;
 
 export type KeyLine = Locale['keys']['aim'];
-export type AbilityId = keyof Locale['keys']['ability'];

@@ -2,16 +2,17 @@
 
 import Phaser from 'phaser';
 import { cooldownLabel } from '@/abilities/Ability.utils';
+import { ABILITY_DIGITS, AUTO_APPLY_IDS, type Ability, type AbilityId, type AutoApplyId } from '@/abilities/Ability.definitions';
 import { AbilityList } from '@/abilities/AbilityList';
 import { AutoAimAbilityIcon } from '@/abilities/AutoAimAbilityIcon';
 import { AutoFireAbilityIcon } from '@/abilities/AutoFireAbilityIcon';
 import { AutoShopAbilityIcon } from '@/abilities/AutoShopAbilityIcon';
-import { t, type AbilityId, type KeyLine } from '@/locale';
+import { t, type KeyLine } from '@/locale';
 import { coinMarkKey } from '@/gfx/coinMark';
 import { scoreMarkKey } from '@/gfx/scoreMark';
 import { hpMarkColor, preloadTextures } from '@/gfx/textures';
 import { gameVersion } from '@/gameVersion';
-import type { AbilityIcon, AutoApplyBadge, HudAbility, HudFrame } from './GameHud.types';
+import type { AbilityIcon, AutoApplyBadge, HudFrame } from './GameHud.types';
 import { fieldInk, fieldInkStroke, fieldPaper, paintFieldPlate, paintFieldRule, paintOrderBar } from '../militaryDialog';
 
 const AUTO_POWER_HIT = 16;
@@ -297,9 +298,8 @@ export class GameHud {
       this.settingsRequest?.();
     });
 
-    // Один ряд над баннером, слева направо в том порядке, в каком пришёл список.
     this.abilities = AbilityList.map((spec, index) => this.makeAbility(scene, index, spec));
-    this.autoApplies = ['artillery', 'mines', 'ion', 'wall', 'bomber'].map((id) => this.makeAutoApply(scene, id));
+    this.autoApplies = AUTO_APPLY_IDS.map((id) => this.makeAutoApply(scene, id));
 
     // Справа на ленте. Прямоугольник только ловит клик: рисунок — отдельная пластина.
     const keysX = frame.width - 56;
@@ -751,14 +751,14 @@ export class GameHud {
     this.showRoundToggle(this.autoAimRoot, this.autoAimGlow, owned, enabled);
   }
 
-  onAbility(id: string, request: () => void): void {
+  onAbility(id: AbilityId, request: () => void): void {
     const icon = this.ability(id);
     if (icon) {
       icon.request = request;
     }
   }
 
-  onAutoApply(id: string, request: () => void): void {
+  onAutoApply(id: AutoApplyId, request: () => void): void {
     const badge = this.autoApplyBadge(id);
     if (badge) {
       badge.request = request;
@@ -766,7 +766,7 @@ export class GameHud {
   }
 
   // Выключатель есть, когда автоприменение куплено и сама способность уже стоит на поле.
-  setAutoApply(id: string, purchased: boolean, enabled: boolean): void {
+  setAutoApply(id: AutoApplyId, purchased: boolean, enabled: boolean): void {
     const badge = this.autoApplyBadge(id);
     const ability = this.ability(id);
     if (!badge || !ability) {
@@ -971,7 +971,7 @@ export class GameHud {
     });
   }
 
-  setAbility(id: string, owned: boolean, cooldownMs: number, spanMs?: number): void {
+  setAbility(id: AbilityId, owned: boolean, cooldownMs: number, spanMs?: number): void {
     const icon = this.ability(id);
     if (!icon) {
       return;
@@ -1043,33 +1043,15 @@ export class GameHud {
     }
     for (const icon of this.abilities) {
       if (icon.owned) {
-        hints.push(this.abilityLine(icon.id));
+        hints.push({ key: String(ABILITY_DIGITS[icon.id]), action: keys.ability[icon.id] });
       }
     }
-    if (this.autoApplyShown('artillery')) {
-      hints.push(keys.artillerySwitch);
-    }
-    if (this.autoApplyShown('mines')) {
-      hints.push(keys.minesSwitch);
-    }
-    if (this.autoApplyShown('ion')) {
-      hints.push(keys.ionSwitch);
-    }
-    if (this.autoApplyShown('wall')) {
-      hints.push(keys.wallSwitch);
-    }
-    if (this.autoApplyShown('bomber')) {
-      hints.push(keys.bomberSwitch);
+    for (const badge of this.autoApplies) {
+      if (badge.shown) {
+        hints.push(keys[`${badge.id}Switch`]);
+      }
     }
     return hints;
-  }
-
-  private abilityLine(id: string): KeyLine {
-    const lines = t().keys.ability;
-    if (id in lines) {
-      return lines[id as AbilityId];
-    }
-    return { key: id, action: '' };
   }
 
   private setKeysOpen(open: boolean): void {
@@ -1140,7 +1122,7 @@ export class GameHud {
   }
 
   // Ряд над баннером. Пока круг скрыт, место черновое: купленные соберёт placeSkillRow.
-  private makeAbility(scene: Phaser.Scene, index: number, spec: HudAbility): AbilityIcon {
+  private makeAbility(scene: Phaser.Scene, index: number, spec: Ability): AbilityIcon {
     const glyph = scene.add.image(0, 0, spec.texture);
     // Вторая копия в сложении светлит только готовую кнопку. На перезарядке её нет.
     const glow = scene.add.image(0, 0, spec.texture).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.5).setVisible(false);
@@ -1178,16 +1160,12 @@ export class GameHud {
     return icon;
   }
 
-  private ability(id: string): AbilityIcon | undefined {
+  private ability(id: AbilityId): AbilityIcon | undefined {
     return this.abilities.find((icon) => icon.id === id);
   }
 
-  private autoApplyBadge(id: string): AutoApplyBadge | undefined {
+  private autoApplyBadge(id: AutoApplyId): AutoApplyBadge | undefined {
     return this.autoApplies.find((badge) => badge.id === id);
-  }
-
-  private autoApplyShown(id: string): boolean {
-    return this.autoApplyBadge(id)?.shown === true;
   }
 
   // На ободе иконки, сверху справа. Глубина 54: выше способности (53) и ниже магазина волны (70).
@@ -1201,7 +1179,7 @@ export class GameHud {
     }
   }
 
-  private makeAutoApply(scene: Phaser.Scene, id: string): AutoApplyBadge {
+  private makeAutoApply(scene: Phaser.Scene, id: AutoApplyId): AutoApplyBadge {
     const disc = scene.add.graphics();
     const root = scene.add.container(0, 0, [disc]).setDepth(54).setVisible(false);
     const badge: AutoApplyBadge = { id, root, disc, shown: false, enabled: false };

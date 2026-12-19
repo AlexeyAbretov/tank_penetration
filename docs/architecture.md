@@ -196,6 +196,10 @@ WebView2: проект `webview/TankPenetration.csproj`, сборка — `scrip
 
 ## Ввод
 
+В `src/abilities/Ability.definitions.ts` список `ABILITY_IDS` задаёт порядок иконок и тип `AbilityId`. По этому списку `AbilityList` собирает данные для загрузки и отрисовки, а `GameScene.create` привязывает клики. `AUTO_APPLY_IDS` перечисляет способности с выключателем. В дебаге `DebugCombatSystem` запоминает время нажатия отдельно для каждого `AbilityId`.
+
+`CombatSystem` берёт цифру из `ABILITY_DIGITS` для обоих блоков клавиатуры. `GameHud` показывает в справке ту же цифру и подпись из `keys.ability` текущего языка. Если новой способности не хватает клавиши, иконки, обработчика клика или перевода, TypeScript укажет на пропуск.
+
 | Ввод | Кто слушает |
 | --- | --- |
 | Мышь, прицел, ЛКМ | `PlayerController` наводит, `CombatSystem` стреляет |
@@ -249,7 +253,7 @@ WebView2: проект `webview/TankPenetration.csproj`, сборка — `scrip
 | Цена монет | `shop` сущности, `ArtilleryStrikeAbilityConfig.shop`, `EmpFlashAbilityConfig.shop` или `ShopController.upgradeCost` / `knockbackCost` / `pierceCost` / `flightCost` / `artilleryCooldownCost` / `bomberCooldownCost` / `ionCooldownCost` / `ionSweepCost` / `minesCooldownCost` / `nuclearCooldownCost` / `wallDurationCost` / `wallCooldownCost` / `empCooldownCost` / `empStunCost` | `docs/manual/shop.md` |
 | Цена очков | `ProgressSave` (`cost`, `bulletCost`, `mgDamageCost`, `knockbackCost`, `pierceCost`, `absorbCost`, `hpCost`, `countCost`, `laserCooldownCost`, `autoFireCost`, `autoAimCost`, `autoShopCost`, `autoArtilleryCost`, `autoIonCost`, `autoMinesCost`, `autoBomberCost`, `autoWallCost`, `wallDurationCost`, `wallCooldownCost`, `ionWidthCost`, `empStunCost`) | `docs/manual/defeat.md` |
 | Новая кнопка витрины | Контроллер собирает карточку | Окно только если изменилась вёрстка карточки |
-| Новая клавиша способности | `CombatSystem` и строка в `AbilityList` | Клик в `GameScene.create`, `docs/manual/play.md` и `docs/manual/skills.md` |
+| Новая клавиша способности | `ABILITY_IDS` и `ABILITY_DIGITS` в `src/abilities/Ability.definitions.ts` | Иконка в `AbilityList`, `keys.ability` во всех языках, клик в `GameScene.create`, опрос в `CombatSystem`, `docs/manual/play.md` и `docs/manual/skills.md` |
 | Новый вид паузы | Класс `Pause` | Строка в `GameSceneFactory` |
 | Запись нового поля | Тип в `CombatSave` или `ProgressSave` и разбор старых сохранений | Таблица ключей здесь, если ключ новый |
 | Новый игровой файл в `public/` | `preload` владельца буквальной строкой | `imagePreloader` или `soundPreloader`, `packedFiles` с пометкой `'debug'` для отладочных ресурсов |
@@ -284,7 +288,7 @@ WebView2: проект `webview/TankPenetration.csproj`, сборка — `scrip
 
 1. Класс с полем `shop`: цена и числа эффекта.
 2. Флаг и методы в `ShopController`, поле в `ShopSave`, карточка на своей вкладке.
-3. Если вещь действует в бою, тик в `CombatSystem`. Если её зовёт игрок — клавиша там же и иконка в `GameScene.create`.
+3. Если вещь действует в бою, тик в `CombatSystem`. Если её вызывает игрок, добавить идентификатор, клавишу, иконку и подписи по [правилам ввода](#ввод).
 4. Если после перезагрузки должно остаться положение или перезарядка — поле в `CombatSave`. Старое сохранение без поля остаётся читаемым.
 5. Строка в таблице магазина `docs/manual/shop.md`.
 

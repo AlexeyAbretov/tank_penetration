@@ -81,7 +81,7 @@ test('в магазине семь откатов и начатая вспышк
   let flashMs = 0;
   const combat = game.combat = Object.assign(Object.create(game.Combat.prototype), {
     shop: game.shop, progressShop: game.progressShop,
-    strikeKeys: [], mineKeys: [], nuclearKeys: [], ionKeys: [], wallKeys: [], bomberKeys: [], empKeys: [],
+    abilityKeys: new Map(),
     wall: { tick() {} }, empFlash: { tick(delta) { flashMs += delta; } },
   });
   const cooldowns = [];

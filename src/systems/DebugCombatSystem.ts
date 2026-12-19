@@ -5,6 +5,7 @@
 // У танка вместе с пушкой замолкает пулемёт. Щелчок по машине сам выстрел не даёт.
 
 import Phaser from 'phaser';
+import type { AbilityId } from '@/abilities/Ability.definitions';
 import { FieldRulerOverlay } from '@/debug/FieldRulerOverlay';
 import { HitboxOverlay } from '@/debug/HitboxOverlay';
 import { PierceMarkOverlay } from '@/debug/PierceMarkOverlay';
@@ -13,19 +14,10 @@ import { CombatSystem } from './CombatSystem';
 
 const DOUBLE_MS = 400;
 
-type AbilityTap = 'artillery' | 'mines' | 'nuclear' | 'ion' | 'wall' | 'bomber' | 'emp';
 type WeaponTap = QuietWeapon;
 
 export class DebugCombatSystem extends CombatSystem {
-  private readonly tappedAt: Record<AbilityTap, number> = {
-    artillery: -1,
-    mines: -1,
-    nuclear: -1,
-    ion: -1,
-    wall: -1,
-    bomber: -1,
-    emp: -1,
-  };
+  private readonly tappedAt: Partial<Record<AbilityId, number>> = {};
   private readonly weaponAt: Record<WeaponTap, number> = {
     tank: -1,
     laser: -1,
@@ -172,12 +164,12 @@ export class DebugCombatSystem extends CombatSystem {
     super.useEmp(canFire);
   }
 
-  private resetsCooldown(ability: AbilityTap, cooling: boolean): boolean {
+  private resetsCooldown(ability: AbilityId, cooling: boolean): boolean {
     const now = performance.now();
     const last = this.tappedAt[ability];
-    const doubled = last >= 0 && now - last <= DOUBLE_MS;
+    const doubled = last !== undefined && now - last <= DOUBLE_MS;
     if (doubled && cooling) {
-      this.tappedAt[ability] = -1;
+      delete this.tappedAt[ability];
       return true;
     }
     this.tappedAt[ability] = now;

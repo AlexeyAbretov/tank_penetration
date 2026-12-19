@@ -1,6 +1,7 @@
 // Снаряды танка: выстрел, попадания, взрывы, проволока, лазер, огнемёт, РСЗО, арт удар, бомбардировщик, ионная пушка, мины, атомный взрыв, энергетическая стена, ЭМИ, контакт с базой и урон отскочившего чужого выстрела.
 
 import Phaser from 'phaser';
+import { ABILITY_DIGITS, ABILITY_IDS, type AbilityId } from '@/abilities/Ability.definitions';
 import { cooldownFor } from '@/abilities/Ability.utils';
 import {
   ArtilleryStrikeAbility,
@@ -126,8 +127,8 @@ export class CombatSystem implements Combat {
   private flameSweep?: FlameSweep;
   private flamePatch?: FlamePatch;
   private readonly burns: BurnSystem;
+  private readonly abilityKeys = new Map<AbilityId, Phaser.Input.Keyboard.Key[]>();
   private artilleryCooldownMs = 0;
-  private readonly strikeKeys: Phaser.Input.Keyboard.Key[] = [];
   // Клик по иконке на HUD. Сбрасывается в том же кадре, даже если удар ещё на перезарядке.
   private strikeFromIcon = false;
   private flights: ArtilleryFlight[] = [];
@@ -137,12 +138,10 @@ export class CombatSystem implements Combat {
   // Сброс отменяет залп, который ещё ждёт конца хлопка.
   private artilleryToken = 0;
   private minesCooldownMs = 0;
-  private readonly mineKeys: Phaser.Input.Keyboard.Key[] = [];
   // Клик по иконке мин. Сбрасывается в том же кадре, даже если постановка ещё на перезарядке.
   private mineFromIcon = false;
   private mines: PlantedMine[] = [];
   private nuclearCooldownMs = 0;
-  private readonly nuclearKeys: Phaser.Input.Keyboard.Key[] = [];
   // Клик по иконке атомного взрыва. Сбрасывается в том же кадре, даже если удар ещё на перезарядке.
   private nuclearFromIcon = false;
   private nuclearFlight?: NuclearFlight;
@@ -151,15 +150,12 @@ export class CombatSystem implements Combat {
   // Момент, когда гриб атомного удара уже погас. 0 — облака на поле нет.
   private nuclearCloudUntil = 0;
   private ionCooldownMs = 0;
-  private readonly ionKeys: Phaser.Input.Keyboard.Key[] = [];
   // Клик по иконке ионной пушки. Сбрасывается в том же кадре, даже если луч ещё на перезарядке.
   private ionFromIcon = false;
   private wallCooldownMs = 0;
-  private readonly wallKeys: Phaser.Input.Keyboard.Key[] = [];
   // Клик по иконке стены. Сбрасывается в том же кадре, даже если завеса ещё на перезарядке.
   private wallFromIcon = false;
   private bomberCooldownMs = 0;
-  private readonly bomberKeys: Phaser.Input.Keyboard.Key[] = [];
   // Клик по иконке бомбардировщика. Сбрасывается в том же кадре, даже если пролёт ещё на перезарядке.
   private bomberFromIcon = false;
   private bomberFlight?: BomberFlight;
@@ -192,7 +188,6 @@ export class CombatSystem implements Combat {
   private bomberReadyMs = 0;
   private wallReadyMs = 0;
   private empCooldownMs = 0;
-  private readonly empKeys: Phaser.Input.Keyboard.Key[] = [];
   private empFromIcon = false;
   private empFlash?: EmpFlash;
 
@@ -225,34 +220,15 @@ export class CombatSystem implements Combat {
     this.mgShots = scene.physics.add.group();
     const keyboard = scene.input.keyboard;
     if (keyboard) {
-      this.strikeKeys.push(
-        keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ONE),
-        keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.NUMPAD_ONE),
-      );
-      this.mineKeys.push(
-        keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.TWO),
-        keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.NUMPAD_TWO),
-      );
-      this.nuclearKeys.push(
-        keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.THREE),
-        keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.NUMPAD_THREE),
-      );
-      this.ionKeys.push(
-        keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.FOUR),
-        keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.NUMPAD_FOUR),
-      );
-      this.wallKeys.push(
-        keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.FIVE),
-        keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.NUMPAD_FIVE),
-      );
-      this.bomberKeys.push(
-        keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SIX),
-        keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.NUMPAD_SIX),
-      );
-      this.empKeys.push(
-        keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SEVEN),
-        keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.NUMPAD_SEVEN),
-      );
+      const codes = Phaser.Input.Keyboard.KeyCodes;
+      // На обоих блоках коды цифр идут подряд от нуля.
+      for (const id of ABILITY_IDS) {
+        const digit = ABILITY_DIGITS[id];
+        this.abilityKeys.set(id, [
+          keyboard.addKey(codes.ZERO + digit),
+          keyboard.addKey(codes.NUMPAD_ZERO + digit),
+        ]);
+      }
     }
     this.wall = new EnergyWall(scene);
     this.burns = new BurnSystem(scene);
@@ -407,6 +383,10 @@ export class CombatSystem implements Combat {
   // Сколько миллисекунд вспышка бомбы ещё будет на поле. Магазин волны ждёт это, чтобы не закрыть разрыв.
   bomberBlastLeft(): number {
     return Math.max(0, this.bomberBlastUntil - this.scene.time.now);
+  }
+
+  private abilityKeyPressed(id: AbilityId): boolean {
+    return this.abilityKeys.get(id)?.some((key) => Phaser.Input.Keyboard.JustDown(key)) ?? false;
   }
 
   // Иконка на HUD просит удар. Сработает в tickArtillery, если бой идёт и перезарядка кончилась.
@@ -760,7 +740,7 @@ export class CombatSystem implements Combat {
   private ionPressed(): boolean {
     const fromIcon = this.ionFromIcon;
     this.ionFromIcon = false;
-    return fromIcon || this.ionKeys.some((key) => Phaser.Input.Keyboard.JustDown(key));
+    return fromIcon || this.abilityKeyPressed('ion');
   }
 
   // Перезарядка идёт и в магазине. Завеса — в бою, по клавише 5, по иконке или сама через секунду после готовности.
@@ -860,7 +840,7 @@ export class CombatSystem implements Combat {
   private wallPressed(): boolean {
     const fromIcon = this.wallFromIcon;
     this.wallFromIcon = false;
-    return fromIcon || this.wallKeys.some((key) => Phaser.Input.Keyboard.JustDown(key));
+    return fromIcon || this.abilityKeyPressed('wall');
   }
 
   // Перезарядка идёт и в магазине. Пролёт — в бою, по клавише 6, по иконке или сам через секунду после готовности.
@@ -913,7 +893,7 @@ export class CombatSystem implements Combat {
   private bomberPressed(): boolean {
     const fromIcon = this.bomberFromIcon;
     this.bomberFromIcon = false;
-    return fromIcon || this.bomberKeys.some((key) => Phaser.Input.Keyboard.JustDown(key));
+    return fromIcon || this.abilityKeyPressed('bomber');
   }
 
   // Перезарядка идёт и в магазине. Вспышка — в бою, по клавише 7 или по иконке.
@@ -950,7 +930,7 @@ export class CombatSystem implements Combat {
   private empPressed(): boolean {
     const fromIcon = this.empFromIcon;
     this.empFromIcon = false;
-    return fromIcon || this.empKeys.some((key) => Phaser.Input.Keyboard.JustDown(key));
+    return fromIcon || this.abilityKeyPressed('emp');
   }
 
   // Купол уже погас. Пехота и техника стоят. Ракеты и ударные дроны рвутся без урона по танку.
@@ -1291,19 +1271,19 @@ export class CombatSystem implements Combat {
   private strikePressed(): boolean {
     const fromIcon = this.strikeFromIcon;
     this.strikeFromIcon = false;
-    return fromIcon || this.strikeKeys.some((key) => Phaser.Input.Keyboard.JustDown(key));
+    return fromIcon || this.abilityKeyPressed('artillery');
   }
 
   private minePressed(): boolean {
     const fromIcon = this.mineFromIcon;
     this.mineFromIcon = false;
-    return fromIcon || this.mineKeys.some((key) => Phaser.Input.Keyboard.JustDown(key));
+    return fromIcon || this.abilityKeyPressed('mines');
   }
 
   private nuclearPressed(): boolean {
     const fromIcon = this.nuclearFromIcon;
     this.nuclearFromIcon = false;
-    return fromIcon || this.nuclearKeys.some((key) => Phaser.Input.Keyboard.JustDown(key));
+    return fromIcon || this.abilityKeyPressed('nuclear');
   }
 
   // true — хотя бы одна мина встала. Пустое поле кулдаун не тратит.
