@@ -1,0 +1,26 @@
+// Каждый магазин уменьшает перезарядку до своего предела. У общей длительности есть минимум.
+
+export type CooldownConfig = {
+  minCooldownMs: number;
+  cooldownStepMs: number;
+  shopCutMsMax: number;
+  progressCutMsMax: number;
+  cooldownMs: number;
+};
+
+export const cooldownFor = (
+  shopLevel: number,
+  progressLevel: number,
+  config: CooldownConfig,
+): number => {
+  const progressCut = Math.min(
+    config.progressCutMsMax,
+    Math.max(0, Math.round(progressLevel)) * config.cooldownStepMs,
+  );
+  const shopCut = Math.min(
+    config.shopCutMsMax,
+    Math.max(0, Math.round(shopLevel)) * config.cooldownStepMs,
+  );
+
+  return Math.max(config.minCooldownMs, config.cooldownMs - progressCut - shopCut);
+};

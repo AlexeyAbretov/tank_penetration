@@ -1,7 +1,7 @@
 // Бой с точки зрения сцены: кадр, способности и перезарядка.
 // Класс CombatSystem сюда не входит.
 
-import type { AbilityController } from '@/abilities/Ability.definitions';
+import type { AbilityController } from '@/abilities/AbilityController';
 import type { WorldPoint } from '@/types/WorldPoint';
 
 export type CombatPort = {

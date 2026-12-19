@@ -11,7 +11,8 @@ import { GunnerInfantry } from './GunnerInfantry';
 import { EnemyUnit } from './EnemyUnit';
 import { HeavyTank } from './HeavyTank';
 import { Helicopter } from './Helicopter';
-import { PickupTruck } from './PickupTruck';
+import { PickupTruck } from './pickup/PickupTruck';
+import { cutPickupWreck } from './pickup/pickupWreck';
 import { RocketBuggy } from './RocketBuggy';
 import { RocketInfantry } from './RocketInfantry';
 import { SuperSoldier } from './SuperSoldier';
@@ -179,7 +180,7 @@ export class EnemyFactory {
     } else if (kind === 'gunner') {
       unit = new GunnerInfantry(scene, x, y, rankHp, shots, fireTarget);
     } else if (kind === 'truck') {
-      unit = new PickupTruck(scene, x, y, rankHp, shots, fireTarget);
+      unit = new PickupTruck(scene, x, y, rankHp, shots, fireTarget, cutPickupWreck);
     } else if (kind === 'buggy') {
       unit = new RocketBuggy(scene, x, y, rankHp, shots, fireTarget);
     } else if (kind === 'heli') {
@@ -248,7 +249,7 @@ export class EnemyFactory {
 
     if (kind === PickupTruck) {
       const rank = this.growthRank(wave, PickupTruck.debutWave);
-      const unit = new PickupTruck(scene, x, y, PickupTruck.hpForWave(wave), shots, fireTarget);
+      const unit = new PickupTruck(scene, x, y, PickupTruck.hpForWave(wave), shots, fireTarget, cutPickupWreck);
       return this.arm(unit, wave, rank);
     }
 

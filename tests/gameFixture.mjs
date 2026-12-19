@@ -6,20 +6,20 @@ import { GameSceneFactory } from '@/scenes/GameSceneFactory';
 import { combatBonuses } from '@/systems/combat/combatBonuses';
 
 export { GameSceneFactory, combatBonuses };
-export { WavePurchases } from '@/shops/WavePurchases';
-export { AbilityList } from '@/abilities/AbilityList';
-export { ArtilleryStrikeAbility } from '@/abilities/ArtilleryStrikeAbility';
+export { WavePurchases } from '@/shops/wave/WavePurchases';
+export { abilityList } from '@/ui/hud/abilityList';
+export { ArtilleryAbility } from '@/abilities/artillery/ArtilleryAbility';
 export { BarbedWire } from '@/entities/BarbedWire';
-export { BomberStrike } from '@/entities/BomberStrike';
+export { BomberStrike } from '@/abilities/bomber/BomberStrike';
 export { EnemyShot } from '@/entities/projectiles/EnemyShot';
 export { EnemyUnit } from '@/entities/enemies/EnemyUnit';
 export { Helicopter } from '@/entities/enemies/Helicopter';
 export { DroneCarrier } from '@/entities/enemies/DroneCarrier';
-export { EnergyWall } from '@/entities/EnergyWall';
-export { IonCannon } from '@/entities/IonCannon';
-export { Mines } from '@/entities/Mines';
-export { NuclearStrike } from '@/entities/NuclearStrike';
-export { ABILITY_IDS, AUTO_APPLY_IDS } from '@/abilities/Ability.definitions';
+export { EnergyWall } from '@/abilities/wall/EnergyWall';
+export { IonCannon } from '@/abilities/ion/IonCannon';
+export { Mines } from '@/abilities/mines/Mines';
+export { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
+export { ABILITY_IDS, AUTO_APPLY_IDS } from '@/abilities/abilityIds';
 export { BattleClock } from '@/controllers/BattleClock';
 export { CombatSystem } from '@/systems/combat/CombatSystem';
 export { ProjectileSystem } from '@/systems/combat/ProjectileSystem';
@@ -27,7 +27,7 @@ export { Rocket } from '@/entities/projectiles/Rocket';
 export { GuidedRocket } from '@/entities/projectiles/GuidedRocket';
 export { StrikeDrone } from '@/entities/projectiles/StrikeDrone';
 export { GameObjects, Physics } from './phaserStub.mjs';
-export { EmpFlash } from '@/abilities/EmpFlashAbility/EmpFlash';
+export { EmpFlash } from '@/abilities/emp/EmpFlash';
 
 // Настоящий конструктор боя связывает клавиши, способности и обработчик импульса.
 export function abilityCombat(profile, purchases, bonuses) {

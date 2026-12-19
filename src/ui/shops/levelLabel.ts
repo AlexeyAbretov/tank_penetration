@@ -1,8 +1,8 @@
 // Обе витрины форматируют готовые значения улучшений на языке открытого окна.
 
-import { cooldownLabel } from '@/abilities/Ability.utils';
 import { t } from '@/locale';
 import type { LevelOffer } from '@/shops/offer';
+import { cooldownLabel } from '../cooldownLabel';
 
 export type LevelFormat = 'number' | 'percent' | 'times' | 'seconds' | 'cooldown' | 'duration' | 'plus' | 'flame';
 

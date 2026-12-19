@@ -1,9 +1,9 @@
 // Постоянные прибавки одной партии. Покупки за очки изменят только следующий снимок.
 
-import { ArtilleryStrikeAbilityConfig } from '@/abilities/ArtilleryStrikeAbility/ArtilleryStrikeAbilityConfig';
+import { artilleryRules } from '@/abilities/artillery/artilleryRules';
 import { LaserDefense } from '@/entities/LaserDefense';
 import { MachineGun } from '@/entities/MachineGun';
-import { Mines } from '@/entities/Mines';
+import { Mines } from '@/abilities/mines/Mines';
 import { RocketSalvo } from '@/entities/RocketSalvo';
 import { Tank } from '@/entities/tank/Tank';
 import type { SavedProgress } from '@/saves/ProgressSave';
@@ -32,7 +32,7 @@ export function combatBonuses(progress: Readonly<SavedProgress>) {
     salvoDamage: progress.salvoDamage,
     salvoRockets: RocketSalvo.rocketCount(progress.salvoRockets),
     artilleryDamage: progress.artilleryDamage,
-    artilleryShells: ArtilleryStrikeAbilityConfig.shellCount(progress.artilleryShells),
+    artilleryShells: artilleryRules.shellCount(progress.artilleryShells),
     artilleryCooldownLevel: progress.artilleryCooldown,
     minesDamage: progress.minesDamage,
     mineCount: Mines.mineCount(progress.minesCount),

@@ -1,6 +1,6 @@
 // Очки и монеты принадлежат одной партии. Постоянные прибавки фиксируются при её запуске.
 import type { CombatBonuses } from '@/systems/combat/combatBonuses';
-import type { GameHud } from '@/ui/huds/GameHud';
+import type { GameHud } from '@/ui/hud/GameHud';
 
 export class RunWallet {
   score = 0;

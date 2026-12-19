@@ -1,1 +1,0 @@
-export { calculateImpacts } from './impact';

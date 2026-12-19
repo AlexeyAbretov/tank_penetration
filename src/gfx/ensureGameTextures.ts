@@ -1,19 +1,19 @@
 // Прогрев текстур перед боем. Только здесь в gfx собраны вызовы классов сущностей.
 
 import type Phaser from 'phaser';
-import { BomberStrike } from '@/entities/BomberStrike';
-import { IonCannon } from '@/entities/IonCannon';
+import { BomberStrike } from '@/abilities/bomber/BomberStrike';
+import { IonCannon } from '@/abilities/ion/IonCannon';
 import { BarbedWire } from '@/entities/BarbedWire';
 import { FlameTank } from '@/entities/FlameTank';
 import { LaserDefense } from '@/entities/LaserDefense';
 import { RocketSalvo } from '@/entities/RocketSalvo';
 import { MachineGun } from '@/entities/MachineGun';
-import { Mines } from '@/entities/Mines';
-import { EnergyWall } from '@/entities/EnergyWall';
-import { NuclearStrike } from '@/entities/NuclearStrike';
+import { Mines } from '@/abilities/mines/Mines';
+import { EnergyWall } from '@/abilities/wall/EnergyWall';
+import { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
 import { AssaultInfantry } from '@/entities/enemies/AssaultInfantry';
 import { GunnerInfantry } from '@/entities/enemies/GunnerInfantry';
-import { PickupTruck } from '@/entities/enemies/PickupTruck';
+import { PickupTruck } from '@/entities/enemies/pickup/PickupTruck';
 import { HeavyTank } from '@/entities/enemies/HeavyTank';
 import { Btr } from '@/entities/enemies/Btr';
 import { Helicopter } from '@/entities/enemies/Helicopter';

@@ -1,9 +1,9 @@
 // Команды одной партии связывают клавиши и HUD с боем и переключателями прогресса.
 import Phaser from 'phaser';
-import { ABILITY_IDS, AUTO_APPLY_IDS, type AutoApplyId } from '@/abilities/Ability.definitions';
-import type { ProgressShopController } from '@/controllers/ProgressShopController';
+import { ABILITY_IDS, AUTO_APPLY_IDS, type AutoApplyId } from '@/abilities/abilityIds';
+import type { ProgressShopController } from '@/shops/progress/ProgressShopController';
 import type { CombatPort } from '@/systems/combat/CombatPort';
-import type { GameHud } from '@/ui/huds/GameHud';
+import type { GameHud } from '@/ui/hud/GameHud';
 
 export type CommandActions = {
   blocksPlay(): boolean;

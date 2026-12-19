@@ -3,7 +3,7 @@
 import Phaser from 'phaser';
 import { Tank } from '@/entities/tank/Tank';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
-import type { GameHud } from '@/ui/huds/GameHud';
+import type { GameHud } from '@/ui/hud/GameHud';
 import type { TankDeath } from '@/sounds/TankDeath';
 
 type DefeatDeps = {

@@ -1,6 +1,6 @@
 // Откат одной способности принадлежит партии. Покупки могут сократить его прямо в магазине.
 
-import type { AbilityStatus } from './Ability.definitions';
+import type { AbilityStatus } from './AbilityController';
 
 export abstract class BattleAbility {
   private cooldownMs = 0;

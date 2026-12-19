@@ -1,18 +1,18 @@
 // Картинки поля, врагов и вооружения загружаются до начала первой партии.
 
-import { BomberStrike } from '@/entities/BomberStrike';
-import { EnergyWall } from '@/entities/EnergyWall';
-import { IonCannon } from '@/entities/IonCannon';
+import { BomberStrike } from '@/abilities/bomber/BomberStrike';
+import { EnergyWall } from '@/abilities/wall/EnergyWall';
+import { IonCannon } from '@/abilities/ion/IonCannon';
 import { BarbedWire } from '@/entities/BarbedWire';
 import { FlameTank } from '@/entities/FlameTank';
 import { LaserDefense } from '@/entities/LaserDefense';
 import { RocketSalvo } from '@/entities/RocketSalvo';
 import { MachineGun } from '@/entities/MachineGun';
-import { Mines } from '@/entities/Mines';
-import { NuclearStrike } from '@/entities/NuclearStrike';
+import { Mines } from '@/abilities/mines/Mines';
+import { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
 import { AssaultInfantry } from '@/entities/enemies/AssaultInfantry';
 import { GunnerInfantry } from '@/entities/enemies/GunnerInfantry';
-import { PickupTruck } from '@/entities/enemies/PickupTruck';
+import { PickupTruck } from '@/entities/enemies/pickup/PickupTruck';
 import { HeavyTank } from '@/entities/enemies/HeavyTank';
 import { Btr } from '@/entities/enemies/Btr';
 import { Helicopter } from '@/entities/enemies/Helicopter';
@@ -21,7 +21,7 @@ import { RocketBuggy } from '@/entities/enemies/RocketBuggy';
 import { RocketInfantry } from '@/entities/enemies/RocketInfantry';
 import { SuperSoldier } from '@/entities/enemies/SuperSoldier';
 import { Tank } from '@/entities/tank/Tank';
-import { EmpFlash } from '@/abilities/EmpFlashAbility/EmpFlash';
+import { EmpFlash } from '@/abilities/emp/EmpFlash';
 import { preloadAirBurst } from '@/gfx/airBurst';
 import { preloadCampfire, preloadFlameStream, preloadScorchedEarth } from '@/gfx/flame';
 import { preloadBombBoom } from '@/gfx/bombBoom';
@@ -32,7 +32,7 @@ import { preloadCoinMark } from '@/gfx/coinMark';
 import { preloadScoreMark } from '@/gfx/scoreMark';
 import { preloadTankBoom } from '@/gfx/tankBoom';
 
-// Картинки живут у сущностей. Здесь только собираем их в один вызов для GameScene.
+// Картинки живут у сущностей и способностей. Здесь только собираем их в один вызов для GameScene.
 export const preloadImages = (scene: Phaser.Scene) => {
   // Трава с той же фотографии, что и воронки. Строка буквальная: singlefile подменяет её на data:.
   scene.load.image('battlefield', 'assets/battlefield.jpg');

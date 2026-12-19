@@ -1,6 +1,7 @@
 // В записи v1 у каждой способности своё поле с остатком отката в целых миллисекундах.
 
-import { ABILITY_IDS, type AbilityController, type AbilityId } from '@/abilities/Ability.definitions';
+import type { AbilityController } from '@/abilities/AbilityController';
+import { ABILITY_IDS, type AbilityId } from '@/abilities/abilityIds';
 import type { SavedRun } from './CombatSave';
 
 type AbilityCooldowns = Pick<SavedRun, `${AbilityId}CooldownMs`>;

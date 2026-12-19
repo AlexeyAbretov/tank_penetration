@@ -1,13 +1,13 @@
 // Снимок одной партии объединяет изменения кадра и восстанавливает их в порядке зависимостей.
 import type Phaser from 'phaser';
 import type { PlayerController } from '@/controllers/PlayerController';
-import type { ShopController } from '@/controllers/ShopController';
+import type { ShopController } from '@/shops/wave/ShopController';
 import { ENEMY_HASTE, enemyHasteOf } from '@/gameConfig';
 import { captureAbilityCooldowns, restoreAbilityCooldowns } from '@/saves/abilityCooldowns';
 import type { CombatSave, SavedRun } from '@/saves/CombatSave';
 import type { WaveManager } from '@/systems/waves/WaveManager';
 import type { CombatPort } from '@/systems/combat/CombatPort';
-import type { GameHud } from '@/ui/huds/GameHud';
+import type { GameHud } from '@/ui/hud/GameHud';
 import type { RunWallet } from './RunWallet';
 
 type RunState = {

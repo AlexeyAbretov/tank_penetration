@@ -1,9 +1,8 @@
 // Клик и обе клавиши одной способности дают одну команду на текущий кадр.
 
 import Phaser from 'phaser';
-import {
-  ABILITY_DIGITS, ABILITY_IDS, type AbilityController, type AbilityId, type AbilityStatus, type AutoApplyId,
-} from '@/abilities/Ability.definitions';
+import type { AbilityController, AbilityStatus } from '@/abilities/AbilityController';
+import { ABILITY_DIGITS, ABILITY_IDS, type AbilityId, type AutoApplyId } from '@/abilities/abilityIds';
 import { AutoAbility, type BattleAbility } from '@/abilities/BattleAbility';
 
 type Handlers = Record<AbilityId, BattleAbility> & Record<AutoApplyId, AutoAbility>;

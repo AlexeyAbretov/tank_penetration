@@ -1,7 +1,7 @@
 // Русские тексты. Форма этого объекта — образец: другой язык обязан повторить ключи.
 // Для способностей переводится только действие. Цифру HUD берёт из назначения клавиш.
 
-import type { AbilityId } from '@/abilities/Ability.definitions';
+import type { AbilityId } from '@/abilities/abilityIds';
 
 export const ru = {
   name: 'Русский',

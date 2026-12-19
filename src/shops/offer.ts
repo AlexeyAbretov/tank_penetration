@@ -1,6 +1,6 @@
 // Карточка и повторная проверка при клике получают один расчёт с текущим балансом.
 
-import { shopPrice } from '@/shopPrice';
+import { shopPrice } from './shopPrice';
 
 export function onceOffer(owned: boolean, cost: number, balance: number) {
   const price = shopPrice(cost);

@@ -5,8 +5,8 @@ import { load } from './load.mjs';
 
 globalThis.window = { location: { search: '' } };
 const {
-  ABILITY_IDS, AUTO_APPLY_IDS, AbilityList, GameSceneFactory, WavePurchases, abilityCombat, combatBonuses,
-  ArtilleryStrikeAbility, BarbedWire, BomberStrike, EnemyShot, EnergyWall, IonCannon, Mines, NuclearStrike,
+  ABILITY_IDS, AUTO_APPLY_IDS, abilityList, GameSceneFactory, WavePurchases, abilityCombat, combatBonuses,
+  ArtilleryAbility, BarbedWire, BomberStrike, EnemyShot, EnergyWall, IonCannon, Mines, NuclearStrike,
   GuidedRocket, ProjectileSystem,
 } = await load('./tests/gameFixture.mjs');
 
@@ -27,7 +27,7 @@ function battle(ids, search = '') {
 test('один кадр и ряд иконок сохраняют порядок независимо от порядка команд', t => {
   const order = ['artillery', 'mines', 'nuclear', 'ion', 'wall', 'bomber', 'emp'];
   assert.deepEqual(ABILITY_IDS, order);
-  assert.deepEqual(AbilityList.map(icon => icon.id), order);
+  assert.deepEqual(abilityList.map(icon => icon.id), order);
   const { abilities, keys, combat } = battle(order, '?debug');
   const accepted = [];
   t.mock.method(combat, 'acceptAbilityRequest', id => {
@@ -64,7 +64,7 @@ test('артиллерия ждёт секунду, повторная синх�
     return timer;
   };
   const marks = [];
-  const fx = ArtilleryStrikeAbility.effects;
+  const fx = ArtilleryAbility.effects;
   t.mock.method(fx, 'mark', () => {
     const mark = { clear() { this.cleared = true; } };
     marks.push(mark);

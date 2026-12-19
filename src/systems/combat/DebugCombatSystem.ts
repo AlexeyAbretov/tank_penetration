@@ -5,7 +5,7 @@
 // У танка вместе с пушкой замолкает пулемёт. Щелчок по машине сам выстрел не даёт.
 
 import Phaser from 'phaser';
-import type { AbilityId } from '@/abilities/Ability.definitions';
+import type { AbilityId } from '@/abilities/abilityIds';
 import { FieldRulerOverlay } from '@/debug/FieldRulerOverlay';
 import { HitboxOverlay } from '@/debug/HitboxOverlay';
 import { PierceMarkOverlay } from '@/debug/PierceMarkOverlay';

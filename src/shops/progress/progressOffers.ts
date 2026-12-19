@@ -1,23 +1,23 @@
 // Предложения за очки. Каждый уровень и каждый авторежим покупаются независимо от монет партии.
 
-import { cooldownFor } from '@/abilities/Ability.utils';
-import { ArtilleryStrikeAbilityConfig as artillery } from '@/abilities/ArtilleryStrikeAbility/ArtilleryStrikeAbilityConfig';
-import { EmpFlashAbilityConfig as emp } from '@/abilities/EmpFlashAbility/EmpFlashAbilityConfig';
-import { BomberStrike } from '@/entities/BomberStrike';
-import { EnergyWall } from '@/entities/EnergyWall';
-import { IonCannon } from '@/entities/IonCannon';
+import { cooldownFor } from '@/abilities/cooldown';
+import { artilleryRules as artillery } from '@/abilities/artillery/artilleryRules';
+import { empRules as emp } from '@/abilities/emp/empRules';
+import { BomberStrike } from '@/abilities/bomber/BomberStrike';
+import { EnergyWall } from '@/abilities/wall/EnergyWall';
+import { IonCannon } from '@/abilities/ion/IonCannon';
 import { BarbedWire } from '@/entities/BarbedWire';
 import { FlameTank } from '@/entities/FlameTank';
 import { EnemyUnit } from '@/entities/enemies/EnemyUnit';
 import { LaserDefense } from '@/entities/LaserDefense';
 import { MachineGun } from '@/entities/MachineGun';
-import { Mines } from '@/entities/Mines';
-import { NuclearStrike } from '@/entities/NuclearStrike';
+import { Mines } from '@/abilities/mines/Mines';
+import { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
 import { RocketSalvo } from '@/entities/RocketSalvo';
 import { Tank } from '@/entities/tank/Tank';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
 import type { SavedProgress } from '@/saves/ProgressSave';
-import type { WavePurchases } from '../WavePurchases';
+import type { WavePurchases } from '../wave/WavePurchases';
 import { levelOffer, onceOffer, type LevelOffer } from '../offer';
 
 export type ProgressLevel = {

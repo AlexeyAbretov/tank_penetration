@@ -3,7 +3,7 @@
 // Список сверху вниз: верхний перебивает нижних, нижний не трогает верхний.
 
 import type Phaser from 'phaser';
-import type { GameHud } from '@/ui/huds/GameHud';
+import type { GameHud } from '@/ui/hud/GameHud';
 
 export type PauseEnv = {
   // Поражение и настройки. Чужую паузу сюда не кладём: её видно через blockedAbove.

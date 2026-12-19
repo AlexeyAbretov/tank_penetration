@@ -1,22 +1,23 @@
 // Оружие танка и построек, выбор целей, попадания, урон и награды одного боя.
 
 import Phaser from 'phaser';
-import type { AbilityId } from '@/abilities/Ability.definitions';
-import { ArtilleryStrikeAbility, ArtilleryStrikeAbilityConfig } from '@/abilities/ArtilleryStrikeAbility';
-import { BomberAbility } from '@/abilities/BomberAbility';
-import { EmpAbility } from '@/abilities/EmpFlashAbility';
-import { IonAbility } from '@/abilities/IonAbility';
-import { MinesAbility } from '@/abilities/MinesAbility';
-import { NuclearAbility } from '@/abilities/NuclearAbility';
-import { WallAbility } from '@/abilities/WallAbility';
-import { BomberStrike } from '@/entities/BomberStrike';
+import type { AbilityId } from '@/abilities/abilityIds';
+import { ArtilleryAbility } from '@/abilities/artillery/ArtilleryAbility';
+import { artilleryRules } from '@/abilities/artillery/artilleryRules';
+import { BomberAbility } from '@/abilities/bomber/BomberAbility';
+import { EmpAbility } from '@/abilities/emp/EmpAbility';
+import { IonAbility } from '@/abilities/ion/IonAbility';
+import { MinesAbility } from '@/abilities/mines/MinesAbility';
+import { NuclearAbility } from '@/abilities/nuclear/NuclearAbility';
+import { WallAbility } from '@/abilities/wall/WallAbility';
+import { BomberStrike } from '@/abilities/bomber/BomberStrike';
 import { BarbedWire } from '@/entities/BarbedWire';
-import { EnergyWall } from '@/entities/EnergyWall';
+import { EnergyWall } from '@/abilities/wall/EnergyWall';
 import { FlameTank } from '@/entities/FlameTank';
-import { IonCannon } from '@/entities/IonCannon';
+import { IonCannon } from '@/abilities/ion/IonCannon';
 import { LaserDefense } from '@/entities/LaserDefense';
 import { MachineGun } from '@/entities/MachineGun';
-import { Mines, type PlantedMine, type MineKeepOut } from '@/entities/Mines';
+import { Mines, type PlantedMine, type MineKeepOut } from '@/abilities/mines/Mines';
 import { RocketSalvo } from '@/entities/RocketSalvo';
 import { AssaultInfantry } from '@/entities/enemies/AssaultInfantry';
 import { EnemyUnit, type Strike } from '@/entities/enemies/EnemyUnit';
@@ -32,7 +33,7 @@ import { inPatch, inStream, placeCampfires, syncFlameStream, syncScorchedEarth }
 import { createShellBlast } from '@/gfx/particles';
 import { playBoom } from '@/sounds/BoomSounds';
 import type { BattleEffects } from '@/sounds/BattleEffects';
-import type { WavePurchases } from '@/shops/WavePurchases';
+import type { WavePurchases } from '@/shops/wave/WavePurchases';
 import type { WorldPoint } from '@/types/WorldPoint';
 import type { CombatCallbacks } from './CombatCallbacks';
 import type { CombatPort } from './CombatPort';
@@ -129,9 +130,9 @@ export class CombatSystem implements CombatPort {
       (x, y) => this.blastEnemies(x, y, BomberStrike.shop.blastRadius, this.bomberDamage()),
     );
     this.abilities = new BattleAbilities(scene.input.keyboard, {
-      artillery: new ArtilleryStrikeAbility(
+      artillery: new ArtilleryAbility(
         scene, purchases, bonuses, () => Math.ceil(BarbedWire.bounds.face + craterReach()),
-        (x, y) => this.blastEnemies(x, y, ArtilleryStrikeAbilityConfig.blastRadius, this.artilleryDamage()),
+        (x, y) => this.blastEnemies(x, y, artilleryRules.blastRadius, this.artilleryDamage()),
       ),
       mines: this.mines,
       nuclear: this.nuclear,
@@ -1013,7 +1014,7 @@ export class CombatSystem implements CombatPort {
 
   // Тот же разрыв, что у артиллерии: кадры, воронка, звук и тряска камеры.
   private detonateSalvo(x: number, y: number): void {
-    ArtilleryStrikeAbility.effects.boom(this.scene, x, y);
+    ArtilleryAbility.effects.boom(this.scene, x, y);
     this.blastEnemies(x, y, RocketSalvo.shop.blastRadius, this.salvoDamage());
   }
 
@@ -1280,7 +1281,7 @@ export class CombatSystem implements CombatPort {
   }
 
   private artilleryDamage(): number {
-    return ArtilleryStrikeAbilityConfig.shop.damage + this.purchases.artilleryDamageLevel + this.bonuses.artilleryDamage;
+    return artilleryRules.shop.damage + this.purchases.artilleryDamageLevel + this.bonuses.artilleryDamage;
   }
 
   private minesDamage(): number {

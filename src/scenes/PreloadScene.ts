@@ -2,7 +2,7 @@
 // После загрузки — главное меню. restart() боя сюда не возвращает.
 
 import Phaser from 'phaser';
-import type { GameHud } from '@/ui/huds/GameHud';
+import type { GameHud } from '@/ui/hud/GameHud';
 import { preloadImages } from '@/images/imagePreloader';
 import { preloadSounds } from '@/sounds/soundPreloader';
 import { MENU_SCENE, PRELOAD_SCENE } from './sceneKeys';

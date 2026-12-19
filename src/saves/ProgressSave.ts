@@ -1,15 +1,15 @@
 // Улучшения между проигрышами. Партия стирается со смертью базы,
 // а эти уровни и непотраченный score остаются в localStorage.
 
-import { ArtilleryStrikeAbilityConfig } from '@/abilities/ArtilleryStrikeAbility/ArtilleryStrikeAbilityConfig';
-import { EmpFlashAbilityConfig } from '@/abilities/EmpFlashAbility/EmpFlashAbilityConfig';
-import { BomberStrike } from '@/entities/BomberStrike';
-import { EnergyWall } from '@/entities/EnergyWall';
-import { IonCannon } from '@/entities/IonCannon';
+import { artilleryRules } from '@/abilities/artillery/artilleryRules';
+import { empRules } from '@/abilities/emp/empRules';
+import { BomberStrike } from '@/abilities/bomber/BomberStrike';
+import { EnergyWall } from '@/abilities/wall/EnergyWall';
+import { IonCannon } from '@/abilities/ion/IonCannon';
 import { LaserDefense } from '@/entities/LaserDefense';
 import { MachineGun } from '@/entities/MachineGun';
-import { Mines } from '@/entities/Mines';
-import { NuclearStrike } from '@/entities/NuclearStrike';
+import { Mines } from '@/abilities/mines/Mines';
+import { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
 import { RocketSalvo } from '@/entities/RocketSalvo';
 import { Tank } from '@/entities/tank/Tank';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
@@ -282,7 +282,7 @@ function parseProgress(value: unknown): SavedProgress | null {
     laserCooldown: requiredInt(value.laserCooldown, 0, LaserDefense.maxProgressCooldownLevel) ?? 0,
     // Старые сохранения не писали число ракет, снарядов и мин: залп оставался базовым.
     salvoRockets: requiredInt(value.salvoRockets, 0, RocketSalvo.maxRocketLevel) ?? 0,
-    artilleryShells: requiredInt(value.artilleryShells, 0, ArtilleryStrikeAbilityConfig.maxShellLevel()) ?? 0,
+    artilleryShells: requiredInt(value.artilleryShells, 0, artilleryRules.maxShellLevel()) ?? 0,
     minesCount: requiredInt(value.minesCount, 0, Mines.maxMineLevel) ?? 0,
     // Старые сохранения не писали урон ракет, снарядов и мин: бил базовый урон.
     salvoDamage: requiredInt(value.salvoDamage, 0, MG_DAMAGE_LEVEL_MAX) ?? 0,
@@ -295,7 +295,7 @@ function parseProgress(value: unknown): SavedProgress | null {
     // Старые сохранения не писали урон огнемёта: струя и пятно били без этой прибавки.
     flameDamage: requiredInt(value.flameDamage, 0, MG_DAMAGE_LEVEL_MAX) ?? 0,
     // Старые сохранения не писали откат артиллерии и мин: залп и постановка ждали базовую минуту.
-    artilleryCooldown: requiredInt(value.artilleryCooldown, 0, ArtilleryStrikeAbilityConfig.maxProgressCooldownLevel()) ?? 0,
+    artilleryCooldown: requiredInt(value.artilleryCooldown, 0, artilleryRules.maxProgressCooldownLevel()) ?? 0,
     // Старые сохранения не писали откат ионной пушки: луч ждал базовую минуту.
     ionCooldown: requiredInt(value.ionCooldown, 0, IonCannon.maxProgressCooldownLevel) ?? 0,
     // Старые сохранения не писали ход ионной пушки: пятно шло базовые 5 с.
@@ -312,8 +312,8 @@ function parseProgress(value: unknown): SavedProgress | null {
     bomberDamage: requiredInt(value.bomberDamage, 0, MG_DAMAGE_LEVEL_MAX) ?? 0,
     bomberCooldown: requiredInt(value.bomberCooldown, 0, BomberStrike.maxProgressCooldownLevel) ?? 0,
     // Старые сохранения не писали ЭМИ: вспышка ждала 3 минуты и глушила 2 с.
-    empCooldown: requiredInt(value.empCooldown, 0, EmpFlashAbilityConfig.maxProgressCooldownLevel()) ?? 0,
-    empStun: requiredInt(value.empStun, 0, EmpFlashAbilityConfig.maxProgressStunLevel()) ?? 0,
+    empCooldown: requiredInt(value.empCooldown, 0, empRules.maxProgressCooldownLevel()) ?? 0,
+    empStun: requiredInt(value.empStun, 0, empRules.maxProgressStunLevel()) ?? 0,
     // Старые сохранения не писали автострельбу: она жила в партии и умирала с базой.
     autoFire: value.autoFire === true,
     autoFireOn: value.autoFire === true && value.autoFireOn !== false,
