@@ -30,4 +30,16 @@ export const GameObjects = {
 };
 export const Physics = { Arcade: { Sprite: class {}, Image: ArcadeImage } };
 export const Textures = { FilterMode: { NEAREST: 0 } };
-export default { Scene, GameObjects, Physics, Scale, Scenes, Textures, Math: math };
+const Input = {
+  Keyboard: {
+    KeyCodes: { ZERO: 48, NUMPAD_ZERO: 96 },
+    JustDown(key) {
+      const down = key.justDown;
+      key.justDown = false;
+      return down;
+    },
+  },
+};
+const Animations = { Events: { ANIMATION_COMPLETE: 'animationcomplete' } };
+const BlendModes = { ADD: 1 };
+export default { Scene, GameObjects, Physics, Scale, Scenes, Textures, Input, Animations, BlendModes, Math: math };

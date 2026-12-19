@@ -4,6 +4,18 @@
 export const ABILITY_IDS = ['artillery', 'mines', 'nuclear', 'ion', 'wall', 'bomber', 'emp'] as const;
 export type AbilityId = typeof ABILITY_IDS[number];
 
+export type AbilityStatus = Readonly<{
+  owned: boolean;
+  remainingMs: number;
+  durationMs: number;
+}>;
+
+export interface AbilityController {
+  request(id: AbilityId): void;
+  tick(deltaMs: number, canActivate: boolean): void;
+  status(id: AbilityId): AbilityStatus;
+}
+
 // Одна цифра для верхнего ряда, цифрового блока и подсказки в окне клавиш.
 export const ABILITY_DIGITS = {
   artillery: 1,

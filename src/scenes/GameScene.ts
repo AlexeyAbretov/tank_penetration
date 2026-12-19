@@ -3,10 +3,7 @@
 // Порядок чтения: поля — кто участвует в партии, create() их собирает, update() крутит кадр.
 
 import Phaser from 'phaser';
-import { cooldownFor } from '@/abilities/Ability.utils';
-import { ABILITY_IDS, type AbilityId } from '@/abilities/Ability.definitions';
-import { ArtilleryStrikeAbilityConfig } from '@/abilities/ArtilleryStrikeAbility/ArtilleryStrikeAbilityConfig';
-import { EmpFlashAbilityConfig } from '@/abilities/EmpFlashAbility/EmpFlashAbilityConfig';
+import { ABILITY_IDS } from '@/abilities/Ability.definitions';
 import { BomberStrike } from '@/entities/BomberStrike';
 import { IonCannon } from '@/entities/IonCannon';
 import { EnergyWall } from '@/entities/EnergyWall';
@@ -276,19 +273,10 @@ export class GameScene extends Phaser.Scene {
       }
     });
     this.hud.setAutoShopToggle(this.progressShop.autoShopOwned(), this.progressShop.autoShopEnabled());
-    const requests: Record<AbilityId, () => void> = {
-      artillery: () => this.combat.requestArtillery(),
-      mines: () => this.combat.requestMines(),
-      nuclear: () => this.combat.requestNuclear(),
-      ion: () => this.combat.requestIon(),
-      wall: () => this.combat.requestWall(),
-      bomber: () => this.combat.requestBomber(),
-      emp: () => this.combat.requestEmp(),
-    };
     for (const id of ABILITY_IDS) {
       this.hud.onAbility(id, () => {
         if (!this.blocksPlay()) {
-          requests[id]();
+          this.combat.abilities.request(id);
         }
       });
     }
@@ -650,60 +638,13 @@ export class GameScene extends Phaser.Scene {
     }
 
     const fighting = this.clock.fighting;
-    // Перезарядка артиллерии, ионной пушки, мин, атомного взрыва, стены, бомбардировщика и ЭМИ идёт и в магазине. Вызов — только когда fighting.
-    // Секунда автоприменения тикает там же. Сам удар, постановка, луч, завеса и пролёт ждут закрытого магазина. Уже пущенный луч, стоящая стена, летящий самолёт и вспышка ЭМИ не замирают.
+    // В магазине откаты и начатые эффекты идут, новые вызовы ждут боя.
     this.applyAutoStrikes();
-    this.combat.tickArtillery(delta, fighting);
-    this.combat.tickMines(delta, fighting);
-    this.combat.tickNuclear(delta, fighting);
-    this.combat.tickIon(delta, fighting);
-    this.combat.tickWall(delta, fighting);
-    this.combat.tickBomber(delta, fighting);
-    this.combat.tickEmp(delta, fighting);
-    this.hud.setAbility(
-      'artillery',
-      this.shop.artilleryOwned,
-      this.combat.artilleryCooldown,
-      cooldownFor(this.shop.artilleryCooldownLevel,
-        this.progressShop.artilleryCooldownLevel(),
-        ArtilleryStrikeAbilityConfig),
-    );
-    this.hud.setAbility(
-      'mines',
-      this.shop.minesOwned,
-      this.combat.minesCooldown,
-      Mines.cooldownFor(this.shop.minesCooldownLevel),
-    );
-    this.hud.setAbility(
-      'nuclear',
-      this.shop.nuclearOwned,
-      this.combat.nuclearCooldown,
-      NuclearStrike.cooldownFor(this.shop.nuclearCooldownLevel),
-    );
-    this.hud.setAbility(
-      'ion',
-      this.shop.ionOwned,
-      this.combat.ionCooldown,
-      IonCannon.cooldownFor(this.shop.ionCooldownLevel),
-    );
-    this.hud.setAbility(
-      'wall',
-      this.shop.wallOwned,
-      this.combat.wallCooldown,
-      EnergyWall.cooldownFor(this.shop.wallCooldownLevel),
-    );
-    this.hud.setAbility(
-      'bomber',
-      this.shop.bomberOwned,
-      this.combat.bomberCooldown,
-      BomberStrike.cooldownFor(this.shop.bomberCooldownLevel),
-    );
-    this.hud.setAbility(
-      'emp',
-      this.shop.empOwned,
-      this.combat.empCooldown,
-      cooldownFor(this.shop.empCooldownLevel, this.progressShop.empCooldownLevel(), EmpFlashAbilityConfig),
-    );
+    this.combat.abilities.tick(delta, fighting);
+    for (const id of ABILITY_IDS) {
+      const { owned, remainingMs, durationMs } = this.combat.abilities.status(id);
+      this.hud.setAbility(id, owned, remainingMs, durationMs);
+    }
     this.paintAutoStrikes();
     this.hud.setAutoAimToggle(this.progressShop.autoAimOwned(), this.progressShop.autoAimEnabled());
     this.hud.setAutoShopToggle(this.progressShop.autoShopOwned(), this.progressShop.autoShopEnabled());

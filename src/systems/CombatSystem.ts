@@ -1,7 +1,6 @@
 // Снаряды танка: выстрел, попадания, взрывы, проволока, лазер, огнемёт, РСЗО, арт удар, бомбардировщик, ионная пушка, мины, атомный взрыв, энергетическая стена, ЭМИ, контакт с базой и урон отскочившего чужого выстрела.
 
 import Phaser from 'phaser';
-import { ABILITY_DIGITS, ABILITY_IDS, type AbilityId } from '@/abilities/Ability.definitions';
 import { cooldownFor } from '@/abilities/Ability.utils';
 import {
   ArtilleryStrikeAbility,
@@ -9,7 +8,7 @@ import {
   type ArtilleryFlight,
   type ArtilleryMark,
 } from '@/abilities/ArtilleryStrikeAbility';
-import { EmpFlash, EmpFlashAbilityConfig } from '@/abilities/EmpFlashAbility';
+import { EmpAbility } from '@/abilities/EmpFlashAbility';
 import { BomberStrike, type BomberFlight } from '@/entities/BomberStrike';
 import { AssaultInfantry } from '@/entities/AssaultInfantry';
 import { BarbedWire } from '@/entities/BarbedWire';
@@ -47,6 +46,7 @@ import type { CombatSystem as Combat } from '@/types/CombatSystem';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { calculateImpacts } from '@/utils';
 import type { ProgressShopController } from '@/controllers/ProgressShopController';
+import { BattleAbilities } from './combat/BattleAbilities';
 import { BurnSystem } from './combat/BurnSystem';
 
 type ArtillerySpot = { x: number; y: number; mark: ArtilleryMark };
@@ -127,10 +127,9 @@ export class CombatSystem implements Combat {
   private flameSweep?: FlameSweep;
   private flamePatch?: FlamePatch;
   private readonly burns: BurnSystem;
-  private readonly abilityKeys = new Map<AbilityId, Phaser.Input.Keyboard.Key[]>();
+  readonly abilities: BattleAbilities;
+  private readonly emp: EmpAbility;
   private artilleryCooldownMs = 0;
-  // Клик по иконке на HUD. Сбрасывается в том же кадре, даже если удар ещё на перезарядке.
-  private strikeFromIcon = false;
   private flights: ArtilleryFlight[] = [];
   private salvoTimers: Phaser.Time.TimerEvent[] = [];
   // Огни всех ещё летящих залпов. Новый залп старые не гасит: каждый тухнет в свой удар.
@@ -138,26 +137,16 @@ export class CombatSystem implements Combat {
   // Сброс отменяет залп, который ещё ждёт конца хлопка.
   private artilleryToken = 0;
   private minesCooldownMs = 0;
-  // Клик по иконке мин. Сбрасывается в том же кадре, даже если постановка ещё на перезарядке.
-  private mineFromIcon = false;
   private mines: PlantedMine[] = [];
   private nuclearCooldownMs = 0;
-  // Клик по иконке атомного взрыва. Сбрасывается в том же кадре, даже если удар ещё на перезарядке.
-  private nuclearFromIcon = false;
   private nuclearFlight?: NuclearFlight;
   // Сброс отменяет бомбу, которая ещё падает.
   private nuclearToken = 0;
   // Момент, когда гриб атомного удара уже погас. 0 — облака на поле нет.
   private nuclearCloudUntil = 0;
   private ionCooldownMs = 0;
-  // Клик по иконке ионной пушки. Сбрасывается в том же кадре, даже если луч ещё на перезарядке.
-  private ionFromIcon = false;
   private wallCooldownMs = 0;
-  // Клик по иконке стены. Сбрасывается в том же кадре, даже если завеса ещё на перезарядке.
-  private wallFromIcon = false;
   private bomberCooldownMs = 0;
-  // Клик по иконке бомбардировщика. Сбрасывается в том же кадре, даже если пролёт ещё на перезарядке.
-  private bomberFromIcon = false;
   private bomberFlight?: BomberFlight;
   // Момент, когда последний разрыв бомбы уже погас. 0 — вспышки на поле нет.
   private bomberBlastUntil = 0;
@@ -187,9 +176,6 @@ export class CombatSystem implements Combat {
   private minesReadyMs = 0;
   private bomberReadyMs = 0;
   private wallReadyMs = 0;
-  private empCooldownMs = 0;
-  private empFromIcon = false;
-  private empFlash?: EmpFlash;
 
   constructor(
     protected readonly scene: Phaser.Scene,
@@ -218,18 +204,54 @@ export class CombatSystem implements Combat {
     this.blast = createShellBlast(scene);
     this.shells = scene.physics.add.group();
     this.mgShots = scene.physics.add.group();
-    const keyboard = scene.input.keyboard;
-    if (keyboard) {
-      const codes = Phaser.Input.Keyboard.KeyCodes;
-      // На обоих блоках коды цифр идут подряд от нуля.
-      for (const id of ABILITY_IDS) {
-        const digit = ABILITY_DIGITS[id];
-        this.abilityKeys.set(id, [
-          keyboard.addKey(codes.ZERO + digit),
-          keyboard.addKey(codes.NUMPAD_ZERO + digit),
-        ]);
-      }
-    }
+    this.emp = new EmpAbility(scene, shop, progressShop, effects, (ms) => this.pulseEmp(ms));
+    this.abilities = new BattleAbilities(scene.input.keyboard, {
+      artillery: {
+        tick: this.updateArtillery.bind(this),
+        status: () => ({
+          owned: this.shop.artilleryOwned, remainingMs: this.artilleryCooldown, durationMs: this.artillerySpan(),
+        }),
+      },
+      mines: {
+        tick: this.updateMines.bind(this),
+        status: () => ({
+          owned: this.shop.minesOwned, remainingMs: this.minesCooldown, durationMs: this.minesSpan(),
+        }),
+      },
+      nuclear: {
+        tick: this.updateNuclear.bind(this),
+        status: () => ({
+          owned: this.shop.nuclearOwned, remainingMs: this.nuclearCooldown, durationMs: this.nuclearSpan(),
+        }),
+      },
+      ion: {
+        tick: this.updateIon.bind(this),
+        status: () => ({
+          owned: this.shop.ionOwned, remainingMs: this.ionCooldown, durationMs: this.ionSpan(),
+        }),
+      },
+      wall: {
+        tick: this.updateWall.bind(this),
+        status: () => ({
+          owned: this.shop.wallOwned, remainingMs: this.wallCooldown, durationMs: this.wallSpan(),
+        }),
+      },
+      bomber: {
+        tick: this.updateBomber.bind(this),
+        status: () => ({
+          owned: this.shop.bomberOwned, remainingMs: this.bomberCooldown, durationMs: this.bomberSpan(),
+        }),
+      },
+      emp: {
+        tick: (delta, canFire, requested) => {
+          this.emp.tick(delta);
+          if (requested && this.shop.empOwned) {
+            this.useEmp(canFire);
+          }
+        },
+        status: () => this.emp.status(),
+      },
+    });
     this.wall = new EnergyWall(scene);
     this.burns = new BurnSystem(scene);
     // Дебаг-наследник здесь включает рамки хитбоксов. В обычной партии метод пуст.
@@ -295,11 +317,11 @@ export class CombatSystem implements Combat {
   }
 
   get empCooldown(): number {
-    return this.empCooldownMs;
+    return this.emp.status().remainingMs;
   }
 
   setEmpCooldown(ms: number): void {
-    this.empCooldownMs = Math.min(this.empSpan(), Math.max(0, ms));
+    this.emp.setCooldown(ms);
   }
 
   // Правый край завесы. Пока её нет, чужой выстрел летит до танка.
@@ -367,14 +389,6 @@ export class CombatSystem implements Combat {
     return BomberStrike.cooldownFor(this.shop.bomberCooldownLevel);
   }
 
-  private empSpan(): number {
-    return cooldownFor(
-      this.shop.empCooldownLevel,
-      this.progressShop.empCooldownLevel(),
-      EmpFlashAbilityConfig,
-    );
-  }
-
   // Сколько миллисекунд гриб ещё будет на поле. Магазин волны ждёт это, чтобы не закрыть взрыв.
   nuclearCloudLeft(): number {
     return Math.max(0, this.nuclearCloudUntil - this.scene.time.now);
@@ -385,55 +399,10 @@ export class CombatSystem implements Combat {
     return Math.max(0, this.bomberBlastUntil - this.scene.time.now);
   }
 
-  private abilityKeyPressed(id: AbilityId): boolean {
-    return this.abilityKeys.get(id)?.some((key) => Phaser.Input.Keyboard.JustDown(key)) ?? false;
-  }
-
-  // Иконка на HUD просит удар. Сработает в tickArtillery, если бой идёт и перезарядка кончилась.
-  requestArtillery(): void {
-    this.strikeFromIcon = true;
-  }
-
-  // Иконка мин на HUD. Сработает в tickMines, если бой идёт и перезарядка кончилась.
-  requestMines(): void {
-    this.mineFromIcon = true;
-  }
-
-  // Иконка атомного взрыва на HUD. Сработает в tickNuclear, если бой идёт и перезарядка кончилась.
-  requestNuclear(): void {
-    this.nuclearFromIcon = true;
-  }
-
-  // Иконка на HUD просит луч. Сработает в tickIon, если бой идёт и перезарядка кончилась.
-  requestIon(): void {
-    this.ionFromIcon = true;
-  }
-
-  // Иконка стены на HUD. Сработает в tickWall, если бой идёт и перезарядка кончилась.
-  requestWall(): void {
-    this.wallFromIcon = true;
-  }
-
-  // Иконка на HUD просит пролёт. Сработает в tickBomber, если бой идёт и перезарядка кончилась.
-  requestBomber(): void {
-    this.bomberFromIcon = true;
-  }
-
-  // Иконка на HUD просит вспышку. Сработает в tickEmp, если бой идёт и перезарядка кончилась.
-  requestEmp(): void {
-    this.empFromIcon = true;
-  }
-
   clearProjectiles(): void {
-    this.strikeFromIcon = false;
-    this.mineFromIcon = false;
-    this.nuclearFromIcon = false;
-    this.ionFromIcon = false;
-    this.wallFromIcon = false;
-    this.bomberFromIcon = false;
-    this.empFromIcon = false;
+    this.abilities.clearRequests();
     this.wall.drop();
-    this.dropEmp();
+    this.emp.cancel();
     for (const unit of this.infantry.getChildren() as Infantry[]) {
       unit.dropHold();
     }
@@ -542,16 +511,15 @@ export class CombatSystem implements Combat {
   }
 
   // Перезарядка идёт и в магазине. Выстрел — в бою, по клавише 1, по иконке или сам через секунду после готовности.
-  tickArtillery(delta: number, canFire: boolean): void {
+  private updateArtillery(delta: number, canFire: boolean, requested: boolean): void {
     if (!this.shop.artilleryOwned) {
-      this.strikeFromIcon = false;
       this.artilleryReadyMs = 0;
       return;
     }
     // Покупка короче текущего ожидания: дольше нового отката ждать не нужно.
     const artillerySpan = this.artillerySpan();
     this.artilleryCooldownMs = Math.min(artillerySpan, Math.max(0, this.artilleryCooldownMs - delta));
-    if (this.strikePressed()) {
+    if (requested) {
       this.useArtillery(canFire);
       if (this.artilleryCooldownMs > 0) {
         this.artilleryReadyMs = 0;
@@ -591,20 +559,18 @@ export class CombatSystem implements Combat {
 
   // Перезарядка идёт и в магазине. Постановка — в бою, по клавише 2, по иконке или сама через секунду после готовности.
   // Уже лежащие мины в магазине молчат: физика на паузе, пехота не шагает.
-  tickMines(delta: number, canFire: boolean): void {
+  private updateMines(delta: number, canFire: boolean, requested: boolean): void {
     if (!this.shop.minesOwned) {
-      this.mineFromIcon = false;
       this.minesReadyMs = 0;
       return;
     }
     // Покупка короче текущего ожидания: дольше нового отката ждать не нужно.
     const minesSpan = this.minesSpan();
     this.minesCooldownMs = Math.min(minesSpan, Math.max(0, this.minesCooldownMs - delta));
-    const pressed = this.minePressed();
     if (canFire) {
       this.touchMines();
     }
-    if (pressed) {
+    if (requested) {
       this.useMines(canFire);
       if (this.minesCooldownMs > 0) {
         this.minesReadyMs = 0;
@@ -647,15 +613,14 @@ export class CombatSystem implements Combat {
   }
 
   // Перезарядка идёт и в магазине. Взрыв — только в бою, по клавише 3 или по иконке.
-  tickNuclear(delta: number, canFire: boolean): void {
+  private updateNuclear(delta: number, canFire: boolean, requested: boolean): void {
     if (!this.shop.nuclearOwned) {
-      this.nuclearFromIcon = false;
       return;
     }
     // Покупка короче текущего ожидания: дольше нового отката ждать не нужно.
     const span = this.nuclearSpan();
     this.nuclearCooldownMs = Math.min(span, Math.max(0, this.nuclearCooldownMs - delta));
-    if (!this.nuclearPressed()) {
+    if (!requested) {
       return;
     }
     this.useNuclear(canFire);
@@ -671,16 +636,15 @@ export class CombatSystem implements Combat {
 
   // Перезарядка идёт и в магазине. Луч — в бою, по клавише 4, по иконке или сам через секунду после готовности.
   // Уже идущий столб в магазине не замирает: пятно доходит до второго края.
-  tickIon(delta: number, canFire: boolean): void {
+  private updateIon(delta: number, canFire: boolean, requested: boolean): void {
     this.stepIon(delta);
     if (!this.shop.ionOwned) {
-      this.ionFromIcon = false;
       this.ionReadyMs = 0;
       return;
     }
     const span = this.ionSpan();
     this.ionCooldownMs = Math.min(span, Math.max(0, this.ionCooldownMs - delta));
-    if (this.ionPressed()) {
+    if (requested) {
       this.useIon(canFire);
       if (this.ionCooldownMs > 0) {
         this.ionReadyMs = 0;
@@ -737,24 +701,17 @@ export class CombatSystem implements Combat {
     return unit ? unit.hitCenter() : null;
   }
 
-  private ionPressed(): boolean {
-    const fromIcon = this.ionFromIcon;
-    this.ionFromIcon = false;
-    return fromIcon || this.abilityKeyPressed('ion');
-  }
-
   // Перезарядка идёт и в магазине. Завеса — в бою, по клавише 5, по иконке или сама через секунду после готовности.
   // Уже стоящая стена в магазине не замирает: срок догорает сам.
-  tickWall(delta: number, canFire: boolean): void {
+  private updateWall(delta: number, canFire: boolean, requested: boolean): void {
     this.wall.tick(delta);
     if (!this.shop.wallOwned) {
-      this.wallFromIcon = false;
       this.wallReadyMs = 0;
       return;
     }
     const span = this.wallSpan();
     this.wallCooldownMs = Math.min(span, Math.max(0, this.wallCooldownMs - delta));
-    if (this.wallPressed()) {
+    if (requested) {
       this.useWall(canFire);
       if (this.wallCooldownMs > 0) {
         this.wallReadyMs = 0;
@@ -837,22 +794,15 @@ export class CombatSystem implements Combat {
     this.effects.laserShot.play();
   }
 
-  private wallPressed(): boolean {
-    const fromIcon = this.wallFromIcon;
-    this.wallFromIcon = false;
-    return fromIcon || this.abilityKeyPressed('wall');
-  }
-
   // Перезарядка идёт и в магазине. Пролёт — в бою, по клавише 6, по иконке или сам через секунду после готовности.
-  tickBomber(delta: number, canFire: boolean): void {
+  private updateBomber(delta: number, canFire: boolean, requested: boolean): void {
     if (!this.shop.bomberOwned) {
-      this.bomberFromIcon = false;
       this.bomberReadyMs = 0;
       return;
     }
     const span = this.bomberSpan();
     this.bomberCooldownMs = Math.min(span, Math.max(0, this.bomberCooldownMs - delta));
-    if (this.bomberPressed()) {
+    if (requested) {
       this.useBomber(canFire);
       if (this.bomberCooldownMs > 0) {
         this.bomberReadyMs = 0;
@@ -890,52 +840,12 @@ export class CombatSystem implements Combat {
     this.launchBomber();
   }
 
-  private bomberPressed(): boolean {
-    const fromIcon = this.bomberFromIcon;
-    this.bomberFromIcon = false;
-    return fromIcon || this.abilityKeyPressed('bomber');
-  }
-
-  // Перезарядка идёт и в магазине. Вспышка — в бою, по клавише 7 или по иконке.
-  // Уже пущенный луч и купол в магазине не замирают: тик вспышки идёт и при открытой витрине.
-  tickEmp(delta: number, canFire: boolean): void {
-    if (!this.shop.empOwned) {
-      this.empFromIcon = false;
-      this.dropEmp();
-      return;
-    }
-    this.empFlash?.tick(delta);
-    const span = this.empSpan();
-    this.empCooldownMs = Math.min(span, Math.max(0, this.empCooldownMs - delta));
-    if (this.empPressed()) {
-      this.useEmp(canFire);
-    }
-  }
-
   protected useEmp(canFire: boolean): void {
-    if (!canFire || this.empCooldownMs > 0 || this.empFlash?.active) {
-      return;
-    }
-    this.empCooldownMs = this.empSpan();
-    this.empFlash = new EmpFlash(
-      this.scene,
-      () => this.pulseEmp(),
-      () => this.effects.empSpread.play(),
-    );
-    this.empFlash.start();
-    // Тот же низкий сход, что у ионного столба: луч падает сверху.
-    this.effects.descent.play();
-  }
-
-  private empPressed(): boolean {
-    const fromIcon = this.empFromIcon;
-    this.empFromIcon = false;
-    return fromIcon || this.abilityKeyPressed('emp');
+    this.emp.activate(canFire);
   }
 
   // Купол уже погас. Пехота и техника стоят. Ракеты и ударные дроны рвутся без урона по танку.
-  private pulseEmp(): void {
-    const ms = EmpFlashAbilityConfig.stunFor(this.shop.empStunLevel, this.progressShop.empStunLevel());
+  private pulseEmp(ms: number): void {
     for (const unit of this.infantry.getChildren() as Infantry[]) {
       if (!unit.active || unit.reachedWall) {
         continue;
@@ -985,11 +895,6 @@ export class CombatSystem implements Combat {
       burst = true;
     }
     return burst;
-  }
-
-  private dropEmp(): void {
-    this.empFlash?.cancel();
-    this.empFlash = undefined;
   }
 
   // Высота — случайный живой. Пустое поле берёт случайную высоту в той же полосе.
@@ -1266,24 +1171,6 @@ export class CombatSystem implements Combat {
         crater.destroy();
       }
     }
-  }
-
-  private strikePressed(): boolean {
-    const fromIcon = this.strikeFromIcon;
-    this.strikeFromIcon = false;
-    return fromIcon || this.abilityKeyPressed('artillery');
-  }
-
-  private minePressed(): boolean {
-    const fromIcon = this.mineFromIcon;
-    this.mineFromIcon = false;
-    return fromIcon || this.abilityKeyPressed('mines');
-  }
-
-  private nuclearPressed(): boolean {
-    const fromIcon = this.nuclearFromIcon;
-    this.nuclearFromIcon = false;
-    return fromIcon || this.abilityKeyPressed('nuclear');
   }
 
   // true — хотя бы одна мина встала. Пустое поле кулдаун не тратит.

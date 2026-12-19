@@ -1,9 +1,11 @@
 // Бой с точки зрения сцены: кадр, способности и перезарядка.
 // Класс CombatSystem сюда не входит.
 
+import type { AbilityController } from '@/abilities/Ability.definitions';
 import type { WorldPoint } from './WorldPoint';
 
 export type CombatSystem = {
+  readonly abilities: AbilityController;
   readonly artilleryCooldown: number;
   readonly minesCooldown: number;
   readonly nuclearCooldown: number;
@@ -22,13 +24,6 @@ export type CombatSystem = {
   setFlameCooldown(ms: number): void;
   nuclearCloudLeft(): number;
   bomberBlastLeft(): number;
-  requestArtillery(): void;
-  requestMines(): void;
-  requestNuclear(): void;
-  requestIon(): void;
-  requestWall(): void;
-  requestBomber(): void;
-  requestEmp(): void;
   // Правый край завесы, если она стоит. null — выстрел летит до танка.
   shieldFace(): number | null;
   shieldGlint(y: number): void;
@@ -42,13 +37,6 @@ export type CombatSystem = {
   captureFlameWall(): { points: { x: number; y: number }[]; left: number } | null;
   restoreFlameWall(saved: { points: { x: number; y: number }[]; left: number } | null): void;
   setupOverlap(): void;
-  tickArtillery(delta: number, canFire: boolean): void;
-  tickMines(delta: number, canFire: boolean): void;
-  tickNuclear(delta: number, canFire: boolean): void;
-  tickIon(delta: number, canFire: boolean): void;
-  tickWall(delta: number, canFire: boolean): void;
-  tickBomber(delta: number, canFire: boolean): void;
-  tickEmp(delta: number, canFire: boolean): void;
   tick(delta: number, allowFire?: boolean): void;
   // Сцена приносит флаг прогресса: бой магазин очков не читает.
   setAutoFire(on: boolean): void;

@@ -5,7 +5,8 @@ import EventEmitter from 'eventemitter3';
 import { load } from './load.mjs';
 
 globalThis.window = { location: { search: '' } };
-const { BattleClock, GameSceneFactory, GameObjects } = await load('./tests/gameFixture.mjs');
+const { ABILITY_IDS, BattleClock, GameSceneFactory, GameObjects, abilityCombat, EmpFlash } =
+  await load('./tests/gameFixture.mjs');
 
 function animations() {
   return {
@@ -77,19 +78,19 @@ test('настройки останавливают поле и оставляю
 
 test('в магазине семь откатов и начатая вспышка идут только при закрытых настройках', () => {
   const { game, world, check } = battle();
-  const abilities = ['Artillery', 'Mines', 'Nuclear', 'Ion', 'Wall', 'Bomber', 'Emp'];
-  let flashMs = 0;
-  const combat = game.combat = Object.assign(Object.create(game.Combat.prototype), {
-    shop: game.shop, progressShop: game.progressShop,
-    abilityKeys: new Map(),
-    wall: { tick() {} }, empFlash: { tick(delta) { flashMs += delta; } },
-  });
-  const cooldowns = [];
-  for (const name of abilities) {
-    const id = name[0].toLowerCase() + name.slice(1);
+  const { combat, holds } = abilityCombat(game);
+  const { abilities } = combat;
+  game.combat = combat;
+  const icons = new Map();
+  game.hud.setAbility = (id, ...values) => icons.set(id, values);
+  game.shop.empOwned = true;
+  abilities.request('emp');
+  abilities.tick(0, true);
+  abilities.tick(EmpFlash.playMs - 100, true);
+  for (const id of ABILITY_IDS) {
+    const name = id[0].toUpperCase() + id.slice(1);
     game.shop[id + 'Owned'] = true;
     combat['set' + name + 'Cooldown'](100);
-    cooldowns.push(id + 'Cooldown');
   }
   game.shop.open();
   game.pauses.tick(true);
@@ -98,16 +99,20 @@ test('в магазине семь откатов и начатая вспышк
   game.openSettings();
   check({ frozen: true });
   game.updateFrame(1000);
-  assert.equal(flashMs, 40);
-  for (const key of cooldowns) assert.equal(combat[key], 60, key);
+  assert.deepEqual(holds, []);
+  for (const id of ABILITY_IDS) {
+    const { remainingMs, durationMs } = abilities.status(id);
+    assert.equal(remainingMs, 60, id);
+    assert.deepEqual(icons.get(id), [true, 60, durationMs], id);
+  }
 
   game.closeSettings();
   check();
   assert.equal(world.resumes, 0);
-  for (const name of abilities) combat['request' + name]();
+  for (const id of ABILITY_IDS) abilities.request(id);
   game.updateFrame(60);
-  assert.equal(flashMs, 100);
-  for (const key of cooldowns) assert.equal(combat[key], 0, key);
+  assert.deepEqual(holds, [2000]);
+  for (const id of ABILITY_IDS) assert.equal(abilities.status(id).remainingMs, 0, id);
   game.shop.closeAndContinue();
   check({ fighting: true });
   assert.equal(world.resumes, 1);

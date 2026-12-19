@@ -1,14 +1,47 @@
 // Снимки боя без Phaser. Оставляем настоящие обработчики урона, волн и сохранений.
+import EventEmitter from 'eventemitter3';
 import { GameSceneFactory } from '@/scenes/GameSceneFactory';
 import { NuclearStrike } from '@/entities/NuclearStrike';
 
 export { GameSceneFactory };
+export { ABILITY_IDS } from '@/abilities/Ability.definitions';
 export { BattleClock } from '@/controllers/BattleClock';
 export { CombatSystem } from '@/systems/CombatSystem';
 export { Rocket } from '@/entities/Rocket';
 export { BuggyRocket } from '@/entities/BuggyRocket';
 export { StrikeDrone } from '@/entities/StrikeDrone';
 export { GameObjects } from './phaserStub.mjs';
+export { EmpFlash } from '@/abilities/EmpFlashAbility/EmpFlash';
+
+// Настоящий конструктор боя связывает клавиши, способности и обработчик импульса.
+export function abilityCombat(game) {
+  const keys = new Map();
+  const sounds = [];
+  const holds = [];
+  const units = [{ active: true, hold: ms => holds.push(ms), dropHold() {} }];
+  const scene = {
+    events: new EventEmitter(),
+    textures: { exists: () => false },
+    add: { particles: () => ({ setDepth() {} }) },
+    physics: { add: { group: () => ({ clear() {} }) } },
+    input: { keyboard: { addKey(code) {
+      const key = { justDown: false };
+      keys.set(code, key);
+      return key;
+    } } },
+  };
+  class Combat extends game.Combat {
+    // Отладочные рамки требуют холста.
+    afterConstruct() {}
+  }
+  const combat = new Combat(scene, {}, { getChildren: () => units }, game.shop, game.progressShop,
+    { getChildren: () => [] }, {}, ...Array(14).fill(0), {
+      descent: { play: () => sounds.push('descent') },
+      empSpread: { play: () => sounds.push('spread') },
+      ionCannon: { stopSweep() {} },
+    });
+  return { combat, scene, keys, sounds, holds, units };
+}
 
 export function soldier(slot) {
   return {
@@ -69,7 +102,7 @@ export function prepareCombat(units, shop) {
     scene: game, infantry, enemyShots, callbacks: { onKill },
     effects: { infantryDeath: { play() {} } },
     artilleryCooldownMs: 0, minesCooldownMs: 0, nuclearCooldownMs: 0, ionCooldownMs: 0,
-    wallCooldownMs: 0, bomberCooldownMs: 0, empCooldownMs: 0, flameCooldownMs: 0,
+    wallCooldownMs: 0, bomberCooldownMs: 0, emp: { status: () => ({ remainingMs: 0 }) }, flameCooldownMs: 0,
     ionDamage: () => 1,
     captureMines: () => [],
     captureFlameWall: () => null,

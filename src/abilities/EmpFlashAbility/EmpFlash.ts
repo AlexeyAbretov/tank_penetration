@@ -1,5 +1,4 @@
 // Вспышка ЭМИ: лист кадров. Луч падает к земле, затем полусфера накрывает поле.
-// Когда ролик кончается, бой глушит живых и рвёт ракеты. Сама картинка урон не считает.
 
 import Phaser from 'phaser';
 import { GAME } from '@/gameConfig';
@@ -20,19 +19,12 @@ export class EmpFlash {
   static readonly spreadFrame = 12;
   static readonly spreadMs = (EmpFlash.spreadFrame / FPS) * 1000;
 
-  private elapsed = 0;
   private sprite?: Phaser.GameObjects.Sprite;
-  private done = false;
-  private spreadSent = false;
 
-  constructor(
-    private readonly scene: Phaser.Scene,
-    private readonly onPulse: () => void,
-    private readonly onSpread: () => void,
-  ) {}
+  constructor(private readonly scene: Phaser.Scene) {}
 
-  get active(): boolean {
-    return !this.done;
+  get frameIndex(): number | undefined {
+    return this.sprite?.anims.currentFrame?.index;
   }
 
   static preload(scene: Phaser.Scene): void {
@@ -72,7 +64,7 @@ export class EmpFlash {
     });
   }
 
-  start(): void {
+  start(onComplete: () => void): void {
     EmpFlash.ensure(this.scene);
     if (!this.scene.textures.exists(EmpFlash.sheetKey) || !this.scene.anims.exists(EmpFlash.animKey)) {
       return;
@@ -81,46 +73,17 @@ export class EmpFlash {
     this.sprite = this.scene.add.sprite(0, 0, EmpFlash.sheetKey, 0).setOrigin(0.5, 1).setDepth(40);
     this.place();
     this.sprite.play(EmpFlash.animKey);
-    this.sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => this.finish());
-  }
-
-  tick(delta: number): void {
-    if (this.done) {
-      return;
-    }
-    this.place();
-    if (!this.sprite) {
-      this.elapsed += delta;
-    }
-    this.watchSpread();
-    if (!this.sprite && this.elapsed >= EmpFlash.playMs) {
-      this.finish();
-    }
+    this.sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, onComplete);
   }
 
   cancel(): void {
-    this.done = true;
     this.sprite?.off(Phaser.Animations.Events.ANIMATION_COMPLETE);
     this.sprite?.destroy();
     this.sprite = undefined;
   }
 
-  // Купол всходит на кадре листа. Бой в этот момент играет расширение, не вместе со сходом луча.
-  private watchSpread(): void {
-    if (this.spreadSent || this.done) {
-      return;
-    }
-    const frame = this.sprite?.anims.currentFrame?.index;
-    const ready = frame === undefined ? this.elapsed >= EmpFlash.spreadMs : frame >= EmpFlash.spreadFrame;
-    if (!ready) {
-      return;
-    }
-    this.spreadSent = true;
-    this.onSpread();
-  }
-
   // Ширина поля тянет кадр на весь холст. Пиксель остаётся квадратным, верх уходит за кромку.
-  private place(): void {
+  place(): void {
     const sprite = this.sprite;
     if (!sprite) {
       return;
@@ -128,13 +91,5 @@ export class EmpFlash {
     const scale = GAME.width / FRAME.w;
     sprite.setPosition(GAME.width / 2, GAME.bannerY);
     sprite.setScale(scale);
-  }
-
-  private finish(): void {
-    if (this.done) {
-      return;
-    }
-    this.onPulse();
-    this.cancel();
   }
 }
