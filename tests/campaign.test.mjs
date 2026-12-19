@@ -111,6 +111,25 @@ test('открытый магазин не начисляет награду д�
   assert.equal(menu.campaign.canResumeCampaign(), false);
 });
 
+test('в новом дебаге все три режима включены, после загрузки выключатели сохраняют выбор', async () => {
+  const data = new Map();
+  const { GameSceneFactory: factory } = await loadGame(data, true);
+  const [, , , game] = factory.scenes();
+  const shop = game.progressShop;
+  assert.equal(shop.autoFireEnabled(), true);
+  assert.equal(shop.autoAimEnabled(), true);
+  assert.equal(shop.autoShopEnabled(), true);
+  shop.toggleAutoAim();
+  shop.toggleAutoShop();
+  const [, , , reloaded] = factory.scenes();
+  assert.equal(reloaded.progressShop.autoFireEnabled(), true);
+  assert.equal(reloaded.progressShop.autoAimOwned(), true);
+  assert.equal(reloaded.progressShop.autoAimEnabled(), false);
+  assert.equal(reloaded.progressShop.autoShopOwned(), true);
+  assert.equal(reloaded.progressShop.autoShopEnabled(), false);
+  assert.equal(data.has(progressKey), false);
+});
+
 test('сброс в дебаге сохраняет запас здоровья и не меняет обычный профиль', async () => {
   const player = new Map([
     [progressKey, oldProgress],
@@ -128,10 +147,17 @@ test('сброс в дебаге сохраняет запас здоровья 
   const [, , menu, game] = factory.scenes();
   assert.equal(game.progressShop.damageBonus(), 3);
   assert.equal(game.progressShop.autoFireEnabled(), false);
+  assert.equal(game.progressShop.autoAimEnabled(), true);
+  assert.equal(game.progressShop.autoShopEnabled(), true);
+  assert.equal(menu.campaign.progressSave.load().score, 1200);
+  game.progressShop.toggleAutoAim();
+  game.progressShop.toggleAutoShop();
   menu.campaign.startNewCampaign('hard');
   assert.equal(game.progressShop.isAwaitingShop(), false);
   assert.equal(game.progressShop.damageBonus(), 0);
   assert.equal(game.progressShop.autoFireEnabled(), true);
+  assert.equal(game.progressShop.autoAimEnabled(), true);
+  assert.equal(game.progressShop.autoShopEnabled(), true);
   assert.deepEqual(JSON.parse(data.get('tank-penetration-progress:debug')), menu.campaign.progressSave.load());
   assert.equal(data.get('tank-penetration-difficulty:debug'), 'hard');
   assert.equal(data.has('tank-penetration-combat:debug'), false);

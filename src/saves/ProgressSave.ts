@@ -226,12 +226,6 @@ export class ProgressSave {
     return 3000 + Math.max(0, level) * 3000;
   }
 
-  // Первая десятая секунды глушения стоит 500. Каждая следующая — на 500 × уже купленный уровень дороже:
-  // 500, 1000, 1500, …
-  static empStunCost(level: number): number {
-    return 500 + Math.max(0, level) * 500;
-  }
-
   // Первые 10% ширины луча стоят 3000. Каждая следующая покупка — на 3000 × уже купленный уровень дороже:
   // 3000, 6000, 9000, …
   static ionWidthCost(level: number): number {

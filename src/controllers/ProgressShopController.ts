@@ -21,6 +21,8 @@ import { TankBaseHp } from '@/entities/Tank/TankBaseHp';
 import { GAME } from '@/gameConfig';
 import { t } from '@/locale';
 import { shopPrice } from '@/shopPrice';
+import { progressEmpStunOffer } from '@/shops/empStunOffer';
+import { stunLabel } from '@/ui/shops/stunLabel';
 import {
   ProgressShopPanel,
   scoreCostPrefix,
@@ -69,8 +71,7 @@ type Stat =
   | 'wallCooldown'
   | 'bomberDamage'
   | 'bomberCooldown'
-  | 'empCooldown'
-  | 'empStun';
+  | 'empCooldown';
 
 export class ProgressShopController {
   // Панель и интерфейс живут только пока жива сцена. restart() их уничтожает, bind() собирает заново.
@@ -585,7 +586,17 @@ export class ProgressShopController {
   }
 
   private buyEmpStun(): void {
-    this.buy('empStun');
+    if (this.isPaused()) {
+      return;
+    }
+    const offer = progressEmpStunOffer(this.progress);
+    if (!offer.canBuy) {
+      return;
+    }
+    this.progress.score -= offer.price;
+    this.progress.empStun = offer.level + 1;
+    this.progressSave.save(this.progress);
+    this.panel.refresh(this.view());
   }
 
   private buyIonCooldown(): void {
@@ -827,9 +838,6 @@ export class ProgressShopController {
     if (stat === 'empCooldown' && !this.progressCooldownShortens(level, 0, EmpFlashAbilityConfig)) {
       return;
     }
-    if (stat === 'empStun' && !EmpFlashAbilityConfig.progressStunGrows(level)) {
-      return;
-    }
     const cost = this.costFor(stat, level);
     if (this.progress.score < cost) {
       return;
@@ -957,7 +965,7 @@ export class ProgressShopController {
           this.bomberCooldownCard(score),
           this.autoBomberCard(score),
         ]),
-        this.tab('emp', t().tabs.emp, [this.empCooldownCard(score), this.empStunCard(score)]),
+        this.tab('emp', t().tabs.emp, [this.empCooldownCard(score), this.empStunCard()]),
         this.tab('resources', t().tabs.resources, [
           this.coinsCard(score),
           this.pointsCard(score),
@@ -1480,24 +1488,15 @@ export class ProgressShopController {
     };
   }
 
-  private empStunCard(score: number): ProgressCardView {
-    const level = this.progress.empStun;
-    const price = this.empStunPrice(level);
-    const now = EmpFlashAbilityConfig.stunFor(0, level);
-    const next = EmpFlashAbilityConfig.stunFor(0, level + 1);
-    const maxed = !EmpFlashAbilityConfig.progressStunGrows(level);
+  private empStunCard(): ProgressCardView {
+    const offer = progressEmpStunOffer(this.progress);
     return {
       title: t().card.stun,
       buy: () => this.buyEmpStun(),
-      info: this.step(
-        maxed,
-        level,
-        EmpFlashAbilityConfig.stunLabel(now),
-        EmpFlashAbilityConfig.stunLabel(next),
-      ),
-      cost: maxed ? t().card.maxShort : this.coin(price),
-      open: !maxed,
-      canBuy: !maxed && score >= price,
+      info: this.step(offer.maxed, offer.level, stunLabel(offer.currentMs), stunLabel(offer.nextMs)),
+      cost: offer.maxed ? t().card.maxShort : this.coin(offer.price),
+      open: offer.open,
+      canBuy: offer.canBuy,
     };
   }
 
@@ -1697,10 +1696,6 @@ export class ProgressShopController {
     return shopPrice(ProgressSave.cost(level));
   }
 
-  private empStunPrice(level: number): number {
-    return shopPrice(ProgressSave.empStunCost(level));
-  }
-
   // Та же лестница, что у отката артиллерии: 500, 1000, 1500…
   private bomberCooldownPrice(level: number): number {
     return shopPrice(ProgressSave.cost(level));
@@ -1770,9 +1765,6 @@ export class ProgressShopController {
     }
     if (stat === 'empCooldown') {
       return this.empCooldownPrice(level);
-    }
-    if (stat === 'empStun') {
-      return this.empStunPrice(level);
     }
     if (stat === 'bomberCooldown') {
       return this.bomberCooldownPrice(level);

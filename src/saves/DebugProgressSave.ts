@@ -6,23 +6,38 @@ import { TankBaseHp } from '@/entities/Tank/TankBaseHp';
 import { ProgressSave, type SavedProgress } from './ProgressSave';
 
 const DEBUG_KEY = 'tank-penetration-progress:debug';
+const STARTING_PURCHASES = [
+  ['autoFire', 'autoFireOn'],
+  ['autoAim', 'autoAimOn'],
+  ['autoShop', 'autoShopOn'],
+] as const;
 
 export class DebugProgressSave extends ProgressSave {
   protected storageKey(): string {
     return DEBUG_KEY;
   }
 
-  // Уже записанный дебаг-прогресс поля не имел: пустая партия раньше включала автострельбу сама.
+  // В старой записи выдаём только недостающие покупки. Выключенные игроком режимы оставляем как есть.
   override load(): SavedProgress {
     const progress = super.load();
-    this.grantAutoFire(progress);
+    let changed = false;
+    for (const [owned, enabled] of STARTING_PURCHASES) {
+      if (!progress[owned]) {
+        progress[owned] = true;
+        progress[enabled] = true;
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.save(progress);
+    }
     return progress;
   }
 
-  // «Новая игра» стирает прогресс. В дебаге автострельба снова куплена, как в пустой партии.
+  // «Новая игра» стирает покупки. Возвращаем все три режима в тот же объект прогресса.
   override reset(): void {
     super.reset();
-    this.grantAutoFire(this.load());
+    this.load();
   }
 
   // Покупка пишет дебаг-запас. Число уже не выше потолка магазина.
@@ -36,15 +51,4 @@ export class DebugProgressSave extends ProgressSave {
 
   // «Новая игра» обнуляет уровень, но не число в настройках.
   protected override forgetHp(): void {}
-
-  private grantAutoFire(progress: SavedProgress): void {
-    if (progress.autoFire) {
-      return;
-    }
-
-    progress.autoFire = true;
-    progress.autoFireOn = true;
-    
-    this.save(progress);
-  }
 }

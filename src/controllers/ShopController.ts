@@ -21,6 +21,8 @@ import { Tank } from '@/entities/Tank/Tank';
 import { GAME } from '@/gameConfig';
 import { t } from '@/locale';
 import { shopPrice } from '@/shopPrice';
+import { waveEmpStunOffer } from '@/shops/empStunOffer';
+import { stunLabel } from '@/ui/shops/stunLabel';
 import {
   coinCostPrefix,
   ShopPanel,
@@ -659,23 +661,15 @@ export class ShopController {
     this.refresh();
   }
 
-  // +0,1 с к глушению. Партия прибавляет свои 0,5 с и останавливается на 2,5 с без очков.
   buyEmpStun(): void {
-    if (this.isPaused() || !this.empOwned) {
+    if (this.isPaused()) {
       return;
     }
-    if (this.empStunLevel >= EmpFlashAbilityConfig.maxShopStunLevel()) {
+    const offer = waveEmpStunOffer(this, this.bonuses.empStunLevel, this.economy.getCoins());
+    if (!offer.canBuy || !this.economy.spendCoins(offer.price)) {
       return;
     }
-    const now = EmpFlashAbilityConfig.stunFor(this.empStunLevel, this.bonuses.empStunLevel);
-    if (EmpFlashAbilityConfig.stunFor(this.empStunLevel + 1, this.bonuses.empStunLevel) <= now) {
-      return;
-    }
-    const cost = ShopController.empStunCost(this.empStunLevel);
-    if (!this.economy.spendCoins(cost)) {
-      return;
-    }
-    this.empStunLevel += 1;
+    this.empStunLevel = offer.level + 1;
     this.refresh();
   }
 
@@ -1112,12 +1106,6 @@ export class ShopController {
   // Первая секунда отката ЭМИ стоит 1000. Дальше та же ступень 15%:
   // 1000, 1150, 1322, 1521, …
   private static empCooldownCost(level: number): number {
-    return shopPrice(Math.round(1000 * 1.15 ** Math.max(0, level)));
-  }
-
-  // Первый шаг оглушения стоит 1000. Дальше та же ступень 15%:
-  // 1000, 1150, 1322, 1521, …
-  private static empStunCost(level: number): number {
     return shopPrice(Math.round(1000 * 1.15 ** Math.max(0, level)));
   }
 
@@ -1646,7 +1634,7 @@ export class ShopController {
 
   private empCard(coins: number): ShopCardView {
     const price = shopPrice(EmpFlashAbilityConfig.shop.cost);
-    const stun = EmpFlashAbilityConfig.stunLabel(
+    const stun = stunLabel(
       EmpFlashAbilityConfig.stunFor(this.empStunLevel, this.bonuses.empStunLevel),
     );
     const reload = cooldownLabel(
@@ -1704,35 +1692,16 @@ export class ShopController {
   }
 
   private empStunCard(coins: number): ShopCardView {
-    const buy = () => this.buyEmpStun();
-    const level = this.empStunLevel;
-    const price = ShopController.empStunCost(level);
-    if (!this.empOwned) {
-      return {
-        title: t().card.stun,
-        buy,
-        info: t().card.afterBuy,
-        cost: this.coin(price),
-        open: false,
-        canBuy: false,
-        owned: false,
-      };
-    }
-    const now = EmpFlashAbilityConfig.stunFor(level, this.bonuses.empStunLevel);
-    const next = EmpFlashAbilityConfig.stunFor(level + 1, this.bonuses.empStunLevel);
-    const maxed = level >= EmpFlashAbilityConfig.maxShopStunLevel() || next <= now;
+    const offer = waveEmpStunOffer(this, this.bonuses.empStunLevel, coins);
     return {
       title: t().card.stun,
-      buy,
-      info: this.step(
-        maxed,
-        level,
-        EmpFlashAbilityConfig.stunLabel(now),
-        EmpFlashAbilityConfig.stunLabel(next),
-      ),
-      cost: maxed ? t().card.max : this.coin(price),
-      open: !maxed,
-      canBuy: !maxed && coins >= price,
+      buy: () => this.buyEmpStun(),
+      info: offer.locked
+        ? t().card.afterBuy
+        : this.step(offer.maxed, offer.level, stunLabel(offer.currentMs), stunLabel(offer.nextMs)),
+      cost: offer.maxed ? t().card.max : this.coin(offer.price),
+      open: offer.open,
+      canBuy: offer.canBuy,
       owned: false,
     };
   }

@@ -1,7 +1,6 @@
 // Числа ЭМИ. Урона нет: вспышка только держит живых и рвёт уже летящие ракеты.
 // Откат и длина глушения считаются здесь, магазины только покупают уровни.
 
-import { t } from '@/locale';
 import type { AbilityConfig } from '../Ability.definitions';
 
 export const EmpFlashAbilityConfig: AbilityConfig & {
@@ -15,8 +14,6 @@ export const EmpFlashAbilityConfig: AbilityConfig & {
   maxShopStunLevel: () => number;
   maxProgressStunLevel: () => number;
   stunFor: (shopLevel: number, progressLevel: number) => number;
-  stunLabel: (ms: number) => string;
-  progressStunGrows: (progressLevel: number) => boolean;
 } = {
   minCooldownMs: 60_000,
   cooldownStepMs: 1_000,
@@ -60,18 +57,5 @@ export const EmpFlashAbilityConfig: AbilityConfig & {
       Math.max(0, Math.round(progressLevel)) * EmpFlashAbilityConfig.stunStepMs,
     );
     return EmpFlashAbilityConfig.stunMs + shopAdd + progressAdd;
-  },
-
-  // 2.0 с, следующий шаг 2.1 с. Потолок обоих магазинов — 3.0 с.
-  stunLabel(ms: number): string {
-    return t().time.seconds((ms / 1000).toFixed(1));
-  },
-
-  // Свой запас прогресса уже выбран — следующий уровень глушение не удлиняет.
-  progressStunGrows(progressLevel: number): boolean {
-    return (
-      EmpFlashAbilityConfig.stunFor(0, progressLevel + 1) >
-      EmpFlashAbilityConfig.stunFor(0, progressLevel)
-    );
   },
 };
