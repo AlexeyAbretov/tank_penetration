@@ -7,7 +7,7 @@ import Phaser, { GameObjects, type Physics, type Scene } from 'phaser';
 type WireBlockTarget = {
   reachesBase: boolean;
   active: boolean;
-  reachedWall: boolean;
+  outOfCombat: boolean;
   body: Physics.Arcade.Body | Physics.Arcade.StaticBody | null;
 };
 
@@ -89,7 +89,7 @@ export class BarbedWire extends GameObjects.Image {
 
   // true, если этот юнит идёт к базе и его передний край уже на линии проволоки.
   blocks(unit: WireBlockTarget): boolean {
-    if (!unit.reachesBase || !unit.active || unit.reachedWall) {
+    if (!unit.reachesBase || !unit.active || unit.outOfCombat) {
       return false;
     }
     const body = unit.body;

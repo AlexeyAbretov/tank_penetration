@@ -110,7 +110,7 @@ export class PickupTruck extends RangedEnemy {
   private readonly debris: Phaser.GameObjects.GameObject[] = [];
   private readonly debrisKeys: string[] = [];
   // Зона попадания шире солдатской (46): снаряд задевает машину с большего расстояния.
-  // override: у родителя Infantry это поле уже есть, здесь мы задаём своё значение.
+  // override: у родителя EnemyUnit это поле уже есть, здесь мы задаём своё значение.
   override readonly hitRadius: number = 86;
 
   override ionSole(): number {
@@ -298,7 +298,7 @@ export class PickupTruck extends RangedEnemy {
   // колёса выкатываются. Столб ионной пушки режет тот же сгоревший кадр вдоль луча.
   // Пуля и огонь этот центр не передают: остаётся целый остов.
   override kill(blastAt?: WorldPoint): void {
-    if (this.reachedWall || this.hp > 0 || !blastAt) {
+    if (this.outOfCombat || this.hp > 0 || !blastAt) {
       super.kill(blastAt);
       return;
     }
@@ -381,7 +381,7 @@ export class PickupTruck extends RangedEnemy {
       return;
     }
     // На ходу ствол нарисован в кадре. Отдельная картинка нужна только на рубеже, иначе стволов два.
-    const planted = !this.reachedWall && this.texture.key === this.idleTexture;
+    const planted = !this.outOfCombat && this.texture.key === this.idleTexture;
     this.gun.setVisible(planted);
     if (!planted) {
       return;

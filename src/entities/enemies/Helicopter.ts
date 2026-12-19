@@ -17,13 +17,13 @@ import { bake } from '@/gfx/bake';
 import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
 import { wreckSmokeAt } from '@/gfx/wreckSmoke';
 import type { WorldPoint } from '@/types/WorldPoint';
-import { BuggyRocket } from './BuggyRocket';
-import { EnemyShot } from './EnemyShot';
-import { Infantry, type Strike } from './Infantry';
+import { GuidedRocket } from '../projectiles/GuidedRocket';
+import { EnemyShot } from '../projectiles/EnemyShot';
+import { EnemyUnit, type Strike } from './EnemyUnit';
 
 type Arm = 'rocket' | 'gun';
 
-export class Helicopter extends Infantry {
+export class Helicopter extends EnemyUnit {
   static readonly debutWave = 40;
 
   // Корпус толще штурмовика этой волны на волну дебюта.
@@ -251,7 +251,7 @@ export class Helicopter extends Infantry {
 
   // Темп меняет скорость перелёта сразу. На зависании тело и так стоит.
   override syncPace(): void {
-    if (this.reachedWall || this.phase !== 'fly') {
+    if (this.outOfCombat || this.phase !== 'fly') {
       return;
     }
     this.steer();
@@ -597,7 +597,7 @@ export class Helicopter extends Infantry {
     const nose = this.framePoint(tube.nose.x, tube.nose.y);
     const back = this.framePoint(tube.back.x, tube.back.y);
     const along = Math.atan2(nose.y - back.y, nose.x - back.x);
-    const rocket = new BuggyRocket(
+    const rocket = new GuidedRocket(
       this.scene,
       nose.x,
       nose.y,

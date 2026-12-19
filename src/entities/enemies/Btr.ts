@@ -352,7 +352,7 @@ export class Btr extends RangedEnemy {
       this.voice();
       return;
     }
-    if (!this.reachedWall) {
+    if (!this.outOfCombat) {
       this.roll += this.stepTravel(delta);
     }
     this.poseGun();
@@ -366,7 +366,7 @@ export class Btr extends RangedEnemy {
   }
 
   override syncPace(): void {
-    if (this.reachedWall) {
+    if (this.outOfCombat) {
       return;
     }
     this.steer(16);
@@ -417,7 +417,7 @@ export class Btr extends RangedEnemy {
   }
 
   override kill(blastAt?: WorldPoint): void {
-    const slain = this.hp <= 0 && !this.reachedWall;
+    const slain = this.hp <= 0 && !this.outOfCombat;
     super.kill(blastAt);
     if (!slain || !this.active || !this.visible || this.texture.key !== Btr.corpseKey) {
       return;
@@ -528,7 +528,7 @@ export class Btr extends RangedEnemy {
     const y1 = this.y;
     this.prevX = x1;
     this.prevY = y1;
-    if (this.reachedWall) {
+    if (this.outOfCombat) {
       return;
     }
     const plan = Btr.plan();
@@ -568,7 +568,7 @@ export class Btr extends RangedEnemy {
 
   private steer(delta: number): void {
     const body = this.body as Phaser.Physics.Arcade.Body | null;
-    if (!body?.enable || this.reachedWall || this.held()) {
+    if (!body?.enable || this.outOfCombat || this.held()) {
       return;
     }
     const haste = enemyHasteOf(this.scene.registry);
@@ -601,7 +601,7 @@ export class Btr extends RangedEnemy {
 
   // Мотор гудит, пока корпус жив. Остов молчит. Рубеж и ЭМИ гул не снимают.
   private voice(): void {
-    syncBtrEngine(this.scene, this.active && !this.reachedWall);
+    syncBtrEngine(this.scene, this.active && !this.outOfCombat);
   }
 
   // Путь этого кадра, включая диагональ высадки. Скорость уже выставлена шагом. Под ЭМИ тело стоит.
@@ -664,7 +664,7 @@ export class Btr extends RangedEnemy {
     if (!this.gun.active) {
       return;
     }
-    const alive = !this.reachedWall;
+    const alive = !this.outOfCombat;
     this.gun.setVisible(alive);
     if (!alive) {
       return;
@@ -686,7 +686,7 @@ export class Btr extends RangedEnemy {
   }
 
   private poseWheels(): void {
-    const alive = !this.reachedWall;
+    const alive = !this.outOfCombat;
     const tinted = this.tintTopLeft !== 0xffffff;
     for (const wheel of this.wheels) {
       const image = wheel.image;

@@ -5,7 +5,7 @@ import { LaserDefense } from '@/entities/LaserDefense';
 import { MachineGun } from '@/entities/MachineGun';
 import { Mines } from '@/entities/Mines';
 import { RocketSalvo } from '@/entities/RocketSalvo';
-import { Tank } from '@/entities/Tank/Tank';
+import { Tank } from '@/entities/tank/Tank';
 import type { SavedProgress } from '@/saves/ProgressSave';
 
 export type CombatBonuses = ReturnType<typeof combatBonuses>;

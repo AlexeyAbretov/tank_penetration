@@ -1,14 +1,14 @@
 // Танк игрока, здоровье базы и сценарий поражения.
 
 import Phaser from 'phaser';
-import { Tank } from '@/entities/Tank/Tank';
-import { TankBaseHp } from '@/entities/Tank/TankBaseHp';
+import { Tank } from '@/entities/tank/Tank';
+import { TankBaseHp } from '@/entities/tank/TankBaseHp';
 import type { GameHud } from '@/ui/huds/GameHud';
 import type { TankDeath } from '@/sounds/TankDeath';
 
 type DefeatDeps = {
   enemyShots: Phaser.Physics.Arcade.Group;
-  infantry: Phaser.Physics.Arcade.Group;
+  enemies: Phaser.Physics.Arcade.Group;
   stopCombat: () => void;
   clearPlayerCombat: () => void;
 };
@@ -116,7 +116,7 @@ export class PlayerController {
     this.defeatDeps.stopCombat();
     this.defeatDeps.clearPlayerCombat();
     this.defeatDeps.enemyShots.clear(true, true);
-    this.defeatDeps.infantry.getChildren().forEach((obj) => {
+    this.defeatDeps.enemies.getChildren().forEach((obj) => {
       (obj as Phaser.Physics.Arcade.Sprite).body?.stop();
     });
     this.deathSound.play();

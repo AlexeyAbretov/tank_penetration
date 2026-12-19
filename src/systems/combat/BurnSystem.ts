@@ -2,11 +2,11 @@
 
 import Phaser from 'phaser';
 import { FlameTank } from '@/entities/FlameTank';
-import type { Infantry } from '@/entities/Infantry';
+import type { EnemyUnit } from '@/entities/enemies/EnemyUnit';
 import { BurnEffect } from '@/gfx/flame';
 
 type Burn = {
-  unit: Infantry;
+  unit: EnemyUnit;
   leftMs: number;
   pendingMs: number;
   effect: BurnEffect;
@@ -20,11 +20,11 @@ export class BurnSystem {
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.clear, this);
   }
 
-  isBurning(unit: Infantry): boolean {
+  isBurning(unit: EnemyUnit): boolean {
     return this.burns.some((burn) => burn.unit === unit);
   }
 
-  ignite(unit: Infantry): void {
+  ignite(unit: EnemyUnit): void {
     const existing = this.burns.find((burn) => burn.unit === unit);
     const leftMs = FlameTank.shop.burnMs;
     if (existing) {
@@ -37,9 +37,9 @@ export class BurnSystem {
     effect.follow(leftMs);
   }
 
-  tick(delta: number): Infantry[] {
+  tick(delta: number): EnemyUnit[] {
     const step = Math.max(1, FlameTank.shop.burnTickMs);
-    const due: Infantry[] = [];
+    const due: EnemyUnit[] = [];
     for (let i = this.burns.length - 1; i >= 0; i -= 1) {
       const burn = this.burns[i];
       if (burn.unit.active) {

@@ -13,8 +13,8 @@ import { FieldRuler } from '@/debug/FieldRuler';
 import { t } from '@/locale';
 import { Hitboxes } from '@/debug/Hitboxes';
 import { PierceMarks } from '@/debug/PierceMarks';
-import { TankDebugBaseHp } from '@/entities/Tank/TankDebugBaseHp';
-import { DebugEnemyFactory } from '@/entities/DebugEnemyFactory';
+import { TankDebugBaseHp } from '@/entities/tank/TankDebugBaseHp';
+import { DebugEnemyFactory } from '@/entities/enemies/DebugEnemyFactory';
 import { SETTINGS_CONTENT_LEFT, SETTINGS_CONTENT_RIGHT, SettingsPanel } from './SettingsPanel';
 
 const WAVE_Y = 176;

@@ -21,7 +21,7 @@ export class WaveManager {
   private scene!: Phaser.Scene;
   // Группа, в которую add() кладёт вышедшего врага. По ней же считаются живые.
   // Открыта наследнику: дебаг-пропуск сам убивает тех, кто уже на поле.
-  protected infantry!: Phaser.Physics.Arcade.Group;
+  protected enemies!: Phaser.Physics.Arcade.Group;
   // Та же группа, что у стрелков: сюда они складывают пули.
   // Дебаг-пропуск чистит её, чтобы залп не добил базу уже на следующей волне.
   protected enemyShots!: Phaser.Physics.Arcade.Group;
@@ -46,14 +46,14 @@ export class WaveManager {
 
   // Фабрика и размер холста известны до сцены. Группы и колбэки появляются в create(), их ставит bind().
   constructor(
-    private readonly enemies: EnemyWaves,
+    protected readonly enemyWaves: EnemyWaves,
     private readonly game: { width: number },
   ) {}
 
   // restart() поднимает ту же сцену и тот же менеджер, а группы и интерфейс создаёт заново.
   bind(
     scene: Phaser.Scene,
-    infantry: Phaser.Physics.Arcade.Group,
+    enemies: Phaser.Physics.Arcade.Group,
     enemyShots: Phaser.Physics.Arcade.Group,
     fireTarget: WorldPoint,
     isGameOver: () => boolean,
@@ -63,7 +63,7 @@ export class WaveManager {
     onKill: (coinReward: number, scoreReward: number) => void,
   ): void {
     this.scene = scene;
-    this.infantry = infantry;
+    this.enemies = enemies;
     this.enemyShots = enemyShots;
     this.fireTarget = fireTarget;
     this.isGameOver = isGameOver;
@@ -91,14 +91,14 @@ export class WaveManager {
     if (this.awaitingClear) {
       return { wave: this.wave, phase: 'shop', spawned: 0, enemies: [] };
     }
-    const total = this.enemies.count(this.wave);
+    const total = this.enemyWaves.count(this.wave);
     const enemies: EnemySave[] = [];
-    for (const unit of this.infantry.getChildren() as WaveUnit[]) {
+    for (const unit of this.enemies.getChildren() as WaveUnit[]) {
       // Между смертельным hit и kill здоровье уже на нуле, хотя спрайт ещё активен.
-      if (!unit.active || unit.reachedWall || unit.hp <= 0) {
+      if (!unit.active || unit.outOfCombat || unit.hp <= 0) {
         continue;
       }
-      const kind = this.enemies.kindOf(unit);
+      const kind = this.enemyWaves.kindOf(unit);
       if (!kind) {
         continue;
       }
@@ -137,7 +137,7 @@ export class WaveManager {
     for (let i = 0; i < enemies.length; i += 1) {
       this.restoreEnemy(enemies[i], i);
     }
-    const total = this.enemies.count(wave);
+    const total = this.enemyWaves.count(wave);
     // Берём большее из двух чисел: запись «сколько вышло» и сколько реально положили на поле.
     // Так дыра в сохранении не заставит фабрику выпустить лишнюю копию.
     const already = Math.min(total, Math.max(spawned, enemies.length));
@@ -145,10 +145,10 @@ export class WaveManager {
     if (already === 0) {
       // Волна записана, но никто ещё не вышел: снова объявляем и ждём announceMs.
       this.onWaveBegan(wave, {
-        boss: this.enemies.isBossWave(wave),
-        title: this.enemies.bossTitle(wave),
+        boss: this.enemyWaves.isBossWave(wave),
+        title: this.enemyWaves.bossTitle(wave),
       });
-      this.callLater(this.enemies.timing.announceMs, () => {
+      this.callLater(this.enemyWaves.timing.announceMs, () => {
         if (this.isGameOver()) {
           return;
         }
@@ -172,7 +172,7 @@ export class WaveManager {
 
   // Старт новой партии. delayedCall живёт в таймерах сцены и переживает кадры, пока не сработает.
   scheduleFirstWave(): void {
-    this.callLater(this.enemies.timing.startDelayMs, () => this.beginNextWave());
+    this.callLater(this.enemyWaves.timing.startDelayMs, () => this.beginNextWave());
   }
 
   beginNextWave(): void {
@@ -183,15 +183,15 @@ export class WaveManager {
     this.wave += 1;
     this.awaitingClear = false;
     // Длина списка на этот номер. Босс-волна даёт 1.
-    this.remainingToSpawn = this.enemies.count(this.wave);
+    this.remainingToSpawn = this.enemyWaves.count(this.wave);
     this.onWaveBegan(this.wave, {
-      boss: this.enemies.isBossWave(this.wave),
-      title: this.enemies.bossTitle(this.wave),
+      boss: this.enemyWaves.isBossWave(this.wave),
+      title: this.enemyWaves.bossTitle(this.wave),
     });
 
     // Запрашиваем запись до выхода врагов. Закрытие вкладки на баннере не откатит номер.
     this.onProgress();
-    this.callLater(this.enemies.timing.announceMs, () => {
+    this.callLater(this.enemyWaves.timing.announceMs, () => {
       if (this.isGameOver()) {
         return;
       }
@@ -200,12 +200,12 @@ export class WaveManager {
   }
 
   // Конец волны: спавн закончен и на поле не осталось тех, кто ещё дерётся.
-  // reachedWall в livingInfantryCount не считается: труп и дошедший до базы волну не держат.
+  // outOfCombat в livingEnemyCount не считается: труп и дошедший до базы волну не держат.
   tick(): void {
     if (this.isGameOver() || this.awaitingClear || this.remainingToSpawn > 0) {
       return;
     }
-    if (this.livingInfantryCount() > 0) {
+    if (this.livingEnemyCount() > 0) {
       return;
     }
     this.awaitingClear = true;
@@ -222,7 +222,7 @@ export class WaveManager {
     // Очередь уже лежит в remainingToSpawn: onRelease успел её поправить.
     // Второй запрос к фабрике здесь разошёлся бы с тем, что волна ещё должна выпустить.
     const total = startIndex + this.remainingToSpawn;
-    const gap = this.enemies.spawnGap(this.wave);
+    const gap = this.enemyWaves.spawnGap(this.wave);
 
     for (let i = startIndex; i < total; i += 1) {
       // (i - startIndex) — очередь среди тех, кто ещё не вышел. После загрузки она снова с нуля.
@@ -230,7 +230,7 @@ export class WaveManager {
         if (this.isGameOver()) {
           return;
         }
-        this.spawnInfantry(i);
+        this.spawnEnemy(i);
         this.remainingToSpawn = Math.max(0, this.remainingToSpawn - 1);
       });
     }
@@ -241,8 +241,8 @@ export class WaveManager {
     if (this.isGameOver()) {
       return;
     }
-    const unit = this.enemies.deploy(kind, this.spawnContext(x, y));
-    this.infantry.add(unit);
+    const unit = this.enemyWaves.deploy(kind, this.spawnContext(x, y));
+    this.enemies.add(unit);
     unit.march();
   }
 
@@ -259,7 +259,7 @@ export class WaveManager {
   }
 
   private restoreEnemy(enemy: EnemySave, index: number): void {
-    const unit = this.enemies.restore(
+    const unit = this.enemyWaves.restore(
       enemy.kind,
       this.spawnContext(enemy.x, enemy.y),
       enemy.hp,
@@ -268,13 +268,13 @@ export class WaveManager {
       enemy.slot ?? index,
       enemy.dropped ?? 0,
     );
-    this.infantry.add(unit);
+    this.enemies.add(unit);
     // march включает скорость. Без него спрайт стоит в точке появления.
     unit.march();
   }
 
   // Наследник дебага зовёт ещё раз: клавиша A кладёт юнита сверх списка волны.
-  protected spawnInfantry(index = 0): void {
+  protected spawnEnemy(index = 0): void {
     if (this.isGameOver()) {
       return;
     }
@@ -283,8 +283,8 @@ export class WaveManager {
     const { x, y } = this.entryPoint();
     // index — место в списке волны. Фабрика по нему выбирает вид и здоровье.
     // fireTarget — точка, в которую целятся стрелки; её задала сцена в bind().
-    const unit = this.enemies.create(index, this.spawnContext(x, y));
-    this.infantry.add(unit);
+    const unit = this.enemyWaves.create(index, this.spawnContext(x, y));
+    this.enemies.add(unit);
     unit.march();
   }
 
@@ -300,8 +300,8 @@ export class WaveManager {
     const loose = { x: 200, y: 118 };
     const tight = { x: 36, y: 32 };
 
-    const others = (this.infantry.getChildren() as WaveUnit[]).filter(
-      (unit) => unit.active && !unit.reachedWall,
+    const others = (this.enemies.getChildren() as WaveUnit[]).filter(
+      (unit) => unit.active && !unit.outOfCombat,
     );
     // До шестого живого строй редкий. С седьмого зазор сжимается и к десятому доходит до пола.
     const t = Math.min(1, Math.max(0, others.length - 6) / 4);
@@ -383,10 +383,10 @@ export class WaveManager {
     });
   }
 
-  // Живые бойцы. active === false — спрайт уже уничтожен. reachedWall — выбыл из волны.
-  private livingInfantryCount(): number {
-    return (this.infantry.getChildren() as WaveUnit[]).filter(
-      (unit) => unit.active && !unit.reachedWall,
+  // Живые бойцы. active === false — спрайт уже уничтожен. outOfCombat — выбыл из волны.
+  private livingEnemyCount(): number {
+    return (this.enemies.getChildren() as WaveUnit[]).filter(
+      (unit) => unit.active && !unit.outOfCombat,
     ).length;
   }
 }

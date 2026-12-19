@@ -47,7 +47,7 @@ function field(debug) {
     tank: { scene, topPoint: () => ({ x: 50, y: 70 }) },
   });
   const ctx = { scene, wave: 1, x: 500, y: 300 };
-  return { enemies: profile.waves.enemies, ctx, player, labels };
+  return { enemies: profile.waves.enemyWaves, ctx, player, labels };
 }
 
 test('обычный профиль получает урон без подписей даже после добавления ?debug', () => {

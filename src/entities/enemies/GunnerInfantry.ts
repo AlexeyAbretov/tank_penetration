@@ -8,7 +8,6 @@ import { frameBits, imageBit, type GibCut } from '@/gfx/gibs';
 import { GUNNER_FLASH_FRAME, GUNNER_RIFLE_FRAME } from '@/gfx/looks';
 import { bake } from '@/gfx/bake';
 import type { WorldPoint } from '@/types/WorldPoint';
-import { Infantry } from './Infantry';
 import { RangedEnemy } from './RangedEnemy';
 
 export class GunnerInfantry extends RangedEnemy {
@@ -46,11 +45,11 @@ export class GunnerInfantry extends RangedEnemy {
   static readonly corpseFit = {
     originX: 0.5,
     originY: 50.5 / 51,
-    scale: Infantry.placed.scale * (61 / 100),
+    scale: RangedEnemy.placed.scale * (61 / 100),
   };
   // Середина среза относительно точки ног, ствол строго влево.
   static get muzzleOffset(): { x: number; y: number } {
-    const point = GunnerInfantry.muzzleAt(0, 0, Infantry.placed.scale, 0);
+    const point = GunnerInfantry.muzzleAt(0, 0, RangedEnemy.placed.scale, 0);
     return { x: point.x, y: point.y };
   }
   // Плечо на кадре стойки. Солдат смотрит влево, спина правее подбородка.
@@ -245,7 +244,7 @@ export class GunnerInfantry extends RangedEnemy {
 
   // Лежащая картинка длиннее шага, опора стоящего кадра поднимает её над землёй.
   override kill(blastAt?: WorldPoint): void {
-    const wasAlive = !this.reachedWall;
+    const wasAlive = !this.outOfCombat;
     super.kill(blastAt);
     if (wasAlive && this.active && this.texture.key === GunnerInfantry.corpseKey) {
       this.setOrigin(GunnerInfantry.corpseFit.originX, GunnerInfantry.corpseFit.originY);
@@ -335,7 +334,7 @@ export class GunnerInfantry extends RangedEnemy {
       return;
     }
     // На бегу ствол нарисован в кадре. Отдельная картинка нужна только в стойке, иначе стволов два.
-    const planted = !this.reachedWall && this.texture.key === this.idleTexture;
+    const planted = !this.outOfCombat && this.texture.key === this.idleTexture;
     this.rifle.setVisible(planted);
     if (!planted) {
       return;

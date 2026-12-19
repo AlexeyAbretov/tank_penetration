@@ -1,8 +1,4 @@
-// Пехотинец — общий предок всех врагов.
-// Это абстрактный класс: сам по себе на поле не появляется.
-// От него наследуют штурмовик, стрелок, ракетчик, пикап, багги, вертолёт, суперсолдат, тяжёлый танк, дрономатка и БТР.
-// Стрелок, ракетчик, пикап, багги и БТР идут через RangedEnemy: доходят до рубежа и стреляют.
-// Суперсолдат, вертолёт и дрономатка наследуют Infantry напрямую и ходят по своему циклу.
+// Общий предок врагов. Ведёт движение, здоровье и выбытие из боя.
 
 import Phaser from 'phaser';
 import { difficultyEnemy } from '@/difficulty';
@@ -23,7 +19,7 @@ export interface HealthOverlay {
 }
 
 // extends Sprite: враг — это картинка, у которой ещё есть физическое тело (скорость и хитбокс).
-export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
+export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
   static readonly shellHitRadius = 46;
   static readonly shellDamage = 1;
   static readonly hpPerWave = 1;
@@ -36,7 +32,7 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
   }
 
   static waveHp(rank: number): number {
-    return Math.max(1, rank * Infantry.hpPerWave);
+    return Math.max(1, rank * EnemyUnit.hpPerWave);
   }
 
   // Как солдат стоит на поле. Пикап задаёт свой набор после вызова super.
@@ -61,7 +57,7 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
   readonly maxHp: number;
   // true, когда юнит уже «выбыл»: дошёл до базы или его убили.
   // По такому юниту больше не стреляют и он сам больше не действует.
-  reachedWall = false;
+  outOfCombat = false;
   // Сколько миллисекунд до следующего удара проволокой. 0 — можно бить сейчас.
   private wireHurtMs = 0;
 
@@ -70,7 +66,7 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
   abstract readonly coinReward: number;
   // Очки за убийство. Обычный враг даёт 10. Босс подставляет своё число.
   static readonly killScore = 10;
-  scoreReward = Infantry.killScore;
+  scoreReward = EnemyUnit.killScore;
   // Место в очереди волны, с нуля. Сохранение возвращает босса на это место.
   slot = 0;
   // Сколько солдат БТР уже выпустил. Снимок волны пишет число, чтобы дверь не открылась снова.
@@ -82,7 +78,7 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
   abstract readonly contactDamage: number;
   // Насколько близко снаряд должен подлететь к торсу, чтобы засчитать попадание.
   // У пикапа это поле переопределено и больше, потому что машина крупнее солдата.
-  readonly hitRadius: number = Infantry.shellHitRadius;
+  readonly hitRadius: number = EnemyUnit.shellHitRadius;
   // Сколько раз урон уже вырос: каждые 10 волн +1. Волна 9 даёт 0, 10 — 1, 20 — 2.
   private damageSteps = 0;
 
@@ -144,7 +140,7 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
   private readonly barFill: Phaser.GameObjects.Rectangle;
   private healthOverlay?: HealthOverlay;
 
-  // protected constructor: создать Infantry напрямую нельзя, только через наследника.
+  // protected constructor: создать EnemyUnit напрямую нельзя, только через наследника.
   protected constructor(
     scene: Phaser.Scene, // сцена, на которую встанет спрайт
     x: number, // стартовая координата, обычно правее экрана
@@ -167,10 +163,10 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
     this.maxHp = life;
     this.hp = life;
 
-    const placed = Infantry.placed;
+    const placed = EnemyUnit.placed;
     // Глубина от ноги: нижний на экране ближе и рисуется поверх верхнего.
     // Живые остаются под проволокой (13) и пулями (14).
-    this.setDepth(Infantry.layerFor(y, false));
+    this.setDepth(EnemyUnit.layerFor(y, false));
     // Точка «ног»: картинка стоит на координате (x, y) почти нижним краем, чуть выше центра по X.
     this.setOrigin(placed.originX, placed.originY);
     // Спрайт солдата нарисован мелким (64×80), на поле его увеличиваем.
@@ -228,14 +224,14 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
     // Мёртвый юнит, магазин (combat === false) или стоящие часы — поведение замирает.
     // preUpdate Phaser зовёт до update сцены, поэтому выход из кадра паузы сам стрельбу не гасит.
     // Иначе стрелок достреливает при замерших твинах, и вспышка остаётся на дуле.
-    if (this.reachedWall || this.scene.time.paused || this.scene.registry.get('combat') === false) {
+    if (this.outOfCombat || this.scene.time.paused || this.scene.registry.get('combat') === false) {
       return;
     }
     // Наследник здесь решает: просто идти или ещё и стрелять.
     this.act(delta);
   }
 
-  // Машина рисует молнии, человек — звёзды. Бой вид не угадывает.
+  // Техника получает молнии при оглушении и звук взрыва при гибели. Пехота — звёзды и крик.
   mechanical(): boolean {
     return false;
   }
@@ -246,7 +242,7 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
 
   // Вспышка уже кончилась. Повторная не укорачивает остаток, если он ещё длиннее.
   hold(ms: number): void {
-    if (!this.active || this.reachedWall || ms <= 0) {
+    if (!this.active || this.outOfCombat || ms <= 0) {
       return;
     }
     const fresh = this.holdLeft <= 0;
@@ -277,18 +273,18 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
     if (this.holdLeft <= 0) {
       return false;
     }
-    const live = !this.reachedWall && !this.scene.time.paused && this.scene.registry.get('combat') !== false;
+    const live = !this.outOfCombat && !this.scene.time.paused && this.scene.registry.get('combat') !== false;
     if (live) {
       this.holdLeft -= delta;
     }
     const body = this.body as Phaser.Physics.Arcade.Body | null;
     body?.stop();
     this.holdMark?.follow(this, delta);
-    if (this.holdLeft > 0 && !this.reachedWall) {
+    if (this.holdLeft > 0 && !this.outOfCombat) {
       return true;
     }
     this.endHold();
-    return this.reachedWall;
+    return this.outOfCombat;
   }
 
   private endHold(): void {
@@ -345,7 +341,7 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
 
   // Умножает шаг на темп. Стоящего юнита не сдвигает: иначе проволока и рубеж стрельбы отпустятся.
   syncPace(): void {
-    if (this.reachedWall || this.baseSpeed <= 0) {
+    if (this.outOfCombat || this.baseSpeed <= 0) {
       return;
     }
     const body = this.body as Phaser.Physics.Arcade.Body | null;
@@ -364,7 +360,7 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
 
   // Стойка погасила шаг. Снова идём влево с той же скоростью, картинка шага возвращается.
   protected resumeMarch(): void {
-    if (this.reachedWall || this.baseSpeed <= 0) {
+    if (this.outOfCombat || this.baseSpeed <= 0) {
       return;
     }
     this.paceLatched = false;
@@ -402,7 +398,7 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
   // Проволока гасит шаг, и syncPace стоящего не отпускает. Если сдвиг унёс штурмовика
   // с линии, ход возвращаем. Тот же кадр снова поймает его, если он всё ещё на проволоке.
   knockBack(pixels: number): void {
-    if (this.reachedWall || pixels <= 0 || !this.active) {
+    if (this.outOfCombat || pixels <= 0 || !this.active) {
       return;
     }
     const body = this.body as Phaser.Physics.Arcade.Body | null;
@@ -453,7 +449,7 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
 
   // Наносит урон. Возвращает true, если после удара здоровья не осталось — сцена тогда вызовет kill.
   // wire: удар колючки. У него своя красная вспышка, не бледный оттенок снаряда.
-  hit(damage: number = Infantry.shellDamage, wire = false): boolean {
+  hit(damage: number = EnemyUnit.shellDamage, wire = false): boolean {
     const before = this.hp;
     // Ниже нуля здоровье не опускаем.
     this.hp = Math.max(0, this.hp - damage);
@@ -479,12 +475,12 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
   // Два красных мигания. Удар проволоки раз в 3 с, бледная вспышка снаряда на нём не читается.
   private blinkWire(): void {
     const redden = () => {
-      if (!this.active || this.reachedWall) {
+      if (!this.active || this.outOfCombat) {
         return;
       }
       this.setTint(0xff1a1a);
       this.scene.time.delayedCall(120, () => {
-        if (this.active && !this.reachedWall) {
+        if (this.active && !this.outOfCombat) {
           this.clearTint();
         }
       });
@@ -547,10 +543,10 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
   // Имя kill совпадает с методом Sprite, поэтому сцена вызывает именно эту версию.
   kill(blastAt?: WorldPoint): void {
     // Повторный вызов (снаряд ещё касается тела) не должен запускать второй таймер.
-    if (this.reachedWall) {
+    if (this.outOfCombat) {
       return;
     }
-    this.reachedWall = true;
+    this.outOfCombat = true;
     // Сразу под живых. Следующий кадр уточнит слой по ноге, но уже не перекроет идущего.
     this.placeDepth();
     const body = this.body as Phaser.Physics.Arcade.Body | null;
@@ -573,17 +569,17 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
       this.prepareSever();
     }
     const ground = angle !== null ? this.severGround() : null;
-    const halves = angle !== null ? bisectImage(this.scene, this, angle, Infantry.corpseMs, ground) : null;
+    const halves = angle !== null ? bisectImage(this.scene, this, angle, EnemyUnit.corpseMs, ground) : null;
     if (halves && angle !== null) {
       for (const piece of this.severGear()) {
         if (piece.active && piece.visible) {
-          bisectImage(this.scene, piece, angle, Infantry.corpseMs, ground);
+          bisectImage(this.scene, piece, angle, EnemyUnit.corpseMs, ground);
         }
       }
       this.onDie(true);
       this.rideSever(angle, halves);
       this.setVisible(false);
-      // Группа пехоты в этом же обходе ещё идёт по списку: уничтожать спрайт сразу нельзя.
+      // Группа врагов в этом же обходе ещё идёт по списку: уничтожать спрайт сразу нельзя.
       this.scene.time.delayedCall(0, () => {
         if (this.active) {
           this.destroy();
@@ -594,9 +590,9 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
     this.onDie(slain);
     const bits = slain && blastAt ? this.blastBits() : null;
     if (blastAt && bits && bits.length > 0) {
-      scatterGibs(this.scene, bits, blastAt, { x: this.x, y: this.y }, Infantry.corpseMs, this.scaleX);
+      scatterGibs(this.scene, bits, blastAt, { x: this.x, y: this.y }, EnemyUnit.corpseMs, this.scaleX);
       // Прятать сразу: целый кадр не должен стоять рядом с уже полетевшими кусками.
-      // Уничтожать в этом же обходе пехоты нельзя: группа пропустит следующего солдата.
+      // Уничтожать в этом же обходе нельзя, иначе группа пропустит следующего врага.
       this.setVisible(false);
       this.scene.time.delayedCall(0, () => {
         if (this.active) {
@@ -608,7 +604,7 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
     const corpse = slain ? this.corpseTexture() : null;
     if (corpse) {
       this.setTexture(corpse);
-      this.scene.time.delayedCall(Infantry.corpseMs, () => {
+      this.scene.time.delayedCall(EnemyUnit.corpseMs, () => {
         if (this.active) {
           this.destroy();
         }
@@ -663,7 +659,7 @@ export abstract class Infantry extends Phaser.Physics.Arcade.Sprite {
 
   // Тело и отдельная картинка оружия. Оружие добавляет наследник: у предка его нет.
   private placeDepth(): void {
-    this.setDepth(Infantry.layerFor(this.y, this.reachedWall));
+    this.setDepth(EnemyUnit.layerFor(this.y, this.outOfCombat));
     this.pinDepth();
   }
 

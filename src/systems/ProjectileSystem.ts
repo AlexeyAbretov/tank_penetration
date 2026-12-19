@@ -1,11 +1,11 @@
 // Пули и ракеты врагов: уборка за экраном, урон по танку, поглощение и гашение на завесе.
 
 import type Phaser from 'phaser';
-import type { EnemyShot } from '@/entities/EnemyShot';
-import { HeavyShell } from '@/entities/HeavyShell';
-import { Rocket } from '@/entities/Rocket';
-import { StrikeDrone } from '@/entities/StrikeDrone';
-import { Tank, type PartBox } from '@/entities/Tank/Tank';
+import type { EnemyShot } from '@/entities/projectiles/EnemyShot';
+import { HeavyShell } from '@/entities/projectiles/HeavyShell';
+import { Rocket } from '@/entities/projectiles/Rocket';
+import { StrikeDrone } from '@/entities/projectiles/StrikeDrone';
+import { Tank, type PartBox } from '@/entities/tank/Tank';
 import { GAME } from '@/gameConfig';
 import { createArmorSparks, emitArmorSparks } from '@/gfx/sparks';
 import type { BattleEffects } from '@/sounds/BattleEffects';

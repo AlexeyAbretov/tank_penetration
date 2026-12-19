@@ -12,9 +12,9 @@ import { IonCannon } from '@/entities/IonCannon';
 import { MachineGun } from '@/entities/MachineGun';
 import { Mines } from '@/entities/Mines';
 import { NuclearStrike } from '@/entities/NuclearStrike';
-import { EnemyFactory } from '@/entities/EnemyFactory';
-import { Tank } from '@/entities/Tank/Tank';
-import { TankBaseHp } from '@/entities/Tank/TankBaseHp';
+import { EnemyFactory } from '@/entities/enemies/EnemyFactory';
+import { Tank } from '@/entities/tank/Tank';
+import { TankBaseHp } from '@/entities/tank/TankBaseHp';
 import { ENEMY_HASTE, GAME } from '@/gameConfig';
 import {
   ENEMY_KINDS,

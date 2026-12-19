@@ -1,7 +1,7 @@
 // Один пуск фиксирует курс и скорость луча. Повторный пуск оставляет след предыдущего.
 
 import Phaser from 'phaser';
-import type { Infantry } from '@/entities/Infantry';
+import type { EnemyUnit } from '@/entities/enemies/EnemyUnit';
 import { IonCannon, type IonCourse } from '@/entities/IonCannon';
 import { craterHalfHeight, craterReach, fadeCrater, placeCrater } from '@/gfx/craters';
 import { layScorchedPath, revealScorchedPath } from '@/gfx/flame';
@@ -14,8 +14,8 @@ import { AutoAbility } from './BattleAbility';
 type IonField = {
   wireFace: number;
   mark(): WorldPoint | null;
-  targets(): readonly Infantry[];
-  onHit(unit: Infantry, angle: number): void;
+  targets(): readonly EnemyUnit[];
+  onHit(unit: EnemyUnit, angle: number): void;
 };
 
 type IonRun = {
@@ -27,7 +27,7 @@ type IonRun = {
   hitGround: boolean;
   prev: WorldPoint;
   // Следующий удар, в миллисекундах хода столба. Нет записи — удар сразу.
-  nextHit: Map<Infantry, number>;
+  nextHit: Map<EnemyUnit, number>;
   beam: Phaser.GameObjects.Sprite;
   earth: Phaser.GameObjects.Container;
   crater?: Phaser.GameObjects.Image;
@@ -138,9 +138,9 @@ export class IonAbility extends AutoAbility {
   private cutIon(run: IonRun, at: WorldPoint): void {
     const angle = IonCannon.columnAngle();
     const period = IonCannon.shop.tickMs;
-    const covered = new Set<Infantry>();
+    const covered = new Set<EnemyUnit>();
     for (const unit of this.field.targets()) {
-      if (!unit.active || unit.reachedWall) {
+      if (!unit.active || unit.outOfCombat) {
         continue;
       }
       if (!IonCannon.covers(unit.hitCenter(), run.prev, at, this.ionReach(unit))) {
@@ -162,7 +162,7 @@ export class IonAbility extends AutoAbility {
   }
 
   // У солдата подошва растёт с шириной луча. Крупный вид отдаёт свой круг, если он шире подошвы.
-  private ionReach(unit: Infantry): number {
+  private ionReach(unit: EnemyUnit): number {
     const sole = IonCannon.reach(this.bonuses.ionWidthLevel);
     const body = unit.ionSole();
     return body === null ? sole : Math.max(sole, body);

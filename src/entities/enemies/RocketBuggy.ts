@@ -11,7 +11,7 @@ import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
 import { wreckSmokeAt } from '@/gfx/wreckSmoke';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { RangedEnemy } from './RangedEnemy';
-import { BuggyRocket } from './BuggyRocket';
+import { GuidedRocket } from '../projectiles/GuidedRocket';
 
 type Axle = { key: string; cx: number; cy: number };
 
@@ -246,7 +246,7 @@ export class RocketBuggy extends RangedEnemy {
   }
 
   protected override spawnShot(x: number, y: number, angle: number): void {
-    const rocket = new BuggyRocket(this.scene, x, y, this.shotHit(), this.fireTarget, this.firedTube.spread);
+    const rocket = new GuidedRocket(this.scene, x, y, this.shotHit(), this.fireTarget, this.firedTube.spread);
     this.shots.add(rocket);
     rocket.launch(angle, this.bulletSpeed);
   }
@@ -361,7 +361,7 @@ export class RocketBuggy extends RangedEnemy {
   // колёса выкатываются. Столб ионной пушки режет тот же сгоревший кадр вдоль луча.
   // Пуля и огонь этот центр не передают: остаётся целый остов.
   override kill(blastAt?: WorldPoint): void {
-    if (this.reachedWall || this.hp > 0 || !blastAt) {
+    if (this.outOfCombat || this.hp > 0 || !blastAt) {
       super.kill(blastAt);
       return;
     }
@@ -378,7 +378,7 @@ export class RocketBuggy extends RangedEnemy {
   private poseWheels(delta: number): void {
     const scale = this.scaleX;
     const live =
-      !this.reachedWall && !this.scene.time.paused && this.scene.registry.get('combat') !== false;
+      !this.outOfCombat && !this.scene.time.paused && this.scene.registry.get('combat') !== false;
     const body = this.body as Phaser.Physics.Arcade.Body | null;
     const vx = live && body?.enable ? body.velocity.x : 0;
     for (const wheel of this.wheels) {

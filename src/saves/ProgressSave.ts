@@ -11,8 +11,8 @@ import { MachineGun } from '@/entities/MachineGun';
 import { Mines } from '@/entities/Mines';
 import { NuclearStrike } from '@/entities/NuclearStrike';
 import { RocketSalvo } from '@/entities/RocketSalvo';
-import { Tank } from '@/entities/Tank/Tank';
-import { TankBaseHp } from '@/entities/Tank/TankBaseHp';
+import { Tank } from '@/entities/tank/Tank';
+import { TankBaseHp } from '@/entities/tank/TankBaseHp';
 
 const CAMPAIGN_KEY = 'tank-penetration-progress:v1';
 const SCORE_MAX = 100_000_000;

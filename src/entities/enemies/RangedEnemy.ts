@@ -5,10 +5,10 @@
 import Phaser from 'phaser';
 import { enemyHasteOf } from '@/gameConfig';
 import type { WorldPoint } from '@/types/WorldPoint';
-import { EnemyShot } from './EnemyShot';
-import { Infantry } from './Infantry';
+import { EnemyShot } from '../projectiles/EnemyShot';
+import { EnemyUnit } from './EnemyUnit';
 
-export abstract class RangedEnemy extends Infantry {
+export abstract class RangedEnemy extends EnemyUnit {
   // Координата X, до которой юнит идёт. Дальше останавливается и стреляет.
   protected abstract readonly holdX: number;
   // Пауза между выстрелами, миллисекунды. Для очереди — пауза после последней пули.

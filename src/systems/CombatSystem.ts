@@ -10,27 +10,21 @@ import { MinesAbility } from '@/abilities/MinesAbility';
 import { NuclearAbility } from '@/abilities/NuclearAbility';
 import { WallAbility } from '@/abilities/WallAbility';
 import { BomberStrike } from '@/entities/BomberStrike';
-import { AssaultInfantry } from '@/entities/AssaultInfantry';
 import { BarbedWire } from '@/entities/BarbedWire';
 import { EnergyWall } from '@/entities/EnergyWall';
-import { AirShot } from '@/entities/AirShot';
-import { EnemyShot } from '@/entities/EnemyShot';
-import { DroneCarrier } from '@/entities/DroneCarrier';
-import { Btr } from '@/entities/Btr';
 import { FlameTank } from '@/entities/FlameTank';
-import { HeavyTank } from '@/entities/HeavyTank';
-import { Helicopter } from '@/entities/Helicopter';
-import { Infantry, type Strike } from '@/entities/Infantry';
 import { IonCannon } from '@/entities/IonCannon';
 import { LaserDefense } from '@/entities/LaserDefense';
 import { MachineGun } from '@/entities/MachineGun';
 import { Mines, type PlantedMine, type MineKeepOut } from '@/entities/Mines';
-import { PickupTruck } from '@/entities/PickupTruck';
-import { RocketBuggy } from '@/entities/RocketBuggy';
-import { Rocket } from '@/entities/Rocket';
 import { RocketSalvo } from '@/entities/RocketSalvo';
-import { StrikeDrone } from '@/entities/StrikeDrone';
-import { Tank } from '@/entities/Tank/Tank';
+import { AssaultInfantry } from '@/entities/enemies/AssaultInfantry';
+import { EnemyUnit, type Strike } from '@/entities/enemies/EnemyUnit';
+import { AirShot } from '@/entities/projectiles/AirShot';
+import { EnemyShot } from '@/entities/projectiles/EnemyShot';
+import { Rocket } from '@/entities/projectiles/Rocket';
+import { StrikeDrone } from '@/entities/projectiles/StrikeDrone';
+import { Tank } from '@/entities/tank/Tank';
 import { GAME } from '@/gameConfig';
 import { airBurstAt } from '@/gfx/airBurst';
 import { craterReach } from '@/gfx/craters';
@@ -51,7 +45,7 @@ import { resolveShellHits, type ShellHitbox } from './combat/resolveShellHits';
 // passed — кого этот снаряд уже прошил. Повторно его не бьём и осколками того же разрыва не задеваем.
 type ShellFlight = {
   pierce: boolean;
-  passed: Infantry | null;
+  passed: EnemyUnit | null;
 };
 
 type FlamePoint = { x: number; y: number };
@@ -63,7 +57,7 @@ type FlameSweep = {
   // Сколько костров дуги уже поставлено. Следующий встаёт, когда струя доходит до его места.
   placed: number;
   jets: Phaser.GameObjects.Sprite[];
-  hit: Set<Infantry>;
+  hit: Set<EnemyUnit>;
 };
 
 type FlameMark = {
@@ -75,7 +69,7 @@ type FlamePatch = {
   marks: FlameMark[];
   // Основания дуги. Остаются, когда костры уже сжались и гаснет только земля.
   points: FlamePoint[];
-  hit: Set<Infantry>;
+  hit: Set<EnemyUnit>;
   earth: Phaser.GameObjects.Container;
   // Общий остаток всей дуги. Пока струя идёт, поле пустое и костры не стареют.
   left?: number;
@@ -86,7 +80,7 @@ export class CombatSystem implements Combat {
   protected readonly shells: Phaser.Physics.Arcade.Group;
   private readonly shellFlights = new Map<Phaser.Physics.Arcade.Image, ShellFlight>();
   // Кого отскочивший выстрел уже ранил. Пока он летит сквозь фигуру, удар не повторяется.
-  private readonly ricochetStruck = new Map<EnemyShot, Set<Infantry>>();
+  private readonly ricochetStruck = new Map<EnemyShot, Set<EnemyUnit>>();
   private readonly mgShots: Phaser.Physics.Arcade.Group;
   private mgCooldown = 0;
   // Сколько пуль ещё осталось в текущей очереди. 0 — очередь не начата.
@@ -106,14 +100,14 @@ export class CombatSystem implements Combat {
   private readonly bomber: BomberAbility;
   private readonly wall: EnergyWall;
   // Кого башня держит при автонаведении. Ближний новичок не перебивает, пока этот жив.
-  private aimLock: Infantry | null = null;
+  private aimLock: EnemyUnit | null = null;
   // Сцена ставит из прогресса. Куплено и включено — танк стреляет без левой кнопки.
   protected autoFire = false;
 
   constructor(
     protected readonly scene: Phaser.Scene,
     protected readonly tank: Tank,
-    protected readonly infantry: Phaser.Physics.Arcade.Group,
+    protected readonly enemies: Phaser.Physics.Arcade.Group,
     protected readonly purchases: Readonly<WavePurchases>,
     private readonly bonuses: CombatBonuses,
     private readonly enemyShots: Phaser.Physics.Arcade.Group,
@@ -127,24 +121,24 @@ export class CombatSystem implements Combat {
     const wallX = BarbedWire.bounds.face + EnergyWall.ahead;
     this.mines = new MinesAbility(
       scene, purchases, bonuses, () => this.mineKeepOut(), (mine) => this.stepsOn(mine),
-      (x, y) => this.blastInfantry(x, y, Mines.shop.blastRadius, this.minesDamage()),
+      (x, y) => this.blastEnemies(x, y, Mines.shop.blastRadius, this.minesDamage()),
     );
     this.nuclear = new NuclearAbility(scene, purchases, bonuses, () => this.detonateNuclear());
     this.bomber = new BomberAbility(
       scene, purchases, bonuses, EnergyWall.outerFace(wallX), () => this.bomberHeight(),
-      (x, y) => this.blastInfantry(x, y, BomberStrike.shop.blastRadius, this.bomberDamage()),
+      (x, y) => this.blastEnemies(x, y, BomberStrike.shop.blastRadius, this.bomberDamage()),
     );
     this.abilities = new BattleAbilities(scene.input.keyboard, {
       artillery: new ArtilleryStrikeAbility(
         scene, purchases, bonuses, () => Math.ceil(BarbedWire.bounds.face + craterReach()),
-        (x, y) => this.blastInfantry(x, y, ArtilleryStrikeAbilityConfig.blastRadius, this.artilleryDamage()),
+        (x, y) => this.blastEnemies(x, y, ArtilleryStrikeAbilityConfig.blastRadius, this.artilleryDamage()),
       ),
       mines: this.mines,
       nuclear: this.nuclear,
       ion: new IonAbility(scene, purchases, bonuses, effects, {
         wireFace: BarbedWire.bounds.face,
         mark: () => this.ionMark(),
-        targets: () => infantry.getChildren() as Infantry[],
+        targets: () => enemies.getChildren() as EnemyUnit[],
         onHit: (unit, angle) => this.hurtIon(unit, angle),
       }),
       wall: new WallAbility(this.wall, purchases, bonuses, wallX, enemyShots, effects),
@@ -182,18 +176,18 @@ export class CombatSystem implements Combat {
   // Живая цель остаётся, даже если к танку подошёл кто-то ближе. Труп и дошедший до базы уже не цель.
   aimPoint(): { x: number; y: number } | null {
     const locked = this.aimLock;
-    if (locked && locked.active && !locked.reachedWall) {
+    if (locked && locked.active && !locked.outOfCombat) {
       return locked.hitCenter();
     }
     this.aimLock = this.nearestEnemy();
     return this.aimLock ? this.aimLock.hitCenter() : null;
   }
 
-  private nearestEnemy(): Infantry | null {
-    let best: Infantry | null = null;
+  private nearestEnemy(): EnemyUnit | null {
+    let best: EnemyUnit | null = null;
     let bestDistance = Infinity;
-    for (const unit of this.infantry.getChildren() as Infantry[]) {
-      if (!unit.active || unit.reachedWall) {
+    for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
+      if (!unit.active || unit.outOfCombat) {
         continue;
       }
       const center = unit.hitCenter();
@@ -220,7 +214,7 @@ export class CombatSystem implements Combat {
 
   clearProjectiles(): void {
     this.abilities.clear();
-    for (const unit of this.infantry.getChildren() as Infantry[]) {
+    for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
       unit.dropHold();
     }
     this.shells.clear(true, true);
@@ -261,9 +255,9 @@ export class CombatSystem implements Combat {
 
   // Место одного живого врага. Пушка проводит через него прямую и дальше эту точку не спрашивает.
   private ionMark(): WorldPoint | null {
-    const alive: Infantry[] = [];
-    for (const unit of this.infantry.getChildren() as Infantry[]) {
-      if (unit.active && !unit.reachedWall) {
+    const alive: EnemyUnit[] = [];
+    for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
+      if (unit.active && !unit.outOfCombat) {
         alive.push(unit);
       }
     }
@@ -276,8 +270,8 @@ export class CombatSystem implements Combat {
 
   // Купол уже погас. Пехота и техника стоят. Ракеты и ударные дроны рвутся без урона по танку.
   private pulseEmp(ms: number): void {
-    for (const unit of this.infantry.getChildren() as Infantry[]) {
-      if (!unit.active || unit.reachedWall) {
+    for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
+      if (!unit.active || unit.outOfCombat) {
         continue;
       }
       unit.hold(ms);
@@ -330,7 +324,7 @@ export class CombatSystem implements Combat {
   // Высота — случайный живой. Пустое поле берёт случайную высоту в той же полосе.
   private bomberHeight(): number {
     const field = BomberStrike.field;
-    const living = (this.infantry.getChildren() as Infantry[]).filter((unit) => unit.active && !unit.reachedWall);
+    const living = (this.enemies.getChildren() as EnemyUnit[]).filter((unit) => unit.active && !unit.outOfCombat);
     if (living.length === 0) {
       return Phaser.Math.Between(field.minY, field.maxY);
     }
@@ -339,18 +333,14 @@ export class CombatSystem implements Combat {
   }
 
   // Луч не передаёт центр разрыва: убитый режется пополам, а не разлетается осколками.
-  private hurtIon(unit: Infantry, angle: number): void {
-    if (unit.reachedWall || !unit.takes('ion')) {
+  private hurtIon(unit: EnemyUnit, angle: number): void {
+    if (unit.outOfCombat || !unit.takes('ion')) {
       return;
     }
     if (!unit.hit(this.ionDamage())) {
       return;
     }
-    if (this.isVehicle(unit)) {
-      this.effects.vehicleExplosion.play();
-    } else {
-      this.effects.infantryDeath.play();
-    }
+    this.playEnemyDeath(unit);
     unit.sever(angle);
     this.callbacks.onKill(unit.coinReward, unit.scoreReward);
   }
@@ -387,8 +377,8 @@ export class CombatSystem implements Combat {
   // мина под бампером уже на корпусе, пока точка ног ещё в стороне.
   private stepsOn(mine: PlantedMine): boolean {
     const pad = Mines.footprint;
-    return (this.infantry.getChildren() as Infantry[]).some((unit) => {
-      if (!unit.active || unit.reachedWall) {
+    return (this.enemies.getChildren() as EnemyUnit[]).some((unit) => {
+      if (!unit.active || unit.outOfCombat) {
         return false;
       }
       const dx = this.hullGapX(unit, mine.x);
@@ -397,19 +387,19 @@ export class CombatSystem implements Combat {
     });
   }
 
-  private blastInfantry(x: number, y: number, radius: number, damage: number): void {
-    (this.infantry.getChildren() as Infantry[]).forEach((unit) => {
-      if (!unit.active || unit.reachedWall) {
+  private blastEnemies(x: number, y: number, radius: number, damage: number): void {
+    (this.enemies.getChildren() as EnemyUnit[]).forEach((unit) => {
+      if (!unit.active || unit.outOfCombat) {
         return;
       }
       if (this.inBlast(unit, x, y, radius)) {
-        this.hurtInfantry(unit, damage, false, { x, y });
+        this.hurtEnemy(unit, damage, false, { x, y });
       }
     });
   }
 
   // Круг до корпуса, не до одной точки торса. Нос пикапа впереди якоря и иначе выпадает из взрыва.
-  private inBlast(unit: Infantry, x: number, y: number, radius: number): boolean {
+  private inBlast(unit: EnemyUnit, x: number, y: number, radius: number): boolean {
     const gap = this.hullGapX(unit, x);
     const torso = this.torsoPoint(unit);
     return Math.hypot(gap, unit.y - y) <= radius || Math.hypot(gap, torso.y - y) <= radius;
@@ -417,7 +407,7 @@ export class CombatSystem implements Combat {
 
   // 0 — вертикаль точки уже над силуэтом. Иначе расстояние до ближайшего края хитбокса.
   // Ширину берём из setSize и масштаба спрайта: body.width до первого шага физики ещё без масштаба.
-  private hullGapX(unit: Infantry, x: number): number {
+  private hullGapX(unit: EnemyUnit, x: number): number {
     const body = unit.body as Phaser.Physics.Arcade.Body;
     const left = unit.x + unit.scaleX * (body.offset.x - unit.displayOriginX);
     const right = left + body.sourceWidth * Math.abs(unit.scaleX);
@@ -450,7 +440,7 @@ export class CombatSystem implements Combat {
     }
     const edge = GAME.width;
     const scale = edge / previousWidth;
-    for (const unit of this.infantry.getChildren() as Infantry[]) {
+    for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
       unit.followWidth(previousWidth);
     }
     this.scalePastEdge(this.enemyShots, scale, edge);
@@ -477,7 +467,7 @@ export class CombatSystem implements Combat {
   }
 
   private detonateNuclear(): void {
-    (this.infantry.getChildren() as Infantry[]).forEach((unit) => {
+    (this.enemies.getChildren() as EnemyUnit[]).forEach((unit) => {
       if (!this.onScreen(unit)) {
         return;
       }
@@ -498,8 +488,8 @@ export class CombatSystem implements Combat {
   }
 
   // Правее кадра враг ещё не вошёл: взрыв его не берёт. Труп уже не боец.
-  private onScreen(unit: Infantry): boolean {
-    if (!unit.active || unit.reachedWall) {
+  private onScreen(unit: EnemyUnit): boolean {
+    if (!unit.active || unit.outOfCombat) {
       return false;
     }
     const left = unit.x - unit.displayWidth * unit.originX;
@@ -525,7 +515,7 @@ export class CombatSystem implements Combat {
     this.checkBaseReach();
   }
 
-  private detonateShell(shell: Phaser.Physics.Arcade.Image, x: number, y: number, direct?: Infantry): void {
+  private detonateShell(shell: Phaser.Physics.Arcade.Image, x: number, y: number, direct?: EnemyUnit): void {
     if (!shell.active) {
       return;
     }
@@ -546,8 +536,8 @@ export class CombatSystem implements Combat {
       return;
     }
 
-    (this.infantry.getChildren() as Infantry[]).forEach((unit) => {
-      if (unit === direct || unit === passed || !unit.active || unit.reachedWall) {
+    (this.enemies.getChildren() as EnemyUnit[]).forEach((unit) => {
+      if (unit === direct || unit === passed || !unit.active || unit.outOfCombat) {
         return;
       }
       const torso = this.torsoPoint(unit);
@@ -584,15 +574,15 @@ export class CombatSystem implements Combat {
 
   // Урон снаряда и отталкивание из магазинов. Сдвиг до удара: добитый тоже уезжает,
   // и труп, таяние или обломки остаются уже справа. Дошедшего до базы не толкаем.
-  private shellHit(unit: Infantry): void {
-    if (!unit.active || unit.reachedWall) {
+  private shellHit(unit: EnemyUnit): void {
+    if (!unit.active || unit.outOfCombat) {
       return;
     }
     const push = this.shellKnockback();
     if (push > 0) {
       unit.knockBack(push);
     }
-    this.hurtInfantry(unit, this.shellDamage(), false, undefined, 'shell');
+    this.hurtEnemy(unit, this.shellDamage(), false, undefined, 'shell');
   }
 
   private tickShells(): void {
@@ -600,7 +590,7 @@ export class CombatSystem implements Combat {
     if (shells.length === 0) {
       return;
     }
-    const units = this.infantry.getChildren() as Infantry[];
+    const units = this.enemies.getChildren() as EnemyUnit[];
     const shots = this.enemyShots.getChildren();
 
     for (const shell of shells) {
@@ -610,9 +600,9 @@ export class CombatSystem implements Combat {
       const flight = this.shellFlights.get(shell);
       const step = this.projectileStep(shell);
       // Предыдущий снаряд мог сдвинуть или уничтожить цель. При равном входе юниты идут раньше дронов.
-      const circles: ShellHitbox<Infantry | StrikeDrone>[] = [];
+      const circles: ShellHitbox<EnemyUnit | StrikeDrone>[] = [];
       for (const unit of units) {
-        if (unit.active && !unit.reachedWall && unit !== flight?.passed) {
+        if (unit.active && !unit.outOfCombat && unit !== flight?.passed) {
           circles.push({ target: unit, ...unit.hitCenter(), radius: unit.shellRadius() });
         }
       }
@@ -629,7 +619,7 @@ export class CombatSystem implements Combat {
             this.downDrone(target, true);
           } else {
             flight.passed = target;
-            this.hurtInfantry(target, this.shellDamage(), false, undefined, 'shell');
+            this.hurtEnemy(target, this.shellDamage(), false, undefined, 'shell');
           }
           continue;
         }
@@ -908,9 +898,9 @@ export class CombatSystem implements Combat {
   private scorchStream(
     from: { x: number; y: number },
     to: { x: number; y: number },
-    hit: Set<Infantry>,
+    hit: Set<EnemyUnit>,
   ): void {
-    for (const unit of this.infantry.getChildren() as Infantry[]) {
+    for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
       if (!this.flameTarget(unit) || hit.has(unit) || !unit.takes('other')) {
         continue;
       }
@@ -919,7 +909,7 @@ export class CombatSystem implements Combat {
         continue;
       }
       hit.add(unit);
-      this.hurtInfantry(unit, this.flameHit(FlameTank.shop.streamDamage));
+      this.hurtEnemy(unit, this.flameHit(FlameTank.shop.streamDamage));
       if (unit.active) {
         this.burns.ignite(unit);
       }
@@ -927,7 +917,7 @@ export class CombatSystem implements Combat {
   }
 
   private scorchPatch(patch: FlamePatch): void {
-    for (const unit of this.infantry.getChildren() as Infantry[]) {
+    for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
       if (!this.flameTarget(unit) || patch.hit.has(unit) || !unit.takes('other')) {
         continue;
       }
@@ -936,14 +926,14 @@ export class CombatSystem implements Combat {
         continue;
       }
       patch.hit.add(unit);
-      this.hurtInfantry(unit, this.flameHit(FlameTank.shop.patchDamage));
+      this.hurtEnemy(unit, this.flameHit(FlameTank.shop.patchDamage));
     }
     this.lightFromPatch(patch);
   }
 
   // Уже горящего костёр не продлевает: новое пламя только у того, кто погас.
   private lightFromPatch(patch: FlamePatch): void {
-    for (const unit of this.infantry.getChildren() as Infantry[]) {
+    for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
       if (!this.flameTarget(unit) || !unit.takes('other') || this.burns.isBurning(unit)) {
         continue;
       }
@@ -965,18 +955,18 @@ export class CombatSystem implements Combat {
     return Math.ceil(FlameTank.shop.streamDamage * FlameTank.shop.burnShare);
   }
 
-  private hurtBurns(units: readonly Infantry[]): void {
+  private hurtBurns(units: readonly EnemyUnit[]): void {
     const damage = this.burnDamage();
     for (const unit of units) {
       if (!this.flameTarget(unit) || !unit.takes('other')) {
         continue;
       }
-      this.hurtInfantry(unit, damage);
+      this.hurtEnemy(unit, damage);
     }
   }
 
-  private flameTarget(unit: Infantry): boolean {
-    return unit.active && !unit.reachedWall;
+  private flameTarget(unit: EnemyUnit): boolean {
+    return unit.active && !unit.outOfCombat;
   }
 
   private flameTip(from: { x: number; y: number }, angle: number): { x: number; y: number } {
@@ -1024,7 +1014,7 @@ export class CombatSystem implements Combat {
   // Тот же разрыв, что у артиллерии: кадры, воронка, звук и тряска камеры.
   private detonateSalvo(x: number, y: number): void {
     ArtilleryStrikeAbility.effects.boom(this.scene, x, y);
-    this.blastInfantry(x, y, RocketSalvo.shop.blastRadius, this.salvoDamage());
+    this.blastEnemies(x, y, RocketSalvo.shop.blastRadius, this.salvoDamage());
   }
 
   // Ракета или ударный дрон, которые уже летят minFlightMs.
@@ -1056,7 +1046,7 @@ export class CombatSystem implements Combat {
 
   private resolveMgHits(): void {
     const bullets = this.mgShots.getChildren() as Phaser.Physics.Arcade.Image[];
-    const units = this.infantry.getChildren() as Infantry[];
+    const units = this.enemies.getChildren() as EnemyUnit[];
     for (const bullet of bullets) {
       if (!bullet.active) {
         continue;
@@ -1064,10 +1054,10 @@ export class CombatSystem implements Combat {
       // Картинка ещё в начале шага: тело физика уже сдвинула, и за длинный кадр шагов несколько.
       // Точка на спрайте такой отрезок не видит, и пуля проходит солдата между проверками.
       const step = this.projectileStep(bullet);
-      let struck: Infantry | null = null;
+      let struck: EnemyUnit | null = null;
       let along = Infinity;
       for (const unit of units) {
-        if (!unit.active || unit.reachedWall) {
+        if (!unit.active || unit.outOfCombat) {
           continue;
         }
         const center = unit.hitCenter();
@@ -1103,7 +1093,7 @@ export class CombatSystem implements Combat {
       }
       // Пуля долетела до круга попадания.
       this.effects.impacts.play();
-      this.hurtInfantry(struck as Infantry, this.mgDamage(), false, undefined, 'mg');
+      this.hurtEnemy(struck as EnemyUnit, this.mgDamage(), false, undefined, 'mg');
     }
   }
 
@@ -1140,7 +1130,7 @@ export class CombatSystem implements Combat {
   // Рикошет наносит исходный урон каждому врагу на пути ровно один раз, в том числе в воздухе.
   // Стрелявший ничем не выделен: круг попадания тот же, что у пули пулемёта.
   private resolveRicochetHits(): void {
-    const units = [...this.infantry.getChildren()] as Infantry[];
+    const units = [...this.enemies.getChildren()] as EnemyUnit[];
     const live = new Set<EnemyShot>();
     for (const obj of [...this.enemyShots.getChildren()]) {
       const shot = obj as EnemyShot;
@@ -1156,7 +1146,7 @@ export class CombatSystem implements Combat {
       }
       const rocket = shot instanceof Rocket;
       for (const unit of units) {
-        if (!unit.active || unit.reachedWall || struck.has(unit)) {
+        if (!unit.active || unit.outOfCombat || struck.has(unit)) {
           continue;
         }
         const center = unit.hitCenter();
@@ -1170,7 +1160,7 @@ export class CombatSystem implements Combat {
         } else {
           this.effects.impacts.play();
         }
-        this.hurtInfantry(unit, shot.damage, false, undefined, 'ricochet');
+        this.hurtEnemy(unit, shot.damage, false, undefined, 'ricochet');
       }
     }
     for (const shot of this.ricochetStruck.keys()) {
@@ -1194,23 +1184,23 @@ export class CombatSystem implements Combat {
     if (!wire) {
       return;
     }
-    (this.infantry.getChildren() as Infantry[]).forEach((unit) => {
+    (this.enemies.getChildren() as EnemyUnit[]).forEach((unit) => {
       if (!wire.blocks(unit)) {
         return;
       }
       if (unit.snare(BarbedWire.bounds.face, delta, BarbedWire.shop.hurtIntervalMs)) {
-        this.hurtInfantry(unit, this.wireDamage(), true);
+        this.hurtEnemy(unit, this.wireDamage(), true);
       }
     });
   }
 
   private checkBaseReach(): void {
-    this.infantry.getChildren().forEach((obj) => {
-      const unit = obj as Infantry;
-      if (!unit.active || unit.reachedWall || !unit.reachesBase) {
+    this.enemies.getChildren().forEach((obj) => {
+      const unit = obj as EnemyUnit;
+      if (!unit.active || unit.outOfCombat || !unit.reachesBase) {
         return;
       }
-      if (this.meetsTank(unit) || unit.x <= Infantry.baseReachX) {
+      if (this.meetsTank(unit) || unit.x <= EnemyUnit.baseReachX) {
         this.hitBase(unit);
       }
     });
@@ -1218,7 +1208,7 @@ export class CombatSystem implements Combat {
 
   // Нос спрайта смотрит к танку. Взрыв в момент, когда он входит в хитбокс,
   // а не когда центр солдата доходит до середины корпуса.
-  private meetsTank(unit: Infantry): boolean {
+  private meetsTank(unit: EnemyUnit): boolean {
     const nose = unit.x - unit.displayWidth * unit.originX;
     const top = unit.y - unit.displayHeight * unit.originY;
     const chest = unit.y - unit.displayHeight * 0.45;
@@ -1229,51 +1219,39 @@ export class CombatSystem implements Combat {
     );
   }
 
-  private torsoPoint(unit: Infantry): { x: number; y: number } {
+  private torsoPoint(unit: EnemyUnit): { x: number; y: number } {
     return {
       x: unit.x,
       y: unit.y - unit.displayHeight * 0.42,
     };
   }
 
-  // Пикап, багги, вертолёт, тяжёлый танк, дрономатка и БТР делят один клип гибели. Пехота кричит отдельно.
-  private isVehicle(unit: Infantry): boolean {
-    return (
-      unit instanceof PickupTruck ||
-      unit instanceof RocketBuggy ||
-      unit instanceof Helicopter ||
-      unit instanceof HeavyTank ||
-      unit instanceof DroneCarrier ||
-      unit instanceof Btr
-    );
+  // Атомный удар и столкновение с базой звучат отдельно.
+  private playEnemyDeath(unit: EnemyUnit): void {
+    const sound = unit.mechanical() ? this.effects.vehicleExplosion : this.effects.infantryDeath;
+    sound.play();
   }
 
   // blastAt — центр мины, артиллерии или залпа. Пуля, огонь и проволока точку не передают:
   // от них солдат ложится целиком.
-  private hurtInfantry(
-    unit: Infantry,
+  private hurtEnemy(
+    unit: EnemyUnit,
     damage = this.shellDamage(),
     wire = false,
     blastAt?: WorldPoint,
     strike: Strike = 'other',
   ): void {
-    if (unit.reachedWall || !unit.takes(strike)) {
+    if (unit.outOfCombat || !unit.takes(strike)) {
       return;
     }
     if (unit.hit(damage, wire)) {
-      // Пикап — техника: свой взрыв, не крик пехоты.
-      // Дошедший до базы сюда не попадает: его убивает hitBase.
-      if (this.isVehicle(unit)) {
-        this.effects.vehicleExplosion.play();
-      } else {
-        this.effects.infantryDeath.play();
-      }
+      this.playEnemyDeath(unit);
       unit.kill(blastAt);
       this.callbacks.onKill(unit.coinReward, unit.scoreReward);
     }
   }
 
-  private hitBase(unit: Infantry): void {
+  private hitBase(unit: EnemyUnit): void {
     if (!unit.reachesBase) {
       return;
     }
@@ -1289,7 +1267,7 @@ export class CombatSystem implements Combat {
   }
 
   private shellDamage(): number {
-    return Infantry.shellDamage + this.purchases.damageLevel + this.bonuses.damage;
+    return EnemyUnit.shellDamage + this.purchases.damageLevel + this.bonuses.damage;
   }
 
   private mgDamage(): number {

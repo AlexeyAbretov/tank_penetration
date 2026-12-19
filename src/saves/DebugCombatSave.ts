@@ -2,7 +2,7 @@
 // Пустая запись уже с купленными пулемётом, лазером, огнемётом, РСЗО, артиллерией, ионной пушкой, минами, атомным взрывом, энергетической стеной и бомбардировщиком.
 // Монеты за них не списываются: магазин просто поднимает флаги через restore.
 
-import { TankDebugBaseHp } from '@/entities/Tank/TankDebugBaseHp';
+import { TankDebugBaseHp } from '@/entities/tank/TankDebugBaseHp';
 import { CombatSave, type SavedRun } from './CombatSave';
 
 const DEBUG_KEY = 'tank-penetration-combat:debug';

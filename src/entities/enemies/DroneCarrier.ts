@@ -9,10 +9,10 @@ import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
 import { wreckSmokeAt } from '@/gfx/wreckSmoke';
 import { syncDroneRotors } from '@/sounds/DroneCarrierSounds';
 import type { WorldPoint } from '@/types/WorldPoint';
-import { Infantry, type Strike } from './Infantry';
-import { StrikeDrone } from './StrikeDrone';
+import { EnemyUnit, type Strike } from './EnemyUnit';
+import { StrikeDrone } from '../projectiles/StrikeDrone';
 
-export class DroneCarrier extends Infantry {
+export class DroneCarrier extends EnemyUnit {
   static readonly debutWave = 50;
   // На одной босс-волне больше этого числа не выходит.
   static readonly maxOnField = 2;
@@ -210,7 +210,7 @@ export class DroneCarrier extends Infantry {
   }
 
   override syncPace(): void {
-    if (this.reachedWall || this.phase !== 'fly') {
+    if (this.outOfCombat || this.phase !== 'fly') {
       return;
     }
     this.steer();
@@ -433,7 +433,7 @@ export class DroneCarrier extends Infantry {
 
   // Шум, пока этот корпус жив и не под ЭМИ. Остов и падение уже молчат.
   private voice(): void {
-    const spinning = this.active && !this.reachedWall && !this.held();
+    const spinning = this.active && !this.outOfCombat && !this.held();
     syncDroneRotors(this.scene, this.rotorId, spinning);
   }
 

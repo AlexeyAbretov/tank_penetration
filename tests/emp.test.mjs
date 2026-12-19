@@ -27,7 +27,7 @@ for (const input of ['иконка', 'клавиша 7', 'цифровой бл�
     abilities.tick(EmpFlash.playMs - 1, false);
     assert.deepEqual(sounds, ['descent', 'spread']);
     assert.deepEqual(holds, []);
-    units[0].reachedWall = true;
+    units[0].outOfCombat = true;
     units.push({ active: false }, { active: true, hold: ms => holds.push(ms) });
     shop.empStunLevel = 2;
     abilities.tick(1, false);

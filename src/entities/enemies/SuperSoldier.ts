@@ -11,14 +11,14 @@ import { frameBits, imageBit, type GibCut } from '@/gfx/gibs';
 import { GUNNER_FLASH_FRAME } from '@/gfx/looks';
 import { bake } from '@/gfx/bake';
 import type { WorldPoint } from '@/types/WorldPoint';
-import { EnemyShot } from './EnemyShot';
-import { Infantry } from './Infantry';
+import { EnemyShot } from '../projectiles/EnemyShot';
+import { EnemyUnit } from './EnemyUnit';
 
 // Три фазы одного цикла.
 // run — бежит к точке. burst — стоит и стреляет. idle — очередь кончилась, ждёт таймер до следующего рывка.
 type Dash = 'run' | 'burst' | 'idle';
 
-export class SuperSoldier extends Infantry {
+export class SuperSoldier extends EnemyUnit {
   // База формулы запаса. Полное здоровье считает hpForAppearance.
   static readonly baseHp = 100;
   // Прибавка за каждый шаг шкалы босс-волн, даже если на этом шаге вышел только танк.
@@ -279,7 +279,7 @@ export class SuperSoldier extends Infantry {
   }
 
   override kill(blastAt?: WorldPoint): void {
-    const wasAlive = !this.reachedWall;
+    const wasAlive = !this.outOfCombat;
     super.kill(blastAt);
     if (wasAlive && this.active && this.texture.key === SuperSoldier.corpseKey) {
       const fit = SuperSoldier.corpseFit;
@@ -320,7 +320,7 @@ export class SuperSoldier extends Infantry {
 
   // Игрок переключил темп. На беге скорость пересчитывается сразу. В очереди и на месте тело стоит.
   override syncPace(): void {
-    if (this.reachedWall || this.phase !== 'run') {
+    if (this.outOfCombat || this.phase !== 'run') {
       return;
     }
     this.walk();
@@ -540,7 +540,7 @@ export class SuperSoldier extends Infantry {
       return;
     }
     // На бегу ствол нарисован в кадре. Отдельная картинка нужна только в стойке, иначе стволов два.
-    const aiming = !this.reachedWall && this.texture.key === SuperSoldier.aimKey;
+    const aiming = !this.outOfCombat && this.texture.key === SuperSoldier.aimKey;
     this.gun.setVisible(aiming);
     if (!aiming) {
       return;

@@ -8,14 +8,14 @@ import { contactBlast } from '@/gfx/contactBlast';
 import { frameBits, type GibCut } from '@/gfx/gibs';
 import { ASSAULT_LOOK } from '@/gfx/looks';
 import type { WorldPoint } from '@/types/WorldPoint';
-import { Infantry } from './Infantry';
+import { EnemyUnit } from './EnemyUnit';
 
-export class AssaultInfantry extends Infantry {
+export class AssaultInfantry extends EnemyUnit {
   static readonly walkFps = 9;
   static readonly corpseKey = 'infantry-corpse';
   // Шесть кадров шага обрезаны по фигуре. Подошва стоит на строке 62.
   static readonly frame = { w: 53, h: 64 };
-  // Опора и хитбокс этих картинок. Общие числа Infantry рассчитаны на кадр 64×80.
+  // Опора и хитбокс этих картинок. Общие числа EnemyUnit рассчитаны на кадр 64×80.
   static readonly fit = {
     originX: 35 / 53,
     originY: 63 / 64,
@@ -30,7 +30,7 @@ export class AssaultInfantry extends Infantry {
   static readonly corpseFit = {
     originX: 0.5,
     originY: 44.5 / 45,
-    scale: Infantry.placed.scale * (61 / 89),
+    scale: EnemyUnit.placed.scale * (61 / 89),
   };
   // Каска, ствол, гимнастёрка и ноги кадра infantry-0. Ствол отдельно: он торчит влево из груди.
   static readonly blastCuts: readonly GibCut[] = [
@@ -129,7 +129,7 @@ export class AssaultInfantry extends Infantry {
 
   // После смены картинки опора шага уже не подходит: тело лежит, а не стоит.
   override kill(blastAt?: WorldPoint): void {
-    const wasAlive = !this.reachedWall;
+    const wasAlive = !this.outOfCombat;
     super.kill(blastAt);
     if (wasAlive && this.active && this.texture.key === AssaultInfantry.corpseKey) {
       this.setOrigin(AssaultInfantry.corpseFit.originX, AssaultInfantry.corpseFit.originY);

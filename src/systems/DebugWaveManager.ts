@@ -10,9 +10,8 @@
 
 import Phaser from 'phaser';
 import { DEBUG_RESTART_WAVE_EVENT, DEBUG_SKIP_WAVE_EVENT } from '@/gameConfig';
-import { DebugEnemyFactory } from '@/entities/DebugEnemyFactory';
+import { DebugEnemyFactory } from '@/entities/enemies/DebugEnemyFactory';
 import type { EnemySave } from '@/types/EnemySave';
-import type { EnemyWaves } from '@/types/EnemyWaves';
 import type { WaveUnit } from '@/types/WaveUnit';
 import { WaveManager } from './WaveManager';
 
@@ -30,13 +29,6 @@ export class DebugWaveManager extends WaveManager {
   private locked = 0;
   // Юниты с клавиши A. В размер волны входят и после гибели: потолок считает состав, не живых.
   private extra = 0;
-
-  constructor(
-    private readonly roster: EnemyWaves,
-    game: { width: number },
-  ) {
-    super(roster, game);
-  }
 
   protected override onBound(scene: Phaser.Scene): void {
     const keyboard = scene.input.keyboard;
@@ -112,7 +104,7 @@ export class DebugWaveManager extends WaveManager {
     if (this.isGameOver() || this.wave < 1 || this.awaitingClear) {
       return;
     }
-    if (this.roster.isBossWave(this.wave)) {
+    if (this.enemyWaves.isBossWave(this.wave)) {
       return;
     }
     if (this.waveSize() >= DebugEnemyFactory.regularMax) {
@@ -120,12 +112,12 @@ export class DebugWaveManager extends WaveManager {
     }
     this.extra += 1;
     // extra — добавки этой волны. У смешанной по нему выбирается следующий вид.
-    this.spawnInfantry(this.extra - 1);
+    this.spawnEnemy(this.extra - 1);
   }
 
   // Пока баннер висит, база — живое число из поля. После выхода база заперта в locked.
   private waveSize(): number {
-    const queued = this.announced ? this.roster.count(this.wave) : this.locked;
+    const queued = this.announced ? this.enemyWaves.count(this.wave) : this.locked;
     return queued + this.extra;
   }
 
@@ -148,7 +140,7 @@ export class DebugWaveManager extends WaveManager {
   // Живые, трупы и ещё не доигравшие смерть. Награды нет: это не попадание.
   // Твин смерти гасится до destroy, иначе он допишет координаты уже снятому спрайту.
   private wipeField(): void {
-    for (const unit of [...this.infantry.getChildren()] as Phaser.GameObjects.GameObject[]) {
+    for (const unit of [...this.enemies.getChildren()] as Phaser.GameObjects.GameObject[]) {
       unit.scene?.tweens.killTweensOf(unit);
       unit.destroy();
     }
@@ -173,8 +165,8 @@ export class DebugWaveManager extends WaveManager {
   private finishSkippedWave(): void {
     // Пока висит баннер, поле настроек ещё меняет длину. Платим за ту очередь, что вышла бы сейчас.
     this.pullCount();
-    for (const unit of this.infantry.getChildren() as WaveUnit[]) {
-      if (!unit.active || unit.reachedWall || unit.hp <= 0) {
+    for (const unit of this.enemies.getChildren() as WaveUnit[]) {
+      if (!unit.active || unit.outOfCombat || unit.hp <= 0) {
         continue;
       }
       // При нуле здоровья остаётся труп, как после попадания.
@@ -252,7 +244,7 @@ export class DebugWaveManager extends WaveManager {
       return;
     }
     const room = DebugEnemyFactory.regularMax - this.extra;
-    const wanted = this.roster.count(this.wave);
+    const wanted = this.enemyWaves.count(this.wave);
     this.remainingToSpawn = Math.min(wanted, Math.max(0, room));
   }
 }

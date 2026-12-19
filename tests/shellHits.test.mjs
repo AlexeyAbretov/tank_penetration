@@ -3,18 +3,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from './load.mjs';
 
-const { CombatSystem, Infantry, Physics, StrikeDrone } = await load('./tests/gameFixture.mjs');
+const { CombatSystem, EnemyUnit, Physics, StrikeDrone } = await load('./tests/gameFixture.mjs');
 const { resolveShellHits } = await load('./src/systems/combat/resolveShellHits.ts');
 
-const soldier = (x, radius = Infantry.shellHitRadius, name = 'солдат', y = 0) => ({ name, x, y, radius });
+const soldier = (x, radius = EnemyUnit.shellHitRadius, name = 'солдат', y = 0) => ({ name, x, y, radius });
 const drone = (x, y = 0) => ({ x, y });
 
 function fire({ steps, units = [], target, pierce = false, blastRadius = 0 }) {
   const hits = [];
   const blasts = [];
-  const soldiers = units.map(({ name, x, y, radius }) => Object.assign(Object.create(Infantry.prototype), {
+  const soldiers = units.map(({ name, x, y, radius }) => Object.assign(Object.create(EnemyUnit.prototype), {
     // hitCenter() и точка урона осколками на 42 пикселя выше ног.
-    name, x, y: y + 42, displayHeight: 100, hitRadius: radius, active: true, reachedWall: false,
+    name, x, y: y + 42, displayHeight: 100, hitRadius: radius, active: true, outOfCombat: false,
     // Цель переживает удар, чтобы повторный урон был виден в журнале.
     hit() { hits.push(name); return false; },
   }));
@@ -29,7 +29,7 @@ function fire({ steps, units = [], target, pierce = false, blastRadius = 0 }) {
   const combat = Object.assign(Object.create(CombatSystem.prototype), {
     shells: { getChildren: () => [shell] },
     shellFlights: new Map([[shell, flight]]),
-    infantry: { getChildren: () => soldiers },
+    enemies: { getChildren: () => soldiers },
     enemyShots: { getChildren: () => drones },
     effects: { impacts: { play() {} } },
     shellDamage: () => 1,

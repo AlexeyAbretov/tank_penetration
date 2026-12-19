@@ -6,9 +6,9 @@ import type { PauseStack } from '@/controllers/PauseStack';
 import type { PlayerController } from '@/controllers/PlayerController';
 import type { ProgressShopController } from '@/controllers/ProgressShopController';
 import type { ShopController } from '@/controllers/ShopController';
-import type { EnemyShot } from '@/entities/EnemyShot';
-import type { Infantry } from '@/entities/Infantry';
-import { Tank } from '@/entities/Tank/Tank';
+import type { EnemyShot } from '@/entities/projectiles/EnemyShot';
+import type { EnemyUnit } from '@/entities/enemies/EnemyUnit';
+import { Tank } from '@/entities/tank/Tank';
 import { ENEMY_HASTE, GAME, enemyHasteOf } from '@/gameConfig';
 import { ensureGameTextures } from '@/gfx/ensureGameTextures';
 import { createAmbientEmbers } from '@/gfx/particles';
@@ -39,7 +39,7 @@ export type GameProfile = {
   Combat: new (
     scene: Phaser.Scene,
     tank: Tank,
-    infantry: Phaser.Physics.Arcade.Group,
+    enemies: Phaser.Physics.Arcade.Group,
     purchases: Readonly<WavePurchases>,
     bonuses: CombatBonuses,
     enemyShots: Phaser.Physics.Arcade.Group,
@@ -78,7 +78,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   createAmbientEmbers(scene);
   scene.input.mouse?.disableContextMenu();
   const enemyShots = scene.physics.add.group();
-  const infantry = scene.physics.add.group();
+  const enemies = scene.physics.add.group();
 
   const hud = new Hud(scene, GAME, Player.baseHp());
   const difficulty = new DifficultyPanel(scene, GAME);
@@ -88,7 +88,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const { music, effects: fx } = profile.createAudio(scene);
   const clock = new BattleClock(scene, music, fx);
   const player = new Player(scene, hud, {
-    enemyShots, infantry,
+    enemyShots, enemies,
     stopCombat: actions.syncMode,
     clearPlayerCombat: () => combat.clearProjectiles(),
   }, actions.openDefeatShop, fx.tankDeath);
@@ -99,7 +99,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const requestSave = (): void => snapshot.request();
   const wallet = new RunWallet(hud, bonuses, requestSave, save);
   const shop = new Shop(scene, hud, player.tank, wallet, bonuses, actions.nextWave, save, actions.syncMode, ShopView);
-  const combat = new Combat(scene, player.tank, infantry, shop.purchases, bonuses, enemyShots,
+  const combat = new Combat(scene, player.tank, enemies, shop.purchases, bonuses, enemyShots,
     { onKill: wallet.reward, onBaseHit: actions.onBaseHit }, fx);
   const snapshot = new RunSnapshot(campaign.combatSave, {
     registry: scene.registry, wallet, player, shop, combat, waves, hud,
@@ -107,7 +107,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const settings = createSettings(scene, profile.SettingsView, music, fx, actions.closeSettings);
   const commands = new Commands({ scene, hud, combat, progress: progressShop, actions });
   waves.bind(
-    scene, infantry, enemyShots, Tank.aimPoint(), () => player.isGameOver,
+    scene, enemies, enemyShots, Tank.aimPoint(), () => player.isGameOver,
     actions.openWaveShop, requestSave,
     (wave, banner) => {
       hud.setWave(wave);
@@ -130,7 +130,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
     scene.registry.set(ENEMY_HASTE.key, next);
     hud.setHaste(next);
     snapshot.request();
-    for (const unit of infantry.getChildren() as Infantry[]) {
+    for (const unit of enemies.getChildren() as EnemyUnit[]) {
       if (unit.active) {
         unit.syncPace();
       }

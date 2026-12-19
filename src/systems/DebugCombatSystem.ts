@@ -28,7 +28,7 @@ export class DebugCombatSystem extends CombatSystem {
   private blockShot = false;
 
   protected override afterConstruct(): void {
-    new HitboxOverlay(this.scene, this.infantry, this.shells, () => this.blastRadius());
+    new HitboxOverlay(this.scene, this.enemies, this.shells, () => this.blastRadius());
     new FieldRulerOverlay(this.scene);
     new PierceMarkOverlay(this.scene, this.shells, (shell) => this.shellPierces(shell));
     const onDown = (pointer: Phaser.Input.Pointer): void => {

@@ -280,6 +280,45 @@ async function battle(count, debug = false, progress = {}) {
   return { game, units, data, writes };
 }
 
+test('обычное попадание и луч выбирают звук по признаку техники, атомный удар звучит отдельно', async () => {
+  const { game, units } = await battle(5);
+  const { combat } = game.run;
+  const sounds = [];
+  combat.effects = {
+    infantryDeath: { play: () => sounds.push('крик') },
+    vehicleExplosion: { play: () => sounds.push('взрыв') },
+  };
+  // Достаточно признака техники даже у вида, которого бой не знает.
+  units[1].mechanical = () => true;
+  units[2].mechanical = () => true;
+  combat.hurtEnemy(units[0], 1);
+  combat.hurtEnemy(units[1], 1);
+  combat.hurtIon(units[2], 0.5);
+  combat.hurtIon(units[3], 0.5);
+  combat.hurtIon(units[1], 0.5);
+  combat.detonateNuclear();
+  assert.deepEqual(sounds, ['крик', 'взрыв', 'взрыв', 'крик']);
+  assert.ok(units.every(unit => unit.outOfCombat));
+});
+
+test('дошедший до базы с полным здоровьем выбывает из волны и снимка без награды', async () => {
+  const { game, units: [unit] } = await battle(1);
+  const { combat } = game.run;
+  const { waves } = game.profile;
+  waves.remainingToSpawn = 0;
+  unit.reachesBase = true;
+  combat.wall = { up: () => true };
+  combat.hitBase(unit);
+  combat.hurtEnemy(unit, 1);
+  assert.equal(unit.hp, 1);
+  assert.equal(unit.outOfCombat, true);
+  assert.deepEqual(waves.capture().enemies, []);
+  waves.tick();
+  assert.equal(waves.capture().phase, 'shop');
+  assert.equal(game.run.wallet.score, 0);
+  assert.equal(game.run.wallet.getCoins(), 0);
+});
+
 test('массовый урон до update даёт один снимок с наградами, живыми и очередью', async () => {
   const { game, units, writes } = await battle(3, false, { points: 2, coins: 1 });
   const [first, second, survivor] = units;
@@ -289,12 +328,12 @@ test('массовый урон до update даёт один снимок с н
   const order = [];
   const reward = game.run.combat.callbacks.onKill;
   game.run.combat.callbacks.onKill = (...args) => {
-    order.push(units.filter(unit => unit.reachedWall).length);
+    order.push(units.filter(unit => unit.outOfCombat).length);
     reward(...args);
   };
-  game.run.combat.hurtInfantry(first, 1, false, blast);
+  game.run.combat.hurtEnemy(first, 1, false, blast);
   game.run.combat.hurtIon(second, 0.5);
-  game.run.combat.hurtInfantry(first, 1);
+  game.run.combat.hurtEnemy(first, 1);
   assert.deepEqual(order, [1, 2]);
   assert.equal(first.blastAt, blast);
   assert.equal(second.angle, 0.5);
@@ -316,7 +355,7 @@ test('массовый урон до update даёт один снимок с н
   game.profile.waves.resumeCombat(saved.wave, saved.spawned, saved.enemies);
   assert.deepEqual(game.profile.waves.capture().enemies, snapshot.enemies);
   const slots = [];
-  game.profile.waves.spawnInfantry = slot => slots.push(slot);
+  game.profile.waves.spawnEnemy = slot => slots.push(slot);
   queued.forEach(fn => fn());
   assert.deepEqual(slots, [3, 4]);
 });
@@ -326,7 +365,7 @@ test('атомный удар, урон базе, зачистка и автоз
   const reward = game.run.combat.callbacks.onKill;
   let killed = 0;
   game.run.combat.callbacks.onKill = (...args) => {
-    assert.equal(units[killed++].reachedWall, true);
+    assert.equal(units[killed++].outOfCombat, true);
     reward(...args);
   };
   game.run.snapshot.advance(400);
@@ -337,7 +376,7 @@ test('атомный удар, урон базе, зачистка и автоз
     assert.equal(writes.length, 0);
   };
   game.update(0, 16);
-  assert.ok(units.every(unit => unit.reachedWall));
+  assert.ok(units.every(unit => unit.outOfCombat));
   assert.equal(writes.length, 1);
   const [snapshot] = writes;
   assert.equal(snapshot.phase, 'shop');
@@ -362,7 +401,7 @@ test('ноль здоровья исключает цель из снимка и
 
 test('уход со страницы пишет награду сразу и снимает запрос кадра', async () => {
   const { game, units, writes } = await battle(1);
-  game.run.combat.hurtInfantry(units[0], 1);
+  game.run.combat.hurtEnemy(units[0], 1);
   game.run.snapshot.write();
   assert.equal(writes.length, 1);
   assert.equal(writes[0].score, 10);
@@ -373,7 +412,7 @@ test('уход со страницы пишет награду сразу и с�
 
 test('гибель базы в том же кадре сохраняет очки и исключает запись боя', async () => {
   const { game, units, data, writes } = await battle(1);
-  game.run.combat.hurtInfantry(units[0], 1);
+  game.run.combat.hurtEnemy(units[0], 1);
   game.onBaseHit(100);
   game.update(0, 16);
   game.run.snapshot.write();
@@ -384,7 +423,7 @@ test('гибель базы в том же кадре сохраняет очк�
 
 test('пропуск в дебаге оплачивает живых и очередь один раз и сразу пишет следующую волну', async () => {
   const { game, units, writes } = await battle(2, true);
-  game.run.combat.hurtInfantry(units[0], 1);
+  game.run.combat.hurtEnemy(units[0], 1);
   game.profile.waves.skipToNext();
   game.update(0, 16);
   assert.equal(writes.length, 1);

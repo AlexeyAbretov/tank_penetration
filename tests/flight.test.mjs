@@ -4,7 +4,7 @@ import test from 'node:test';
 import EventEmitter from 'eventemitter3';
 import { load } from './load.mjs';
 
-const { CombatSystem, EnemyShot, Rocket, BuggyRocket, StrikeDrone, Infantry, Helicopter, DroneCarrier } =
+const { CombatSystem, EnemyShot, Rocket, GuidedRocket, StrikeDrone, EnemyUnit, Helicopter, DroneCarrier } =
   await load('./tests/gameFixture.mjs');
 
 function flight(Type, damage = 1) {
@@ -34,13 +34,13 @@ for (const Type of [EnemyShot, Rocket]) {
   test(`${Type.name} после рикошета наносит свой урон солдату, вертолёту и дрономатке по одному разу`, t => {
     t.mock.method(Rocket, 'burstAt', () => {});
     const { combat, shot } = flight(Type, 7);
-    const units = [Infantry, Helicopter, DroneCarrier].map((Unit, i) => Object.assign(Object.create(Unit.prototype), {
-      active: true, reachedWall: false, x: 850 + i * 100, y: 300, displayHeight: 0, hitRadius: 20,
+    const units = [EnemyUnit, Helicopter, DroneCarrier].map((Unit, i) => Object.assign(Object.create(Unit.prototype), {
+      active: true, outOfCombat: false, x: 850 + i * 100, y: 300, displayHeight: 0, hitRadius: 20,
       hits: [],
       hit(damage) { this.hits.push(damage); return false; },
     }));
     Object.assign(combat, {
-      infantry: { getChildren: () => units },
+      enemies: { getChildren: () => units },
       ricochetStruck: new Map(),
       effects: { impacts: { play() {} }, rocketSounds: { playHit() {} } },
     });
@@ -65,7 +65,7 @@ test('у воздушных целей сохраняются ограничен
   }
 });
 
-for (const Type of [Rocket, BuggyRocket, StrikeDrone]) {
+for (const Type of [Rocket, GuidedRocket, StrikeDrone]) {
   test(`${Type.name} доступен лазеру ровно с 200 мс полёта независимо от пауз и темпа`, () => {
     const { scene, shot, step, combat } = flight(Type);
     step(1000);
@@ -99,7 +99,7 @@ for (const Type of [Rocket, BuggyRocket, StrikeDrone]) {
 }
 
 test('после паузы ракета продолжает подъём, а темп ускоряет её поворот', () => {
-  const { scene, shot, step } = flight(BuggyRocket);
+  const { scene, shot, step } = flight(GuidedRocket);
   shot.launch(Math.PI, 300);
   step(50);
   scene.time.paused = true;
@@ -107,10 +107,10 @@ test('после паузы ракета продолжает подъём, а �
   scene.time.paused = false;
   scene.registry.set('enemyHaste', 2);
   step(50);
-  const angle = Math.PI + BuggyRocket.turnRate * 0.15;
+  const angle = Math.PI + GuidedRocket.turnRate * 0.15;
   assert.ok(Math.abs(shot.body.velocity.y - Math.sin(angle) * 600) < 1e-8);
   step(200);
-  const lift = BuggyRocket.climb * (1 - 300 / BuggyRocket.climbMs);
+  const lift = GuidedRocket.climb * (1 - 300 / GuidedRocket.climbMs);
   assert.ok(Math.abs(Math.tan(shot.rotation) - lift) < 1e-8);
 });
 

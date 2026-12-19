@@ -15,7 +15,7 @@ import { wreckSmokeAt } from '@/gfx/wreckSmoke';
 import { playArtilleryShot } from '@/sounds/BoomSounds';
 import { syncHeavyTankDrive } from '@/sounds/HeavyTankSounds';
 import type { WorldPoint } from '@/types/WorldPoint';
-import { HeavyShell } from './HeavyShell';
+import { HeavyShell } from '../projectiles/HeavyShell';
 import { RangedEnemy } from './RangedEnemy';
 
 type Axle = { key: string; cx: number; cy: number; radius: number };
@@ -428,17 +428,17 @@ export class HeavyTank extends RangedEnemy {
     }
     this.poseGun();
     const body = this.body as Phaser.Physics.Arcade.Body | null;
-    const rolling = !!body?.enable && body.velocity.x < -1 && !this.reachedWall;
+    const rolling = !!body?.enable && body.velocity.x < -1 && !this.outOfCombat;
     const haste = rolling ? enemyHasteOf(this.scene.registry) : 0;
     // Лента и катки крутятся в пикселях кадра. Деление на масштаб оставляет ту же скорость на поле.
     const step = rolling ? (HeavyTank.trackRoll * delta * haste) / 1000 / this.scaleX : 0;
     this.poseTrack(step);
     this.poseRollers(step);
     // Стоящий после загрузки тоже кладёт колею: он уже проехал путь от правого края.
-    if (!this.reachedWall) {
+    if (!this.outOfCombat) {
       this.layRut();
     }
-    if (this.reachedWall) {
+    if (this.outOfCombat) {
       this.stopEngine();
       return;
     }
@@ -487,7 +487,7 @@ export class HeavyTank extends RangedEnemy {
 
   // Лежащая картинка сдвинута относительно живого кадра. Опора после смены текстуры сажает гусеницу на землю.
   override kill(blastAt?: WorldPoint): void {
-    const wasAlive = !this.reachedWall;
+    const wasAlive = !this.outOfCombat;
     super.kill(blastAt);
     if (wasAlive && this.active && this.texture.key === HeavyTank.corpseKey) {
       this.seatWreck();
@@ -588,8 +588,8 @@ export class HeavyTank extends RangedEnemy {
     if (!this.gun.active) {
       return;
     }
-    this.gun.setVisible(!this.reachedWall);
-    if (this.reachedWall) {
+    this.gun.setVisible(!this.outOfCombat);
+    if (this.outOfCombat) {
       return;
     }
     this.aim = this.aimRotation();
@@ -696,7 +696,7 @@ export class HeavyTank extends RangedEnemy {
   // Мотор гудит, пока корпус жив. Гусеницы — только когда лента едет.
   // Рубеж гасит скорость, ЭМИ держит корпус, магазин и пауза не двигают поле: лязга нет.
   private voice(): void {
-    const alive = this.active && !this.reachedWall;
+    const alive = this.active && !this.outOfCombat;
     const body = this.body as Phaser.Physics.Arcade.Body | null;
     const clock =
       !this.scene.time.paused &&
@@ -710,8 +710,8 @@ export class HeavyTank extends RangedEnemy {
     if (!this.track.active) {
       return;
     }
-    this.track.setVisible(!this.reachedWall);
-    if (this.reachedWall) {
+    this.track.setVisible(!this.outOfCombat);
+    if (this.outOfCombat) {
       return;
     }
     const fit = HeavyTank.placed;
@@ -735,8 +735,8 @@ export class HeavyTank extends RangedEnemy {
       if (!image.active) {
         continue;
       }
-      image.setVisible(!this.reachedWall);
-      if (this.reachedWall) {
+      image.setVisible(!this.outOfCombat);
+      if (this.outOfCombat) {
         continue;
       }
       image.setPosition(

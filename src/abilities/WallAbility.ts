@@ -1,7 +1,7 @@
 // Автоматическая завеса встаёт при касании её края. Вручную её можно поднять заранее.
 
 import type Phaser from 'phaser';
-import { EnemyShot } from '@/entities/EnemyShot';
+import { EnemyShot } from '@/entities/projectiles/EnemyShot';
 import { EnergyWall } from '@/entities/EnergyWall';
 import { GAME } from '@/gameConfig';
 import type { BattleEffects } from '@/sounds/BattleEffects';

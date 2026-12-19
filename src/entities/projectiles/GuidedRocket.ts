@@ -1,4 +1,4 @@
-// Ракета багги. Сначала чуть задирает нос и держит свой изгиб, у танка изгиб сходит на нет.
+// Самонаводящаяся ракета багги и вертолёта. Сначала чуть задирает нос и держит свой изгиб, у танка изгиб сходит на нет.
 // Дуга не выходит за поле: у края вертикаль гасится, и ракета скользит вдоль рамки.
 // Лазер, завеса и броня видят её как обычную ракету: это тот же класс Rocket.
 
@@ -7,7 +7,7 @@ import { GAME } from '@/gameConfig';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { Rocket } from './Rocket';
 
-export class BuggyRocket extends Rocket {
+export class GuidedRocket extends Rocket {
   // Радиан в секунду. За полёт через поле ракета успевает лечь на танк, но не ломает дугу в точку.
   static readonly turnRate = 2.4;
   // Сколько миллисекунд после пуска нос ещё тянет вверх. Дальше остаётся только цель.
@@ -32,7 +32,7 @@ export class BuggyRocket extends Rocket {
     spread: number,
   ) {
     super(scene, x, y, damage);
-    this.setScale(BuggyRocket.spriteScale);
+    this.setScale(GuidedRocket.spriteScale);
     this.target = target;
     this.spread = spread;
   }
@@ -42,7 +42,7 @@ export class BuggyRocket extends Rocket {
     if (this.hasBounced()) {
       return;
     }
-    const maxTurn = BuggyRocket.turnRate * (delta / 1000);
+    const maxTurn = GuidedRocket.turnRate * (delta / 1000);
     const desired = this.desiredAngle();
     const step = Phaser.Math.Clamp(Phaser.Math.Angle.Wrap(desired - this.rotation), -maxTurn, maxTurn);
     this.setRotation(this.keepInside(this.rotation + step));
@@ -57,11 +57,11 @@ export class BuggyRocket extends Rocket {
     const dist = Math.hypot(dx, dy) || 1;
     let aimY = dy;
     const flown = this.flownMs();
-    if (flown < BuggyRocket.climbMs && this.y > 90) {
-      const lift = BuggyRocket.climb * (1 - flown / BuggyRocket.climbMs);
+    if (flown < GuidedRocket.climbMs && this.y > 90) {
+      const lift = GuidedRocket.climb * (1 - flown / GuidedRocket.climbMs);
       aimY -= dist * lift;
     }
-    const fade = dist > BuggyRocket.spreadHold ? 1 : dist / BuggyRocket.spreadHold;
+    const fade = dist > GuidedRocket.spreadHold ? 1 : dist / GuidedRocket.spreadHold;
     return Math.atan2(aimY, dx) + this.spread * fade;
   }
 

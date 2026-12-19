@@ -1,12 +1,12 @@
 // В дебаге над полоской врага видно текущее здоровье, а при попадании всплывает урон.
 import type Phaser from 'phaser';
-import type { HealthOverlay, Infantry } from '@/entities/Infantry';
+import type { HealthOverlay, EnemyUnit } from '@/entities/enemies/EnemyUnit';
 import { floatDamage } from '@/gfx/damageFloat';
 
 export class EnemyHealthOverlay implements HealthOverlay {
   private readonly label: Phaser.GameObjects.Text;
 
-  constructor(private readonly unit: Infantry) {
+  constructor(private readonly unit: EnemyUnit) {
     this.label = unit.scene.add
       .text(unit.x, unit.y, String(unit.hp), {
         fontSize: '13px',

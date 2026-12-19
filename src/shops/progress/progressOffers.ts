@@ -8,14 +8,14 @@ import { EnergyWall } from '@/entities/EnergyWall';
 import { IonCannon } from '@/entities/IonCannon';
 import { BarbedWire } from '@/entities/BarbedWire';
 import { FlameTank } from '@/entities/FlameTank';
-import { Infantry } from '@/entities/Infantry';
+import { EnemyUnit } from '@/entities/enemies/EnemyUnit';
 import { LaserDefense } from '@/entities/LaserDefense';
 import { MachineGun } from '@/entities/MachineGun';
 import { Mines } from '@/entities/Mines';
 import { NuclearStrike } from '@/entities/NuclearStrike';
 import { RocketSalvo } from '@/entities/RocketSalvo';
-import { Tank } from '@/entities/Tank/Tank';
-import { TankBaseHp } from '@/entities/Tank/TankBaseHp';
+import { Tank } from '@/entities/tank/Tank';
+import { TankBaseHp } from '@/entities/tank/TankBaseHp';
 import type { SavedProgress } from '@/saves/ProgressSave';
 import type { WavePurchases } from '../WavePurchases';
 import { levelOffer, onceOffer, type LevelOffer } from '../offer';
@@ -72,7 +72,7 @@ export function progressUpgrade(
     case 'points':
       return upgrade(500, n => n);
     case 'damage':
-      return upgrade(500, n => Infantry.shellDamage + n);
+      return upgrade(500, n => EnemyUnit.shellDamage + n);
     case 'blast':
       return upgrade(500, Tank.blastRadiusFor, Tank.maxProgressBlastLevel);
     case 'speed':

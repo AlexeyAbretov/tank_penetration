@@ -7,7 +7,7 @@ globalThis.window = { location: { search: '' } };
 const {
   ABILITY_IDS, AUTO_APPLY_IDS, AbilityList, GameSceneFactory, WavePurchases, abilityCombat, combatBonuses,
   ArtilleryStrikeAbility, BarbedWire, BomberStrike, EnemyShot, EnergyWall, IonCannon, Mines, NuclearStrike,
-  BuggyRocket, ProjectileSystem,
+  GuidedRocket, ProjectileSystem,
 } = await load('./tests/gameFixture.mjs');
 
 function battle(ids, search = '') {
@@ -166,7 +166,7 @@ test('автостена перехватывает ракету багги в �
   const { abilities, combat, scene, shots } = battle(['wall']);
   scene.textures.exists = () => true;
   scene.add.existing = scene.physics.add.existing = () => {};
-  const rocket = new BuggyRocket(scene, face + 300, 300, 2, { x: 100, y: 300 }, 0.42);
+  const rocket = new GuidedRocket(scene, face + 300, 300, 2, { x: 100, y: 300 }, 0.42);
   rocket.launch(Math.PI, 300);
   rocket.destroy = () => { rocket.active = false; };
   shots.push(rocket);

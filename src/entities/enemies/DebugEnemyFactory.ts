@@ -28,7 +28,7 @@ import { HeavyTank } from './HeavyTank';
 import { Helicopter } from './Helicopter';
 import { EnemyFactory, type EnemyKind } from './EnemyFactory';
 import { GunnerInfantry } from './GunnerInfantry';
-import { Infantry } from './Infantry';
+import { EnemyUnit } from './EnemyUnit';
 import { PickupTruck } from './PickupTruck';
 import { RocketBuggy } from './RocketBuggy';
 import { RocketInfantry } from './RocketInfantry';
@@ -227,31 +227,31 @@ export class DebugEnemyFactory extends EnemyFactory {
       return { coins: Btr.coinReward, score: Btr.scoreReward };
     }
     if (kind === GunnerInfantry) {
-      return { coins: GunnerInfantry.coinReward, score: Infantry.killScore };
+      return { coins: GunnerInfantry.coinReward, score: EnemyUnit.killScore };
     }
     if (kind === PickupTruck) {
-      return { coins: PickupTruck.coinReward, score: Infantry.killScore };
+      return { coins: PickupTruck.coinReward, score: EnemyUnit.killScore };
     }
     if (kind === RocketInfantry) {
-      return { coins: RocketInfantry.coinReward, score: Infantry.killScore };
+      return { coins: RocketInfantry.coinReward, score: EnemyUnit.killScore };
     }
     if (kind === RocketBuggy) {
-      return { coins: RocketBuggy.coinReward, score: Infantry.killScore };
+      return { coins: RocketBuggy.coinReward, score: EnemyUnit.killScore };
     }
     if (kind === Helicopter) {
-      return { coins: Helicopter.coinReward, score: Infantry.killScore };
+      return { coins: Helicopter.coinReward, score: EnemyUnit.killScore };
     }
-    return { coins: AssaultInfantry.coinReward, score: Infantry.killScore };
+    return { coins: AssaultInfantry.coinReward, score: EnemyUnit.killScore };
   }
 
   // Общий путь для очереди волны, восстановления из записи и десанта БТР.
-  protected static override spawnUnit(kind: EnemyKind, ctx: SpawnContext, slot = 0, dropped = 0): Infantry {
+  protected static override spawnUnit(kind: EnemyKind, ctx: SpawnContext, slot = 0, dropped = 0): EnemyUnit {
     const unit = super.spawnUnit(kind, ctx, slot, dropped);
     unit.attachHealthOverlay(new EnemyHealthOverlay(unit));
     return unit;
   }
 
-  static create(index: number, ctx: SpawnContext): Infantry {
+  static create(index: number, ctx: SpawnContext): EnemyUnit {
     return this.spawnUnit(this.kindAt(ctx.wave, index), ctx, index);
   }
 
@@ -265,7 +265,7 @@ export class DebugEnemyFactory extends EnemyFactory {
     _pace: number,
     slot = 0,
     dropped = 0,
-  ): Infantry {
+  ): EnemyUnit {
     const unit = this.spawnUnit(this.kindOfSave(kind), ctx, slot, dropped);
     unit.setHealth(hp);
     return unit;

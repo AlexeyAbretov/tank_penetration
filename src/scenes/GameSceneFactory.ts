@@ -7,9 +7,9 @@ import type Phaser from 'phaser';
 import { PlayerController } from '@/controllers/PlayerController';
 import { ShopController } from '@/controllers/ShopController';
 import { DebugPlayerController } from '@/controllers/DebugPlayerController';
-import { DebugEnemyFactory } from '@/entities/DebugEnemyFactory';
-import { EnemyFactory } from '@/entities/EnemyFactory';
-import { TankDebugBaseHp } from '@/entities/Tank/TankDebugBaseHp';
+import { DebugEnemyFactory } from '@/entities/enemies/DebugEnemyFactory';
+import { EnemyFactory } from '@/entities/enemies/EnemyFactory';
+import { TankDebugBaseHp } from '@/entities/tank/TankDebugBaseHp';
 import { GAME, isDebugRun } from '@/gameConfig';
 import { BattleEffects } from '@/sounds/BattleEffects';
 import { BattleMusic } from '@/sounds/BattleMusic';
@@ -51,18 +51,18 @@ export class GameSceneFactory {
       ? new Campaign(new DebugCombatSave(), new DebugProgressSave(), TankDebugBaseHp)
       : new Campaign(new CombatSave(), new ProgressSave());
     const Hud = debug ? DebugGameHud : GameHud;
-    const enemies = debug ? DebugEnemyFactory : EnemyFactory;
+    const enemyWaves = debug ? DebugEnemyFactory : EnemyFactory;
     // Ползунки общие даже без localStorage. Клипы принадлежат одному запуску боя.
     const musicGain = new MusicVolume();
     const effectsGain = new EffectsVolume();
     const createAudio = (scene: Phaser.Scene) => ({
-      music: new BattleMusic(scene, enemies, musicGain),
+      music: new BattleMusic(scene, enemyWaves, musicGain),
       effects: new BattleEffects(scene, effectsGain),
     });
     const game = new GameScene({
       campaign, createAudio, Hud,
       progressShop: debug ? new DebugProgressShopController(campaign) : new ProgressShopController(campaign),
-      waves: debug ? new DebugWaveManager(enemies, GAME) : new WaveManager(enemies, GAME),
+      waves: debug ? new DebugWaveManager(enemyWaves, GAME) : new WaveManager(enemyWaves, GAME),
       pauses: new PauseStack(debug ? [new ScreenPause(), new DebugQuietPause()] : [new ScreenPause()]),
       Combat: debug ? DebugCombatSystem : CombatSystem,
       SettingsView: debug ? DebugSettingsPanel : SettingsPanel,

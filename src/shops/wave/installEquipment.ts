@@ -6,7 +6,7 @@ import { FlameTank } from '@/entities/FlameTank';
 import { LaserDefense } from '@/entities/LaserDefense';
 import { MachineGun } from '@/entities/MachineGun';
 import { RocketSalvo } from '@/entities/RocketSalvo';
-import { Tank } from '@/entities/Tank/Tank';
+import { Tank } from '@/entities/tank/Tank';
 import type { WavePurchases } from '../WavePurchases';
 
 export function installEquipment(scene: Phaser.Scene, tank: Tank, shop: WavePurchases): void {

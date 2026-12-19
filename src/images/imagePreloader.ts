@@ -1,24 +1,26 @@
+// Картинки поля, врагов и вооружения загружаются до начала первой партии.
+
 import { BomberStrike } from '@/entities/BomberStrike';
 import { EnergyWall } from '@/entities/EnergyWall';
 import { IonCannon } from '@/entities/IonCannon';
-import { AssaultInfantry } from '@/entities/AssaultInfantry';
 import { BarbedWire } from '@/entities/BarbedWire';
-import { GunnerInfantry } from '@/entities/GunnerInfantry';
-import { PickupTruck } from '@/entities/PickupTruck';
-import { HeavyTank } from '@/entities/HeavyTank';
-import { Btr } from '@/entities/Btr';
-import { Helicopter } from '@/entities/Helicopter';
-import { DroneCarrier } from '@/entities/DroneCarrier';
-import { RocketBuggy } from '@/entities/RocketBuggy';
-import { RocketInfantry } from '@/entities/RocketInfantry';
-import { SuperSoldier } from '@/entities/SuperSoldier';
 import { FlameTank } from '@/entities/FlameTank';
 import { LaserDefense } from '@/entities/LaserDefense';
 import { RocketSalvo } from '@/entities/RocketSalvo';
 import { MachineGun } from '@/entities/MachineGun';
 import { Mines } from '@/entities/Mines';
 import { NuclearStrike } from '@/entities/NuclearStrike';
-import { Tank } from '@/entities/Tank/Tank';
+import { AssaultInfantry } from '@/entities/enemies/AssaultInfantry';
+import { GunnerInfantry } from '@/entities/enemies/GunnerInfantry';
+import { PickupTruck } from '@/entities/enemies/PickupTruck';
+import { HeavyTank } from '@/entities/enemies/HeavyTank';
+import { Btr } from '@/entities/enemies/Btr';
+import { Helicopter } from '@/entities/enemies/Helicopter';
+import { DroneCarrier } from '@/entities/enemies/DroneCarrier';
+import { RocketBuggy } from '@/entities/enemies/RocketBuggy';
+import { RocketInfantry } from '@/entities/enemies/RocketInfantry';
+import { SuperSoldier } from '@/entities/enemies/SuperSoldier';
+import { Tank } from '@/entities/tank/Tank';
 import { EmpFlash } from '@/abilities/EmpFlashAbility/EmpFlash';
 import { preloadAirBurst } from '@/gfx/airBurst';
 import { preloadCampfire, preloadFlameStream, preloadScorchedEarth } from '@/gfx/flame';

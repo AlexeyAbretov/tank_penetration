@@ -11,10 +11,10 @@ export { AbilityList } from '@/abilities/AbilityList';
 export { ArtilleryStrikeAbility } from '@/abilities/ArtilleryStrikeAbility';
 export { BarbedWire } from '@/entities/BarbedWire';
 export { BomberStrike } from '@/entities/BomberStrike';
-export { EnemyShot } from '@/entities/EnemyShot';
-export { Infantry } from '@/entities/Infantry';
-export { Helicopter } from '@/entities/Helicopter';
-export { DroneCarrier } from '@/entities/DroneCarrier';
+export { EnemyShot } from '@/entities/projectiles/EnemyShot';
+export { EnemyUnit } from '@/entities/enemies/EnemyUnit';
+export { Helicopter } from '@/entities/enemies/Helicopter';
+export { DroneCarrier } from '@/entities/enemies/DroneCarrier';
 export { EnergyWall } from '@/entities/EnergyWall';
 export { IonCannon } from '@/entities/IonCannon';
 export { Mines } from '@/entities/Mines';
@@ -23,9 +23,9 @@ export { ABILITY_IDS, AUTO_APPLY_IDS } from '@/abilities/Ability.definitions';
 export { BattleClock } from '@/controllers/BattleClock';
 export { CombatSystem } from '@/systems/CombatSystem';
 export { ProjectileSystem } from '@/systems/ProjectileSystem';
-export { Rocket } from '@/entities/Rocket';
-export { BuggyRocket } from '@/entities/BuggyRocket';
-export { StrikeDrone } from '@/entities/StrikeDrone';
+export { Rocket } from '@/entities/projectiles/Rocket';
+export { GuidedRocket } from '@/entities/projectiles/GuidedRocket';
+export { StrikeDrone } from '@/entities/projectiles/StrikeDrone';
 export { GameObjects, Physics } from './phaserStub.mjs';
 export { EmpFlash } from '@/abilities/EmpFlashAbility/EmpFlash';
 
@@ -65,17 +65,18 @@ export function abilityCombat(profile, purchases, bonuses) {
 
 export function soldier(slot) {
   return {
-    slot, x: 500, y: 300, hp: 1, paceRank: 1, active: true, reachedWall: false,
+    slot, x: 500, y: 300, hp: 1, paceRank: 1, active: true, outOfCombat: false,
     displayWidth: 30, displayHeight: 40, originX: 0.5, originY: 1,
     coinReward: 1, scoreReward: 10,
     march() {},
+    mechanical: () => false,
     takes: () => true,
     hit(damage) {
       this.hp = Math.max(0, this.hp - damage);
       return this.hp === 0;
     },
     kill(blastAt) {
-      this.reachedWall = true;
+      this.outOfCombat = true;
       this.blastAt = blastAt;
     },
     sever(angle) {
@@ -114,22 +115,22 @@ export function prepareCombat(units, shop, progress = {}) {
   run.difficulty = { isOpen: () => false };
   game.settingsOpen = true;
   game.time = { now: 0, delayedCall() {} };
-  const infantry = { getChildren: () => units, add: unit => units.push(unit) };
+  const enemies = { getChildren: () => units, add: unit => units.push(unit) };
   const enemyShots = { getChildren: () => [] };
   const onKill = (coins, score) => run.wallet.reward(coins, score);
   // Клавиши дебага и события сцены в этих проверках не нужны.
   waves.onBound = () => {};
-  waves.bind(game, infantry, enemyShots, {}, () => run.player.isGameOver,
+  waves.bind(game, enemies, enemyShots, {}, () => run.player.isGameOver,
     () => {}, () => run.snapshot.request(), () => {}, onKill);
   waves.wave = 1;
   waves.awaitingClear = false;
-  waves.remainingToSpawn = waves.enemies.count(1) - units.length;
-  waves.enemies.kindOf = () => 'assault';
-  waves.enemies.restore = (_kind, ctx, hp, paceRank, slot) => ({
+  waves.remainingToSpawn = waves.enemyWaves.count(1) - units.length;
+  waves.enemyWaves.kindOf = () => 'assault';
+  waves.enemyWaves.restore = (_kind, ctx, hp, paceRank, slot) => ({
     ...soldier(slot), x: ctx.x, y: ctx.y, hp, paceRank,
   });
   run.combat = Object.assign(Object.create(profile.Combat.prototype), {
-    scene: game, infantry, enemyShots, callbacks: { onKill },
+    scene: game, enemies, enemyShots, callbacks: { onKill },
     effects: { infantryDeath: { play() {} } },
     abilities: { status: () => ({ remainingMs: 0 }) }, flameCooldownMs: 0,
     ionDamage: () => 1,

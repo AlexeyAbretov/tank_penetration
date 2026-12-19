@@ -5,7 +5,7 @@
 // Под ним тёмное кольцо: сам снаряд оранжевый и ярче тонкой линии того же цвета.
 
 import Phaser from 'phaser';
-import type { Infantry } from '@/entities/Infantry';
+import type { EnemyUnit } from '@/entities/enemies/EnemyUnit';
 import { Hitboxes } from './Hitboxes';
 
 export class HitboxOverlay {
@@ -13,7 +13,7 @@ export class HitboxOverlay {
 
   constructor(
     scene: Phaser.Scene,
-    private readonly infantry: Phaser.Physics.Arcade.Group,
+    private readonly enemies: Phaser.Physics.Arcade.Group,
     private readonly shells: Phaser.Physics.Arcade.Group,
     private readonly blastRadius: () => number,
   ) {
@@ -32,9 +32,9 @@ export class HitboxOverlay {
     if (!Hitboxes.isEnabled) {
       return;
     }
-    const units = this.infantry.getChildren() as Infantry[];
+    const units = this.enemies.getChildren() as EnemyUnit[];
     for (const unit of units) {
-      if (!unit.active || unit.reachedWall) {
+      if (!unit.active || unit.outOfCombat) {
         continue;
       }
       const body = unit.body as Phaser.Physics.Arcade.Body | null;

@@ -4,7 +4,7 @@
 
 В импортах `@/` означает каталог `src/`. Например, `@/gfx/coinMark` ведёт к `src/gfx/coinMark.ts`, а `@/locale` — к `src/locale/index.ts`. Внутри одного модуля путь отсчитывают от текущего файла.
 
-Сущности подключают по пути к классу. В `src/abilities/` у артиллерии, ЭМИ и отладочного переключателя урона свои точки входа. Магазины и сохранения берут только нужные конфиги из файлов `ArtilleryStrikeAbilityConfig.ts` и `EmpFlashAbilityConfig.ts`. Отладочный запас здоровья находится в `src/entities/Tank/TankDebugBaseHp.ts`.
+Сущности подключают по пути к классу. В `src/abilities/` у артиллерии, ЭМИ и отладочного переключателя урона свои точки входа. Магазины и сохранения берут только нужные конфиги из файлов `ArtilleryStrikeAbilityConfig.ts` и `EmpFlashAbilityConfig.ts`. Отладочный запас здоровья находится в `src/entities/tank/TankDebugBaseHp.ts`.
 
 Законы проекта — в `docs/constitution.md`. Кто за что отвечает — в `docs/architecture.md`. Исходники ниже читают по порядку. В начале файла есть комментарий, зачем он нужен. Дальше комментарии идут по строкам: что делает вызов Phaser и какое правило игры за ним стоит.
 
@@ -22,7 +22,7 @@
    - `ProjectileSystem` — пули и ракеты, которые летят в танк. Поглощение отводит патрон без урона. Стоящая стена гасит выстрел на своём крае.
    - `WaveManager` — надпись волны, выход врагов и магазин после зачистки.
 4. `src/controllers/` — игрок, пауза и оба магазина.
-   - `PlayerController` — танк и здоровье базы. Запас новой партии начинает со 100, его держит `src/entities/Tank/TankBaseHp.ts`. Магазин очков поднимает запас шагами по 10 до 500. В дебаге `DebugPlayerController` показывает урон над башней.
+   - `PlayerController` — танк и здоровье базы. Запас новой партии начинает со 100, его держит `src/entities/tank/TankBaseHp.ts`. Магазин очков поднимает запас шагами по 10 до 500. В дебаге `DebugPlayerController` показывает урон над башней.
    - `ShopController` списывает монеты между волнами. Уровни, флаги покупок и установленное оружие лежат в `src/shops/WavePurchases.ts`. Технику после покупки и загрузки ставит `src/shops/wave/installEquipment.ts`.
    - `ProgressShopController` списывает очки после поражения. Для карточек и проверки пределов он копирует нужные уровни завершённой партии.
    - Цену, доступность и эффект для карточки и клика считают `src/shops/wave/waveOffers.ts` и `src/shops/progress/progressOffers.ts`. Вкладки и карточки собирают `waveShopView.ts` и `progressShopView.ts` в `src/controllers`. За подписи значений отвечает `src/ui/shops/levelLabel.ts`.
@@ -45,12 +45,12 @@
    - `InfantryDeath` — крик пехоты, убитой танком, один из двух файлов. Пикап, багги, вертолёт, тяжёлый танк, дрономатка, БТР и штурмовик, дошедший до базы, этот звук не берут.
    - Общий список и пауза — `BattleEffects`. Каждый звуковой эффект хранит отписку от `EffectsVolume.follow()` до `destroy()`. При `stop()` подписка остаётся.
 6. `src/entities/` — то, что стоит на поле.
-   - `Tank/Tank.ts` — корпус, башня и ствол.
-   - `Infantry` — общий предок врагов: шаг, здоровье, полоска HP. Сам на поле не появляется.
-   - `AssaultInfantry`, `GunnerInfantry`, `RocketInfantry`, `PickupTruck`, `RocketBuggy`, `Helicopter`, `SuperSoldier`, `HeavyTank`, `DroneCarrier`, `Btr` — виды врагов. `BuggyRocket` — самонаводящаяся ракета багги и вертолёта. `StrikeDrone` — ударный дрон дрономатки.
+   - `tank/Tank.ts` — корпус, башня и ствол. В этой же папке лежат `TankBaseHp` и `TankDebugBaseHp`.
+   - `enemies/EnemyUnit.ts` — общий предок врагов. Ведёт движение и здоровье. Флаг `outOfCombat` означает, что враг погиб или дошёл до базы. По `mechanical()` выбираются знак оглушения и звук гибели.
+   - `AssaultInfantry`, `GunnerInfantry`, `RocketInfantry`, `PickupTruck`, `RocketBuggy`, `Helicopter`, `SuperSoldier`, `HeavyTank`, `DroneCarrier`, `Btr` — виды врагов в `enemies/`.
    - `RangedEnemy` — общая стрельба для тех, кто доходит до рубежа и встаёт. Суперсолдат, вертолёт и дрономатка этот класс не наследуют: у каждого свой цикл. БТР наследует его и ведёт свой маршрут.
-   - `EnemyFactory` — кто именно выйдет в этой волне и с каким здоровьем. В дебаге `DebugEnemyFactory` подключает `src/debug/EnemyHealthOverlay.ts` для показа здоровья и урона над врагом.
-   - `EnemyShot` — общий предок вражеских снарядов. Его наследник `AirShot` считает время полёта ракет (`Rocket` и `BuggyRocket`) и ударных дронов (`StrikeDrone`) для наведения и лазера.
+   - `enemies/EnemyFactory.ts` — кто именно выйдет в этой волне и с каким здоровьем. В дебаге `DebugEnemyFactory` подключает `src/debug/EnemyHealthOverlay.ts` для показа здоровья и урона над врагом.
+   - `projectiles/EnemyShot.ts` — общий предок вражеских снарядов. В той же папке лежат снаряд тяжёлого танка `HeavyShell` и класс `AirShot`, который считает время полёта ракет и ударных дронов `StrikeDrone`. Ракетчик выпускает `Rocket`, багги и вертолёт — самонаводящуюся `GuidedRocket`.
    - `BarbedWire`, `MachineGun`, `LaserDefense`, `FlameTank`, `RocketSalvo`, `BomberStrike`, `IonCannon`, `Mines`, `NuclearStrike`, `EnergyWall` — покупки на поле. Иконки способностей лежат в `public`.
 7. В `src/abilities/` лежат способности игрока. `Ability.definitions.ts` задаёт идентификаторы, порядок иконок, цифры для боя и справки, типы `Ability`, `AbilityConfig`, `AbilityStatus` и контракт `AbilityController`. `AbilityList.ts` собирает иконки в этом порядке для загрузки и показа на ленте. `BattleAbility.ts` задаёт общий откат и ожидание автоприменения. `ArtilleryStrikeAbility` ведёт залпы, `MinesAbility` хранит заряды, `NuclearAbility` следит за падением бомбы и временем облака. `IonAbility` ведёт луч и след, `WallAbility` выбирает момент для завесы, `BomberAbility` управляет пролётом и разрывами бомб. В папке `EmpFlashAbility` класс `EmpAbility` ведёт откат и сообщает бою об импульсе, `EmpFlash` рисует луч и полусферу. `AutoFireAbilityIcon`, `AutoAimAbilityIcon`, `AutoShopAbilityIcon` — круги справа, покупка и выключатель лежат в прогрессе. `EnemyDamageDebugAbility` — флаг урона врагов, только дебаг-партия.
 8. В `src/ui/huds/` класс `GameHud` рисует счёт, волну, монеты, полоску HP и ленту с версией из `package.json`. `AbilityRow` ведёт ряд способностей и выключателей, `KeyHelp` — справку по кнопке «?», `PauseScreen` — экран паузы. `GameHud.coversPointer()` проверяет все зоны HUD, включая кнопки и иконку урона из `DebugGameHud`. `src/ui/shops/ShopPanel.ts` и `ProgressShopPanel.ts` — витрины. В дебаге `DebugShopPanel.ts` и `DebugProgressShopPanel.ts` добавляют «+» слева от знака. Досыпку по `M` и «+» делают `DebugShopController` и `DebugProgressShopController`. `src/ui/settings/SettingsPanel.ts` — окно громкости, переключатель паузы при потере фокуса и язык. `src/ui/difficulty/DifficultyPanel.ts` — выбор сложности. Тексты экрана лежат в `src/locale`: у языка свой файл, `index.ts` собирает список.

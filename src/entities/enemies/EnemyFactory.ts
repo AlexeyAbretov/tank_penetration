@@ -11,7 +11,7 @@ import { AssaultInfantry } from './AssaultInfantry';
 import { Btr } from './Btr';
 import { DroneCarrier } from './DroneCarrier';
 import { GunnerInfantry } from './GunnerInfantry';
-import { Infantry } from './Infantry';
+import { EnemyUnit } from './EnemyUnit';
 import { HeavyTank } from './HeavyTank';
 import { Helicopter } from './Helicopter';
 import { PickupTruck } from './PickupTruck';
@@ -199,13 +199,13 @@ export class EnemyFactory {
 
   // index — порядковый номер врага внутри волны, с нуля.
   // ctx — сцена, точка появления, номер волны и группа, куда враг будет класть пули.
-  static create(index: number, ctx: SpawnContext): Infantry {
+  static create(index: number, ctx: SpawnContext): EnemyUnit {
     const kind = this.roster(ctx.wave)[index] ?? AssaultInfantry;
     return this.spawnUnit(kind, ctx, index);
   }
 
   // Солдат из двери БТР. Ранг и урон — как у пехоты этой волны, не как у босса.
-  static deploy(kind: TroopKind, ctx: SpawnContext): Infantry {
+  static deploy(kind: TroopKind, ctx: SpawnContext): EnemyUnit {
     const troop =
       kind === 'gunner' ? GunnerInfantry : kind === 'rocket' ? RocketInfantry : AssaultInfantry;
     return this.spawnUnit(troop, ctx, 0);
@@ -257,7 +257,7 @@ export class EnemyFactory {
     pace: number,
     slot = 0,
     dropped = 0,
-  ): Infantry {
+  ): EnemyUnit {
     const rankHp = this.reserveHp(kind, ctx.wave, pace);
     const unit = this.spawnSaved(kind, ctx, rankHp, slot, dropped);
     unit.setPaceWave(pace);
@@ -271,7 +271,7 @@ export class EnemyFactory {
     rankHp: number,
     slot: number,
     dropped: number,
-  ): Infantry {
+  ): EnemyUnit {
     const { scene, x, y, shots, fireTarget } = ctx;
     if (kind === 'super') {
       return this.spawnSuper(ctx, slot);
@@ -285,7 +285,7 @@ export class EnemyFactory {
     if (kind === 'btr') {
       return this.spawnBtr(ctx, slot, dropped);
     }
-    let unit: Infantry;
+    let unit: EnemyUnit;
     if (kind === 'assault') {
       unit = new AssaultInfantry(scene, x, y, rankHp);
     } else if (kind === 'gunner') {
@@ -314,7 +314,7 @@ export class EnemyFactory {
     if (kind === 'heli') {
       return Helicopter.hpForWave(wave);
     }
-    return Infantry.waveHp(pace);
+    return EnemyUnit.waveHp(pace);
   }
 
   private static debutWave(kind: EnemyKind): number {
@@ -346,7 +346,7 @@ export class EnemyFactory {
   // Скорость боссов остаётся на ранге 1.
   // Остальные прибавляют 1 урона каждые 10 волн: на 10-й уже +1, на 20-й +2.
   // Дебаг-наследник считает ранг по номеру своей волны, без дебюта обычной партии.
-  protected static spawnUnit(kind: EnemyKind, ctx: SpawnContext, slot = 0, dropped = 0): Infantry {
+  protected static spawnUnit(kind: EnemyKind, ctx: SpawnContext, slot = 0, dropped = 0): EnemyUnit {
     const { scene, x, y, wave, shots, fireTarget } = ctx;
 
     if (kind === SuperSoldier) {
@@ -367,13 +367,13 @@ export class EnemyFactory {
 
     if (kind === AssaultInfantry) {
       const rank = this.assaultRank(wave);
-      const unit = new AssaultInfantry(scene, x, y, Infantry.waveHp(rank));
+      const unit = new AssaultInfantry(scene, x, y, EnemyUnit.waveHp(rank));
       return this.arm(unit, wave, rank);
     }
 
     if (kind === GunnerInfantry) {
       const rank = this.growthRank(wave, GunnerInfantry.debutWave);
-      const unit = new GunnerInfantry(scene, x, y, Infantry.waveHp(rank), shots, fireTarget);
+      const unit = new GunnerInfantry(scene, x, y, EnemyUnit.waveHp(rank), shots, fireTarget);
       return this.arm(unit, wave, rank);
     }
 
@@ -396,12 +396,12 @@ export class EnemyFactory {
     }
 
     const rank = this.growthRank(wave, RocketInfantry.debutWave);
-    const unit = new RocketInfantry(scene, x, y, Infantry.waveHp(rank), shots, fireTarget);
+    const unit = new RocketInfantry(scene, x, y, EnemyUnit.waveHp(rank), shots, fireTarget);
     return this.arm(unit, wave, rank);
   }
 
   // Скорость от ранга, урон от номера волны: дебют стрелка на 3-й не откладывает прибавку.
-  private static arm(unit: Infantry, wave: number, pace: number): Infantry {
+  private static arm(unit: EnemyUnit, wave: number, pace: number): EnemyUnit {
     unit.setPaceWave(pace);
     unit.setDamageWave(wave);
     return unit;
@@ -544,7 +544,7 @@ export class EnemyFactory {
   }
 
   protected static growthRank(wave: number, debutWave: number): number {
-    return Infantry.growthRank(wave, debutWave);
+    return EnemyUnit.growthRank(wave, debutWave);
   }
 
   // Симуляция волн 1..N. На каждой итерации в список падает ноль или один новый враг,

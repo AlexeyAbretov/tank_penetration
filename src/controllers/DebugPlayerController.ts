@@ -1,7 +1,7 @@
 // Дебаг-игрок. Запас берёт из настройки, танк это число не читает.
 // «Готово» в настройках меняет и полоску, и текущее здоровье.
 import { EnemyDamageDebugAbility } from '@/abilities/EnemyDamageDebugAbility/EnemyDamageDebugAbility';
-import { TankDebugBaseHp } from '@/entities/Tank/TankDebugBaseHp';
+import { TankDebugBaseHp } from '@/entities/tank/TankDebugBaseHp';
 import { floatDamage } from '@/gfx/damageFloat';
 import { PlayerController } from './PlayerController';
 

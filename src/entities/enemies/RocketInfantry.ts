@@ -8,9 +8,8 @@ import { frameBits, imageBit, type GibCut } from '@/gfx/gibs';
 import { LAUNCHER_FRAME, ROCKET_FLASH_FRAME } from '@/gfx/looks';
 import { bake } from '@/gfx/bake';
 import type { WorldPoint } from '@/types/WorldPoint';
-import { Infantry } from './Infantry';
 import { RangedEnemy } from './RangedEnemy';
-import { Rocket } from './Rocket';
+import { Rocket } from '../projectiles/Rocket';
 
 export class RocketInfantry extends RangedEnemy {
   static readonly debutWave = 20;
@@ -57,7 +56,7 @@ export class RocketInfantry extends RangedEnemy {
   static readonly corpseFit = {
     originX: 0.5,
     originY: 1,
-    scale: Infantry.placed.scale * (57 / 87),
+    scale: RangedEnemy.placed.scale * (57 / 87),
   };
   // Середина среза относительно точки ног, труба строго влево.
   static get muzzleOffset(): { x: number; y: number } {
@@ -242,7 +241,7 @@ export class RocketInfantry extends RangedEnemy {
 
   // Лежащая картинка длиннее шага. Опора стоящего кадра поднимает её над землёй.
   override kill(blastAt?: WorldPoint): void {
-    const wasAlive = !this.reachedWall;
+    const wasAlive = !this.outOfCombat;
     super.kill(blastAt);
     if (wasAlive && this.active && this.texture.key === RocketInfantry.corpseKey) {
       this.setOrigin(RocketInfantry.corpseFit.originX, RocketInfantry.corpseFit.originY);
@@ -323,7 +322,7 @@ export class RocketInfantry extends RangedEnemy {
       return;
     }
     // На бегу труба нарисована в кадре. Отдельная картинка нужна только в стойке, иначе труб две.
-    const planted = !this.reachedWall && this.texture.key === this.idleTexture;
+    const planted = !this.outOfCombat && this.texture.key === this.idleTexture;
     this.launcher.setVisible(planted);
     if (!planted) {
       return;

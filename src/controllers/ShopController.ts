@@ -6,11 +6,11 @@ import { EmpFlashAbilityConfig } from '@/abilities/EmpFlashAbility/EmpFlashAbili
 import { BomberStrike } from '@/entities/BomberStrike';
 import { EnergyWall } from '@/entities/EnergyWall';
 import { IonCannon } from '@/entities/IonCannon';
-import { Infantry } from '@/entities/Infantry';
+import { EnemyUnit } from '@/entities/enemies/EnemyUnit';
 import { MachineGun } from '@/entities/MachineGun';
 import { Mines } from '@/entities/Mines';
 import { NuclearStrike } from '@/entities/NuclearStrike';
-import { Tank } from '@/entities/Tank/Tank';
+import { Tank } from '@/entities/tank/Tank';
 import { GAME } from '@/gameConfig';
 import type { ShopSave } from '@/saves/CombatSave';
 import { WavePurchases } from '@/shops/WavePurchases';
@@ -246,7 +246,7 @@ export class ShopController {
   // Строка характеристик над полем: урон и взрыв партии плюс постоянные уровни.
   syncTankStats(): void {
     this.hud.setTankStats(
-      Infantry.shellDamage + this.purchases.damageLevel + this.bonuses.damage,
+      EnemyUnit.shellDamage + this.purchases.damageLevel + this.bonuses.damage,
       Tank.blastRadiusFor(this.purchases.blastLevel + this.bonuses.blast),
       Tank.pierceChanceFor(this.purchases.pierceLevel, this.bonuses.pierce),
       Tank.fireDelayFor(this.purchases.fireRateLevel, this.bonuses.speedLevel),
