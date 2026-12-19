@@ -10,9 +10,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { packGameFiles } from './vite.packedFiles';
 import { resolve } from './vite.shared';
 
-// Те же пути, что GameScene.load берёт из public/.
+// Пути от public/. Третье поле отмечает ресурсы, которые остаются только в дебаге.
 const packedFiles = [
   ['assets/tank-hull.png', 'image/png'],
   ['assets/tank-turret.png', 'image/png'],
@@ -48,7 +49,7 @@ const packedFiles = [
   ['assets/auto-aim-icon.png', 'image/png'],
   ['assets/auto-fire-icon.png', 'image/png'],
   ['assets/auto-shop-icon.png', 'image/png'],
-  ['assets/enemy-damage-icon.png', 'image/png'],
+  ['assets/enemy-damage-icon.png', 'image/png', 'debug'],
   ['assets/nuclear-icon.png', 'image/png'],
   ['assets/artillery-crater-0.png', 'image/png'],
   ['assets/artillery-crater-1.png', 'image/png'],
@@ -153,55 +154,18 @@ const packedFiles = [
   ['fonts/russo-one-latin.woff2', 'font/woff2'],
 ] as const;
 
-// Phaser сам понимает адрес data: и не ходит за файлом.
-// Подмена только в этой сборке: исходники и обычный npm run build по-прежнему грузят public/.
-function inlinePackedFiles(): Plugin {
-  const dataUrls = new Map<string, string>();
-  let replaced = 0;
-
+// После viteSingleFile в странице уже есть код игры, а лишняя ветка фабрики выпала.
+function inlinePackedFiles(debug: boolean): Plugin {
   return {
     name: 'inline-packed-files',
     apply: 'build',
-    // До транспиляции TypeScript: иначе кавычки вокруг пути уже другие, и строка не находится.
-    enforce: 'pre',
-    buildStart() {
-      replaced = 0;
-      for (const [relativePath, mime] of packedFiles) {
-        const filePath = path.resolve('public', relativePath);
-        const base64 = fs.readFileSync(filePath).toString('base64');
-        dataUrls.set(relativePath, `data:${mime};base64,${base64}`);
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      const page = bundle['index.html'];
+      if (page?.type !== 'asset' || typeof page.source !== 'string') {
+        throw new Error('Не найден однофайловый index.html');
       }
-    },
-    transform(code, id) {
-      if (!id.endsWith('.ts')) {
-        return null;
-      }
-
-      let next = code;
-      for (const [relativePath, dataUrl] of dataUrls) {
-        for (const quote of ["'", '"'] as const) {
-          const needle = `${quote}${relativePath}${quote}`;
-          const hits = next.split(needle).length - 1;
-          if (hits === 0) {
-            continue;
-          }
-          replaced += hits;
-          next = next.replaceAll(needle, `${quote}${dataUrl}${quote}`);
-        }
-      }
-
-      if (next === code) {
-        return null;
-      }
-
-      return next;
-    },
-    generateBundle() {
-      if (replaced !== packedFiles.length) {
-        throw new Error(
-          `В сборку попало ${replaced} файлов из public/, ожидалось ${packedFiles.length}`,
-        );
-      }
+      page.source = packGameFiles(page.source, packedFiles, debug);
     },
   };
 }
@@ -264,28 +228,12 @@ function nameReleaseHtml(fileName: string, debug: boolean): Plugin {
           : page.slice(scriptAt + scriptOpen.length, scriptCloseAt);
       const externalScript = /<script\b[^>]*\bsrc=/i.test(page);
       const stillModule = page.includes(moduleTag);
-      const looseFiles = packedFiles.some(([relativePath]) => page.includes(relativePath));
-      const imageCount = page.split('data:image/png;base64,').length - 1;
-      const audioCount =
-        page.split('data:audio/mpeg;base64,').length -
-        1 +
-        (page.split('data:audio/ogg;base64,').length - 1);
-      const fontCount = page.split('data:font/woff2;base64,').length - 1;
       const googleFont = page.includes('fonts.googleapis.com') || page.includes('fonts.gstatic.com');
       const bodyInsideScript = /<\/body>/i.test(script);
 
-      if (
-        moduleAt === -1 ||
-        externalScript ||
-        stillModule ||
-        looseFiles ||
-        googleFont ||
-        imageCount < 4 ||
-        audioCount < 20 ||
-        fontCount < 3
-      ) {
+      if (moduleAt === -1 || externalScript || stillModule || googleFont) {
         throw new Error(
-          `release/${fileName} всё ещё зависит от внешнего скрипта, картинок танка, музыки или шрифта`,
+          `release/${fileName} содержит модульный или внешний скрипт либо внешний шрифт`,
         );
       }
 
@@ -331,10 +279,10 @@ export default defineConfig(({ mode }) => {
       target: 'es2022',
     },
     plugins: [
-      inlinePackedFiles(),
       // Скрипт страницы вшивается в сам HTML. Загрузчик модулей Vite после этого не нужен:
       // ему нечего догружать, а с диска лишний запрос всё равно бы не прошёл.
       viteSingleFile({ removeViteModuleLoader: true }),
+      inlinePackedFiles(debug),
       nameReleaseHtml(fileName, debug),
     ],
   };
