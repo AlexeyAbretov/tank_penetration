@@ -1,4 +1,4 @@
-// Автоматическая завеса ждёт выстрел, который успеет перехватить. Вручную её можно поднять заранее.
+// Автоматическая завеса встаёт при касании её края. Вручную её можно поднять заранее.
 
 import type Phaser from 'phaser';
 import { EnemyShot } from '@/entities/EnemyShot';
@@ -38,49 +38,21 @@ export class WallAbility extends AutoAbility {
   }
 
   protected launch(automatic: boolean): void {
-    if (this.wall.up()) {
+    if (this.wall.up() || (automatic && !this.wallCanAbsorb())) {
       return;
     }
     const durationMs = EnergyWall.durationFor(this.purchases.wallDurationLevel, this.bonuses.wallDurationLevel);
-    if (automatic && !this.wallCanAbsorb(durationMs)) {
-      return;
-    }
     this.startCooldown();
     this.wall.raise(this.centerX, durationMs);
     this.effects.laserShot.play();
   }
 
-  // Отскочивший патрон завеса не гасит. Далёкий, который не долетит за её срок, откат не тратит.
-  private wallCanAbsorb(durationMs: number): boolean {
+  // Ракета багги меняет курс в полёте. Ждём, пока ProjectileSystem сможет погасить выстрел в этом же кадре.
+  private wallCanAbsorb(): boolean {
     const face = EnergyWall.outerFace(this.centerX);
-    for (const obj of this.enemyShots.getChildren()) {
-      if (!(obj instanceof EnemyShot) || !obj.active || obj.hasBounced()) {
-        continue;
-      }
-      if (this.curtainCatches(obj, face, durationMs)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  // Уже на линии или левее неё завеса гасит выстрел сразу. Справа — только если он дойдёт, не выйдя за поле.
-  private curtainCatches(shot: EnemyShot, face: number, durationMs: number): boolean {
-    if (shot.x < 0 || shot.x > GAME.width || shot.y < 0 || shot.y > GAME.bannerY) {
-      return false;
-    }
-    if (shot.x <= face) {
-      return true;
-    }
-    const body = shot.body as Phaser.Physics.Arcade.Body | null;
-    if (!body || body.velocity.x >= 0) {
-      return false;
-    }
-    const arriveMs = ((shot.x - face) / -body.velocity.x) * 1000;
-    if (arriveMs > durationMs) {
-      return false;
-    }
-    const y = shot.y + body.velocity.y * (arriveMs / 1000);
-    return y >= 0 && y <= GAME.bannerY;
+    return this.enemyShots.getChildren().some(shot =>
+      shot instanceof EnemyShot && shot.active && !shot.hasBounced()
+      && shot.x >= 0 && shot.x <= face && shot.y >= 0 && shot.y <= GAME.bannerY,
+    );
   }
 }

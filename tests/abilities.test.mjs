@@ -7,6 +7,7 @@ globalThis.window = { location: { search: '' } };
 const {
   ABILITY_IDS, AUTO_APPLY_IDS, AbilityList, GameSceneFactory, WavePurchases, abilityCombat, combatBonuses,
   ArtilleryStrikeAbility, BarbedWire, BomberStrike, EnemyShot, EnergyWall, IonCannon, Mines, NuclearStrike,
+  BuggyRocket, ProjectileSystem,
 } = await load('./tests/gameFixture.mjs');
 
 function battle(ids, search = '') {
@@ -135,19 +136,21 @@ function shot(dx, vx, vy = 0) {
   return bullet;
 }
 
-test('автостена ждёт выстрел в пределах поля и срока завесы, готовность сохраняется', () => {
+test('автостена ждёт касания в пределах поля даже с улучшенной длительностью', () => {
   const { abilities, shots, combat, purchases, sounds } = battle(['wall']);
   abilities.setAuto('wall', true);
   abilities.tick(1000, true);
   const bounced = shot(0, -100);
   bounced.bounce(0);
+  const incoming = shot(1, -100);
   shots.push(bounced, { ...shot(0, -10) }, Object.assign(shot(0, -100), { active: false }),
-    shot(10, 10), shot(10, 0), shot(50, -100, -700), shot(50, -100, 900),
-    shot(-face - 1, -100), shot(110, -100));
+    Object.assign(shot(0, -100), { y: -1 }), Object.assign(shot(0, -100), { y: 700 }),
+    shot(-face - 1, -100), incoming);
+  purchases.wallDurationLevel = 1;
   abilities.tick(1000, true);
   assert.equal(combat.shieldFace(), null);
   assert.equal(abilities.status('wall').remainingMs, 0);
-  purchases.wallDurationLevel = 1;
+  incoming.x = face - 1;
   abilities.tick(1, false);
   assert.equal(combat.shieldFace(), null);
   abilities.tick(0, true);
@@ -158,6 +161,34 @@ test('автостена ждёт выстрел в пределах поля и
   abilities.tick(1, false);
   assert.equal(combat.shieldFace(), null);
   assert.deepEqual(sounds, ['wall']);
+});
+
+test('автостена перехватывает ракету багги в кадре пересечения края до проверки брони', () => {
+  const { abilities, combat, scene, shots } = battle(['wall']);
+  scene.textures.exists = () => true;
+  scene.add.existing = scene.physics.add.existing = () => {};
+  const rocket = new BuggyRocket(scene, face + 300, 300, 2, { x: 100, y: 300 }, 0.42);
+  rocket.launch(Math.PI, 300);
+  rocket.destroy = () => { rocket.active = false; };
+  shots.push(rocket);
+  const hits = [];
+  const projectiles = new ProjectileSystem(scene, { containsPoint: () => assert.fail('Проверка брони') },
+    { getChildren: () => shots }, 0, () => assert.fail('Урон по танку'), {},
+    () => combat.shieldFace(), y => hits.push(y));
+
+  abilities.setAuto('wall', true);
+  abilities.tick(1000, true);
+  assert.equal(combat.shieldFace(), null);
+  // По начальной скорости ракета уже долетела бы, но на дуге она ещё правее завесы.
+  rocket.x = face + 2;
+  abilities.tick(1000, true);
+  assert.equal(abilities.status('wall').remainingMs, 0);
+  rocket.x = face - 3;
+  abilities.tick(16, true);
+  projectiles.tick();
+  assert.equal(rocket.active, false);
+  assert.deepEqual(hits, [rocket.y]);
+  assert.equal(abilities.status('wall').remainingMs, EnergyWall.shop.cooldownMs);
 });
 
 test('ручная стена не ждёт выстрела, автостена принимает выстрел уже на линии', () => {
