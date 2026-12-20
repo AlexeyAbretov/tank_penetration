@@ -1,0 +1,3 @@
+# Значения по умолчанию для новых задач в этом проекте.
+model = "gpt-6.3-astra"
+model_reasoning_effort = "medium"
