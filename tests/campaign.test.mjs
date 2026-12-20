@@ -144,7 +144,7 @@ test('открытый магазин не начисляет награду д�
 });
 
 test('старый прогресс получает независимые авторежимы только после оплаты', async () => {
-  const data = new Map([[progressKey, JSON.stringify({ ...JSON.parse(oldProgress), score: 60500 })]]);
+  const data = new Map([[progressKey, JSON.stringify({ ...JSON.parse(oldProgress), score: 80500 })]]);
   const { GameSceneFactory, WavePurchases } = await loadGame(data);
   const [, , , game] = GameSceneFactory.scenes();
   const shop = game.profile.progressShop;
@@ -153,7 +153,7 @@ test('старый прогресс получает независимые ав
   shop.open(new WavePurchases());
   assert.equal(shop.progress.pushCooldown, 0);
   view.tabs.find(tab => tab.id === 'push').cards[0].buy();
-  for (const id of ['emp', 'nuclear', 'push']) {
+  for (const id of ['emp', 'nuclear', 'push', 'napalm']) {
     assert.equal(shop.autoApplyOwned(id), false);
     assert.equal(shop.autoApplyEnabled(id), false);
     const card = view.tabs.find(tab => tab.id === id).cards.at(-1);
@@ -171,6 +171,7 @@ test('старый прогресс получает независимые ав
   assert.equal(restored.autoApplyEnabled('emp'), false);
   assert.equal(restored.autoApplyEnabled('nuclear'), true);
   assert.equal(restored.autoApplyOwned('push'), true);
+  assert.equal(restored.autoApplyEnabled('napalm'), true);
   assert.equal(restored.progress.pushCooldown, 1);
   assert.equal(restored.autoApplyEnabled('push'), false);
   assert.equal(restored.progress.score, 0);
@@ -184,7 +185,7 @@ test('в новом дебаге все три режима включены, п
   assert.equal(shop.autoFireEnabled(), true);
   assert.equal(shop.autoAimEnabled(), true);
   assert.equal(shop.autoShopEnabled(), true);
-  for (const id of ['emp', 'nuclear', 'push']) {
+  for (const id of ['emp', 'nuclear', 'push', 'napalm']) {
     assert.equal(shop.autoApplyOwned(id), true);
     assert.equal(shop.autoApplyEnabled(id), false);
   }
@@ -298,7 +299,7 @@ test('загрузка ограничивает откат ЭМИ покупка
   Object.assign(old.shop, { emp: true, empCooldown: 4 });
   const timers = {
     artilleryCooldownMs: 101, minesCooldownMs: 202, nuclearCooldownMs: 303, ionCooldownMs: 404,
-    wallCooldownMs: 505, bomberCooldownMs: 606, flameCooldownMs: 707, pushCooldownMs: 808,
+    wallCooldownMs: 505, bomberCooldownMs: 606, flameCooldownMs: 707, pushCooldownMs: 808, napalmCooldownMs: 909,
   };
   const data = new Map([
     [combatKey, JSON.stringify({ ...old, ...timers, empCooldownMs: 180000 })],
@@ -315,6 +316,24 @@ test('загрузка ограничивает откат ЭМИ покупка
   const raw = JSON.parse(data.get(combatKey));
   assert.equal(raw.empCooldownMs, 174000);
   for (const [key, ms] of Object.entries(timers)) assert.equal(raw[key], ms, key);
+});
+
+test('старое сохранение без напалма принимает покупку, уровни и остаток отката', async () => {
+  const data = new Map([[combatKey, oldRun]]);
+  const fixture = await loadGame(data);
+  const first = abilityBattle(fixture);
+  first.game.continueRun(first.game.profile.campaign.combatSave.load());
+  assert.deepEqual(first.abilities.status('napalm'), { owned: false, remainingMs: 0, durationMs: 90000 });
+  Object.assign(first.game.run.shop.purchases, {
+    napalmOwned: true, napalmCooldownLevel: 7, napalmDurationLevel: 5, napalmDamageLevel: 11,
+  });
+  first.abilities.setCooldown('napalm', 23456);
+  first.game.run.snapshot.write();
+  const next = abilityBattle(fixture);
+  next.game.continueRun(next.game.profile.campaign.combatSave.load());
+  assert.deepEqual(next.abilities.status('napalm'), { owned: true, remainingMs: 23456, durationMs: 83000 });
+  assert.equal(next.game.run.shop.purchases.napalmDurationLevel, 5);
+  assert.equal(next.game.run.shop.purchases.napalmDamageLevel, 11);
 });
 
 test('покупка импульса и откат проходят через снимок, старая запись не выдаёт покупку', async () => {

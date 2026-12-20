@@ -7,6 +7,7 @@ import { artilleryRules } from '@/abilities/artillery/artilleryRules';
 import { BomberAbility } from '@/abilities/bomber/BomberAbility';
 import { EmpAbility } from '@/abilities/emp/EmpAbility';
 import { PushAbility } from '@/abilities/push/PushAbility';
+import { NapalmAbility } from '@/abilities/napalm/NapalmAbility';
 import { IonAbility } from '@/abilities/ion/IonAbility';
 import { MinesAbility } from '@/abilities/mines/MinesAbility';
 import { NuclearAbility } from '@/abilities/nuclear/NuclearAbility';
@@ -160,6 +161,11 @@ export class CombatSystem implements CombatPort {
       bomber: this.bomber,
       emp,
       push,
+      napalm: new NapalmAbility(
+        scene, purchases, bonuses, () => enemies.getChildren() as EnemyUnit[],
+        unit => this.flameTarget(unit) && unit.hp > 0 && unit.takes('other'),
+        (unit, damage) => this.hurtEnemy(unit, damage),
+      ),
     }, (id) => this.acceptAbilityRequest(id));
     this.burns = new BurnSystem(scene);
     // Дебаг-наследник здесь включает рамки хитбоксов. В обычной партии метод пуст.

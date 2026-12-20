@@ -25,7 +25,7 @@ for (const config of cooldownCases) {
       const saved = { score: 1e9, [progressKey]: progress };
       const coins = waveUpgrade(waveKey, purchases, fixture.combatBonuses(saved), 1e9);
       const points = progressUpgrade(progressKey, saved, defeatLevels(purchases));
-      const preview = id === 'artillery' || id === 'emp' ? base - Math.min(progress, progressMax) * step : current;
+      const preview = id === 'artillery' || id === 'emp' || id === 'napalm' ? base - Math.min(progress, progressMax) * step : current;
       const capped = progress >= progressMax || ((id === 'nuclear' || id === 'push') && wave >= limit);
       const label = `волна ${wave}, прогресс ${progress}`;
       assert.deepEqual([coins.current, coins.next, coins.maxed, coins.canBuy],
@@ -79,6 +79,20 @@ function shops({ difficulty = 'normal', coins = 1000000, levels = {}, module = f
   points.open(wave.purchases);
   return { wave, wallet, changes, mounts, points, progress, saves, campaign };
 }
+
+test('напалм открывает улучшения за 500 монет, длительность ограничена отдельно в каждом магазине', () => {
+  const { wave, wallet, points, progress } = shops();
+  const duration = wave.panel.card('napalm', 2);
+  assert.equal(duration.open, false);
+  wave.panel.card('napalm').buy();
+  assert.equal(wallet.coins, 999500);
+  for (let i = 0; i < 9; i++) duration.buy();
+  assert.equal(wave.capture().napalmDuration, 8);
+  for (let i = 0; i < 7; i++) points.panel.card('napalm', 1).buy();
+  assert.equal(progress.napalmDuration, 6);
+  assert.equal(progress.score, 989500);
+  assert.equal(waveUpgrade('napalmDurationLevel', wave.purchases, fixture.combatBonuses(progress), 1e9).current, 10000);
+});
 
 test('импульс открывает улучшение за монеты после покупки и имеет свой уровень за очки', () => {
   const { wave, wallet, points, progress } = shops({ coins: 2650 });
@@ -178,7 +192,7 @@ test('в режиме gift все карточки стоят единицу д�
       }
     }
   }
-  assert.deepEqual([changes.length, mounts.length, saves.length], [40, 5, 49]);
+  assert.deepEqual([changes.length, mounts.length, saves.length], [44, 5, 53]);
   const restored = shops({ module });
   const snapshot = wave.capture();
   restored.wave.restore(snapshot);

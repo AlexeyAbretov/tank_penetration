@@ -60,6 +60,7 @@ export const en: Locale = {
       bomber: 'bombs',
       emp: 'EMP',
       push: 'repulse',
+      napalm: 'napalm',
     },
   },
 
@@ -98,6 +99,7 @@ export const en: Locale = {
     bomber: 'Bomber',
     emp: 'EMP',
     push: 'Repulse',
+    napalm: 'Napalm',
     resources: 'Resources',
   },
 
@@ -125,6 +127,8 @@ export const en: Locale = {
     sweep01: '−0.10 s sweep',
     sweep02: '−0.20 s sweep',
     stun: '+0.10 s stun',
+    napalmDuration: '+0.5 s ground fire',
+    napalmDamage: '+1 damage per second',
     duration: '+0.10 s duration',
     width: '+10% width',
     coin: '+1 coin',
@@ -154,6 +158,7 @@ export const en: Locale = {
     nuclear: 'crowds or low base HP',
     emp: 'air raids, crowds or boss attacks',
     push: 'crowds or boss attacks',
+    napalm: 'ground target in strip',
     mines: 'mines after 1 s',
   },
 
@@ -174,6 +179,7 @@ export const en: Locale = {
     stun: (stun) => `stun ${stun}`,
     stunReload: (stun, cooldown) => `stun ${stun} · reload ${cooldown}`,
     pushReload: (cooldown) => `pushes enemies off-screen · reload ${cooldown}`,
+    napalm: (time, cooldown) => `center fire ${time} · reload ${cooldown}`,
     damageReload: (damage, cooldown) => `${damage} · reload ${cooldown}`,
     screen: (cooldown) => `full screen · ${cooldown}`,
     allDamage: (hold, cooldown) => `all damage · ${hold} · ${cooldown}`,

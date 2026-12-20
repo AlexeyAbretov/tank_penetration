@@ -70,6 +70,7 @@ export const ru = {
       bomber: 'бомбы',
       emp: 'ЭМИ',
       push: 'импульс',
+      napalm: 'напалм',
     } satisfies Record<AbilityId, string>,
   },
 
@@ -108,6 +109,7 @@ export const ru = {
     bomber: 'Бомбардировщик',
     emp: 'ЭМИ',
     push: 'Импульс отталкивания',
+    napalm: 'Напалм',
     resources: 'Ресурсы',
   },
 
@@ -135,6 +137,8 @@ export const ru = {
     sweep01: '−0.10 с хода',
     sweep02: '−0.20 с хода',
     stun: '+0.10 с оглушения',
+    napalmDuration: '+0.5 с горения земли',
+    napalmDamage: '+1 урон в секунду',
     duration: '+0.10 с длительности',
     width: '+10% ширины',
     coin: '+1 монета',
@@ -164,6 +168,7 @@ export const ru = {
     nuclear: 'при натиске или угрозе базе',
     emp: 'при налёте, натиске или атаке босса',
     push: 'при натиске или атаке босса',
+    napalm: 'когда враг в полосе огня',
     mines: 'мины сами через 1 с',
   },
 
@@ -184,6 +189,7 @@ export const ru = {
     stun: (stun: string): string => `оглушение ${stun}`,
     stunReload: (stun: string, cooldown: string): string => `оглушение ${stun} · откат ${cooldown}`,
     pushReload: (cooldown: string): string => `выталкивает врагов за край · откат ${cooldown}`,
+    napalm: (time: string, cooldown: string): string => `огонь по центру ${time} · откат ${cooldown}`,
     damageReload: (damage: number, cooldown: string): string => `${damage} · откат ${cooldown}`,
     screen: (cooldown: string): string => `весь экран · ${cooldown}`,
     allDamage: (hold: string, cooldown: string): string => `весь урон · ${hold} · ${cooldown}`,

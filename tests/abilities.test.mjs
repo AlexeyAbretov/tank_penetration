@@ -53,7 +53,7 @@ for (const config of cooldownCases) {
 }
 
 test('один кадр и ряд иконок сохраняют порядок независимо от порядка команд', t => {
-  const order = ['artillery', 'mines', 'nuclear', 'ion', 'wall', 'bomber', 'emp', 'push'];
+  const order = ['artillery', 'mines', 'nuclear', 'ion', 'wall', 'bomber', 'emp', 'push', 'napalm'];
   assert.deepEqual(AUTO_APPLY_IDS, order);
   assert.deepEqual(ABILITY_IDS, order);
   assert.deepEqual(abilityList.map(icon => icon.id), order);
@@ -68,6 +68,65 @@ test('один кадр и ряд иконок сохраняют порядок
   abilities.tick(16, true);
   abilities.tick(16, true);
   assert.deepEqual(accepted, order);
+});
+
+test('напалм ждёт наземную цель, бьёт раз в полсекунды и догорает после ухода', () => {
+  const { abilities, units } = battle(['napalm']);
+  const ground = { ...soldier(1), hp: 100, x: 511 };
+  const air = { ...soldier(2), hp: 100, x: 640, takes: strike => strike !== 'other' };
+  units.push(ground, air);
+  abilities.setAuto('napalm', true);
+  abilities.tick(1000, true);
+  assert.equal(abilities.status('napalm').remainingMs, 0);
+  ground.x = 512;
+  abilities.tick(0, true);
+  assert.equal(abilities.status('napalm').remainingMs, 90000);
+  abilities.tick(499, true);
+  assert.equal(ground.hp, 100);
+  abilities.tick(1, true);
+  assert.equal(ground.hp, 95);
+  ground.x = 769;
+  abilities.tick(1000, true);
+  assert.equal(ground.hp, 90);
+  ground.x = 768;
+  abilities.tick(500, true);
+  ground.x = 800;
+  abilities.tick(4000, true);
+  assert.equal(ground.hp, 70);
+  assert.equal(air.hp, 100);
+});
+
+test('напалм учитывает оба магазина, длинный кадр и общий запрос клавиш и иконки', () => {
+  for (const max of [false, true]) {
+    const { purchases, abilities, keys, units } = battle(['napalm'], '', {
+      napalmDuration: max ? 6 : 0, napalmDamage: max ? 2 : 0,
+    });
+    purchases.napalmDurationLevel = max ? 8 : 0;
+    purchases.napalmDamageLevel = max ? 1 : 0;
+    units.push({ ...soldier(1), x: 640, hp: 300 });
+    keys.get(57).justDown = keys.get(105).justDown = true;
+    abilities.request('napalm');
+    abilities.setAuto('napalm', true);
+    abilities.tick(1000, true);
+    assert.equal(keys.get(57).justDown, false);
+    assert.equal(keys.get(105).justDown, false);
+    abilities.tick(14000, true);
+    assert.equal(units[0].hp, max ? 151 : 255);
+  }
+});
+
+test('ручной напалм можно поставить заранее, магазин замораживает откат, очистка снимает огонь', () => {
+  const { abilities, units } = battle(['napalm']);
+  abilities.request('napalm');
+  abilities.tick(0, true);
+  abilities.tick(2500, false);
+  assert.equal(abilities.status('napalm').remainingMs, 90000);
+  units.push({ ...soldier(1), x: 640, hp: 100 });
+  abilities.tick(1500, true);
+  assert.equal(units[0].hp, 90);
+  abilities.clear();
+  abilities.tick(3000, true);
+  assert.equal(units[0].hp, 90);
 });
 
 test('в дебаге двойное нажатие обнуляет только свой откат и не запускает эффект', () => {

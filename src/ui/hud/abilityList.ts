@@ -7,10 +7,12 @@ import { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
 import { artilleryRules } from '@/abilities/artillery/artilleryRules';
 import { empRules } from '@/abilities/emp/empRules';
 import { pushRules } from '@/abilities/push/pushRules';
+import { napalmRules } from '@/abilities/napalm/napalmRules';
 import { ABILITY_IDS, type AbilityId } from '@/abilities/abilityIds';
 import { ArtilleryIcon } from './icons/ArtilleryIcon';
 import { EmpIcon } from './icons/EmpIcon';
 import { PushIcon } from './icons/PushIcon';
+import { NapalmIcon } from './icons/NapalmIcon';
 
 export type AbilityIconSpec = Readonly<{
   id: AbilityId;
@@ -68,6 +70,12 @@ const icons = {
     cooldownMs: pushRules.cooldownMs,
     iconRadius: PushIcon.iconRadius,
     path: PushIcon.iconPath,
+  },
+  napalm: {
+    texture: NapalmIcon.iconKey,
+    cooldownMs: napalmRules.cooldownMs,
+    iconRadius: NapalmIcon.iconRadius,
+    path: NapalmIcon.iconPath,
   },
 } satisfies Record<AbilityId, Omit<AbilityIconSpec, 'id'>>;
 

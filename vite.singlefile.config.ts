@@ -52,6 +52,7 @@ const packedFiles = [
   ['assets/abilities/energy-wall-icon.png', 'image/png'],
   ['assets/abilities/emp-flash-icon.png', 'image/png'],
   ['assets/abilities/push-icon.png', 'image/png'],
+  ['assets/abilities/napalm-icon.png', 'image/png'],
   ['assets/abilities/auto-aim-icon.png', 'image/png'],
   ['assets/abilities/auto-fire-icon.png', 'image/png'],
   ['assets/abilities/auto-shop-icon.png', 'image/png'],

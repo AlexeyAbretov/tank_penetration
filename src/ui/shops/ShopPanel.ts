@@ -32,7 +32,7 @@ const SIDE = 22;
 const TAB_W = 250;
 // Монеты в правом верхнем углу: белый знак и число. Колонка занимает их прежний ряд.
 // Вкладки кончаются над нижним уголком плашки.
-const TAB_H = 38;
+const TAB_H = 35;
 const TAB_GAP = 2;
 const CONTENT_TOP = -264;
 const TAB_X = -PANEL_W / 2 + SIDE + TAB_W / 2;

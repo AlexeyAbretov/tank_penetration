@@ -52,4 +52,8 @@ export class WavePurchases {
   empStunLevel = 0;
   pushOwned = false;
   pushCooldownLevel = 0;
+  napalmOwned = false;
+  napalmCooldownLevel = 0;
+  napalmDurationLevel = 0;
+  napalmDamageLevel = 0;
 }

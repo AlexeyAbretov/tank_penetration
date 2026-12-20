@@ -7,6 +7,7 @@
 import { artilleryRules } from '@/abilities/artillery/artilleryRules';
 import { empRules } from '@/abilities/emp/empRules';
 import { pushRules } from '@/abilities/push/pushRules';
+import { napalmRules } from '@/abilities/napalm/napalmRules';
 import { BomberStrike } from '@/abilities/bomber/BomberStrike';
 import { EnergyWall } from '@/abilities/wall/EnergyWall';
 import { IonCannon } from '@/abilities/ion/IonCannon';
@@ -86,6 +87,10 @@ export type ShopSave = {
   empStun: number;
   push: boolean;
   pushCooldown: number;
+  napalm: boolean;
+  napalmCooldown: number;
+  napalmDuration: number;
+  napalmDamage: number;
 };
 
 export type PlantedMineSave = {
@@ -113,6 +118,7 @@ export type SavedRun = {
   bomberCooldownMs: number;
   empCooldownMs: number;
   pushCooldownMs: number;
+  napalmCooldownMs: number;
   flameCooldownMs: number;
   flameWall: FlameWallSave | null;
   wave: number;
@@ -216,6 +222,7 @@ function parseRun(value: unknown, hpMax: number, maxHaste: number): SavedRun | n
   // Старые сохранения не писали перезарядку ЭМИ: вспышки ещё не было.
   const empCooldownMs = requiredInt(value.empCooldownMs, 0, empRules.cooldownMs) ?? 0;
   const pushCooldownMs = requiredInt(value.pushCooldownMs, 0, pushRules.cooldownMs) ?? 0;
+  const napalmCooldownMs = requiredInt(value.napalmCooldownMs, 0, napalmRules.cooldownMs) ?? 0;
   // Старые сохранения не писали перезарядку огнемёта: струя просто ждёт новый заход.
   const flameCooldownMs = requiredInt(value.flameCooldownMs, 0, 60 * 60 * 1000) ?? 0;
   // Старые сохранения не писали стену огня: на поле её не было.
@@ -246,6 +253,7 @@ function parseRun(value: unknown, hpMax: number, maxHaste: number): SavedRun | n
     bomberCooldownMs,
     empCooldownMs,
     pushCooldownMs,
+    napalmCooldownMs,
     flameCooldownMs,
     flameWall,
     wave,
@@ -367,6 +375,10 @@ function parseShop(value: unknown): ShopSave | null {
     empStun,
     push: flag(value.push) ?? false,
     pushCooldown: requiredInt(value.pushCooldown, 0, pushRules.maxShopCooldownLevel(0)) ?? 0,
+    napalm: flag(value.napalm) ?? false,
+    napalmCooldown: requiredInt(value.napalmCooldown, 0, napalmRules.maxShopCooldownLevel()) ?? 0,
+    napalmDuration: requiredInt(value.napalmDuration, 0, napalmRules.maxShopDurationLevel) ?? 0,
+    napalmDamage: requiredInt(value.napalmDamage, 0, Number.MAX_SAFE_INTEGER) ?? 0,
   };
 }
 

@@ -22,6 +22,7 @@ const autoApplyKeys = {
   nuclear: 'autoNuclear',
   emp: 'autoEmp',
   push: 'autoPush',
+  napalm: 'autoNapalm',
 } as const satisfies Record<AutoApplyId, AutoMode>;
 
 const SCORE_MAX = 100_000_000;

@@ -14,6 +14,7 @@ import { MachineGun } from '@/entities/MachineGun';
 import { Mines } from '@/abilities/mines/Mines';
 import { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
 import { pushRules } from '@/abilities/push/pushRules';
+import { napalmRules } from '@/abilities/napalm/napalmRules';
 import { RocketSalvo } from '@/entities/RocketSalvo';
 import { Tank } from '@/entities/tank/Tank';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
@@ -39,6 +40,7 @@ const autoPrices = {
   autoNuclear: 20_000,
   autoEmp: 20_000,
   autoPush: 20_000,
+  autoNapalm: 20_000,
 } satisfies Record<AutoMode, number>;
 
 export function autoOffer(key: AutoMode, progress: Readonly<SavedProgress>) {
@@ -118,7 +120,7 @@ export function progressUpgrade(
     case 'artilleryDamage':
       return upgrade(300, n => artillery.shop.damage + n);
     case 'artilleryCooldown':
-      // Артиллерия и ЭМИ показывают откат на старте следующей партии.
+      // Артиллерия, напалм и ЭМИ показывают откат на старте следующей партии.
       return upgrade(500, n => cooldownFor(0, n, artillery));
     case 'ionDamage':
       return upgrade(300, n => IonCannon.shop.damage + n);
@@ -134,6 +136,12 @@ export function progressUpgrade(
       return upgrade(300, n => Mines.shop.damage + n);
     case 'minesCooldown':
       return upgrade(500, n => Mines.cooldownFor(wave.minesCooldownLevel, n));
+    case 'napalmDamage':
+      return upgrade(300, n => napalmRules.shop.damage + n);
+    case 'napalmDuration':
+      return upgrade(500, n => napalmRules.durationFor(0, n), napalmRules.maxProgressDurationLevel);
+    case 'napalmCooldown':
+      return upgrade(500, n => cooldownFor(0, n, napalmRules));
     case 'pushCooldown':
       return upgrade(500, n => cooldownFor(wave.pushCooldownLevel, n, pushRules));
     case 'nuclearCooldown':

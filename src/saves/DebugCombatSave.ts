@@ -24,6 +24,7 @@ export class DebugCombatSave extends CombatSave {
       saved.shop.wall = true;
       saved.shop.bomber = true;
       saved.shop.push = true;
+      saved.shop.napalm = true;
     }
     return saved;
   }
@@ -51,6 +52,7 @@ export class DebugCombatSave extends CombatSave {
       bomberCooldownMs: 0,
       empCooldownMs: 0,
       pushCooldownMs: 0,
+      napalmCooldownMs: 0,
       flameCooldownMs: 0,
       flameWall: null,
       plantedMines: [],
@@ -98,7 +100,11 @@ export class DebugCombatSave extends CombatSave {
         empCooldown: 0,
         empStun: 0,
         push: true,
+        napalm: true,
         pushCooldown: 0,
+        napalmCooldown: 0,
+        napalmDuration: 0,
+        napalmDamage: 0,
       },
     };
   }

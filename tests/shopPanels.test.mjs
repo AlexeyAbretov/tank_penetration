@@ -102,9 +102,9 @@ for (const Panel of [ShopPanel, ProgressShopPanel]) {
     cards[0].click();
     assert.deepEqual(buys, ['5', 'Товар', 'Item']);
 
-    const many = Array.from({ length: 15 }, (_, i) => ({ ...first, id: String(i) }));
+    const many = Array.from({ length: wave ? 15 : 16 }, (_, i) => ({ ...first, id: String(i) }));
     panel.refresh({ ...view, tabs: many });
-    assert.equal(list.find(node => node.visible && node.width === 250).height, wave ? 38 : 35);
+    assert.equal(list.find(node => node.visible && node.width === 250).height, wave ? 35 : 33);
     assert.equal(mark.visible, false);
     assert.equal(icon.visible, true);
   });

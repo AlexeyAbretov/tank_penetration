@@ -11,6 +11,7 @@ import { MachineGun } from '@/entities/MachineGun';
 import { Mines } from '@/abilities/mines/Mines';
 import { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
 import { pushRules } from '@/abilities/push/pushRules';
+import { napalmRules } from '@/abilities/napalm/napalmRules';
 import { RocketSalvo } from '@/entities/RocketSalvo';
 import { Tank } from '@/entities/tank/Tank';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
@@ -85,6 +86,9 @@ export type SavedProgress = {
   // Сколько раз укорочен откат атомного взрыва. 0 — базовые 3 минуты. Прогресс сам останавливается на 2:30.
   nuclearCooldown: number;
   pushCooldown: number;
+  napalmCooldown: number;
+  napalmDuration: number;
+  napalmDamage: number;
   // Сколько раз удлинена энергетическая стена. 0 — базовая 1 с. Прогресс сам прибавляет 1 с и останавливается на 2 с.
   wallDuration: number;
   // Сколько раз укорочен откат энергетической стены. 0 — базовые 3 минуты. Прогресс сам снимает 0,5 с.
@@ -135,6 +139,8 @@ export type SavedProgress = {
   autoEmpOn: boolean;
   autoPush: boolean;
   autoPushOn: boolean;
+  autoNapalm: boolean;
+  autoNapalmOn: boolean;
 };
 
 export class ProgressSave {
@@ -207,6 +213,9 @@ export class ProgressSave {
       minesCooldown: 0,
       nuclearCooldown: 0,
       pushCooldown: 0,
+      napalmCooldown: 0,
+      napalmDuration: 0,
+      napalmDamage: 0,
       wallDuration: 0,
       wallCooldown: 0,
       bomberDamage: 0,
@@ -235,6 +244,8 @@ export class ProgressSave {
       autoEmpOn: false,
       autoPush: false,
       autoPushOn: false,
+      autoNapalm: false,
+      autoNapalmOn: false,
     };
   }
 
@@ -322,6 +333,9 @@ function parseProgress(value: unknown): SavedProgress | null {
     // Старые сохранения не писали откат атомного взрыва: бомба ждала базовые 3 минуты.
     nuclearCooldown: requiredInt(value.nuclearCooldown, 0, NuclearStrike.maxProgressCooldownLevel) ?? 0,
     pushCooldown: requiredInt(value.pushCooldown, 0, pushRules.maxProgressCooldownLevel()) ?? 0,
+    napalmCooldown: requiredInt(value.napalmCooldown, 0, napalmRules.maxProgressCooldownLevel()) ?? 0,
+    napalmDuration: requiredInt(value.napalmDuration, 0, napalmRules.maxProgressDurationLevel) ?? 0,
+    napalmDamage: requiredInt(value.napalmDamage, 0, Number.MAX_SAFE_INTEGER) ?? 0,
     // Старые сохранения не писали стену: завеса ждала базовую секунду и базовые 3 минуты.
     wallDuration: requiredInt(value.wallDuration, 0, EnergyWall.maxProgressDurationLevel) ?? 0,
     wallCooldown: requiredInt(value.wallCooldown, 0, EnergyWall.maxProgressCooldownLevel) ?? 0,
@@ -360,6 +374,8 @@ function parseProgress(value: unknown): SavedProgress | null {
     autoEmpOn: value.autoEmp === true && value.autoEmpOn !== false,
     autoPush: value.autoPush === true,
     autoPushOn: value.autoPush === true && value.autoPushOn !== false,
+    autoNapalm: value.autoNapalm === true,
+    autoNapalmOn: value.autoNapalm === true && value.autoNapalmOn !== false,
   };
 }
 

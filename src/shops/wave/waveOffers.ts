@@ -4,6 +4,7 @@ import { cooldownFor } from '@/abilities/cooldown';
 import { artilleryRules as artillery } from '@/abilities/artillery/artilleryRules';
 import { empRules as emp } from '@/abilities/emp/empRules';
 import { pushRules } from '@/abilities/push/pushRules';
+import { napalmRules } from '@/abilities/napalm/napalmRules';
 import { BomberStrike } from '@/abilities/bomber/BomberStrike';
 import { EnergyWall } from '@/abilities/wall/EnergyWall';
 import { IonCannon } from '@/abilities/ion/IonCannon';
@@ -86,6 +87,14 @@ export function waveUpgrade(
     case 'minesCooldownLevel':
       return upgrade(1000, n => Mines.cooldownFor(n, bonus.minesCooldownLevel),
         Mines.maxShopCooldownLevel, shop.minesOwned);
+    case 'napalmDamageLevel':
+      return damage(shop.napalmOwned, napalmRules.shop.damage + bonus.napalmDamage);
+    case 'napalmDurationLevel':
+      return upgrade(1000, n => napalmRules.durationFor(n, bonus.napalmDurationLevel),
+        napalmRules.maxShopDurationLevel, shop.napalmOwned);
+    case 'napalmCooldownLevel':
+      return upgrade(1000, n => cooldownFor(n, bonus.napalmCooldownLevel, napalmRules),
+        napalmRules.maxShopCooldownLevel(), shop.napalmOwned);
     case 'pushCooldownLevel':
       return upgrade(1000, n => cooldownFor(n, bonus.pushCooldownLevel, pushRules),
         pushRules.maxShopCooldownLevel(bonus.pushCooldownLevel), shop.pushOwned);
@@ -122,6 +131,7 @@ const equipment = {
   bomberOwned: BomberStrike.shop,
   empOwned: emp.shop,
   pushOwned: pushRules.shop,
+  napalmOwned: napalmRules.shop,
 } satisfies Record<Gear, { cost: number }>;
 
 export function gearOffer(key: Gear, shop: Readonly<WavePurchases>, coins: number) {

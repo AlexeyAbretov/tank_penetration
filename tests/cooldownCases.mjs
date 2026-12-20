@@ -4,6 +4,7 @@ export const cooldownCases = [
   { id: 'mines', base: 60_000, step: 1_000, waveMax: 20, progressMax: 20 },
   { id: 'nuclear', base: 180_000, step: 1_000, waveMax: 60, progressMax: 30 },
   { id: 'push', base: 180_000, step: 1_000, waveMax: 60, progressMax: 30 },
+  { id: 'napalm', base: 90_000, step: 1_000, waveMax: 30, progressMax: 30 },
   { id: 'ion', base: 60_000, step: 1_000, waveMax: 20, progressMax: 20 },
   { id: 'wall', base: 180_000, step: 100, waveMax: 5, progressMax: 5 },
   { id: 'bomber', base: 180_000, step: 6_000, waveMax: 10, progressMax: 10 },

@@ -127,6 +127,12 @@ export function waveShopView(
         gear('pushOwned', card.buy, phrase.pushReload(reload('pushCooldownLevel'))),
         level('pushCooldownLevel', card.reload1, 'cooldown'),
       ]),
+      tab('napalm', [
+        gear('napalmOwned', card.buy, phrase.napalm(durationLabel(current('napalmDurationLevel')), reload('napalmCooldownLevel'))),
+        level('napalmDamageLevel', card.napalmDamage),
+        level('napalmDurationLevel', card.napalmDuration, 'duration'),
+        level('napalmCooldownLevel', card.reload1, 'cooldown'),
+      ]),
     ],
   };
 }

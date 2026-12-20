@@ -11,6 +11,7 @@ import { MachineGun } from '@/entities/MachineGun';
 import { Mines } from '@/abilities/mines/Mines';
 import { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
 import { pushRules } from '@/abilities/push/pushRules';
+import { napalmRules } from '@/abilities/napalm/napalmRules';
 import { Tank } from '@/entities/tank/Tank';
 import { GAME } from '@/gameConfig';
 import type { ShopSave } from '@/saves/CombatSave';
@@ -98,6 +99,10 @@ export class ShopController {
       empStun: purchases.empStunLevel,
       push: purchases.pushOwned,
       pushCooldown: purchases.pushCooldownLevel,
+      napalm: purchases.napalmOwned,
+      napalmCooldown: purchases.napalmCooldownLevel,
+      napalmDuration: purchases.napalmDurationLevel,
+      napalmDamage: purchases.napalmDamageLevel,
     };
   }
 
@@ -139,6 +144,10 @@ export class ShopController {
     purchases.empStunLevel = Math.min(saved.empStun, empRules.maxShopStunLevel());
     purchases.pushOwned = saved.push;
     purchases.pushCooldownLevel = Math.min(saved.pushCooldown, pushRules.maxShopCooldownLevel(bonuses.pushCooldownLevel));
+    purchases.napalmOwned = saved.napalm;
+    purchases.napalmCooldownLevel = Math.min(saved.napalmCooldown, napalmRules.maxShopCooldownLevel());
+    purchases.napalmDurationLevel = Math.min(saved.napalmDuration, napalmRules.maxShopDurationLevel);
+    purchases.napalmDamageLevel = saved.napalmDamage;
     if (saved.wire) installEquipment(this.scene, this.tank, purchases, 'wireOwned');
     if (saved.machineGun) installEquipment(this.scene, this.tank, purchases, 'machineGunOwned');
     if (saved.laser) installEquipment(this.scene, this.tank, purchases, 'laserOwned');
