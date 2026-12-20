@@ -3,12 +3,14 @@
 // Одинаковые волны трек не перезапускают. Смена темы — короткий кроссфейд.
 // Пауза и гибель базы глушат звук сами: менеджер волн про музыку не знает.
 
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import type { EnemyWaves } from '@/types/EnemyWaves';
 import type { MusicVolume } from './MusicVolume';
 
 // Миллисекунды стыка. Короче — щелчок, длиннее — две темы звучат вместе.
 const FADE_MS = 600;
+const { BLUR, FOCUS, HIDDEN, VISIBLE } = Phaser.Core.Events;
+const focusEvents = [BLUR, FOCUS, HIDDEN, VISIBLE];
 
 type Track = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound | Phaser.Sound.NoAudioSound;
 type Theme = 'wave' | 'boss';
@@ -17,6 +19,7 @@ export class BattleMusic {
   private readonly wave: Track;
   private readonly boss: Track;
   private theme: Theme | null = null;
+  private gamePaused = false;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -27,6 +30,9 @@ export class BattleMusic {
     this.scene.sound.pauseOnBlur = false;
     this.wave = this.add('music-wave');
     this.boss = this.add('music-boss');
+    for (const event of focusEvents) {
+      scene.game.events.on(event, this.syncPlayback, this);
+    }
   }
 
   get volume(): number {
@@ -58,6 +64,13 @@ export class BattleMusic {
   }
 
   setPaused(paused: boolean): void {
+    this.gamePaused = paused;
+    this.syncPlayback();
+  }
+
+  private syncPlayback(): void {
+    // В магазине нет игровой паузы. Вкладка может стать видимой раньше возврата фокуса.
+    const paused = this.gamePaused || document.hidden || !document.hasFocus();
     // При смене волны оба трека могут звучать одновременно.
     for (const track of [this.wave, this.boss]) {
       if (paused && track.isPlaying) {
@@ -78,6 +91,9 @@ export class BattleMusic {
 
   // Рестарт сцены оставляет звуки в общем менеджере. Без destroy они наложатся на новую партию.
   destroy(): void {
+    for (const event of focusEvents) {
+      this.scene.game.events.off(event, this.syncPlayback, this);
+    }
     this.stop();
     this.wave.destroy();
     this.boss.destroy();
@@ -104,6 +120,8 @@ export class BattleMusic {
     if (!next.isPlaying) {
       next.play({ loop: true, volume: 0 });
     }
+    // Автопокупка может запустить следующую тему в фоновом окне.
+    this.syncPlayback();
     this.scene.tweens.add({
       targets: next,
       volume: this.gain.volume,

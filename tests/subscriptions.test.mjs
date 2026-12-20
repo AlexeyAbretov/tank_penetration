@@ -5,6 +5,8 @@ import EventEmitter from 'eventemitter3';
 import { load } from './load.mjs';
 
 globalThis.window = { location: { search: '' } };
+globalThis.document = { hidden: false, hasFocus: () => true };
+test.after(() => { delete globalThis.document; });
 Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
   value: { getItem: () => null, setItem() {} },
@@ -71,6 +73,7 @@ test('stop сохраняет подписки боя, destroy снимает и
 // Вместо аудиоустройства запоминаем громкость клипов в конце каждого перехода.
 function recordClips(game) {
   const clips = new Map();
+  game.game = { events: new EventEmitter() };
   game.registry = new Map();
   game.registry.remove = game.registry.delete;
   game.sound = {
@@ -93,6 +96,46 @@ function recordClips(game) {
   };
   return clips;
 }
+
+test('музыка между волнами ждёт и видимой вкладки, и фокуса окна', (t) => {
+  const [, , , game] = GameSceneFactory.scenes();
+  const clips = recordClips(game);
+  const { events } = game.game;
+  let focused = true;
+  t.mock.method(document, 'hasFocus', () => focused);
+  t.after(() => { document.hidden = false; });
+  for (let run = 0; run < 2; run++) {
+    const { music, effects } = game.profile.createAudio(game);
+    music.playForWave(1);
+    const wave = clips.get('music-wave');
+    focused = false;
+    events.emit('blur');
+    assert.equal(wave.isPaused, true);
+    focused = true;
+    events.emit('focus');
+    assert.equal(wave.isPlaying, true);
+    document.hidden = true;
+    events.emit('hidden');
+    assert.equal(wave.isPaused, true);
+    focused = false;
+    events.emit('blur');
+    document.hidden = false;
+    events.emit('visible');
+    assert.equal(wave.isPaused, true);
+    music.playForWave(10);
+    const boss = clips.get('music-boss');
+    assert.equal(boss.isPaused, true);
+    music.setPaused(true);
+    focused = true;
+    events.emit('focus');
+    assert.equal(boss.isPaused, true);
+    music.setPaused(false);
+    assert.equal(boss.isPlaying, true);
+    music.destroy();
+    effects.destroy();
+    assert.equal(events.eventNames().length, 0);
+  }
+});
 
 test('пауза во время перехода к боссу останавливает и возвращает оба трека', () => {
   const [, , , game] = GameSceneFactory.scenes();

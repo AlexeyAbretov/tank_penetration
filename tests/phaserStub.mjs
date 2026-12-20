@@ -70,4 +70,5 @@ const Input = {
 const Animations = { Events: { ANIMATION_COMPLETE: 'animationcomplete' } };
 const BlendModes = { ADD: 1 };
 const Geom = { Rectangle: class {}, Circle: class {} };
-export default { Scene, GameObjects, Physics, Scale, Scenes, Textures, Input, Animations, BlendModes, Geom, Math: math };
+const Core = { Events: { BLUR: 'blur', FOCUS: 'focus', HIDDEN: 'hidden', VISIBLE: 'visible' } };
+export default { Scene, GameObjects, Physics, Scale, Scenes, Core, Textures, Input, Animations, BlendModes, Geom, Math: math };
