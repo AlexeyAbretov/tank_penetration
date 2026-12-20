@@ -25,6 +25,24 @@ async function loadGame(data, debug = false) {
   return load('./tests/gameFixture.mjs');
 }
 
+test('старые записи округляют очки в пределах своего счётчика', async () => {
+  const data = new Map();
+  const { GameSceneFactory } = await loadGame(data);
+  for (const [score, run, progress] of [
+    [-1, 0, 0], [0, 0, 0], [1.5, 2, 2],
+    [1_000_000, 1_000_000, 1_000_000], [1_000_001, 1_000_000, 1_000_001],
+    [100_000_000, 1_000_000, 100_000_000], [100_000_001, 1_000_000, 100_000_000],
+    ['3', null, 0],
+  ]) {
+    data.set(combatKey, JSON.stringify({ ...JSON.parse(oldRun), score }));
+    data.set(progressKey, JSON.stringify({ ...JSON.parse(oldProgress), score }));
+    const [, , { campaign }] = GameSceneFactory.scenes();
+    const saved = campaign.combatSave.load();
+    assert.equal(saved && saved.score, run);
+    assert.equal(campaign.progressSave.load().score, progress);
+  }
+});
+
 // Перехватываем только колбэки выбора сложности. Phaser и окна не создаём.
 function difficultyChoice(scene) {
   const choice = {};

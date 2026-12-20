@@ -13,6 +13,7 @@ import { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
 import { RocketSalvo } from '@/entities/RocketSalvo';
 import { Tank } from '@/entities/tank/Tank';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
+import { requiredInt } from './requiredInt';
 
 const CAMPAIGN_KEY = 'tank-penetration-progress:v1';
 const SCORE_MAX = 100_000_000;
@@ -342,11 +343,4 @@ function parseProgress(value: unknown): SavedProgress | null {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
-}
-
-function requiredInt(value: unknown, min: number, max: number): number | null {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return null;
-  }
-  return Math.min(max, Math.max(min, Math.round(value)));
 }

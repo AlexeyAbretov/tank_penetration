@@ -22,6 +22,7 @@ import {
   type EnemySaveKind,
   type WavePhase,
 } from '@/types/EnemySave';
+import { requiredInt } from './requiredInt';
 
 export type { EnemySave, WavePhase } from '@/types/EnemySave';
 
@@ -460,11 +461,4 @@ function finite(value: unknown, min: number, max: number): number | null {
     return null;
   }
   return value;
-}
-
-function requiredInt(value: unknown, min: number, max: number): number | null {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return null;
-  }
-  return Math.min(max, Math.max(min, Math.round(value)));
 }

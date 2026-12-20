@@ -135,9 +135,9 @@
 
 ### Небольшие независимые задачи
 
-- [ ] Объединить подписку на обновление сцены и очистку при `SHUTDOWN` у [гильз](../src/gfx/casing.ts) и [фрагментов](../src/gfx/gibs.ts). Сохранить исчезновение гильзы в воздухе и приземление фрагментов.
-- [ ] Объединить чтение, запись и ограничение громкости [музыки](../src/sounds/MusicVolume.ts) и [эффектов](../src/sounds/EffectsVolume.ts). Сохранить разные ключи и начальные значения, подписки оставить у эффектов.
-- [ ] Вынести `requiredInt` из [CombatSave](../src/saves/CombatSave.ts) и [ProgressSave](../src/saves/ProgressSave.ts) в общую функцию в `saves`. Проверить границы и чтение старых записей в [тестах кампании](../tests/campaign.test.mjs).
+- [x] [Обновление и очистка при `SHUTDOWN`](../src/gfx/sceneFlights.ts) общие для [гильз](../src/gfx/casing.ts) и [фрагментов](../src/gfx/gibs.ts). Гильза гаснет в воздухе, фрагменты приземляются.
+- [x] [StoredVolume](../src/sounds/StoredVolume.ts) читает, записывает и ограничивает громкость [музыки](../src/sounds/MusicVolume.ts) и [эффектов](../src/sounds/EffectsVolume.ts). Ключи и начальные значения разные, подписки остались у эффектов. [Тесты](../tests/subscriptions.test.mjs) проверяют оба ползунка и очистку графических эффектов при перезапуске.
+- [x] [CombatSave](../src/saves/CombatSave.ts) и [ProgressSave](../src/saves/ProgressSave.ts) используют общую функцию [requiredInt](../src/saves/requiredInt.ts). [Тесты кампании](../tests/campaign.test.mjs) проверяют границы и чтение старых записей.
 
 **Граница объединения.** [Артиллерия](../src/abilities/artillery/calculateImpacts.ts) после исчерпания попыток принимает последнюю точку, чтобы сохранить размер залпа. [Мины](../src/abilities/mines/Mines.ts) учитывают запретные зоны и могут отказаться от постановки. Оставить эти алгоритмы раздельными.
 

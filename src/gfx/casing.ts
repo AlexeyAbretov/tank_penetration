@@ -4,6 +4,7 @@
 
 import Phaser from 'phaser';
 import { bake } from './bake';
+import { sceneFlights, type Flight } from './sceneFlights';
 
 const casingKey = 'spent-casing';
 const casingFrame = { w: 8, h: 4 };
@@ -11,17 +12,9 @@ const casingFrame = { w: 8, h: 4 };
 const casingFit = 1.5;
 const gravity = 1200;
 
-type Flight = {
-  image: Phaser.GameObjects.Image;
-  vx: number;
-  vy: number;
-  spin: number;
-  gravity: number;
-  age: number;
-  lifeMs: number;
-};
+type CasingFlight = Flight & { gravity: number };
 
-const flights = new WeakMap<Phaser.Scene, Flight[]>();
+const flightsOf = sceneFlights(step);
 
 // travel — угол выстрела: 0 смотрит вправо. Гильза идёт вверх от ствола и немного назад.
 // scale — масштаб картинки 8×4 до множителя читаемости. heft — тяжесть: 1 у пули.
@@ -53,56 +46,15 @@ export function ejectCasing(
   });
 }
 
-function flightsOf(scene: Phaser.Scene): Flight[] {
-  const existing = flights.get(scene);
-  if (existing) {
-    return existing;
-  }
-  const bag: Flight[] = [];
-  flights.set(scene, bag);
-  const onUpdate = (_time: number, delta: number) => step(scene, bag, delta);
-  scene.events.on(Phaser.Scenes.Events.UPDATE, onUpdate);
-  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-    scene.events.off(Phaser.Scenes.Events.UPDATE, onUpdate);
-    for (const flight of bag) {
-      if (flight.image.active) {
-        flight.image.destroy();
-      }
-    }
-    bag.length = 0;
-    flights.delete(scene);
-  });
-  return bag;
-}
-
-function step(scene: Phaser.Scene, bag: Flight[], delta: number): void {
-  // Пауза ставит time.paused и не останавливает update сцены.
-  if (scene.time.paused) {
-    return;
-  }
-  const dt = Math.min(delta, 64) / 1000;
-  const ms = dt * 1000;
-  for (let i = bag.length - 1; i >= 0; i -= 1) {
-    const flight = bag[i];
-    if (!flight || !flight.image.active) {
-      bag.splice(i, 1);
-      continue;
-    }
-    flight.age += ms;
-    if (flight.age >= flight.lifeMs) {
-      flight.image.destroy();
-      bag.splice(i, 1);
-      continue;
-    }
-    flight.vy += flight.gravity * dt;
-    flight.image.x += flight.vx * dt;
-    flight.image.y += flight.vy * dt;
-    flight.image.rotation += flight.spin * dt;
-    // Гаснет в воздухе. Очередь из нескольких пуль засыпала бы ствол, если гильзы ложились.
-    const left = flight.lifeMs - flight.age;
-    if (left < 180) {
-      flight.image.setAlpha(left / 180);
-    }
+function step(flight: CasingFlight, dt: number): void {
+  flight.vy += flight.gravity * dt;
+  flight.image.x += flight.vx * dt;
+  flight.image.y += flight.vy * dt;
+  flight.image.rotation += flight.spin * dt;
+  // Гаснет в воздухе. Очередь из нескольких пуль засыпала бы ствол, если гильзы ложились.
+  const left = flight.lifeMs - flight.age;
+  if (left < 180) {
+    flight.image.setAlpha(left / 180);
   }
 }
 

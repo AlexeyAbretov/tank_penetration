@@ -15,6 +15,87 @@ Object.defineProperty(globalThis, 'localStorage', {
 const { GameSceneFactory } = await load('./src/scenes/GameSceneFactory.ts');
 const { BattleEffects } = await load('./src/sounds/BattleEffects.ts');
 const { EffectsVolume } = await load('./src/sounds/EffectsVolume.ts');
+const { MusicVolume } = await load('./src/sounds/MusicVolume.ts');
+
+test('ползунки сохраняют независимые значения и ограничивают громкость при чтении и записи', t => {
+  const data = new Map();
+  t.mock.method(localStorage, 'getItem', key => data.get(key) ?? null);
+  t.mock.method(localStorage, 'setItem', (key, value) => data.set(key, value));
+  for (const [Volume, key, initial] of [
+    [MusicVolume, 'tank-penetration-music:v1', 0.45],
+    [EffectsVolume, 'tank-penetration-effects:v1', 1],
+  ]) {
+    assert.equal(new Volume().volume, initial);
+    for (const [raw, expected] of [['bad', initial], ['-1', 0], ['2', 1]]) {
+      data.set(key, raw);
+      assert.equal(new Volume().volume, expected);
+    }
+    const gain = new Volume();
+    for (const [level, expected] of [[-1, 0], [2, 1], [0.6, 0.6]]) {
+      gain.setVolume(level);
+      assert.equal(gain.volume, expected);
+      assert.equal(data.get(key), String(expected));
+      assert.equal(new Volume().volume, expected);
+    }
+  }
+});
+
+test('гильза гаснет в полёте, фрагмент остаётся на земле до истечения срока', async () => {
+  const { ejectCasing } = await load('./src/gfx/casing.ts');
+  const { scatterGibs } = await load('./src/gfx/gibs.ts');
+  const events = new EventEmitter();
+  const images = [];
+  const scene = {
+    events, time: { paused: false },
+    textures: { exists: () => true, get: () => ({ getSourceImage: () => ({ width: 120 }) }) },
+    add: { image(x, y) {
+      const image = {
+        x, y, active: true, displayWidth: 2, displayHeight: 2,
+        setDepth() { return this; }, setScale() {},
+        setOrigin(ox, oy) { this.originX = ox; this.originY = oy; return this; },
+        setRotation(angle) { this.rotation = angle; },
+        setAlpha(alpha) { this.alpha = alpha; },
+        destroy() { this.active = false; },
+      };
+      images.push(image);
+      return image;
+    } },
+  };
+  const point = { x: 0, y: 100 };
+  const bit = { ...point, key: 'bit', rotation: 0, originX: 0.5, originY: 0.5, scaleX: 1, scaleY: 1 };
+  const tick = () => events.emit('update', 0, 50);
+  for (let run = 0; run < 2; run++) {
+    images.length = 0;
+    ejectCasing(scene, 0, 100, 0, 1, 1);
+    scatterGibs(scene, [bit], point, point, 800, 1);
+    const [casing, stain, fragment] = images;
+    scene.time.paused = true;
+    tick();
+    assert.equal(casing.y, 100);
+    assert.equal(fragment.y, 99);
+    scene.time.paused = false;
+    tick();
+    assert.ok(fragment.y < 99);
+    for (let i = 1; i < 8; i++) tick();
+    assert.equal(casing.alpha, 60 / 180);
+    assert.ok(casing.y < 100);
+    const landed = fragment.y;
+    assert.ok(landed >= 98 && landed <= 99);
+    tick();
+    tick();
+    assert.equal(casing.active, false);
+    assert.equal(fragment.y, landed);
+    assert.ok(fragment.active && stain.active);
+    if (run === 0) {
+      for (let i = 10; i < 16; i++) tick();
+      assert.ok(!fragment.active && !stain.active);
+    }
+    ejectCasing(scene, 0, 100, 0, 1, 1);
+    events.emit('shutdown');
+    assert.equal(events.listenerCount('update'), 0);
+    assert.ok(images.every(image => !image.active));
+  }
+});
 
 test('при каждом входе в меню работает только текущая подписка на размер и громкость', async () => {
   const { ImpactSounds } = await load('./src/sounds/ImpactSounds.ts');

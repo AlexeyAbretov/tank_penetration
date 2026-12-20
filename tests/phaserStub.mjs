@@ -40,12 +40,13 @@ const math = {
   },
   Clamp: (value, min, max) => Math.min(max, Math.max(min, value)),
   Between: min => min,
+  FloatBetween: (min, max) => (min + max) / 2,
   Distance: { Between: (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1) },
 };
 
 export class Scene {}
 export const Scale = { Events: { RESIZE: 'resize' } };
-export const Scenes = { Events: { SHUTDOWN: 'shutdown', POST_UPDATE: 'postupdate' } };
+export const Scenes = { Events: { SHUTDOWN: 'shutdown', UPDATE: 'update', POST_UPDATE: 'postupdate' } };
 export const GameObjects = {
   Container: class extends EventEmitter {
     add() {}

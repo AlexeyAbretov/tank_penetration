@@ -6,6 +6,7 @@ import Phaser from 'phaser';
 import { GAME } from '@/gameConfig';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { bake } from './bake';
+import { sceneFlights, type Flight } from './sceneFlights';
 
 // Прямоугольник внутри кадра, в пикселях текстуры.
 export type GibCut = { x: number; y: number; w: number; h: number };
@@ -36,15 +37,9 @@ export type GibPose = {
   y: number;
 };
 
-type Flight = {
-  image: Phaser.GameObjects.Image;
-  vx: number;
-  vy: number;
-  spin: number;
+type GibFlight = Flight & {
   groundY: number;
   landed: boolean;
-  age: number;
-  lifeMs: number;
 };
 
 const stainKey = 'gib-blood';
@@ -52,7 +47,7 @@ const stainFrame = { w: 120, h: 36 };
 // Пиксели в секунду. Подброс около половины роста, к земле куски сходятся за полсекунды.
 const gravity = 1700;
 
-const flights = new WeakMap<Phaser.Scene, Flight[]>();
+const flightsOf = sceneFlights(step);
 
 // Нарезает кадр и ставит каждый прямоугольник туда, где он был на живом спрайте.
 // null — картинка другого размера: прямоугольники с неё снимут не те куски.
@@ -170,68 +165,27 @@ export function scatterGibs(
   }
 }
 
-function flightsOf(scene: Phaser.Scene): Flight[] {
-  const existing = flights.get(scene);
-  if (existing) {
-    return existing;
-  }
-  const bag: Flight[] = [];
-  flights.set(scene, bag);
-  const onUpdate = (_time: number, delta: number) => step(scene, bag, delta);
-  scene.events.on(Phaser.Scenes.Events.UPDATE, onUpdate);
-  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-    scene.events.off(Phaser.Scenes.Events.UPDATE, onUpdate);
-    for (const flight of bag) {
-      if (flight.image.active) {
-        flight.image.destroy();
-      }
-    }
-    bag.length = 0;
-    flights.delete(scene);
-  });
-  return bag;
-}
-
-function step(scene: Phaser.Scene, bag: Flight[], delta: number): void {
-  // Пауза ставит time.paused и не останавливает update сцены. Твины трупа в это время стоят.
-  if (scene.time.paused) {
+function step(flight: GibFlight, dt: number): void {
+  if (flight.landed) {
     return;
   }
-  const dt = Math.min(delta, 64) / 1000;
-  const ms = dt * 1000;
-  for (let i = bag.length - 1; i >= 0; i -= 1) {
-    const flight = bag[i];
-    if (!flight || !flight.image.active) {
-      bag.splice(i, 1);
-      continue;
-    }
-    flight.age += ms;
-    if (flight.age >= flight.lifeMs) {
-      flight.image.destroy();
-      bag.splice(i, 1);
-      continue;
-    }
-    if (flight.landed) {
-      continue;
-    }
-    flight.vy += gravity * dt;
-    flight.image.x += flight.vx * dt;
-    flight.image.y += flight.vy * dt;
-    flight.image.rotation += flight.spin * dt;
-    // Пока летит вверх, землю не ловим: ноги стартуют уже на линии подошвы.
-    if (flight.vy < 0) {
-      continue;
-    }
-    const bottom = lowest(flight.image);
-    if (bottom < flight.groundY) {
-      continue;
-    }
-    flight.image.y -= bottom - flight.groundY;
-    flight.vx = 0;
-    flight.vy = 0;
-    flight.spin = 0;
-    flight.landed = true;
+  flight.vy += gravity * dt;
+  flight.image.x += flight.vx * dt;
+  flight.image.y += flight.vy * dt;
+  flight.image.rotation += flight.spin * dt;
+  // Пока летит вверх, землю не ловим: ноги стартуют уже на линии подошвы.
+  if (flight.vy < 0) {
+    return;
   }
+  const bottom = lowest(flight.image);
+  if (bottom < flight.groundY) {
+    return;
+  }
+  flight.image.y -= bottom - flight.groundY;
+  flight.vx = 0;
+  flight.vy = 0;
+  flight.spin = 0;
+  flight.landed = true;
 }
 
 // Короткий подброс. Общий снос от взрыва уносил всю кучу с лужи, кровь оставалась на ноге.
