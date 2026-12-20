@@ -179,15 +179,17 @@ test('старый прогресс получает независимые ав
 
 test('в новом дебаге все три режима включены, после загрузки выключатели сохраняют выбор', async () => {
   const data = new Map();
-  const { GameSceneFactory: factory } = await loadGame(data, true);
+  const { GameSceneFactory: factory, ABILITY_IDS } = await loadGame(data, true);
   const [, , , game] = factory.scenes();
   const shop = game.profile.progressShop;
   assert.equal(shop.autoFireEnabled(), true);
   assert.equal(shop.autoAimEnabled(), true);
   assert.equal(shop.autoShopEnabled(), true);
-  for (const id of ['emp', 'nuclear', 'push', 'napalm']) {
-    assert.equal(shop.autoApplyOwned(id), true);
-    assert.equal(shop.autoApplyEnabled(id), false);
+  const run = game.profile.campaign.combatSave.load();
+  for (const id of ABILITY_IDS) {
+    assert.equal(run.shop[id], true, id);
+    assert.equal(shop.autoApplyOwned(id), true, id);
+    assert.equal(shop.autoApplyEnabled(id), false, id);
   }
   shop.toggleAutoApply('emp');
   shop.toggleAutoApply('push');

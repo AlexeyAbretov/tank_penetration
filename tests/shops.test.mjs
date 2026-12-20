@@ -13,6 +13,10 @@ const fixture = await load('./tests/gameFixture.mjs');
 const { waveUpgrade } = await load('./src/shops/wave/waveOffers.ts');
 const { progressUpgrade, defeatLevels } = await load('./src/shops/progress/progressOffers.ts');
 
+test('для каждой способности заданы проверки отката в обоих магазинах', () => {
+  assert.deepEqual(cooldownCases.map(config => config.id).sort(), [...fixture.ABILITY_IDS].sort());
+});
+
 for (const config of cooldownCases) {
   const { id, base, step, progressMax } = config;
   test(`${id}: откат, следующий шаг и предел на обеих витринах`, () => {
@@ -42,6 +46,13 @@ class Panel {
   hide() {}
   setPaused() {}
   card(tab, index = 0) { return this.view.tabs.find(t => t.id === tab).cards[index]; }
+  byTitle(id, ...titles) {
+    const tab = this.view.tabs.find(item => item.id === id);
+    assert.ok(tab, id);
+    const matches = tab.cards.filter(card => titles.includes(card.title));
+    assert.equal(matches.length, 1, id + ' — ' + titles.join(' / '));
+    return matches[0];
+  }
 }
 
 function shops({ difficulty = 'normal', coins = 1000000, levels = {}, module = fixture } = {}) {
@@ -78,6 +89,34 @@ function shops({ difficulty = 'normal', coins = 1000000, levels = {}, module = f
   points.panel = new Panel();
   points.open(wave.purchases);
   return { wave, wallet, changes, mounts, points, progress, saves, campaign };
+}
+
+for (const id of fixture.ABILITY_IDS) {
+  test(`${id}: покупка способности, обоих улучшений отката и автоприменения`, () => {
+    const { wave, wallet, points, progress } = shops();
+    const { card, auto } = fixture.t();
+    const reload = [card.reload1, card.reload01, card.reloadMin];
+    assert.equal(wave.panel.byTitle(id, ...reload).open, false);
+    wave.panel.byTitle(id, card.buy).buy();
+    assert.equal(wave.capture()[id], true);
+    const coins = wallet.coins;
+    const upgrade = wave.panel.byTitle(id, ...reload);
+    assert.equal(upgrade.canBuy, true);
+    upgrade.buy();
+    assert.ok(wallet.coins < coins);
+    assert.equal(wave.capture()[id + 'Cooldown'], 1);
+
+    const score = progress.score;
+    points.panel.byTitle(id, ...reload).buy();
+    assert.ok(progress.score < score);
+    assert.equal(progress[id + 'Cooldown'], 1);
+    assert.equal(points.autoApplyOwned(id), false);
+    const remaining = progress.score;
+    points.panel.byTitle(id, auto.use).buy();
+    assert.ok(progress.score < remaining);
+    assert.equal(points.autoApplyOwned(id), true);
+    assert.equal(points.autoApplyEnabled(id), true);
+  });
 }
 
 test('напалм открывает улучшения за 500 монет, длительность ограничена отдельно в каждом магазине', () => {
