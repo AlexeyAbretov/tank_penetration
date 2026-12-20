@@ -337,7 +337,7 @@ WebView2: проект `webview/TankPenetration.csproj`, сборка — `scrip
 | Цена монет | `src/shops/wave/waveOffers.ts` — `waveUpgrade` для уровня, `gearOffer` и поле `shop` у сущности или конфига способности для разовой покупки | `docs/manual/shop.md` |
 | Цена очков | `src/shops/progress/progressOffers.ts` — `progressUpgrade` для уровня, `autoPrices` для авторежима | `docs/manual/defeat.md` |
 | Новая кнопка витрины | Предложение в `waveOffers.ts` или `progressOffers.ts`, карточка в `waveShopView.ts` или `progressShopView.ts` | Окно только если изменилась вёрстка карточки |
-| Новая клавиша способности | `ABILITY_IDS` и `ABILITY_DIGITS` в `src/abilities/abilityIds.ts` | Иконка в `src/ui/hud/abilityList.ts`, `keys.ability` во всех языках, обработчик для `BattleAbilities` в `CombatSystem`, `docs/manual/play.md` и `docs/manual/skills.md` |
+| Новая клавиша способности | `ABILITY_IDS` и `ABILITY_DIGITS` в `src/abilities/abilityIds.ts` | Иконка в `src/ui/hud/abilityList.ts`, `keys.ability` во всех языках, обработчик для `BattleAbilities` в `CombatSystem`, `docs/manual/play.md` и `docs/manual/skills.md`. Затем поиск старого числа по закону 13: `launch.md`, магазин, комментарии и имена тестов |
 | Новый вид паузы | Класс `Pause` | Строка в `GameSceneFactory` |
 | Запись нового поля | Тип в `CombatSave` или `ProgressSave` и разбор старых сохранений | Таблица ключей здесь, если ключ новый |
 | Новый игровой файл в `public/` | `preload` владельца буквальной строкой, файл в группе `assets/` или `audio/`; картинка врага — в `assets/enemies/<вид>/` | `imagePreloader` или `soundPreloader`, `packedFiles` с пометкой `'debug'` для отладочных ресурсов |
@@ -366,7 +366,7 @@ WebView2: проект `webview/TankPenetration.csproj`, сборка — `scrip
 3. Добавить код вида в `src/types/EnemySave.ts`, класс в `ENEMIES` и создание с восстановлением в `EnemyFactory`. Правило выхода задать в `planWave.ts`, место в отладочном круге — в `planDebugWave.ts`.
 4. Картинки вида кладут в `public/assets/enemies/<вид>/`. `preload` картинок, вызов из `imagePreloader`, прогрев в `ensureGameTextures`.
 5. Каждый новый файл `public/` — в `packedFiles`.
-6. Обычный вид — `docs/manual/enemies.md`, босс — `docs/manual/bosses.md`, сбор волны — `docs/manual/waves.md`.
+6. Обычный вид — `docs/manual/enemies.md`, босс — `docs/manual/bosses.md`, сбор волны — `docs/manual/waves.md`. Если вид вошёл в уже названный список хозяев, обнови этот список в комментарии и в текущих главах.
 
 ## Новая покупка партии
 
