@@ -3,16 +3,16 @@
 // Пока корпус жив и винты крутятся, они шумят. Под ЭМИ и после гибели шум молчит.
 
 import Phaser from 'phaser';
-import { enemyHasteOf, GAME } from '@/gameConfig';
+import { GAME } from '@/gameConfig';
 import { bake } from '@/gfx/bake';
 import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
 import { wreckSmokeAt } from '@/gfx/wreckSmoke';
 import { syncDroneRotors } from '@/sounds/DroneCarrierSounds';
 import type { WorldPoint } from '@/types/WorldPoint';
-import { EnemyUnit, type Strike } from './EnemyUnit';
+import { FlyingEnemy, type Strike } from './FlyingEnemy';
 import { StrikeDrone } from '../projectiles/StrikeDrone';
 
-export class DroneCarrier extends EnemyUnit {
+export class DroneCarrier extends FlyingEnemy {
   static readonly debutWave = 50;
   // На одной босс-волне больше этого числа не выходит.
   static readonly maxOnField = 2;
@@ -68,9 +68,6 @@ export class DroneCarrier extends EnemyUnit {
 
   private shadow?: Phaser.GameObjects.Image;
   private smoke?: Phaser.GameObjects.Particles.ParticleEmitter;
-  private phase: 'fly' | 'hover' = 'fly';
-  private destX = 0;
-  private destY = 0;
   private elapsed = 0;
   private nextShot = 0;
   private shotsLeft = 0;
@@ -203,37 +200,12 @@ export class DroneCarrier extends EnemyUnit {
     this.voice();
   }
 
-  override march(): void {
-    this.pickDest();
-    this.phase = 'fly';
-    this.steer();
-  }
-
-  override syncPace(): void {
-    if (this.outOfCombat || this.phase !== 'fly') {
-      return;
-    }
-    this.steer();
-  }
-
   // Глушение гасит скорость. После срока винт снова крутится, и перелёт продолжается.
   protected override resumeMarch(): void {
     if (this.anims.isPaused) {
       this.anims.resume();
     }
-    if (this.phase === 'fly') {
-      this.steer();
-    }
-  }
-
-  protected override act(delta: number): void {
-    const step = delta * enemyHasteOf(this.scene.registry);
-    if (this.phase === 'fly') {
-      this.fly(delta);
-      return;
-    }
-    this.body?.stop();
-    this.tickHover(step);
+    this.steerIfFlying();
   }
 
   protected override onDie(slain: boolean): void {
@@ -297,17 +269,7 @@ export class DroneCarrier extends EnemyUnit {
     shade.setDepth(this.depth - 0.15);
   }
 
-  private fly(delta: number): void {
-    if (this.arrived(delta)) {
-      this.body?.stop();
-      this.beginHover();
-      return;
-    }
-    this.steer();
-  }
-
-  private beginHover(): void {
-    this.phase = 'hover';
+  protected override beginHover(): void {
     this.elapsed = 0;
     this.nextShot = 0;
     this.shotsLeft = this.droneCount;
@@ -315,7 +277,7 @@ export class DroneCarrier extends EnemyUnit {
   }
 
   // Один залп на зависании. После последнего дрона короткая пауза и новая точка.
-  private tickHover(step: number): void {
+  protected override tickHover(step: number): void {
     this.elapsed += step;
     if (this.shotsLeft > 0 && this.elapsed >= this.nextShot) {
       this.fireDrone();
@@ -329,9 +291,7 @@ export class DroneCarrier extends EnemyUnit {
     if (this.shotsLeft > 0 || this.elapsed < this.departAt) {
       return;
     }
-    this.pickDest();
-    this.phase = 'fly';
-    this.steer();
+    this.march();
   }
 
   private fireDrone(): void {
@@ -358,63 +318,11 @@ export class DroneCarrier extends EnemyUnit {
     return up;
   }
 
-  private steer(): void {
-    const body = this.body as Phaser.Physics.Arcade.Body | null;
-    if (!body?.enable) {
-      return;
-    }
-    this.seatDest();
-    const haste = enemyHasteOf(this.scene.registry);
-    const angle = Phaser.Math.Angle.Between(this.x, this.y, this.destX, this.destY);
-    const speed = this.cruise() * haste;
-    body.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
+  protected override get flightSpeed(): number {
+    return DroneCarrier.moveSpeed;
   }
 
-  private arrived(delta: number): boolean {
-    const dist = Phaser.Math.Distance.Between(this.x, this.y, this.destX, this.destY);
-    const step = this.cruise() * enemyHasteOf(this.scene.registry) * (delta / 1000);
-    return dist <= Math.max(14, step + 2);
-  }
-
-  private cruise(): number {
-    return DroneCarrier.moveSpeed + this.paceRank * 2;
-  }
-
-  // Точка перелёта за новым краем остаётся на той же доле ширины, что и корпус.
-  override followWidth(previous: number): void {
-    if (this.active && previous > GAME.width && this.destX > GAME.width) {
-      this.destX *= GAME.width / previous;
-    }
-    super.followWidth(previous);
-  }
-
-  // Старая точка дальней четверти после сужения окна остаётся за краем. Сажаем её в текущий прямоугольник.
-  private seatDest(): void {
-    const box = this.roam();
-    if (this.destX > box.right || this.destX < box.left) {
-      this.destX = Phaser.Math.Clamp(this.destX, box.left, box.right);
-    }
-  }
-
-  // Левее трёх четвертей ширины не садится.
-  private pickDest(): void {
-    const box = this.roam();
-    for (let i = 0; i < 8; i += 1) {
-      const x = Phaser.Math.Between(box.left, box.right);
-      const y = Phaser.Math.Between(box.top, box.bottom);
-      if (Phaser.Math.Distance.Between(this.x, this.y, x, y) >= 120) {
-        this.destX = x;
-        this.destY = y;
-        return;
-      }
-    }
-    const midX = (box.left + box.right) / 2;
-    const midY = (box.top + box.bottom) / 2;
-    this.destX = this.x < midX ? box.right : box.left;
-    this.destY = this.y < midY ? box.bottom : box.top;
-  }
-
-  private roam(): { left: number; right: number; top: number; bottom: number } {
+  protected override roam(): { left: number; right: number; top: number; bottom: number } {
     const left = Math.round((GAME.width * 3) / 4);
     const fit = DroneCarrier.placed;
     // Правый винт на x = 232. Отступ, чтобы корма не уходила за край поля.

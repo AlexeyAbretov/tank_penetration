@@ -6,6 +6,7 @@ import { GameSceneFactory } from '@/scenes/GameSceneFactory';
 import { combatBonuses } from '@/systems/combat/combatBonuses';
 
 export { GameSceneFactory, combatBonuses };
+export { GAME } from '@/gameConfig';
 export { setLanguage, t } from '@/locale';
 export { ShopPanel } from '@/ui/shops/ShopPanel';
 export { ProgressShopPanel } from '@/ui/shops/ProgressShopPanel';

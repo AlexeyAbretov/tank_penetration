@@ -4,8 +4,62 @@ import test from 'node:test';
 import EventEmitter from 'eventemitter3';
 import { load } from './load.mjs';
 
-const { CombatSystem, EnemyShot, Rocket, GuidedRocket, StrikeDrone, EnemyUnit, Helicopter, DroneCarrier } =
+const { GAME, CombatSystem, EnemyShot, Rocket, GuidedRocket, StrikeDrone, EnemyUnit, Helicopter, DroneCarrier } =
   await load('./tests/gameFixture.mjs');
+
+// Заглушка Between выбирает левый верхний угол зоны полёта.
+function airborne(Unit, y) {
+  const unit = Object.assign(Object.create(Unit.prototype), {
+    active: true, x: 1200, y, paceWave: 5,
+    scene: { registry: new Map() },
+    body: {
+      enable: true,
+      setVelocity(x, y) { this.velocity = { x, y }; },
+      stop() { this.setVelocity(0, 0); },
+    },
+    arm: 'rocket', rocketCount: 3, droneCount: 3,
+  });
+  unit.march();
+  return unit;
+}
+
+for (const [Unit, top, speed] of [[Helicopter, 140, 200], [DroneCarrier, 155, 180]]) {
+  test(`${Unit.name} сразу меняет скорость в пути и останавливается перед длинным шагом`, t => {
+    const unit = airborne(Unit, top);
+    const fire = t.mock.method(unit, Unit === Helicopter ? 'fireOne' : 'fireDrone', () => {});
+    assert.equal(unit.body.velocity.x, -speed);
+    unit.scene.registry.set('enemyHaste', 2);
+    unit.syncPace();
+    assert.equal(unit.body.velocity.x, -2 * speed);
+
+    // До цели 240 пикселей. За полсекунды не долетит, за 700 мс уже пролетит мимо.
+    unit.act(500);
+    assert.equal(unit.body.velocity.x, -2 * speed);
+    unit.act(700);
+    unit.scene.registry.set('enemyHaste', 1);
+    unit.syncPace();
+    assert.deepEqual(unit.body.velocity, { x: 0, y: 0 });
+    assert.equal(unit.x, 1200);
+    assert.equal(fire.mock.callCount(), 0);
+    unit.act(16);
+    assert.equal(fire.mock.callCount(), 1);
+  });
+
+  test(`${Unit.name} при сужении поля переносит цель за краем и меняет курс`, t => {
+    const width = GAME.width;
+    t.after(() => { GAME.width = width; });
+    GAME.width = 1920;
+    const unit = airborne(Unit, top + 180);
+    assert.ok(unit.body.velocity.x > 0);
+    GAME.width = 1280;
+    unit.followWidth(1920);
+    unit.act(16);
+    // Цель сдвинулась с 1440 на 960, корпус остался на 1200.
+    assert.equal(unit.x, 1200);
+    assert.ok(Math.abs(unit.body.velocity.x + 0.8 * speed) < 1e-8);
+    assert.ok(Math.abs(unit.body.velocity.y + 0.6 * speed) < 1e-8);
+  });
+}
 
 function flight(Type, damage = 1) {
   const scene = {
