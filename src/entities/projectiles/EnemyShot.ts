@@ -9,7 +9,7 @@ import { playGunnerShot } from '@/sounds/GunnerShot';
 
 // Image, не Sprite: у пули нет покадровой анимации, только одна текстура enemy-bullet.
 export class EnemyShot extends Physics.Arcade.Image {
-  // Урон этой пули. Стрелок и пикап задают разное число при создании.
+  // Урон этой пули. Вид задаёт своё число при создании.
   readonly damage: number;
   // Скорость без темпа. launch запоминает её, syncPace умножает на текущий множитель.
   private flightSpeed = 0;

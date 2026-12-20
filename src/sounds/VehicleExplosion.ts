@@ -1,5 +1,5 @@
 // Взрыв машины из public/audio/enemies/pickup_exposion.mp3.
-// Клип общий: его играют пикап, багги и вертолёт. В файле срезаны тишина в начале и пустой хвост.
+// Клип общий: его играет техника с mechanical(). В файле срезаны тишина в начале и пустой хвост.
 
 import type Phaser from 'phaser';
 import type { EffectsVolume } from './EffectsVolume';

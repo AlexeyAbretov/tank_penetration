@@ -1,4 +1,4 @@
-// У атомного взрыва и импульса по 60 уровней на оба магазина.
+// У атомного взрыва и импульса у магазина волны до 60 уровней отката, у прогресса — до 30.
 export const cooldownCases = [
   { id: 'artillery', base: 60_000, step: 1_000, waveMax: 20, progressMax: 20 },
   { id: 'mines', base: 60_000, step: 1_000, waveMax: 20, progressMax: 20 },

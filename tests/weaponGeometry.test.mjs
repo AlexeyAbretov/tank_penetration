@@ -1,4 +1,4 @@
-// Координаты на поле до переноса поворота оружия в gfx.
+// Координаты дула и окна гильзы на поле. Поворот считает gfx/weaponOffset, враг задаёт крепление и отдачу.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from './load.mjs';

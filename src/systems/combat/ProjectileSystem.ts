@@ -1,4 +1,4 @@
-// Пули и ракеты врагов: уборка за экраном, урон по танку, поглощение и гашение на завесе.
+// Чужие пули, ракеты, снаряды тяжёлого танка и ударные дроны: уборка за экраном, урон по танку, поглощение и гашение на завесе.
 
 import type Phaser from 'phaser';
 import type { EnemyShot } from '@/entities/projectiles/EnemyShot';
@@ -92,7 +92,7 @@ export class ProjectileSystem {
     });
   }
 
-  // Свой бросок на каждый патрон и снаряд. Очередь общий шанс не делит.
+  // Свой бросок на каждый патрон, снаряд и дрон. Очередь общий шанс не делит.
   private absorbed(): boolean {
     const chance = this.absorbChance;
     if (chance <= 0) {
