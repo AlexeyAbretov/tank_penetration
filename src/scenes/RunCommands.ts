@@ -28,8 +28,6 @@ export class RunCommands {
   private readonly hud: GameHud;
   private readonly combat: CombatPort;
   private readonly progress: ProgressShopController;
-  private readonly hasteKey?: Phaser.Input.Keyboard.Key;
-  private readonly hasteNumpad?: Phaser.Input.Keyboard.Key;
   private readonly pauseKey?: Phaser.Input.Keyboard.Key;
 
   constructor({ scene, hud, combat, progress, actions }: CommandBindings) {
@@ -38,11 +36,8 @@ export class RunCommands {
     this.progress = progress;
     const keyboard = scene.input.keyboard;
     const codes = Phaser.Input.Keyboard.KeyCodes;
-    this.hasteKey = keyboard?.addKey(codes.PLUS);
-    this.hasteNumpad = keyboard?.addKey(codes.NUMPAD_ADD);
     this.pauseKey = keyboard?.addKey(codes.ESC);
 
-    hud.onHasteCycle(actions.cycleHaste);
     hud.onSettings(actions.openSettings);
     hud.pauseScreen.onNewGame(actions.askDifficulty);
     hud.pauseScreen.onMainMenu(actions.mainMenu);
@@ -90,8 +85,7 @@ export class RunCommands {
   }
 
   hastePressed(): boolean {
-    const down = (key?: Phaser.Input.Keyboard.Key) => !!key && Phaser.Input.Keyboard.JustDown(key);
-    return down(this.hasteKey) || down(this.hasteNumpad);
+    return false;
   }
 
   pausePressed(): boolean {

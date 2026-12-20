@@ -15,7 +15,7 @@ function animations() {
   };
 }
 
-function battle(search = '') {
+function battle(search = '', keyboard) {
   window.location.search = search;
   const [, , , game] = GameSceneFactory.scenes();
   const world = {
@@ -36,7 +36,7 @@ function battle(search = '') {
   });
   Object.assign(game, {
     time: {}, registry: new Map(), physics: { world }, tweens: animations(), anims: animations(),
-    children: { each: visit => visit(emitter) }, input: {}, events: new EventEmitter(),
+    children: { each: visit => visit(emitter) }, input: { keyboard }, events: new EventEmitter(),
   });
   const run = game.run = {
     snapshot: { request() {}, stop() {} },
@@ -182,4 +182,24 @@ test('остановка сцены на паузе освобождает ча�
   assert.equal(game.time.paused, false);
   assert.equal(game.tweens.paused, false);
   assert.equal(game.anims.paused, false);
+});
+
+test('оба плюса меняют темп только в дебаге', () => {
+  for (const search of ['', '?debug']) {
+    const keys = new Map();
+    const { game } = battle(search, {
+      addCapture() {},
+      addKey(code) {
+        const key = { justDown: false };
+        keys.set(code, key);
+        return key;
+      },
+    });
+    for (const code of [187, 107]) {
+      assert.equal(keys.has(code), !!search);
+      if (keys.has(code)) keys.get(code).justDown = true;
+      assert.equal(game.run.commands.hastePressed(), !!search);
+      assert.equal(game.run.commands.hastePressed(), false);
+    }
+  }
 });

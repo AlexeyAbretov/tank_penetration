@@ -39,7 +39,7 @@ export class RunSnapshot {
     combat.restoreMines(saved.plantedMines);
     combat.restoreFlameWall(saved.flameWall);
     registry.set(ENEMY_HASTE.key, saved.haste);
-    hud.setHaste(saved.haste);
+    hud.setHaste?.(saved.haste);
   }
 
   enable(): void {

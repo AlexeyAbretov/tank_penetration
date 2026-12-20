@@ -499,3 +499,17 @@ test('пропуск в дебаге оплачивает живых и очер
   assert.equal(writes[0].coins, 3);
   assert.deepEqual(writes[0].enemies, []);
 });
+
+test('ускорение старой партии сохраняется только в дебаге', async () => {
+  for (const debug of [false, true]) {
+    const key = debug ? 'tank-penetration-combat:debug' : combatKey;
+    const data = new Map([[key, JSON.stringify({ ...JSON.parse(oldRun), haste: 3 })]]);
+    const { GameSceneFactory } = await loadGame(data, debug);
+    const save = GameSceneFactory.scenes()[2].campaign.combatSave;
+    const run = save.load();
+    assert.equal(run.wave, 4);
+    assert.equal(run.haste, debug ? 3 : 1);
+    save.save(run);
+    assert.equal(GameSceneFactory.scenes()[2].campaign.combatSave.load().haste, run.haste);
+  }
+});

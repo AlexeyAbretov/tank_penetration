@@ -83,7 +83,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const hud = new Hud(scene, GAME, Player.baseHp());
   const difficulty = new DifficultyPanel(scene, GAME);
   progressShop.bind(scene, actions.continueAfterDefeat, actions.askDifficulty, () => commands.syncAutoFire());
-  hud.setHaste(1);
+  hud.setHaste?.(1);
 
   const { music, effects: fx } = profile.createAudio(scene);
   const clock = new BattleClock(scene, music, fx);
@@ -128,7 +128,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
     const current = enemyHasteOf(scene.registry);
     const next = current >= ENEMY_HASTE.max ? 1 : current + 1;
     scene.registry.set(ENEMY_HASTE.key, next);
-    hud.setHaste(next);
+    hud.setHaste?.(next);
     snapshot.request();
     for (const unit of enemies.getChildren() as EnemyUnit[]) {
       if (unit.active) {

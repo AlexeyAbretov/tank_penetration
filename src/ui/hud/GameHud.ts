@@ -58,9 +58,6 @@ export class GameHud {
   readonly pauseScreen: PauseScreen;
   private readonly keys: KeyHelp;
   protected readonly plates: Phaser.GameObjects.Rectangle[];
-  private readonly hastePlate: Phaser.GameObjects.Rectangle;
-  private readonly hasteFace: Phaser.GameObjects.Graphics;
-  private readonly hasteIcon: Phaser.GameObjects.Graphics;
   private readonly pausePlate: Phaser.GameObjects.Rectangle;
   private readonly pauseFace: Phaser.GameObjects.Graphics;
   private readonly pauseLeft: Phaser.GameObjects.Rectangle;
@@ -75,7 +72,6 @@ export class GameHud {
   private bannerLive = false;
   protected readonly frame: HudFrame;
   private maxHp: number;
-  private hasteCycle?: () => void;
   private pauseRequest?: () => void;
   private settingsRequest?: () => void;
 
@@ -95,8 +91,7 @@ export class GameHud {
   protected plateXLeftOfPause(slots: number): number {
     const icon = this.plateSize;
     const hpLeft = this.frame.width - 152 - 140;
-    const hasteX = hpLeft - 8 - icon / 2;
-    const pauseX = hasteX - this.plateGap - icon;
+    const pauseX = hpLeft - 8 - icon / 2;
     return pauseX - slots * (this.plateGap + icon);
   }
 
@@ -191,18 +186,7 @@ export class GameHud {
     const icon = this.plateSize;
     const pauseX = this.plateXLeftOfPause(0);
     const settingsX = this.plateXLeftOfPause(1 + this.platesBetweenSettingsAndPause());
-    const hasteX = pauseX + this.plateGap + icon;
     const iconY = this.plateY;
-
-    this.hastePlate = scene.add
-      .rectangle(hasteX, iconY, icon, icon, 0x000000, 0)
-      .setDepth(53)
-      .setInteractive({ useHandCursor: true });
-    this.hasteFace = scene.add.graphics().setPosition(hasteX, iconY).setDepth(53);
-    drawMetalPlate(this.hasteFace);
-    this.hasteIcon = scene.add.graphics().setPosition(hasteX, iconY).setDepth(54);
-    this.drawSpeedometer(1);
-    this.hastePlate.on('pointerup', () => this.hasteCycle?.());
 
     this.pausePlate = scene.add
       .rectangle(pauseX, iconY, icon, icon, 0x000000, 0)
@@ -234,7 +218,7 @@ export class GameHud {
       this.settingsRequest?.();
     });
 
-    this.plates = [this.hastePlate, this.pausePlate, this.settingsPlate];
+    this.plates = [this.pausePlate, this.settingsPlate];
     this.abilityRow = new AbilityRow(scene, frame, () => this.keys.refresh());
     this.keys = new KeyHelp(scene, frame, () => this.controlHints());
 
@@ -253,12 +237,10 @@ export class GameHud {
 
   private placeHud(): void {
     const width = this.frame.width;
-    const icon = this.plateSize;
     const hpCenter = width - 152;
     const barLeft = hpCenter - 110;
     const pauseX = this.plateXLeftOfPause(0);
     const settingsX = this.plateXLeftOfPause(1 + this.platesBetweenSettingsAndPause());
-    const hasteX = pauseX + this.plateGap + icon;
     const y = this.plateY;
 
     // setSize удлиняет ленту. setDisplaySize растянул бы саму плитку.
@@ -268,9 +250,6 @@ export class GameHud {
     this.placeVersion();
     this.waveBanner.setX(width / 2);
 
-    this.hastePlate.setPosition(hasteX, y);
-    this.hasteFace.setPosition(hasteX, y);
-    this.hasteIcon.setPosition(hasteX, y);
     this.pausePlate.setPosition(pauseX, y);
     this.pauseFace.setPosition(pauseX, y);
     this.pauseLeft.setPosition(pauseX - 4, y);
@@ -393,9 +372,7 @@ export class GameHud {
     }
   }
 
-  onHasteCycle(cycle: () => void): void {
-    this.hasteCycle = cycle;
-  }
+  onHasteCycle?(cycle: () => void): void;
 
   onPause(request: () => void): void {
     this.pauseRequest = request;
@@ -421,48 +398,7 @@ export class GameHud {
     this.keys.setKeysOpen(false);
   }
 
-  setHaste(multiplier: number): void {
-    this.drawSpeedometer(multiplier);
-  }
-
-  // Три дуги разного цвета. Короткая светлая стрелка не сливается со средней в букву Т.
-  private drawSpeedometer(level: number): void {
-    const g = this.hasteIcon;
-    g.clear();
-    const cy = 5;
-    const radius = 12;
-    const gap = 0.22;
-    const span = Math.PI;
-    const seg = (span - gap * 2) / 3;
-    const start = Math.PI;
-    const step = Phaser.Math.Clamp(Math.round(level), 1, 3);
-    const colors = [0x6ecf4a, 0xf0c14a, 0xe24a3a];
-    const dim = [0x2c4a1c, 0x5a4320, 0x5a221c];
-
-    g.lineStyle(1.5, 0x4a3018, 1);
-    g.beginPath();
-    g.arc(0, cy, radius + 3, start, start + span, false);
-    g.strokePath();
-
-    for (let i = 0; i < 3; i += 1) {
-      const a0 = start + i * (seg + gap);
-      const a1 = a0 + seg;
-      g.lineStyle(4, i < step ? colors[i] : dim[i], 1);
-      g.beginPath();
-      g.arc(0, cy, radius, a0, a1, false);
-      g.strokePath();
-    }
-
-    const mid = start + (step - 1) * (seg + gap) + seg / 2;
-    const tip = 8;
-    const ux = Math.cos(mid);
-    const uy = Math.sin(mid);
-    g.lineStyle(2, 0xfff8ee, 1);
-    g.beginPath();
-    g.moveTo(ux * 1.5, cy + uy * 1.5);
-    g.lineTo(ux * tip, cy + uy * tip);
-    g.strokePath();
-  }
+  setHaste?(multiplier: number): void;
 
   // Справка перекрывает всё поле. Скрытые иконки оставляют его доступным для выстрела.
   coversPointer(pointer: Phaser.Input.Pointer): boolean {
@@ -515,7 +451,7 @@ export class GameHud {
 
   protected controlHints(): readonly KeyLine[] {
     const keys = t().keys;
-    return [keys.aim, keys.fire, keys.haste, keys.pause, ...this.abilityRow.controlHints()];
+    return [keys.aim, keys.fire, keys.pause, ...this.abilityRow.controlHints()];
   }
 
   // Сплошной обод и короткие зубцы. Лучи из центра читались как штурвал.

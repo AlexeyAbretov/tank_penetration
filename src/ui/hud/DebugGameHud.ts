@@ -27,6 +27,10 @@ export class DebugGameHud extends GameHud {
     EnemyDamageDebugAbilityIcon.preload(scene);
   }
 
+  private readonly hastePlate: Phaser.GameObjects.Rectangle;
+  private readonly hasteFace: Phaser.GameObjects.Graphics;
+  private readonly hasteIcon: Phaser.GameObjects.Graphics;
+  private hasteCycle?: () => void;
   private readonly debugLabel: Phaser.GameObjects.Text;
   private readonly quietPlate: Phaser.GameObjects.Rectangle;
   private readonly quietFace: Phaser.GameObjects.Graphics;
@@ -48,6 +52,7 @@ export class DebugGameHud extends GameHud {
     const debug = t().debug;
     return [
       ...super.controlHints(),
+      t().keys.haste,
       debug.space,
       debug.doubleTap,
       debug.addUnit,
@@ -71,6 +76,10 @@ export class DebugGameHud extends GameHud {
   // Четыре плашки. База сдвигает шестерёнку на это число и сама место не рисует.
   protected override platesBetweenSettingsAndPause(): number {
     return 4;
+  }
+
+  protected override plateXLeftOfPause(slots: number): number {
+    return super.plateXLeftOfPause(slots + 1);
   }
 
   constructor(scene: Phaser.Scene, frame: HudFrame, maxHp: number) {
@@ -107,6 +116,12 @@ export class DebugGameHud extends GameHud {
 
     // Выше магазина (70), ниже списка клавиш (82), настроек (88) и плашки паузы (90).
     // Иначе проигрыш не нажать, пока между волнами висит витрина.
+    const haste = this.addPlate(scene, () => this.hasteCycle?.());
+    this.hastePlate = haste.plate;
+    this.hasteFace = haste.face;
+    this.hasteIcon = scene.add.graphics().setDepth(81);
+    this.setHaste(1);
+
     const quiet = this.addPlate(scene, () => scene.events.emit(DEBUG_QUIET_PAUSE_EVENT));
     this.quietPlate = quiet.plate;
     this.quietFace = quiet.face;
@@ -133,6 +148,53 @@ export class DebugGameHud extends GameHud {
     this.placeDebugLabel();
   }
 
+  override onHasteCycle(cycle: () => void): void {
+    this.hasteCycle = cycle;
+  }
+
+  override setHaste(multiplier: number): void {
+    this.drawSpeedometer(multiplier);
+  }
+
+  // Три дуги разного цвета. Короткая светлая стрелка не сливается со средней в букву Т.
+  private drawSpeedometer(level: number): void {
+    const g = this.hasteIcon;
+    g.clear();
+    const cy = 5;
+    const radius = 12;
+    const gap = 0.22;
+    const span = Math.PI;
+    const seg = (span - gap * 2) / 3;
+    const start = Math.PI;
+    const step = Phaser.Math.Clamp(Math.round(level), 1, 3);
+    const colors = [0x6ecf4a, 0xf0c14a, 0xe24a3a];
+    const dim = [0x2c4a1c, 0x5a4320, 0x5a221c];
+
+    g.lineStyle(1.5, 0x4a3018, 1);
+    g.beginPath();
+    g.arc(0, cy, radius + 3, start, start + span, false);
+    g.strokePath();
+
+    for (let i = 0; i < 3; i += 1) {
+      const a0 = start + i * (seg + gap);
+      const a1 = a0 + seg;
+      g.lineStyle(4, i < step ? colors[i] : dim[i], 1);
+      g.beginPath();
+      g.arc(0, cy, radius, a0, a1, false);
+      g.strokePath();
+    }
+
+    const mid = start + (step - 1) * (seg + gap) + seg / 2;
+    const tip = 8;
+    const ux = Math.cos(mid);
+    const uy = Math.sin(mid);
+    g.lineStyle(2, 0xfff8ee, 1);
+    g.beginPath();
+    g.moveTo(ux * 1.5, cy + uy * 1.5);
+    g.lineTo(ux * tip, cy + uy * tip);
+    g.strokePath();
+  }
+
   override layout(): void {
     super.layout();
 
@@ -153,6 +215,8 @@ export class DebugGameHud extends GameHud {
   // Слева направо от шестерёнки: тихая пауза, перезапуск, пропуск, проигрыш, затем обычная пауза.
   private placeDebugRow(): void {
     const y = this.plateY;
+    this.placePlate(this.hastePlate, this.hasteFace, this.plateXLeftOfPause(-1), y);
+    this.hasteIcon.setPosition(this.hastePlate.x, y);
     this.placePlate(this.quietPlate, this.quietFace, this.plateXLeftOfPause(4), y);
     this.quietLeft.setPosition(this.quietPlate.x - 4, y);
     this.quietRight.setPosition(this.quietPlate.x + 4, y);

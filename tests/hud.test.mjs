@@ -55,10 +55,11 @@ test('справка с полным набором покупок помеща�
   for (const debug of [false, true]) {
     const { frame, hud, row } = makeHud(debug);
     hud.keys.setKeysOpen(true);
-    const baseRows = debug ? 10 : 4;
+    const baseRows = debug ? 10 : 3;
     assert.equal(hud.controlHints().length, baseRows);
     for (const id of ABILITY_IDS) row.setAbility(id, true, 0);
     const hints = hud.controlHints();
+    assert.equal(hints.some(line => line.key === '+'), debug);
     assert.equal(hints.length, baseRows + ABILITY_IDS.length);
     assert.equal(hud.keys.keyRows.length, hints.length * 2);
     for (const id of AUTO_APPLY_IDS) row.setAutoApply(id, true, true);
@@ -114,7 +115,13 @@ test('справка перекрывает всё поле, отладочны�
   assert.equal(covers(1224, 590), true);
   for (const button of hud.plates) assert.equal(covers(button.x, button.y), true);
   assert.equal(hud.plates.length, 7);
-  assert.equal(normal.hud.plates.length, 3);
+  assert.equal(normal.hud.plates.length, 2);
+  assert.equal(normal.hud.hastePlate, undefined);
+  assert.equal(normal.hud.pausePlate.x, hud.hastePlate.x);
+  let clicks = 0;
+  hud.onHasteCycle(() => clicks++);
+  hud.hastePlate.emit('pointerup');
+  assert.equal(clicks, 1);
   assert.equal(covers(1224, 677), true);
   assert.equal(covers(500, 300), false);
   hud.keys.keysButton.emit('pointerup');

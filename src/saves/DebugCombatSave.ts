@@ -2,12 +2,15 @@
 // Пустая запись уже с купленными пулемётом, лазером, огнемётом, РСЗО, артиллерией, ионной пушкой, минами, атомным взрывом, энергетической стеной и бомбардировщиком.
 // Монеты за них не списываются: магазин просто поднимает флаги через restore.
 
+import { ENEMY_HASTE } from '@/gameConfig';
 import { TankDebugBaseHp } from '@/entities/tank/TankDebugBaseHp';
 import { CombatSave, type SavedRun } from './CombatSave';
 
 const DEBUG_KEY = 'tank-penetration-combat:debug';
 
 export class DebugCombatSave extends CombatSave {
+  protected override readonly maxHaste = ENEMY_HASTE.max;
+
   // Старый дебаг-сейв записался до мин и атомного взрыва: в файле их нет, а партия с ними начинается.
   load(): SavedRun | null {
     const saved = super.load();

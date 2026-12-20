@@ -14,7 +14,7 @@ import { Mines } from '@/abilities/mines/Mines';
 import { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
 import { Tank } from '@/entities/tank/Tank';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
-import { ENEMY_HASTE, GAME } from '@/gameConfig';
+import { GAME } from '@/gameConfig';
 import { MAX_WAVE_SIZE } from '@/systems/waves/planWave';
 import {
   ENEMY_KINDS,
@@ -120,6 +120,9 @@ export type SavedRun = {
 };
 
 export class CombatSave {
+  // В старой обычной партии мог остаться ускоренный темп.
+  protected readonly maxHaste: number = 1;
+
   // Читает партию. null — начинать волну 1 с пустым магазином.
   // Битую запись стираем, чтобы следующий заход не спотыкался о неё снова.
   load(): SavedRun | null {
@@ -134,7 +137,7 @@ export class CombatSave {
       return this.emptyRun();
     }
     try {
-      const parsed = parseRun(JSON.parse(raw), this.hpMax());
+      const parsed = parseRun(JSON.parse(raw), this.hpMax(), this.maxHaste);
       if (!parsed) {
         this.clear();
         return this.emptyRun();
@@ -178,7 +181,7 @@ export class CombatSave {
   }
 }
 
-function parseRun(value: unknown, hpMax: number): SavedRun | null {
+function parseRun(value: unknown, hpMax: number, maxHaste: number): SavedRun | null {
   // version отсекает старый формат. Поле из будущего файла тоже не подойдёт: игра его не понимает.
   if (!isRecord(value) || value.version !== 1) {
     return null;
@@ -194,7 +197,7 @@ function parseRun(value: unknown, hpMax: number): SavedRun | null {
     return null;
   }
 
-  const haste = requiredInt(value.haste, 1, ENEMY_HASTE.max) ?? 1;
+  const haste = requiredInt(value.haste, 1, maxHaste) ?? 1;
   const artilleryCooldownMs =
     requiredInt(value.artilleryCooldownMs, 0, artilleryRules.cooldownMs) ?? 0;
   const minesCooldownMs = requiredInt(value.minesCooldownMs, 0, Mines.shop.cooldownMs) ?? 0;
