@@ -136,7 +136,7 @@ export class CombatSystem implements CombatPort {
       () => !push.sweeping && this.shouldPulseEmp(),
     );
     const push: PushAbility = new PushAbility(
-      scene, purchases,
+      scene, purchases, bonuses,
       (automatic) => {
         if (automatic && (this.nuclear.falling || emp.flashing)) return [];
         return (enemies.getChildren() as EnemyUnit[]).filter(unit => this.onScreen(unit) && unit.hp > 0);

@@ -85,6 +85,7 @@ export type ShopSave = {
   // Уровни оглушения ЭМИ за эту партию. Старые сохранения читают 0: глушение 2 с.
   empStun: number;
   push: boolean;
+  pushCooldown: number;
 };
 
 export type PlantedMineSave = {
@@ -365,6 +366,7 @@ function parseShop(value: unknown): ShopSave | null {
     empCooldown,
     empStun,
     push: flag(value.push) ?? false,
+    pushCooldown: requiredInt(value.pushCooldown, 0, pushRules.maxShopCooldownLevel(0)) ?? 0,
   };
 }
 

@@ -7,7 +7,7 @@ import { GAME } from '@/gameConfig';
 import { nuclearCraterKeys, placeCrater } from '@/gfx/craters';
 import { nuke, nukeAt } from '@/gfx/nuke';
 import { playNuclearBoom } from '@/sounds/NuclearExplosion';
-import { cooldownFor, maxProgressCooldownLevel } from '../cooldown';
+import { cooldownFor, maxProgressCooldownLevel, maxShopCooldownLevel } from '../cooldown';
 
 export type NuclearFlight = {
   cancel(): void;
@@ -50,8 +50,7 @@ export class NuclearStrike {
 
   // Партия забирает только целые шаги, оставшиеся после постоянного улучшения.
   static maxShopCooldownLevel(progressLevel: number): number {
-    const room = cooldownFor(0, progressLevel, NuclearStrike.cooldown) - NuclearStrike.minCooldownMs;
-    return Math.max(0, Math.floor(room / NuclearStrike.cooldownStepMs));
+    return maxShopCooldownLevel(NuclearStrike.cooldown, progressLevel);
   }
 
   static cooldownFor(shopLevel: number, progressLevel: number): number {

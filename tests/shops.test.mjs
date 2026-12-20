@@ -26,7 +26,7 @@ for (const config of cooldownCases) {
       const coins = waveUpgrade(waveKey, purchases, fixture.combatBonuses(saved), 1e9);
       const points = progressUpgrade(progressKey, saved, defeatLevels(purchases));
       const preview = id === 'artillery' || id === 'emp' ? base - Math.min(progress, progressMax) * step : current;
-      const capped = progress >= progressMax || (id === 'nuclear' && wave >= limit);
+      const capped = progress >= progressMax || ((id === 'nuclear' || id === 'push') && wave >= limit);
       const label = `волна ${wave}, прогресс ${progress}`;
       assert.deepEqual([coins.current, coins.next, coins.maxed, coins.canBuy],
         [current, wave >= limit ? current : current - step, wave >= limit, wave < limit], label);
@@ -79,6 +79,22 @@ function shops({ difficulty = 'normal', coins = 1000000, levels = {}, module = f
   points.open(wave.purchases);
   return { wave, wallet, changes, mounts, points, progress, saves, campaign };
 }
+
+test('импульс открывает улучшение за монеты после покупки и имеет свой уровень за очки', () => {
+  const { wave, wallet, points, progress } = shops({ coins: 2650 });
+  const reload = wave.panel.card('push', 1);
+  assert.equal(reload.open, false);
+  reload.buy();
+  wave.panel.card('push').buy();
+  reload.buy();
+  reload.buy();
+  assert.equal(wallet.coins, 0);
+  assert.equal(wave.capture().pushCooldown, 2);
+  points.panel.card('push').buy();
+  assert.equal(progress.score, 999500);
+  assert.equal(progress.pushCooldown, 1);
+  assert.equal(progress.nuclearCooldown, 0);
+});
 
 test('старая карточка учитывает установку, отказ списания и новую цену, загрузка не списывает монеты', () => {
   const { wave, wallet, changes, mounts } = shops({ coins: 500 });
@@ -162,7 +178,7 @@ test('в режиме gift все карточки стоят единицу д�
       }
     }
   }
-  assert.deepEqual([changes.length, mounts.length, saves.length], [39, 5, 48]);
+  assert.deepEqual([changes.length, mounts.length, saves.length], [40, 5, 49]);
   const restored = shops({ module });
   const snapshot = wave.capture();
   restored.wave.restore(snapshot);

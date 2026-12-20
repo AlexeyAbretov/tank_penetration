@@ -38,6 +38,7 @@ export function combatBonuses(progress: Readonly<SavedProgress>) {
     mineCount: Mines.mineCount(progress.minesCount),
     minesCooldownLevel: progress.minesCooldown,
     nuclearCooldownLevel: progress.nuclearCooldown,
+    pushCooldownLevel: progress.pushCooldown,
     ionDamage: progress.ionDamage,
     ionCooldownLevel: progress.ionCooldown,
     ionSweepLevel: progress.ionSweep,

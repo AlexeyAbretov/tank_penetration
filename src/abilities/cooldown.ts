@@ -11,8 +11,10 @@ export type CooldownConfig = {
 
 const progressStep = (config: CooldownConfig) => config.progressStepMs ?? config.cooldownStepMs;
 
-export const maxShopCooldownLevel = (config: CooldownConfig): number =>
-  config.shopCutMsMax / config.cooldownStepMs;
+export const maxShopCooldownLevel = (config: CooldownConfig, progressLevel = 0): number => {
+  const room = cooldownFor(0, progressLevel, config) - config.minCooldownMs;
+  return Math.floor(Math.min(config.shopCutMsMax, room) / config.cooldownStepMs);
+};
 
 export const maxProgressCooldownLevel = (config: CooldownConfig): number =>
   config.progressCutMsMax / progressStep(config);

@@ -122,7 +122,7 @@ test('импульс проходит от ближних к дальним и �
   assert.deepEqual(shots, [rocket]);
   assert.deepEqual(sounds, ['spread']);
   assert.equal(destroyed, 1);
-  assert.equal(abilities.status('push').remainingMs, 59300);
+  assert.equal(abilities.status('push').remainingMs, 179_300);
 });
 
 test('автоимпульс ждёт секунду в бою и пятерых в левой половине либо атаку босса', () => {
@@ -142,7 +142,7 @@ test('автоимпульс ждёт секунду в бою и пятерых
       abilities.tick(0, true);
     }
     assert.deepEqual(sounds, ['spread']);
-    assert.equal(abilities.status('push').remainingMs, 60000);
+    assert.equal(abilities.status('push').remainingMs, 180_000);
   }
 });
 
@@ -159,7 +159,7 @@ test('автоимпульс считает границы четверти и �
     assert.equal(abilities.status('push').remainingMs, 0);
     units[0].x = edge;
     abilities.tick(1, true);
-    assert.equal(abilities.status('push').remainingMs, 60000);
+    assert.equal(abilities.status('push').remainingMs, 180_000);
   }
 });
 
@@ -196,7 +196,7 @@ test('авто-ЭМИ опережает импульс до конца оглу
   assert.equal(abilities.status('push').remainingMs, 0);
   units.push(pushUnit(GunnerInfantry, scene));
   abilities.tick(1, true);
-  assert.equal(abilities.status('push').remainingMs, 60000);
+  assert.equal(abilities.status('push').remainingMs, 180_000);
 });
 
 test('тяжёлый танк и БТР проходят 40% и 60% пути до края и возвращаются к рубежу', () => {

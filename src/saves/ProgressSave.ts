@@ -10,6 +10,7 @@ import { LaserDefense } from '@/entities/LaserDefense';
 import { MachineGun } from '@/entities/MachineGun';
 import { Mines } from '@/abilities/mines/Mines';
 import { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
+import { pushRules } from '@/abilities/push/pushRules';
 import { RocketSalvo } from '@/entities/RocketSalvo';
 import { Tank } from '@/entities/tank/Tank';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
@@ -83,6 +84,7 @@ export type SavedProgress = {
   minesCooldown: number;
   // Сколько раз укорочен откат атомного взрыва. 0 — базовые 3 минуты. Прогресс сам останавливается на 2:30.
   nuclearCooldown: number;
+  pushCooldown: number;
   // Сколько раз удлинена энергетическая стена. 0 — базовая 1 с. Прогресс сам прибавляет 1 с и останавливается на 2 с.
   wallDuration: number;
   // Сколько раз укорочен откат энергетической стены. 0 — базовые 3 минуты. Прогресс сам снимает 0,5 с.
@@ -204,6 +206,7 @@ export class ProgressSave {
       ionWidth: 0,
       minesCooldown: 0,
       nuclearCooldown: 0,
+      pushCooldown: 0,
       wallDuration: 0,
       wallCooldown: 0,
       bomberDamage: 0,
@@ -318,6 +321,7 @@ function parseProgress(value: unknown): SavedProgress | null {
     minesCooldown: requiredInt(value.minesCooldown, 0, Mines.maxProgressCooldownLevel) ?? 0,
     // Старые сохранения не писали откат атомного взрыва: бомба ждала базовые 3 минуты.
     nuclearCooldown: requiredInt(value.nuclearCooldown, 0, NuclearStrike.maxProgressCooldownLevel) ?? 0,
+    pushCooldown: requiredInt(value.pushCooldown, 0, pushRules.maxProgressCooldownLevel()) ?? 0,
     // Старые сохранения не писали стену: завеса ждала базовую секунду и базовые 3 минуты.
     wallDuration: requiredInt(value.wallDuration, 0, EnergyWall.maxProgressDurationLevel) ?? 0,
     wallCooldown: requiredInt(value.wallCooldown, 0, EnergyWall.maxProgressCooldownLevel) ?? 0,

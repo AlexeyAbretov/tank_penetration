@@ -98,6 +98,7 @@ export class DebugCombatSave extends CombatSave {
         empCooldown: 0,
         empStun: 0,
         push: true,
+        pushCooldown: 0,
       },
     };
   }

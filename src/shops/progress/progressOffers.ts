@@ -13,6 +13,7 @@ import { LaserDefense } from '@/entities/LaserDefense';
 import { MachineGun } from '@/entities/MachineGun';
 import { Mines } from '@/abilities/mines/Mines';
 import { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
+import { pushRules } from '@/abilities/push/pushRules';
 import { RocketSalvo } from '@/entities/RocketSalvo';
 import { Tank } from '@/entities/tank/Tank';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
@@ -52,6 +53,7 @@ export function defeatLevels(purchases: Readonly<WavePurchases>) {
     wallCooldownLevel: purchases.wallCooldownLevel,
     wallDurationLevel: purchases.wallDurationLevel,
     nuclearCooldownLevel: purchases.nuclearCooldownLevel,
+    pushCooldownLevel: purchases.pushCooldownLevel,
     minesCooldownLevel: purchases.minesCooldownLevel,
     bomberCooldownLevel: purchases.bomberCooldownLevel,
   };
@@ -132,6 +134,8 @@ export function progressUpgrade(
       return upgrade(300, n => Mines.shop.damage + n);
     case 'minesCooldown':
       return upgrade(500, n => Mines.cooldownFor(wave.minesCooldownLevel, n));
+    case 'pushCooldown':
+      return upgrade(500, n => cooldownFor(wave.pushCooldownLevel, n, pushRules));
     case 'nuclearCooldown':
       return upgrade(500, n => NuclearStrike.cooldownFor(wave.nuclearCooldownLevel, n));
     case 'wallDuration':

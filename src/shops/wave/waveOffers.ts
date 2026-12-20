@@ -86,6 +86,9 @@ export function waveUpgrade(
     case 'minesCooldownLevel':
       return upgrade(1000, n => Mines.cooldownFor(n, bonus.minesCooldownLevel),
         Mines.maxShopCooldownLevel, shop.minesOwned);
+    case 'pushCooldownLevel':
+      return upgrade(1000, n => cooldownFor(n, bonus.pushCooldownLevel, pushRules),
+        pushRules.maxShopCooldownLevel(bonus.pushCooldownLevel), shop.pushOwned);
     case 'nuclearCooldownLevel':
       return upgrade(1000, n => NuclearStrike.cooldownFor(n, bonus.nuclearCooldownLevel),
         NuclearStrike.maxShopCooldownLevel(bonus.nuclearCooldownLevel), shop.nuclearOwned);

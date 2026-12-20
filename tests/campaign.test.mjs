@@ -144,13 +144,15 @@ test('открытый магазин не начисляет награду д�
 });
 
 test('старый прогресс получает независимые авторежимы только после оплаты', async () => {
-  const data = new Map([[progressKey, JSON.stringify({ ...JSON.parse(oldProgress), score: 60000 })]]);
+  const data = new Map([[progressKey, JSON.stringify({ ...JSON.parse(oldProgress), score: 60500 })]]);
   const { GameSceneFactory, WavePurchases } = await loadGame(data);
   const [, , , game] = GameSceneFactory.scenes();
   const shop = game.profile.progressShop;
   let view;
   shop.panel = { show(v) { view = v; }, refresh(v) { view = v; } };
   shop.open(new WavePurchases());
+  assert.equal(shop.progress.pushCooldown, 0);
+  view.tabs.find(tab => tab.id === 'push').cards[0].buy();
   for (const id of ['emp', 'nuclear', 'push']) {
     assert.equal(shop.autoApplyOwned(id), false);
     assert.equal(shop.autoApplyEnabled(id), false);
@@ -169,6 +171,7 @@ test('старый прогресс получает независимые ав
   assert.equal(restored.autoApplyEnabled('emp'), false);
   assert.equal(restored.autoApplyEnabled('nuclear'), true);
   assert.equal(restored.autoApplyOwned('push'), true);
+  assert.equal(restored.progress.pushCooldown, 1);
   assert.equal(restored.autoApplyEnabled('push'), false);
   assert.equal(restored.progress.score, 0);
 });
@@ -319,13 +322,14 @@ test('покупка импульса и откат проходят через 
   const fixture = await loadGame(data);
   const first = abilityBattle(fixture);
   first.game.continueRun(first.game.profile.campaign.combatSave.load());
-  assert.deepEqual(first.abilities.status('push'), { owned: false, remainingMs: 0, durationMs: 60000 });
+  assert.deepEqual(first.abilities.status('push'), { owned: false, remainingMs: 0, durationMs: 180_000 });
   first.game.run.shop.purchases.pushOwned = true;
+  first.game.run.shop.purchases.pushCooldownLevel = 7;
   first.abilities.setCooldown('push', 23456);
   first.game.run.snapshot.write();
   const next = abilityBattle(fixture);
   next.game.continueRun(next.game.profile.campaign.combatSave.load());
-  assert.deepEqual(next.abilities.status('push'), { owned: true, remainingMs: 23456, durationMs: 60000 });
+  assert.deepEqual(next.abilities.status('push'), { owned: true, remainingMs: 23456, durationMs: 173_000 });
 });
 
 test('старая дебаг-партия получает импульс при продолжении и сохраняет остаток отката', async () => {
@@ -336,13 +340,13 @@ test('старая дебаг-партия получает импульс пр�
   // Сцена теста обходится без спрайтов уже установленной дебаг-техники.
   Object.assign(first.game.run.shop.purchases, { laser: {}, flame: {}, salvo: {} });
   first.game.continueRun(first.game.profile.campaign.combatSave.load());
-  assert.deepEqual(first.abilities.status('push'), { owned: true, remainingMs: 0, durationMs: 60000 });
+  assert.deepEqual(first.abilities.status('push'), { owned: true, remainingMs: 0, durationMs: 180_000 });
   first.abilities.setCooldown('push', 23456);
   first.game.run.snapshot.write();
   const next = abilityBattle(fixture);
   Object.assign(next.game.run.shop.purchases, { laser: {}, flame: {}, salvo: {} });
   next.game.continueRun(next.game.profile.campaign.combatSave.load());
-  assert.deepEqual(next.abilities.status('push'), { owned: true, remainingMs: 23456, durationMs: 60000 });
+  assert.deepEqual(next.abilities.status('push'), { owned: true, remainingMs: 23456, durationMs: 180_000 });
 });
 
 test('двойное нажатие в дебаге записывает нулевой откат ЭМИ только в свой профиль', async t => {

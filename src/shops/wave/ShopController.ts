@@ -10,6 +10,7 @@ import { EnemyUnit } from '@/entities/enemies/EnemyUnit';
 import { MachineGun } from '@/entities/MachineGun';
 import { Mines } from '@/abilities/mines/Mines';
 import { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
+import { pushRules } from '@/abilities/push/pushRules';
 import { Tank } from '@/entities/tank/Tank';
 import { GAME } from '@/gameConfig';
 import type { ShopSave } from '@/saves/CombatSave';
@@ -96,6 +97,7 @@ export class ShopController {
       empCooldown: purchases.empCooldownLevel,
       empStun: purchases.empStunLevel,
       push: purchases.pushOwned,
+      pushCooldown: purchases.pushCooldownLevel,
     };
   }
 
@@ -136,6 +138,7 @@ export class ShopController {
     purchases.empCooldownLevel = Math.min(saved.empCooldown, empRules.maxShopCooldownLevel());
     purchases.empStunLevel = Math.min(saved.empStun, empRules.maxShopStunLevel());
     purchases.pushOwned = saved.push;
+    purchases.pushCooldownLevel = Math.min(saved.pushCooldown, pushRules.maxShopCooldownLevel(bonuses.pushCooldownLevel));
     if (saved.wire) installEquipment(this.scene, this.tank, purchases, 'wireOwned');
     if (saved.machineGun) installEquipment(this.scene, this.tank, purchases, 'machineGunOwned');
     if (saved.laser) installEquipment(this.scene, this.tank, purchases, 'laserOwned');

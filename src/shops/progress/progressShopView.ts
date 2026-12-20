@@ -110,6 +110,7 @@ export function progressShopView(
         mode('autoEmp', auto.use, auto.emp),
       ]),
       tab('push', [
+        level('pushCooldown', card.reload1, 'cooldown'),
         mode('autoPush', auto.use, auto.push),
       ]),
       tab('resources', [

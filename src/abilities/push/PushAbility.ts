@@ -4,6 +4,8 @@ import type Phaser from 'phaser';
 import type { EnemyUnit } from '@/entities/enemies/EnemyUnit';
 import { GAME } from '@/gameConfig';
 import type { WavePurchases } from '@/shops/wave/WavePurchases';
+import type { CombatBonuses } from '@/systems/combat/combatBonuses';
+import { cooldownFor } from '../cooldown';
 import { AutoAbility } from '../BattleAbility';
 import { pushRules } from './pushRules';
 
@@ -19,7 +21,8 @@ export class PushAbility extends AutoAbility {
 
   constructor(
     private readonly scene: Phaser.Scene,
-    private readonly purchases: Readonly<Pick<WavePurchases, 'pushOwned'>>,
+    private readonly purchases: Readonly<Pick<WavePurchases, 'pushOwned' | 'pushCooldownLevel'>>,
+    private readonly bonuses: Pick<CombatBonuses, 'pushCooldownLevel'>,
     private readonly visibleEnemies: (automatic: boolean) => EnemyUnit[],
     private readonly playSound: () => void,
   ) {
@@ -31,7 +34,7 @@ export class PushAbility extends AutoAbility {
   }
 
   protected get durationMs(): number {
-    return pushRules.cooldownMs;
+    return cooldownFor(this.purchases.pushCooldownLevel, this.bonuses.pushCooldownLevel, pushRules);
   }
 
   get sweeping(): boolean {
