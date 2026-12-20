@@ -6,24 +6,12 @@ import Phaser from 'phaser';
 import { PICKUP_FLASH_FRAME } from '@/gfx/looks';
 import { ejectCasing } from '@/gfx/casing';
 import { bake } from '@/gfx/bake';
+import type { WreckCut } from '@/gfx/cutWreck';
+import { spawnWreckDebris } from '@/gfx/wreckDebris';
 import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
 import { wreckSmokeAt } from '@/gfx/wreckSmoke';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { RangedEnemy } from '../RangedEnemy';
-
-type ApartPixel = { x: number; y: number };
-
-type ApartCut = {
-  splitX: number;
-  wheels: readonly { x0: number; y0: number; x1: number; y1: number }[];
-  frontKey: string;
-  rearKey: string;
-  layKey: string;
-  wheelKeys: string[];
-  keys: string[];
-  frontHull: ApartPixel[];
-  rearHull: ApartPixel[];
-};
 
 export class PickupTruck extends RangedEnemy {
   static readonly debutWave = 10;
@@ -76,15 +64,6 @@ export class PickupTruck extends RangedEnemy {
   // Половины остова поворачиваются вокруг шва за кабиной.
   private static readonly apart = {
     hingeY: 48,
-    frontTilt: -0.48,
-    rearTilt: 0.48,
-    frontShift: -14,
-    rearShift: 16,
-    tiltMs: 560,
-    wheelRoll: 86,
-    wheelHop: 18,
-    wheelMs: 720,
-    wheelDelay: 40,
   };
   // Струя огнемёта сажает огонь на капот, а не на задний борт.
   readonly flameSeat = 'hood' as const;
@@ -94,9 +73,6 @@ export class PickupTruck extends RangedEnemy {
   private smoke?: Phaser.GameObjects.Particles.ParticleEmitter;
   // Столб снял спрайт, а дым остался на половине капота и гаснет вместе с ней.
   private smokeFollows = false;
-  // Половинки и колёса после разрыва. Живут, пока спрайт машины не снимут с поля.
-  private readonly debris: Phaser.GameObjects.GameObject[] = [];
-  private readonly debrisKeys: string[] = [];
   // Зона попадания шире солдатской (46): снаряд задевает машину с большего расстояния.
   // override: у родителя EnemyUnit это поле уже есть, здесь мы задаём своё значение.
   override readonly hitRadius: number = 86;
@@ -152,7 +128,7 @@ export class PickupTruck extends RangedEnemy {
     hp: number,
     shots: Phaser.Physics.Arcade.Group,
     fireTarget: WorldPoint,
-    private readonly cutWreck: (scene: Phaser.Scene, key: string, frame: typeof PickupTruck.frame) => ApartCut | null,
+    private readonly cutWreck: (scene: Phaser.Scene, key: string, frame: typeof PickupTruck.frame) => WreckCut | null,
   ) {
     // hp + 1: машина чуть живучее пехоты той же волны.
     // Жёлтая полоска HP, текстуры pickup-0 … pickup-5, анимация pickup-drive.
@@ -181,7 +157,6 @@ export class PickupTruck extends RangedEnemy {
       if (!this.smokeFollows) {
         this.smoke?.destroy();
       }
-      this.clearDebris();
     });
     this.syncGun();
   }
@@ -591,107 +566,11 @@ export class PickupTruck extends RangedEnemy {
     g.fillCircle(11, y - 2, 2);
   }
 
-  // Половинки крутятся вокруг шва. Как только угол упирается в землю, кузов поднимается,
-  // чтобы не уйти под линию колёс. Дым остаётся на капоте и едет вместе с носом.
-  // Пулемёт уже лежит на земле в кадре остова: его не крутим.
-  private spawnApart(cut: ApartCut): void {
-    const scene = this.scene;
-    const scale = this.scaleX;
-    const groundY = this.y;
-    const spec = PickupTruck.apart;
-    const hinge = this.texPoint(cut.splitX, spec.hingeY);
-    const depth = this.depth;
-
-    const front = scene.add.container(hinge.x, hinge.y).setDepth(depth + 0.04);
-    const frontImg = scene.add.image(0, 0, cut.frontKey);
-    frontImg.setOrigin(1, spec.hingeY / PickupTruck.frame.h);
-    frontImg.setScale(scale);
-    front.add(frontImg);
-
-    const rear = scene.add.container(hinge.x, hinge.y).setDepth(depth + 0.05);
-    const rearImg = scene.add.image(0, 0, cut.rearKey);
-    rearImg.setOrigin(cut.splitX / PickupTruck.frame.w, spec.hingeY / PickupTruck.frame.h);
-    rearImg.setScale(scale);
-    rear.add(rearImg);
-
-    const lay = scene.add.image(this.x, this.y, cut.layKey);
-    lay.setOrigin(PickupTruck.placed.originX, PickupTruck.placed.originY);
-    lay.setScale(scale);
-    lay.setDepth(depth + 0.02);
-
-    const toLocal = (points: readonly ApartPixel[]) => points.map((point) => ({
-      x: (point.x - cut.splitX) * scale,
-      y: (point.y - spec.hingeY) * scale,
-    }));
-    const frontHull = toLocal(cut.frontHull);
-    const rearHull = toLocal(cut.rearHull);
-
-    const wheels: Phaser.GameObjects.Image[] = [];
-    cut.wheels.forEach((wheel, index) => {
-      const wheelKey = cut.wheelKeys[index];
-      if (!wheelKey) {
-        return;
-      }
-      const at = this.texPoint((wheel.x0 + wheel.x1) / 2, (wheel.y0 + wheel.y1) / 2);
-      const img = scene.add.image(at.x, at.y, wheelKey);
-      img.setOrigin(0.5, 0.5);
-      img.setScale(scale);
-      img.setDepth(depth + 0.08);
-      wheels.push(img);
-    });
-
-    this.debris.push(frontImg, rearImg, lay, ...wheels, front, rear);
-    this.debrisKeys.push(...cut.keys);
-
-    const frontBaseY = front.y;
-    scene.tweens.add({
-      targets: front,
-      x: front.x + spec.frontShift,
-      rotation: spec.frontTilt,
-      duration: spec.tiltMs,
-      ease: 'Cubic.Out',
-      onUpdate: () => {
-        this.seat(front, frontHull, frontBaseY, groundY);
-        this.followSmoke(front, cut.splitX);
-      },
-    });
-    const rearBaseY = rear.y;
-    scene.tweens.add({
-      targets: rear,
-      x: rear.x + spec.rearShift,
-      rotation: spec.rearTilt,
-      duration: spec.tiltMs,
-      ease: 'Cubic.Out',
-      onUpdate: () => {
-        this.seat(rear, rearHull, rearBaseY, groundY);
-      },
-    });
-
-    wheels.forEach((wheel, index) => {
-      const sign = index === 0 ? -1 : 1;
-      const homeY = wheel.y;
-      const tire = cut.wheels[index];
-      if (!tire) {
-        return;
-      }
-      const radius = ((tire.x1 - tire.x0) / 2) * scale;
-      wheel.y = homeY - spec.wheelHop;
-      scene.tweens.add({
-        targets: wheel,
-        x: wheel.x + sign * spec.wheelRoll,
-        rotation: sign * (spec.wheelRoll / radius),
-        duration: spec.wheelMs,
-        delay: spec.wheelDelay,
-        ease: 'Quad.Out',
-      });
-      scene.tweens.add({
-        targets: wheel,
-        y: homeY,
-        duration: spec.wheelMs,
-        delay: spec.wheelDelay,
-        ease: 'Bounce.Out',
-      });
-    });
+  private spawnApart(cut: WreckCut): void {
+    spawnWreckDebris(
+      this, cut, PickupTruck.frame, PickupTruck.apart.hingeY,
+      (x, y) => this.texPoint(x, y), PickupTruck.flame, this.smoke,
+    );
   }
 
   private texPoint(tx: number, ty: number): { x: number; y: number } {
@@ -700,74 +579,5 @@ export class PickupTruck extends RangedEnemy {
       x: this.x + (tx - PickupTruck.placed.originX * PickupTruck.frame.w) * scale,
       y: this.y + (ty - PickupTruck.placed.originY * PickupTruck.frame.h) * scale,
     };
-  }
-
-  // baseY — высота до наклона. Ниже земли не опускаем: упёршийся край поднимает всю половину.
-  private seat(
-    piece: Phaser.GameObjects.Container,
-    hull: readonly { x: number; y: number }[],
-    baseY: number,
-    groundY: number,
-  ): void {
-    piece.y = baseY;
-    if (hull.length === 0) {
-      return;
-    }
-    const cos = Math.cos(piece.rotation);
-    const sin = Math.sin(piece.rotation);
-    let low = -Infinity;
-    for (const point of hull) {
-      const y = piece.y + point.x * sin + point.y * cos;
-      if (y > low) {
-        low = y;
-      }
-    }
-    if (low > groundY) {
-      piece.y -= low - groundY;
-    }
-  }
-
-  private followSmoke(front: Phaser.GameObjects.Container, splitX: number): void {
-    const smoke = this.smoke;
-    if (!smoke?.active) {
-      return;
-    }
-    const scale = this.scaleX;
-    const spec = PickupTruck.apart;
-    const localX = (PickupTruck.flame.x - splitX) * scale;
-    const localY = (PickupTruck.flame.y - spec.hingeY) * scale;
-    const cos = Math.cos(front.rotation);
-    const sin = Math.sin(front.rotation);
-    smoke.setPosition(
-      front.x + localX * cos - localY * sin,
-      front.y + localX * sin + localY * cos,
-    );
-  }
-
-  private clearDebris(): void {
-    const pending = [...this.debris];
-    this.debris.length = 0;
-    const boxes: Phaser.GameObjects.Container[] = [];
-    for (const piece of pending) {
-      this.scene.tweens.killTweensOf(piece);
-      if (piece instanceof Phaser.GameObjects.Container) {
-        boxes.push(piece);
-        continue;
-      }
-      if (piece.active) {
-        piece.destroy();
-      }
-    }
-    for (const box of boxes) {
-      if (box.active) {
-        box.destroy();
-      }
-    }
-    for (const key of this.debrisKeys) {
-      if (this.scene.textures.exists(key)) {
-        this.scene.textures.remove(key);
-      }
-    }
-    this.debrisKeys.length = 0;
   }
 }

@@ -7,6 +7,8 @@
 import Phaser from 'phaser';
 import { GAME } from '@/gameConfig';
 import { bake } from '@/gfx/bake';
+import { cutWreck, type WreckCut } from '@/gfx/cutWreck';
+import { spawnWreckDebris } from '@/gfx/wreckDebris';
 import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
 import { wreckSmokeAt } from '@/gfx/wreckSmoke';
 import type { WorldPoint } from '@/types/WorldPoint';
@@ -16,23 +18,6 @@ import { GuidedRocket } from '../projectiles/GuidedRocket';
 type Axle = { key: string; cx: number; cy: number };
 
 type Wheel = { image: Phaser.GameObjects.Image; cx: number; cy: number };
-
-type ApartPixel = { x: number; y: number };
-
-type PixelPad = {
-  canvas: HTMLCanvasElement;
-  ctx: CanvasRenderingContext2D;
-  image: ImageData;
-};
-
-type ApartCut = {
-  frontKey: string;
-  rearKey: string;
-  wheelKeys: string[];
-  keys: string[];
-  frontHull: ApartPixel[];
-  rearHull: ApartPixel[];
-};
 
 export class RocketBuggy extends RangedEnemy {
   static readonly debutWave = 30;
@@ -100,17 +85,7 @@ export class RocketBuggy extends RangedEnemy {
   private static readonly apart = {
     splitX: 108,
     hingeY: 50,
-    frontTilt: -0.48,
-    rearTilt: 0.48,
-    frontShift: -14,
-    rearShift: 16,
-    tiltMs: 560,
-    wheelRoll: 86,
-    wheelHop: 18,
-    wheelMs: 720,
-    wheelDelay: 40,
   };
-  private static apartSeq = 0;
 
   override readonly hitRadius = 72;
   // Струя огнемёта сажает огонь на капот, а не на блок ракет.
@@ -140,8 +115,6 @@ export class RocketBuggy extends RangedEnemy {
   private smoke?: Phaser.GameObjects.Particles.ParticleEmitter;
   // Столб снял спрайт, а дым остался на половине капота и гаснет вместе с ней.
   private smokeFollows = false;
-  private readonly debris: Phaser.GameObjects.GameObject[] = [];
-  private readonly debrisKeys: string[] = [];
 
   static salvoFor(wave: number): number {
     const extra = Math.floor(Math.max(0, wave) / RocketBuggy.rocketEvery);
@@ -211,7 +184,6 @@ export class RocketBuggy extends RangedEnemy {
       if (!this.smokeFollows) {
         this.smoke?.destroy();
       }
-      this.clearDebris();
     });
     this.poseWheels(0);
   }
@@ -477,298 +449,22 @@ export class RocketBuggy extends RangedEnemy {
     }
   }
 
-  // Половинки крутятся вокруг шва и упираются в землю. Колёса выкатываются в стороны.
-  // Дым остаётся на капоте и едет вместе с носом.
-  private spawnApart(cut: ApartCut): void {
-    const scene = this.scene;
-    const scale = this.scaleX;
-    const groundY = this.y;
-    const spec = RocketBuggy.apart;
-    const hinge = this.framePoint(spec.splitX, spec.hingeY);
-    const depth = this.depth;
-
-    const front = scene.add.container(hinge.x, hinge.y).setDepth(depth + 0.04);
-    const frontImg = scene.add.image(0, 0, cut.frontKey);
-    frontImg.setOrigin(1, spec.hingeY / RocketBuggy.frame.h);
-    frontImg.setScale(scale);
-    front.add(frontImg);
-
-    const rear = scene.add.container(hinge.x, hinge.y).setDepth(depth + 0.05);
-    const rearImg = scene.add.image(0, 0, cut.rearKey);
-    rearImg.setOrigin(spec.splitX / RocketBuggy.frame.w, spec.hingeY / RocketBuggy.frame.h);
-    rearImg.setScale(scale);
-    rear.add(rearImg);
-
-    const toLocal = (points: readonly ApartPixel[]) => points.map((point) => ({
-      x: (point.x - spec.splitX) * scale,
-      y: (point.y - spec.hingeY) * scale,
-    }));
-    const frontHull = toLocal(cut.frontHull);
-    const rearHull = toLocal(cut.rearHull);
-
-    const wheels: Phaser.GameObjects.Image[] = [];
-    RocketBuggy.axles.forEach((axle, index) => {
-      const wheelKey = cut.wheelKeys[index];
-      if (!wheelKey) {
-        return;
-      }
-      const at = this.framePoint(axle.cx, axle.cy);
-      const img = scene.add.image(at.x, at.y, wheelKey);
-      img.setOrigin(0.5, 0.5);
-      img.setScale(scale);
-      img.setDepth(depth + 0.08);
-      wheels.push(img);
-    });
-
-    this.debris.push(frontImg, rearImg, ...wheels, front, rear);
-    this.debrisKeys.push(...cut.keys);
-
-    const frontBaseY = front.y;
-    scene.tweens.add({
-      targets: front,
-      x: front.x + spec.frontShift,
-      rotation: spec.frontTilt,
-      duration: spec.tiltMs,
-      ease: 'Cubic.Out',
-      onUpdate: () => {
-        this.seat(front, frontHull, frontBaseY, groundY);
-        this.followSmoke(front);
-      },
-    });
-    const rearBaseY = rear.y;
-    scene.tweens.add({
-      targets: rear,
-      x: rear.x + spec.rearShift,
-      rotation: spec.rearTilt,
-      duration: spec.tiltMs,
-      ease: 'Cubic.Out',
-      onUpdate: () => {
-        this.seat(rear, rearHull, rearBaseY, groundY);
-      },
-    });
-
-    wheels.forEach((wheel, index) => {
-      const sign = index === 0 ? -1 : 1;
-      const homeY = wheel.y;
-      const radius = RocketBuggy.wheelRadius * scale;
-      wheel.y = homeY - spec.wheelHop;
-      scene.tweens.add({
-        targets: wheel,
-        x: wheel.x + sign * spec.wheelRoll,
-        rotation: sign * (spec.wheelRoll / radius),
-        duration: spec.wheelMs,
-        delay: spec.wheelDelay,
-        ease: 'Quad.Out',
-      });
-      scene.tweens.add({
-        targets: wheel,
-        y: homeY,
-        duration: spec.wheelMs,
-        delay: spec.wheelDelay,
-        ease: 'Bounce.Out',
-      });
-    });
-  }
-
-  // baseY — высота до наклона. Ниже земли не опускаем: упёршийся край поднимает всю половину.
-  private seat(
-    piece: Phaser.GameObjects.Container,
-    hull: readonly { x: number; y: number }[],
-    baseY: number,
-    groundY: number,
-  ): void {
-    piece.y = baseY;
-    if (hull.length === 0) {
-      return;
-    }
-    const cos = Math.cos(piece.rotation);
-    const sin = Math.sin(piece.rotation);
-    let low = -Infinity;
-    for (const point of hull) {
-      const y = piece.y + point.x * sin + point.y * cos;
-      if (y > low) {
-        low = y;
-      }
-    }
-    if (low > groundY) {
-      piece.y -= low - groundY;
-    }
-  }
-
-  private followSmoke(front: Phaser.GameObjects.Container): void {
-    const smoke = this.smoke;
-    if (!smoke?.active) {
-      return;
-    }
-    const scale = this.scaleX;
-    const spec = RocketBuggy.apart;
-    const flame = RocketBuggy.hoodFlame;
-    const localX = (flame.x - spec.splitX) * scale;
-    const localY = (flame.y - spec.hingeY) * scale;
-    const cos = Math.cos(front.rotation);
-    const sin = Math.sin(front.rotation);
-    smoke.setPosition(
-      front.x + localX * cos - localY * sin,
-      front.y + localX * sin + localY * cos,
+  private spawnApart(cut: WreckCut): void {
+    spawnWreckDebris(
+      this, cut, RocketBuggy.frame, RocketBuggy.apart.hingeY,
+      (x, y) => this.framePoint(x, y), RocketBuggy.hoodFlame, this.smoke,
     );
   }
 
-  private clearDebris(): void {
-    const pending = [...this.debris];
-    this.debris.length = 0;
-    const boxes: Phaser.GameObjects.Container[] = [];
-    for (const piece of pending) {
-      this.scene.tweens.killTweensOf(piece);
-      if (piece instanceof Phaser.GameObjects.Container) {
-        boxes.push(piece);
-        continue;
-      }
-      if (piece.active) {
-        piece.destroy();
-      }
-    }
-    for (const box of boxes) {
-      if (box.active) {
-        box.destroy();
-      }
-    }
-    for (const key of this.debrisKeys) {
-      if (this.scene.textures.exists(key)) {
-        this.scene.textures.remove(key);
-      }
-    }
-    this.debrisKeys.length = 0;
-  }
-
-  // Режет сгоревший кадр: нос, корма и две шины. Чужой размер кадра оставляет целый остов.
-  private static cutApart(scene: Phaser.Scene): ApartCut | null {
-    const key = RocketBuggy.corpseKey;
-    if (!scene.textures.exists(key)) {
-      return null;
-    }
-    const source = scene.textures.get(key).getSourceImage();
-    if (!(source instanceof HTMLImageElement) && !(source instanceof HTMLCanvasElement)) {
-      return null;
-    }
-    const w = RocketBuggy.frame.w;
-    const h = RocketBuggy.frame.h;
-    if (source.width !== w || source.height !== h) {
-      return null;
-    }
-    const full = document.createElement('canvas');
-    full.width = w;
-    full.height = h;
-    const fullCtx = full.getContext('2d', { willReadFrequently: true });
-    if (!fullCtx) {
-      return null;
-    }
-    fullCtx.imageSmoothingEnabled = false;
-    fullCtx.drawImage(source, 0, 0);
-    const src = fullCtx.getImageData(0, 0, w, h).data;
-    const spec = RocketBuggy.apart;
-    const front = RocketBuggy.blank(spec.splitX, h);
-    const rear = RocketBuggy.blank(w, h);
-    if (!front || !rear) {
-      return null;
-    }
-    const pads: PixelPad[] = [];
-    const span = RocketBuggy.wheelRadius * 2 + 1;
-    for (let i = 0; i < RocketBuggy.axles.length; i += 1) {
-      const pad = RocketBuggy.blank(span, span);
-      if (!pad) {
-        return null;
-      }
-      pads.push(pad);
-    }
-
-    const mask = new Uint8Array(w * h);
-    for (let y = 0; y < h; y += 1) {
-      for (let x = 0; x < w; x += 1) {
-        const from = (y * w + x) * 4;
-        if (src[from + 3] === 0) {
-          continue;
-        }
-        const wheel = RocketBuggy.wheelSlot(x, y);
-        if (wheel >= 0) {
-          const pad = pads[wheel];
-          const axle = RocketBuggy.axles[wheel];
-          if (!pad || !axle) {
-            continue;
-          }
-          const wx = x - (axle.cx - RocketBuggy.wheelRadius);
-          const wy = y - (axle.cy - RocketBuggy.wheelRadius);
-          RocketBuggy.stamp(src, from, pad.image.data, (wy * pad.canvas.width + wx) * 4);
-          continue;
-        }
-        if (x >= spec.splitX) {
-          RocketBuggy.stamp(src, from, rear.image.data, from);
-          mask[y * w + x] = 2;
-        } else {
-          RocketBuggy.stamp(src, from, front.image.data, (y * spec.splitX + x) * 4);
-          mask[y * w + x] = 1;
-        }
-      }
-    }
-
-    const frontEdge: ApartPixel[] = [];
-    const rearEdge: ApartPixel[] = [];
-    const kindAt = (x: number, y: number) => {
-      if (x < 0 || y < 0 || x >= w || y >= h) {
-        return 0;
-      }
-      return mask[y * w + x] ?? 0;
-    };
-    for (let y = 0; y < h; y += 1) {
-      for (let x = 0; x < w; x += 1) {
-        const kind = mask[y * w + x] ?? 0;
-        if (kind !== 1 && kind !== 2) {
-          continue;
-        }
-        const edge = kindAt(x - 1, y) !== kind
-          || kindAt(x + 1, y) !== kind
-          || kindAt(x, y - 1) !== kind
-          || kindAt(x, y + 1) !== kind;
-        if (!edge) {
-          continue;
-        }
-        (kind === 1 ? frontEdge : rearEdge).push({ x, y });
-      }
-    }
-
-    front.ctx.putImageData(front.image, 0, 0);
-    rear.ctx.putImageData(rear.image, 0, 0);
-    for (const pad of pads) {
-      pad.ctx.putImageData(pad.image, 0, 0);
-    }
-
-    RocketBuggy.apartSeq += 1;
-    const seq = RocketBuggy.apartSeq;
-    const frontKey = `buggy-apart-${seq}-front`;
-    const rearKey = `buggy-apart-${seq}-rear`;
-    const wheelKeys = pads.map((_, index) => `buggy-apart-${seq}-wheel-${index}`);
-    const keys = [frontKey, rearKey, ...wheelKeys];
-    const canvases = [front.canvas, rear.canvas, ...pads.map((pad) => pad.canvas)];
-    for (let i = 0; i < keys.length; i += 1) {
-      const name = keys[i];
-      const canvas = canvases[i];
-      if (!name || !canvas || !RocketBuggy.publish(scene, name, canvas)) {
-        for (const made of keys) {
-          if (made && scene.textures.exists(made)) {
-            scene.textures.remove(made);
-          }
-        }
-        return null;
-      }
-    }
-
-    return {
-      frontKey,
-      rearKey,
-      wheelKeys,
-      keys,
-      frontHull: RocketBuggy.hull(frontEdge),
-      rearHull: RocketBuggy.hull(rearEdge),
-    };
+  private static cutApart(scene: Phaser.Scene): WreckCut | null {
+    const radius = RocketBuggy.wheelRadius;
+    return cutWreck(scene, RocketBuggy.corpseKey, RocketBuggy.frame, {
+      splitX: RocketBuggy.apart.splitX,
+      wheels: RocketBuggy.axles.map(({ cx, cy }) => ({
+        x0: cx - radius, y0: cy - radius, x1: cx + radius, y1: cy + radius,
+      })),
+      wheelSlot: RocketBuggy.wheelSlot,
+    });
   }
 
   private static wheelSlot(x: number, y: number): number {
@@ -783,70 +479,5 @@ export class RocketBuggy extends RangedEnemy {
       }
     }
     return -1;
-  }
-
-  private static blank(width: number, height: number): PixelPad | null {
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) {
-      return null;
-    }
-    ctx.imageSmoothingEnabled = false;
-    return { canvas, ctx, image: ctx.getImageData(0, 0, width, height) };
-  }
-
-  private static stamp(
-    src: Uint8ClampedArray,
-    from: number,
-    dst: Uint8ClampedArray,
-    to: number,
-  ): void {
-    dst[to] = src[from] ?? 0;
-    dst[to + 1] = src[from + 1] ?? 0;
-    dst[to + 2] = src[from + 2] ?? 0;
-    dst[to + 3] = src[from + 3] ?? 0;
-  }
-
-  // Оболочка куска. По ней половина понимает, какой край уже на земле.
-  private static hull(points: readonly ApartPixel[]): ApartPixel[] {
-    if (points.length < 3) {
-      return points.map((point) => ({ x: point.x, y: point.y }));
-    }
-    const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
-    const unique: ApartPixel[] = [];
-    for (const point of sorted) {
-      const prev = unique[unique.length - 1];
-      if (prev && prev.x === point.x && prev.y === point.y) {
-        continue;
-      }
-      unique.push(point);
-    }
-    if (unique.length < 3) {
-      return unique;
-    }
-    const cross = (o: ApartPixel, a: ApartPixel, b: ApartPixel) =>
-      (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
-    const chain = (from: readonly ApartPixel[]) => {
-      const edge: ApartPixel[] = [];
-      for (const point of from) {
-        while (edge.length >= 2) {
-          const a = edge[edge.length - 2];
-          const b = edge[edge.length - 1];
-          if (!a || !b || cross(a, b, point) > 0) {
-            break;
-          }
-          edge.pop();
-        }
-        edge.push(point);
-      }
-      return edge;
-    };
-    const lower = chain(unique);
-    const upper = chain([...unique].reverse());
-    lower.pop();
-    upper.pop();
-    return lower.concat(upper);
   }
 }
