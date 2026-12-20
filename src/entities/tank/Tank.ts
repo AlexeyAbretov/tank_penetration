@@ -1,5 +1,5 @@
 // Танк игрока. Это не один спрайт, а контейнер: корпус едет сам.
-// Башня и ствол крутятся вместе вокруг точки, где башня стоит на крыше.
+// Башня остаётся на крыше, стволы скользят вдоль линии прицела.
 
 import Phaser, { GameObjects } from 'phaser';
 import {
@@ -18,7 +18,7 @@ import { tankBoomAt } from '@/gfx/tankBoom';
 import { bake } from '@/gfx/bake';
 import { smokePuffKey } from '@/gfx/smokePuff';
 
-// Прямоугольник части в координатах её родителя, до поворота башни.
+// Прямоугольник части в координатах её родителя.
 export type PartBox = { x: number; y: number; w: number; h: number };
 
 export class Tank extends GameObjects.Container {
@@ -166,7 +166,7 @@ export class Tank extends GameObjects.Container {
     hullY: 34,
     turretX: -7,
     turretY: 14,
-    // Днище башни в её кадре. Вокруг этой точки крутится вся башня.
+    // Днище башни в её кадре. При сжатии эта точка остаётся на месте.
     turretOriginX: 48 / TANK_TURRET_FRAME.w,
     turretOriginY: 30 / TANK_TURRET_FRAME.h,
     // Корень ствола, где труба выходит из лба башни.
@@ -174,7 +174,7 @@ export class Tank extends GameObjects.Container {
     gunY: 7,
     gunOriginX: 1 / TANK_GUN_FRAME.w,
     gunOriginY: 6 / TANK_GUN_FRAME.h,
-    // Середина днища башни. Вокруг неё крутится вся башня, поэтому низ не сходит с крыши.
+    // Ось прицела на крыше корпуса.
     seatX: -7,
     seatY: 14,
     muzzleLength: 54,
@@ -208,30 +208,30 @@ export class Tank extends GameObjects.Container {
     return Tank.boxAround(layout.hullX, layout.hullY, 0.5, 0.5, TANK_HULL_FRAME);
   }
 
-  // Башня в координатах контейнера прицеливания, ещё без поворота.
-  static turretBox(): PartBox {
+  // Прямоугольник брони после компенсации сдвига по высоте.
+  get turretBox(): PartBox {
     const layout = Tank.layout;
     return Tank.boxAround(
-      layout.turretX - layout.seatX,
-      layout.turretY - layout.seatY,
+      layout.turretX,
+      layout.turretY,
       layout.turretOriginX,
       layout.turretOriginY,
-      TANK_TURRET_FRAME,
+      { w: TANK_TURRET_FRAME.w * Tank.turretWidthScale(this.aimAngle), h: TANK_TURRET_FRAME.h },
     );
   }
 
-  // Ствол в координатах контейнера прицеливания. imageX/imageY — где сейчас стоит картинка,
-  // вместе с откатом.
-  static gunBox(imageX: number, imageY: number): PartBox {
+  // Ствол в координатах прицела с учётом перспективы и отката.
+  get gunBox(): PartBox {
     const layout = Tank.layout;
-    return Tank.boxAround(imageX, imageY, layout.gunOriginX, layout.gunOriginY, TANK_GUN_FRAME);
+    return Tank.boxAround(this.gun.x, this.gun.y, layout.gunOriginX, layout.gunOriginY,
+      { w: TANK_GUN_FRAME.w * this.gun.scaleX, h: TANK_GUN_FRAME.h });
   }
 
   static inBox(x: number, y: number, box: PartBox): boolean {
     return x > box.x && x < box.x + box.w && y > box.y && y < box.y + box.h;
   }
 
-  // Точка танка → точка в контейнере прицеливания, обратный поворот башни.
+  // Точка танка → точка в контейнере прицеливания.
   static intoAim(x: number, y: number, angle: number): { x: number; y: number } {
     const seat = Tank.layout;
     const dx = x - seat.seatX;
@@ -247,7 +247,7 @@ export class Tank extends GameObjects.Container {
   // Откат ствола назад по его картинке, в пикселях. Башня при выстреле не сдвигается.
   static readonly recoilSlide = { kick: 8, ms: 40 };
 
-  // Точка в системе танка: localX/localY заданы от сиденья башни, angle её поворот.
+  // Смещение от оси прицела переводим в координаты танка.
   static mounted(angle: number, localX: number, localY: number): { x: number; y: number } {
     const seat = Tank.layout;
     const cos = Math.cos(angle);
@@ -258,14 +258,49 @@ export class Tank extends GameObjects.Container {
     };
   }
 
-  // Конец ствола в системе танка, без учёта отката.
-  static muzzleAt(angle: number): { x: number; y: number } {
-    const layout = Tank.layout;
-    return Tank.mounted(
-      angle,
-      layout.gunX - layout.seatX + layout.muzzleLength,
-      layout.gunY - layout.seatY,
-    );
+  // Неподвижная часть расстояния от оси до крепления. Остаток сокращается
+  // уже на первых градусах поворота, одинаково для брони и обоих стволов.
+  private static readonly pivotFraction = 0.62;
+
+  private static turretWidthScale(angle: number): number {
+    const fixed = Tank.pivotFraction;
+    return fixed + (1 - fixed) / (1 + 3 * Math.abs(Math.tan(angle)));
+  }
+
+  // Сдвиг по высоте на пиксель исходной ширины картинки.
+  private static turretRise(angle: number, width: number): number {
+    return (width - Tank.pivotFraction) * Math.tan(angle);
+  }
+
+  // В координатах поля ширина уже сокращена.
+  get turretSlope(): number {
+    const width = Tank.turretWidthScale(this.aimAngle);
+    return Tank.turretRise(this.aimAngle, width) / width;
+  }
+
+  turretLocalY(x: number, y: number): number {
+    return y - (x - Tank.layout.turretX) * this.turretSlope;
+  }
+
+  // Крепление на броне смещается вдоль линии выстрела от своей оси.
+  // В контейнере прицела поворот уже задан, поэтому переводим точку обратно.
+  private static mountPoint(angle: number, x: number, y: number) {
+    const width = Tank.turretWidthScale(angle);
+    const projectedX = x * width;
+    const projectedY = y + x * Tank.turretRise(angle, width);
+    return Tank.intoAim(Tank.layout.seatX + projectedX, Tank.layout.seatY + projectedY, angle);
+  }
+
+  private static gunProjection(angle: number) {
+    const { gunX, gunY, seatX, seatY } = Tank.layout;
+    const root = Tank.mountPoint(angle, gunX - seatX, gunY - seatY);
+    return { x: root.x, y: root.y, scale: 1 - 0.45 * (1 - Math.cos(angle)) };
+  }
+
+  // Конец ствола в системе танка.
+  static muzzleAt(angle: number, recoil = 0): { x: number; y: number } {
+    const gun = Tank.gunProjection(angle);
+    return Tank.mounted(angle, gun.x - recoil + Tank.layout.muzzleLength * gun.scale, gun.y);
   }
 
   // Дуло при ровном стволе до правого края нарисованного поля.
@@ -293,8 +328,9 @@ export class Tank extends GameObjects.Container {
     }
   }
 
-  // Башня и ствол внутри. Крутится целиком, откат двигает только ствол.
+  // Прицел поворачивает оружие, вложенный контейнер задаёт проекцию брони.
   private readonly aim: Phaser.GameObjects.Container;
+  private readonly armor: Phaser.GameObjects.Container;
   private readonly hull: Phaser.GameObjects.Image;
   private readonly turret: Phaser.GameObjects.Image;
   private readonly gun: Phaser.GameObjects.Image;
@@ -309,7 +345,14 @@ export class Tank extends GameObjects.Container {
   // Сколько миллисекунд танк уже тарахтит. Из этого времени считается тряска.
   private engineMs = 0;
   // Дополнительные прямоугольники башни. Пуля в такую деталь тоже бьёт по танку.
-  private turretHits: PartBox[] = [];
+  private readonly mounts: {
+    part: Phaser.GameObjects.Container;
+    x: number;
+    y: number;
+    original: PartBox;
+    hit: PartBox;
+  }[] = [];
+  private readonly recoil = { offset: 0 };
   // Миллисекунды до следующего выстрела. 0 — можно стрелять.
   private cooldown = 0;
 
@@ -322,14 +365,16 @@ export class Tank extends GameObjects.Container {
     const layout = Tank.layout;
     // Корпус чуть правее и ниже центра контейнера.
     this.hull = scene.add.image(layout.hullX, layout.hullY, 'tank-hull');
-    // Ось на днище башни. Дети заданы относительно неё, поэтому при наклоне низ стоит на месте.
+    // Ось на днище башни.
     this.aim = scene.add.container(layout.seatX, layout.seatY);
-    this.turret = scene.add.image(layout.turretX - layout.seatX, layout.turretY - layout.seatY, 'tank-turret');
+    this.armor = scene.add.container(layout.turretX - layout.seatX, layout.turretY - layout.seatY);
+    this.turret = scene.add.image(0, 0, 'tank-turret');
     this.turret.setOrigin(layout.turretOriginX, layout.turretOriginY);
+    this.armor.add(this.turret);
     this.gun = scene.add.image(layout.gunX - layout.seatX, layout.gunY - layout.seatY, 'tank-gun');
     this.gun.setOrigin(layout.gunOriginX, layout.gunOriginY);
     // Ствол последним: маска на нём перекрывает лоб башни.
-    this.aim.add([this.turret, this.gun]);
+    this.aim.add([this.armor, this.gun]);
 
     this.add([this.hull, this.aim]);
     scene.add.existing(this);
@@ -390,7 +435,7 @@ export class Tank extends GameObjects.Container {
   }
 
   // Попала ли точка (пуля) в корпус, башню или ствол. Пустота между ними не считается.
-  // Башня и ствол крутятся вместе с прицелом, ствол ещё отъезжает при откате.
+  // Только оружие проверяем в повёрнутых координатах.
   // Мёртвый танк пуль уже не ловит: на его месте только обломки.
   containsPoint(x: number, y: number): boolean {
     if (this.dead) {
@@ -399,17 +444,15 @@ export class Tank extends GameObjects.Container {
     const shift = Tank.idleShift(this.engineMs);
     const localX = x - this.x - shift.x;
     const localY = y - this.y - shift.y;
-    if (Tank.inBox(localX, localY, Tank.hullBox())) {
+    if (Tank.inBox(localX, localY, Tank.hullBox())
+      || Tank.inBox(localX, this.turretLocalY(localX, localY), this.turretBox)) {
       return true;
     }
     const aim = Tank.intoAim(localX, localY, this.aim.rotation);
-    if (Tank.inBox(aim.x, aim.y, Tank.turretBox())) {
+    if (Tank.inBox(aim.x, aim.y, this.gunBox)) {
       return true;
     }
-    if (Tank.inBox(aim.x, aim.y, Tank.gunBox(this.gun.x, this.gun.y))) {
-      return true;
-    }
-    return this.turretHits.some((box) => Tank.inBox(aim.x, aim.y, box));
+    return this.mounts.some(({ hit }) => Tank.inBox(aim.x, aim.y, hit));
   }
 
   // Сдвиг картинки от тряски. Попадание вычитает его, иначе точка не совпадает с корпусом.
@@ -417,19 +460,14 @@ export class Tank extends GameObjects.Container {
     return Tank.idleShift(this.engineMs);
   }
 
-  // Поворот башни. Ствол и навеска крутятся вместе с ней.
+  // Общий угол выстрела пушки и навески.
   get aimAngle(): number {
     return this.aim.rotation;
   }
 
-  // Где сейчас картинка ствола, вместе с откатом. Координаты контейнера прицеливания.
-  get gunPlace(): { x: number; y: number } {
-    return { x: this.gun.x, y: this.gun.y };
-  }
-
   // Дополнительные прямоугольники башни. Пуля в такую деталь тоже попадает в танк.
   get turretHitBoxes(): readonly PartBox[] {
-    return this.turretHits;
+    return this.mounts.map(({ hit }) => hit);
   }
 
   // Серый корпус, башня и ствол. Пулемёт на башне красится отдельно: это другой объект.
@@ -445,39 +483,67 @@ export class Tank extends GameObjects.Container {
   // Наводит башню и ствол на точку, обычно на курсор.
   aimAt(x: number, y: number): void {
     const layout = Tank.layout;
-    // Ствол не проходит через сиденье: он выше днища на gunY - seatY.
-    // Угол считается так, чтобы линия ствола, а не ось, смотрела в цель.
-    const along = layout.gunX - layout.seatX;
-    const above = layout.gunY - layout.seatY;
-    const vx = x - (this.x + layout.seatX);
-    const vy = y - (this.y + layout.seatY);
-    const rise = -above;
-    const reach = Math.hypot(vx, vy);
-    let angle = Math.atan2(vy, vx);
-    if (reach > rise) {
-      const phi = Math.atan2(-vy, vx);
-      const base = Math.asin(rise / reach);
-      const forward = (turn: number) => {
-        const c = Math.cos(turn);
-        const s = Math.sin(turn);
-        const rx = along * c - above * s;
-        const ry = along * s + above * c;
-        return (vx - rx) * c + (vy - ry) * s;
-      };
-      const straight = base - phi;
-      const other = Math.PI - base - phi;
-      angle = forward(straight) >= forward(other) ? straight : other;
-    }
+    // Маска при любом угле лежит на прямой от этой оси до цели.
+    const pivotX = layout.seatX + (layout.gunX - layout.seatX) * Tank.pivotFraction;
+    const angle = Math.atan2(y - this.y - layout.gunY, x - this.x - pivotX);
     // Не смотрит назад и не в пол: угол зажат примерно от -49° до +49°.
+    const wasBehind = this.aim.rotation < 0;
     this.aim.setRotation(Phaser.Math.Clamp(angle, -0.85, 0.85));
+    // На дальнем борту броня закрывает корень ствола, на ближнем видна маска.
+    if (wasBehind !== (this.aim.rotation < 0)) {
+      this.aim.moveTo(this.gun, wasBehind ? this.aim.length - 1 : 0);
+    }
+    this.placeArmor();
+    this.placeGun();
+    this.placeMounts();
   }
 
-  // Деталь под основным стволом: крутится вместе с башней, ствол рисуется поверх.
-  // hit — прямоугольник в координатах башни, ещё без поворота.
-  attachToTurret(part: Phaser.GameObjects.GameObject, hit: PartBox): void {
-    const gunIndex = this.aim.getIndex(this.gun);
-    this.aim.addAt(part, gunIndex);
-    this.turretHits.push(hit);
+  // Лоб и корма расходятся по высоте, вертикальные грани не наклоняются.
+  // У Image нет сдвига по оси Y. Разлагаем матрицу [width, 0; rise, 1]
+  // на поворот картинки, масштаб контейнера и поворот контейнера.
+  private placeArmor(): void {
+    const angle = this.aimAngle;
+    const width = Tank.turretWidthScale(angle);
+    const rise = Tank.turretRise(angle, width);
+    const sum = Math.atan2(rise, 1 + width);
+    const difference = Math.atan2(-rise, 1 - width);
+    const major = Math.hypot(1 + width, rise);
+    const minor = Math.hypot(1 - width, rise);
+    this.turret.rotation = (sum - difference) / 2;
+    this.armor.scaleX = (major - minor) / 2;
+    this.armor.scaleY = (major + minor) / 2;
+    this.armor.rotation = (sum + difference) / 2 - angle;
+  }
+
+  private placeGun(): void {
+    const gun = Tank.gunProjection(this.aim.rotation);
+    this.gun.x = gun.x - this.recoil.offset;
+    this.gun.y = gun.y;
+    this.gun.scaleX = gun.scale;
+  }
+
+  // Опора касается крыши нижним краем картинки. Вращаем оружие вокруг
+  // этой точки, чтобы при смене угла оно не обходило башню по дуге.
+  private placeMounts(): void {
+    for (const { part, x, y, original, hit } of this.mounts) {
+      const footY = original.y + original.h;
+      const foot = Tank.mountPoint(this.aim.rotation, x, footY);
+      part.x = foot.x;
+      part.y = foot.y + y - footY;
+      hit.x = original.x + part.x - x;
+      hit.y = original.y + part.y - y;
+    }
+  }
+
+  // Навеска всегда поверх брони, даже когда пушка на дальнем борту.
+  attachToTurret(part: Phaser.GameObjects.Container, hit: PartBox): void {
+    if (this.aim.rotation < 0) {
+      this.aim.add(part);
+    } else {
+      this.aim.addAt(part, this.aim.getIndex(this.gun));
+    }
+    this.mounts.push({ part, x: part.x, y: part.y, original: hit, hit: { ...hit } });
+    this.placeMounts();
   }
 
   // Сцена зовёт это каждый кадр, чтобы кулдаун уменьшался даже без выстрела.
@@ -493,15 +559,14 @@ export class Tank extends GameObjects.Container {
     // Сразу занимаем кулдаун, чтобы зажатая кнопка мыши не выпускала снаряд каждый кадр.
     this.cooldown = Tank.fireDelayFor(fireRateLevel, progressSpeed);
     const shot = this.getMuzzle();
-    // Откат в координатах башни: минус X — назад вдоль ствола, угол башни уже учтён.
-    const layout = Tank.layout;
-    const restX = layout.gunX - layout.seatX;
-    const restY = layout.gunY - layout.seatY;
-    this.scene.tweens.killTweensOf(this.gun);
-    this.gun.setPosition(restX, restY);
+    // Независимый откат позволяет менять прицел во время выстрела.
+    this.scene.tweens.killTweensOf(this.recoil);
+    this.recoil.offset = 0;
+    this.placeGun();
     this.scene.tweens.add({
-      targets: this.gun,
-      x: restX - Tank.recoilSlide.kick,
+      targets: this.recoil,
+      offset: Tank.recoilSlide.kick,
+      onUpdate: () => this.placeGun(),
       duration: Tank.recoilSlide.ms,
       yoyo: true,
     });
@@ -517,7 +582,7 @@ export class Tank extends GameObjects.Container {
     }
     this.dead = true;
     this.stopEngine();
-    this.scene.tweens.killTweensOf(this.gun);
+    this.scene.tweens.killTweensOf(this.recoil);
     for (const child of [...this.list]) {
       const node = child as unknown as Phaser.GameObjects.Components.Visible;
       node.setVisible(false);
@@ -549,7 +614,7 @@ export class Tank extends GameObjects.Container {
   // Мировые координаты конца ствола.
   private getMuzzle(): { x: number; y: number; angle: number } {
     const angle = this.aim.rotation;
-    const point = Tank.mounted(angle, this.gun.x + Tank.layout.muzzleLength, this.gun.y);
+    const point = Tank.muzzleAt(angle, this.recoil.offset);
     return {
       x: this.x + point.x,
       y: this.y + point.y,

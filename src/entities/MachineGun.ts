@@ -145,7 +145,7 @@ export class MachineGun extends GameObjects.Container {
     paintQuiet(this.barrel, quiet);
   }
 
-  // Прямоугольник картинки в координатах башни. Просмотр и попадания берут одно и то же.
+  // Прямоугольник при прямой наводке. При повороте танк сдвигает его вместе с опорой.
   static aimBox(): { x: number; y: number; w: number; h: number } {
     const mount = MachineGun.layout;
     return {

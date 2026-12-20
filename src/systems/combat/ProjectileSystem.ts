@@ -130,7 +130,7 @@ export class ProjectileSystem {
     return outward + (Math.random() - 0.5) * Math.PI;
   }
 
-  // Внешняя нормаль грани в мире. Корпус считается до поворота башни.
+  // Корпус горизонтален, броня сдвинута по высоте, стволы повёрнуты по прицелу.
   private faceNormal(x: number, y: number, travel: number): Point | null {
     const shake = this.tank.shake;
     const localX = x - this.tank.x - shake.x;
@@ -141,11 +141,17 @@ export class ProjectileSystem {
     if (hull) {
       return hull;
     }
+    const slope = this.tank.turretSlope;
+    const armor = this.entryNormal(localX, this.tank.turretLocalY(localX, localY),
+      this.tank.turretBox, vx, vy - slope * vx);
+    if (armor) {
+      // Боковые грани вертикальны, нормаль к крыше перпендикулярна (1, slope).
+      return { x: armor.x - slope * armor.y, y: armor.y };
+    }
     const aimAngle = this.tank.aimAngle;
     const aim = Tank.intoAim(localX, localY, aimAngle);
     const vel = this.spinBack(vx, vy, aimAngle);
-    const gun = this.tank.gunPlace;
-    const boxes = [Tank.turretBox(), Tank.gunBox(gun.x, gun.y), ...this.tank.turretHitBoxes];
+    const boxes = [this.tank.gunBox, ...this.tank.turretHitBoxes];
     for (const box of boxes) {
       const normal = this.entryNormal(aim.x, aim.y, box, vel.x, vel.y);
       if (!normal) {
@@ -169,7 +175,7 @@ export class ProjectileSystem {
     return { x: x * cos - y * sin, y: x * sin + y * cos };
   }
 
-  // Внешняя нормаль грани, через которую точка вошла в прямоугольник. Скорость — единичный вектор.
+  // Внешняя нормаль грани, через которую точка вошла в прямоугольник.
   private entryNormal(x: number, y: number, box: PartBox, vx: number, vy: number): Point | null {
     if (!Tank.inBox(x, y, box)) {
       return null;
