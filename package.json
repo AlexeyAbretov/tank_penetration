@@ -5,6 +5,8 @@
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
+    "test": "node --test \"tests/*.test.mjs\"",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json --noEmit",
     "dev": "vite",
     "debug": "vite --open /index.html?debug",
     "build": "tsc --noEmit && vite build",

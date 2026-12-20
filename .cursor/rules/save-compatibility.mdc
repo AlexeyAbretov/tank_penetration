@@ -1,0 +1,9 @@
+---
+description: Совместимость сохранений партии, прогресса и настроек
+globs: "src/saves/**/*.ts,src/scenes/RunSnapshot.ts,src/shops/**/*.ts,src/types/EnemySave.ts,src/difficulty.ts"
+alwaysApply: false
+---
+
+# Проверь старую запись
+
+Закон 16 из `docs/constitution.md`. Сохрани действующие ключи и разделение обычного и отладочного профилей. Задай поведение для отсутствующего поля. В `tests/campaign.test.mjs` проверь загрузку старого JSON, сохранение и повторное чтение. Новый ключ добавь в таблицу «Две памяти» в архитектуре.
