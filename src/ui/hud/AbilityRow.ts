@@ -37,6 +37,10 @@ class RoundToggle {
     this.root.on('pointerup', request);
   }
 
+  get enabled(): boolean {
+    return this.glow.visible;
+  }
+
   set(owned: boolean, enabled: boolean): void {
     if (this.root.visible !== owned) {
       setIconVisible(this.root, owned);

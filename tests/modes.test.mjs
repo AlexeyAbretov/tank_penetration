@@ -44,7 +44,7 @@ function battle(search = '') {
     settings: { setOpen() {} }, difficulty: { isOpen: () => false },
     hud: {
       onPause() {}, onResume() {}, setPaused() {}, hideKeys() {},
-      onHasteCycle() {}, onSettings() {}, setAutoFireMode() {},
+      onHasteCycle() {}, onSettings() {}, setAutoFire() {},
       pauseScreen: { onNewGame() {}, onMainMenu() {} },
       abilityRow: {
         setAbility() {}, setAutoApply() {}, onAbility() {}, onAutoApply() {},
@@ -79,6 +79,22 @@ function battle(search = '') {
   }
   return { game, world, check, fixture };
 }
+
+test('автострельба действует только на текущий шаг и не требует нажатия ЛКМ', () => {
+  for (const search of ['', '?debug']) {
+    const { game } = battle(search);
+    const { combat } = game.run;
+    let shots = 0;
+    combat.shoot = () => shots++;
+    const pointer = { leftButtonDown: () => false };
+    combat.handleFireInput(pointer, true);
+    assert.equal(shots, 1);
+    combat.handleFireInput(pointer, false);
+    assert.equal(shots, 1);
+    combat.handleFireInput({ leftButtonDown: () => true }, false);
+    assert.equal(shots, 2);
+  }
+});
 
 test('настройки останавливают поле и оставляют музыку, Esc возвращает в бой', () => {
   const { game, check } = battle();

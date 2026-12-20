@@ -46,7 +46,7 @@ function fire({ steps, units = [], target, pierce = false, blastRadius = 0 }) {
     // До postUpdate спрайт ещё в начале шага. Тело отсчитывает путь от левого верхнего угла.
     body.prevFrame = { x: x - 27, y: y - 11 };
     body.position = { x: end.x - 27, y: end.y - 11 };
-    combat.tick(16, false);
+    combat.tick(16, false, false);
     assert.deepEqual(body.prevFrame, { x: x - 27, y: y - 11 });
     if (!shell.active) break;
     // Спрайт выжившего снаряда сдвигает только Arcade.

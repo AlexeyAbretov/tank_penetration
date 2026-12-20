@@ -13,6 +13,7 @@ const fixture = await load('./tests/gameFixture.mjs');
 class Panel {
   show(view) { this.view = view; }
   refresh(view) { this.view = view; }
+  hide() {}
   setPaused() {}
   card(tab, index = 0) { return this.view.tabs.find(t => t.id === tab).cards[index]; }
 }
@@ -136,6 +137,17 @@ test('в режиме gift все карточки стоят единицу д�
     }
   }
   assert.deepEqual([changes.length, mounts.length, saves.length], [38, 5, 45]);
+  const restored = shops({ module });
+  const snapshot = wave.capture();
+  restored.wave.restore(snapshot);
+  restored.wave.restore(snapshot);
+  assert.equal(restored.mounts.length, 5);
+  assert.deepEqual(restored.wave.capture(), snapshot);
+  restored.wave.reset();
+  for (const key of ['wire', 'machineGun', 'laser', 'flame', 'salvo']) {
+    assert.equal(restored.wave.capture()[key], false);
+    assert.equal(restored.wave.purchases[key], undefined);
+  }
   assert.deepEqual([wallet.coins, progress.score], [1000000 - 38, 1000000 - 45]);
   for (const [key, value] of Object.entries(wave.capture())) {
     assert.equal(value, typeof value === 'boolean' ? true : 1, key);

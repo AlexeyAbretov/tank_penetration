@@ -102,8 +102,6 @@ export class CombatSystem implements CombatPort {
   private readonly wall: EnergyWall;
   // Кого башня держит при автонаведении. Ближний новичок не перебивает, пока этот жив.
   private aimLock: EnemyUnit | null = null;
-  // Сцена ставит из прогресса. Куплено и включено — танк стреляет без левой кнопки.
-  protected autoFire = false;
 
   constructor(
     protected readonly scene: Phaser.Scene,
@@ -243,13 +241,8 @@ export class CombatSystem implements CombatPort {
     }
   }
 
-  setAutoFire(on: boolean): void {
-    this.autoFire = on;
-  }
-
-  // ЛКМ и автострельба. Флаг прогресса сцена уже положила в setAutoFire.
-  protected handleFireInput(pointer: Phaser.Input.Pointer): void {
-    if (this.autoFire || pointer.leftButtonDown()) {
+  protected handleFireInput(pointer: Phaser.Input.Pointer, autoFire: boolean): void {
+    if (autoFire || pointer.leftButtonDown()) {
       this.shoot();
     }
   }
@@ -500,9 +493,9 @@ export class CombatSystem implements CombatPort {
     return right > 0 && left < GAME.width && bottom > 0 && top < GAME.bannerY;
   }
 
-  tick(delta: number, allowFire = true): void {
+  tick(delta: number, allowFire: boolean, autoFire: boolean): void {
     if (allowFire) {
-      this.handleFireInput(this.scene.input.activePointer);
+      this.handleFireInput(this.scene.input.activePointer, autoFire);
     }
     this.tickShells();
     this.tickMachineGun(delta);

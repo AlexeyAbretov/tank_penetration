@@ -22,9 +22,7 @@ export type CombatPort = {
   restoreMines(spots: { x: number; y: number }[]): void;
   captureFlameWall(): { points: { x: number; y: number }[]; left: number } | null;
   restoreFlameWall(saved: { points: { x: number; y: number }[]; left: number } | null): void;
-  tick(delta: number, allowFire?: boolean): void;
-  // Сцена приносит флаг прогресса: бой магазин очков не читает.
-  setAutoFire(on: boolean): void;
+  tick(delta: number, allowFire: boolean, autoFire: boolean): void;
   // Точка живой цели автонаведения. Та же, пока она не погибла. null — на поле никого.
   aimPoint(): WorldPoint | null;
 };

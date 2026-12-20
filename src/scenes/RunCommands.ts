@@ -85,7 +85,6 @@ export class RunCommands {
       }
     });
 
-    hud.setAutoFireMode(progress.autoFireEnabled());
     this.syncToggles();
     this.applyAuto();
   }
@@ -133,8 +132,6 @@ export class RunCommands {
   }
 
   syncAutoFire(): void {
-    const enabled = this.progress.autoFireEnabled();
-    this.hud.abilityRow.autoFire.set(this.progress.autoFireOwned(), enabled);
-    this.combat.setAutoFire(enabled);
+    this.hud.setAutoFire(this.progress.autoFireOwned(), this.progress.autoFireEnabled());
   }
 }

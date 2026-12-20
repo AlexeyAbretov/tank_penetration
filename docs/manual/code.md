@@ -24,8 +24,8 @@
    - `waves/WaveManager.ts` объявляет волну, выпускает врагов через `EnemyWaves` и сообщает о зачистке.
    - `waves/planWave.ts` рассчитывает порядок выхода врагов без Phaser. Для отладочного круга очередь собирает `waves/planDebugWave.ts`.
 4. В `src/controllers/` находятся игрок, паузы и часы боя. В `src/shops/` для каждого магазина рядом лежат контроллер, предложения и сборка карточек.
-   - `PlayerController` — танк и здоровье базы. Запас новой партии начинает со 100, его держит `src/entities/tank/TankBaseHp.ts`. Магазин очков поднимает запас шагами по 10 до 500. В дебаге `DebugPlayerController` показывает урон над башней.
-   - `src/shops/wave/ShopController.ts` списывает монеты между волнами. Уровни, флаги покупок и установленное оружие лежат в `src/shops/wave/WavePurchases.ts`. Технику после покупки и загрузки ставит `src/shops/wave/installEquipment.ts`.
+   - `PlayerController` — танк и здоровье базы. `src/entities/tank/TankBaseHp.ts` рассчитывает запас обычной партии по уровню из прогресса, начиная со 100. Магазин очков поднимает запас шагами по 10 до 500. В дебаге `DebugPlayerController` показывает урон над башней.
+   - `src/shops/wave/ShopController.ts` списывает монеты между волнами. Уровни, флаги способностей и ссылки на установленную технику лежат в `src/shops/wave/WavePurchases.ts`. Технику после покупки и загрузки ставит `src/shops/wave/installEquipment.ts`.
    - `src/shops/progress/ProgressShopController.ts` списывает очки после поражения. Для карточек и проверки пределов он копирует нужные уровни завершённой партии.
    - Цену, доступность и эффект для карточки и клика считают `src/shops/wave/waveOffers.ts` и `src/shops/progress/progressOffers.ts`. В тех же папках `waveShopView.ts` и `progressShopView.ts` собирают вкладки и карточки. За подписи значений отвечает `src/ui/shops/levelLabel.ts`.
    - `PauseStack` и `ScreenPause` — пауза по `Esc`, кнопке и уходу на другую вкладку. Уход ставит паузу, только если в настройках включён переключатель. Флаг держит `FocusPause`.

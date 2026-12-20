@@ -47,8 +47,8 @@ export class DebugCombatSystem extends CombatSystem {
     });
   }
 
-  override tick(delta: number, allowFire = true): void {
-    super.tick(delta, allowFire);
+  override tick(delta: number, allowFire: boolean, autoFire: boolean): void {
+    super.tick(delta, allowFire, autoFire);
     this.tank.setQuiet(WeaponQuiet.isQuiet('tank'));
     this.purchases.machineGun?.setQuiet(WeaponQuiet.isQuiet('tank'));
     this.purchases.laser?.setQuiet(WeaponQuiet.isQuiet('laser'));
@@ -60,11 +60,11 @@ export class DebugCombatSystem extends CombatSystem {
     return !WeaponQuiet.isQuiet(kind);
   }
 
-  protected override handleFireInput(pointer: Phaser.Input.Pointer): void {
-    if (this.blockShot && !this.autoFire) {
+  protected override handleFireInput(pointer: Phaser.Input.Pointer, autoFire: boolean): void {
+    if (this.blockShot && !autoFire) {
       return;
     }
-    super.handleFireInput(pointer);
+    super.handleFireInput(pointer, autoFire);
   }
 
   private onWeaponDown(pointer: Phaser.Input.Pointer): void {

@@ -13,15 +13,15 @@ export class WavePurchases {
   flightLevel = 0;
   knockbackLevel = 0;
   pierceLevel = 0;
-  wireOwned = false;
+  get wireOwned(): boolean { return this.wire !== undefined; }
   wire: BarbedWire | undefined = undefined;
-  machineGunOwned = false;
+  get machineGunOwned(): boolean { return this.machineGun !== undefined; }
   machineGun: MachineGun | undefined = undefined;
-  laserOwned = false;
+  get laserOwned(): boolean { return this.laser !== undefined; }
   laser: LaserDefense | undefined = undefined;
-  flameOwned = false;
+  get flameOwned(): boolean { return this.flame !== undefined; }
   flame: FlameTank | undefined = undefined;
-  salvoOwned = false;
+  get salvoOwned(): boolean { return this.salvo !== undefined; }
   salvo: RocketSalvo | undefined = undefined;
   artilleryOwned = false;
   artilleryCooldownLevel = 0;

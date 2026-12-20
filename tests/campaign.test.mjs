@@ -36,6 +36,20 @@ function difficultyChoice(scene) {
   return choice;
 }
 
+test('запас обычной партии берётся из прогресса без записи отдельного ключа', async () => {
+  const legacy = 'tank-penetration-tank-hp';
+  const data = new Map([[legacy, '400'], [progressKey, JSON.stringify({ ...JSON.parse(oldProgress), hp: 3 })]]);
+  const { GameSceneFactory } = await loadGame(data);
+  const [, , { campaign }] = GameSceneFactory.scenes();
+  campaign.syncHp();
+  assert.equal(campaign.baseHp.currentOf(), 130);
+  assert.equal(data.get(legacy), '400');
+  data.delete(legacy);
+  campaign.startNewCampaign('normal');
+  assert.equal(campaign.baseHp.currentOf(), 100);
+  assert.equal(data.has(legacy), false);
+});
+
 test('сброс из меню сразу виден магазину боя и сохраняется после загрузки', async () => {
   const data = new Map([[progressKey, oldProgress], [difficultyKey, 'easy']]);
   const { GameSceneFactory: factory } = await loadGame(data);

@@ -44,7 +44,6 @@ export class GameHud {
     pointBonus: 0,
   };
   private tankStatsReady = false;
-  private autoFireMode = false;
   private readonly banner: Phaser.GameObjects.TileSprite;
   private readonly title: Phaser.GameObjects.Text;
   private readonly versionText: Phaser.GameObjects.Text;
@@ -354,10 +353,11 @@ export class GameHud {
     this.paintTankStats();
   }
 
-  // «авто» или «ЛКМ». Магазин очков знает выключатель, магазин волны — нет.
-  setAutoFireMode(on: boolean): void {
-    this.autoFireMode = on;
-    if (this.tankStatsReady) {
+  setAutoFire(owned: boolean, enabled: boolean): void {
+    const toggle = this.abilityRow.autoFire;
+    const changed = toggle.enabled !== enabled;
+    toggle.set(owned, enabled);
+    if (changed && this.tankStatsReady) {
       this.paintTankStats();
     }
   }
@@ -373,7 +373,7 @@ export class GameHud {
         flight: (stats.flightMs / 1000).toFixed(2),
         coins: stats.coinBonus,
         points: stats.pointBonus,
-        auto: this.autoFireMode,
+        auto: this.abilityRow.autoFire.enabled,
       }),
     );
   }

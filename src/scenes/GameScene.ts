@@ -125,7 +125,7 @@ export class GameScene extends Phaser.Scene {
     const pointer = this.input.activePointer;
     const locked = progressShop.autoAimEnabled() ? combat.aimPoint() : null;
     player.tick(delta, locked?.x ?? pointer.worldX, locked?.y ?? pointer.worldY);
-    combat.tick(delta, !hud.coversPointer(pointer));
+    combat.tick(delta, !hud.coversPointer(pointer), progressShop.autoFireEnabled());
     projectiles.tick();
     waves.tick();
     snapshot.advance(delta);

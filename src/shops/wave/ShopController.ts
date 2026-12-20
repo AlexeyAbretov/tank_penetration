@@ -107,11 +107,6 @@ export class ShopController {
     purchases.flightLevel = Math.min(saved.flight, Tank.maxShopFlightLevel(bonuses.flightLevel));
     purchases.knockbackLevel = Math.min(saved.knockback, Tank.maxShopKnockbackLevel(bonuses.knockback));
     purchases.pierceLevel = Math.min(saved.pierce, Tank.maxShopPierceLevel(bonuses.pierce));
-    purchases.wireOwned = saved.wire;
-    purchases.machineGunOwned = saved.machineGun;
-    purchases.laserOwned = saved.laser;
-    purchases.flameOwned = saved.flame;
-    purchases.salvoOwned = saved.salvo;
     purchases.artilleryOwned = saved.artillery;
     purchases.artilleryCooldownLevel = Math.min(saved.artilleryCooldown, artilleryRules.maxShopCooldownLevel());
     purchases.ionOwned = saved.ion;
@@ -139,7 +134,11 @@ export class ShopController {
     purchases.empOwned = saved.emp;
     purchases.empCooldownLevel = Math.min(saved.empCooldown, empRules.maxShopCooldownLevel());
     purchases.empStunLevel = Math.min(saved.empStun, empRules.maxShopStunLevel());
-    installEquipment(this.scene, this.tank, purchases);
+    if (saved.wire) installEquipment(this.scene, this.tank, purchases, 'wireOwned');
+    if (saved.machineGun) installEquipment(this.scene, this.tank, purchases, 'machineGunOwned');
+    if (saved.laser) installEquipment(this.scene, this.tank, purchases, 'laserOwned');
+    if (saved.flame) installEquipment(this.scene, this.tank, purchases, 'flameOwned');
+    if (saved.salvo) installEquipment(this.scene, this.tank, purchases, 'salvoOwned');
   }
 
   // Чистая партия: уровни и постройки обнуляются. Предметы на поле убирает перезапуск сцены.
@@ -238,8 +237,7 @@ export class ShopController {
     if (!offer.canBuy || !this.economy.spendCoins(offer.price)) {
       return;
     }
-    this.purchases[key] = true;
-    installEquipment(this.scene, this.tank, this.purchases);
+    installEquipment(this.scene, this.tank, this.purchases, key);
     this.refresh();
   }
 

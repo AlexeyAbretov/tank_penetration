@@ -132,7 +132,6 @@ test('команды иконок учитывают блокировку, кл�
   let blocked = true;
   let restarts = 0;
   const combat = {
-    setAutoFire() {},
     abilities: {
       request: id => requests.push(id),
       setAuto: (id, on) => auto.set(id, on),
@@ -145,9 +144,19 @@ test('команды иконок учитывают блокировку, кл�
   });
   commands.paintAbilities();
   const click = root => root.emit('pointerup', { worldX: root.x, worldY: root.y }, 0, 0, { stopPropagation() {} });
+  const labels = [];
+  hud.tankStatsText.setText = text => labels.push(text.split(' ').at(-1));
+  hud.setTankStats(1, 1, 0, 1000, 500);
+  click(row.autoFire.root);
+  assert.deepEqual(labels, ['авто']);
   for (const icon of row.abilities) click(icon.root);
   assert.deepEqual(requests, []);
   blocked = false;
+  click(row.autoFire.root);
+  assert.equal(profile.progressShop.autoFireEnabled(), false);
+  commands.paintAbilities();
+  click(row.autoFire.root);
+  assert.deepEqual(labels, ['авто', 'ЛКМ', 'авто']);
   for (const icon of row.abilities) click(icon.root);
   assert.deepEqual(requests, ABILITY_IDS);
   for (const badge of row.autoApplies) {
