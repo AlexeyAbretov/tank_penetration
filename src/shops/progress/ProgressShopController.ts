@@ -32,13 +32,15 @@ export class ProgressShopController {
   // Панель и интерфейс живут только пока жива сцена. restart() их уничтожает, bind() собирает заново.
   private panel!: ProgressShopPanel;
   private onAutoFire?: () => void;
-  private readonly progress: SavedProgress;
+  private get progress(): SavedProgress {
+    return this.campaign.progressSave.load();
+  }
   // Пауза сцены. Покупки очков ждут продолжения. «В бой» паузу не спрашивает.
   private paused = false;
   private onContinue: () => void = () => {};
   private onNewGame: () => void = () => {};
 
-  // Контроллер переживает restart() и держит ссылку на прогресс той же кампании, что и меню.
+  // После смены режима читаем прогресс выбранной кампании.
   constructor(
     private readonly campaign: Pick<Campaign, 'progressSave' | 'baseHp'>,
     private readonly Panel: new (
@@ -46,9 +48,7 @@ export class ProgressShopController {
       shop: ProgressShopDelegate,
       screen: { width: number; height: number },
     ) => ProgressShopPanel = ProgressShopPanel,
-  ) {
-    this.progress = this.campaign.progressSave.load();
-  }
+  ) {}
 
   // До create() нет scene.add. Сюда сцена приходит уже запущенной и отдаёт свежий интерфейс.
   // «В бой» продолжает ту же сложность. «Новая игра» сначала спрашивает её у сцены.
@@ -142,13 +142,14 @@ export class ProgressShopController {
     return this.progress.awaitingShop;
   }
 
-  bank(runScore: number): void {
+  bank(runScore: number, victory = false): void {
     if (this.progress.awaitingShop) {
       return;
     }
     const gained = Math.max(0, Math.round(runScore));
     this.progress.score = Math.min(SCORE_MAX, this.progress.score + gained);
     this.progress.awaitingShop = true;
+    this.progress.victory = victory;
     this.campaign.progressSave.save(this.progress);
   }
 
@@ -185,6 +186,7 @@ export class ProgressShopController {
 
   closeAndRestart(): void {
     this.progress.awaitingShop = false;
+    this.progress.victory = false;
     this.campaign.progressSave.save(this.progress);
     this.panel.hide();
     this.onContinue();

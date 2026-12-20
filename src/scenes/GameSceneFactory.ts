@@ -27,6 +27,8 @@ import { DebugProgressShopController } from '@/shops/progress/DebugProgressShopC
 import { DebugShopController } from '@/shops/wave/DebugShopController';
 import { ProgressShopController } from '@/shops/progress/ProgressShopController';
 import { DebugWaveManager } from '@/systems/waves/DebugWaveManager';
+import { LAST_INTRO_WAVE } from '@/systems/waves/planWave';
+import { LAST_DEBUG_INTRO } from '@/systems/waves/planDebugWave';
 import { WaveManager } from '@/systems/waves/WaveManager';
 import { DebugCombatSystem } from '@/systems/combat/DebugCombatSystem';
 import { CombatSystem } from '@/systems/combat/CombatSystem';
@@ -47,9 +49,13 @@ export class GameSceneFactory {
   // Порядок важен: Phaser стартует первую сцену. Бой — готовый объект с зависимостями.
   static scenes(): Phaser.Scene[] {
     const debug = isDebugRun();
-    const campaign = debug
-      ? new Campaign(new DebugCombatSave(), new DebugProgressSave(), TankDebugBaseHp)
-      : new Campaign(new CombatSave(), new ProgressSave());
+    const slot = (sandbox: boolean) => ({
+      combatSave: debug ? new DebugCombatSave(sandbox) : new CombatSave(sandbox),
+      progressSave: debug ? new DebugProgressSave(sandbox) : new ProgressSave(sandbox),
+    });
+    const campaign = new Campaign(
+      slot(false), slot(true), debug ? LAST_DEBUG_INTRO : LAST_INTRO_WAVE, debug ? TankDebugBaseHp : undefined,
+    );
     const Hud = debug ? DebugGameHud : GameHud;
     const enemyWaves = debug ? DebugEnemyFactory : EnemyFactory;
     // Ползунки общие даже без localStorage. Клипы принадлежат одному запуску боя.
@@ -62,7 +68,7 @@ export class GameSceneFactory {
     const game = new GameScene({
       campaign, createAudio, Hud,
       progressShop: debug ? new DebugProgressShopController(campaign) : new ProgressShopController(campaign),
-      waves: debug ? new DebugWaveManager(DebugEnemyFactory, GAME) : new WaveManager(EnemyFactory, GAME),
+      waves: debug ? new DebugWaveManager(DebugEnemyFactory, GAME, wave => campaign.isFinalWave(wave)) : new WaveManager(EnemyFactory, GAME),
       pauses: new PauseStack(debug ? [new ScreenPause(), new DebugQuietPause()] : [new ScreenPause()]),
       Combat: debug ? DebugCombatSystem : CombatSystem,
       SettingsView: debug ? DebugSettingsPanel : SettingsPanel,

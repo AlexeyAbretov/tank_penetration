@@ -89,23 +89,23 @@ test('клик повторно проверяет баланс, паузу и �
 });
 
 test('повторный клик по старой карточке оплачивает новый уровень по текущей цене', () => {
-  const { wave, changed, progressShop, saved } = shops({ difficulty: 'hard' });
+  const { wave, changed, progressShop, saved } = shops({ difficulty: 'veteran' });
   const coins = wave.panel.stun;
   const points = progressShop.panel.stun;
-  assert.equal(coins.cost, '¤ 2000');
-  assert.equal(points.cost, '¤ 1000');
+  assert.equal(coins.cost, '¤ 1100');
+  assert.equal(points.cost, '¤ 550');
   coins.buy();
   points.buy();
-  assert.equal(wave.panel.stun.cost, '¤ 2300');
-  assert.equal(progressShop.panel.stun.cost, '¤ 2000');
+  assert.equal(wave.panel.stun.cost, '¤ 1265');
+  assert.equal(progressShop.panel.stun.cost, '¤ 1100');
   coins.buy();
   points.buy();
-  assert.deepEqual(changed, [[8000, 1], [5700, 2]]);
-  assert.deepEqual(saved, [[9000, 1], [7000, 2]]);
+  assert.deepEqual(changed, [[8900, 1], [7635, 2]]);
+  assert.deepEqual(saved, [[9450, 1], [8350, 2]]);
 });
 
 test('пределы независимы, после последнего шага повторного списания нет', () => {
-  const { wave, changed, progressShop, saved } = shops({ difficulty: 'easy', waveLevel: 4, progressLevel: 4 });
+  const { wave, changed, progressShop, saved } = shops({ difficulty: 'sandbox', waveLevel: 4, progressLevel: 4 });
   const points = progressShop.panel.stun;
   assert.equal(points.info, 'ур. 4 · 2.4 с→2.5 с');
   points.buy();
@@ -116,7 +116,7 @@ test('пределы независимы, после последнего ша�
   assert.equal(wave.panel.stun.info, 'ур. 4 · 2.8 с→2.9 с');
   assert.deepEqual(changed, []);
 
-  const next = shops({ difficulty: 'easy', waveLevel: 4, progressLevel: 5 });
+  const next = shops({ difficulty: 'sandbox', waveLevel: 4, progressLevel: 5 });
   const coins = next.wave.panel.stun;
   assert.equal(coins.info, 'ур. 4 · 2.9 с→3.0 с');
   coins.buy();

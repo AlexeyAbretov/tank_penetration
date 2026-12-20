@@ -44,6 +44,7 @@ export function progressShopView(
   }
 
   return {
+    victory: progress.victory,
     score: progress.score,
     tabs: [
       tab('tank', [

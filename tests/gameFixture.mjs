@@ -5,7 +5,8 @@ import { RunWallet } from '@/scenes/RunWallet';
 import { GameSceneFactory } from '@/scenes/GameSceneFactory';
 import { combatBonuses } from '@/systems/combat/combatBonuses';
 
-export { GameSceneFactory, combatBonuses };
+export { GameSceneFactory, combatBonuses, RunWallet };
+export { difficultyHealth, difficultyDamage, difficultyPrice } from '@/difficulty';
 export { GAME } from '@/gameConfig';
 export { setLanguage, t } from '@/locale';
 export { ShopPanel } from '@/ui/shops/ShopPanel';

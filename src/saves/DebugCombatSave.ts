@@ -30,7 +30,7 @@ export class DebugCombatSave extends CombatSave {
   }
 
   protected storageKey(): string {
-    return DEBUG_KEY;
+    return this.sandbox ? DEBUG_KEY + ':sandbox' : DEBUG_KEY;
   }
 
   protected hpMax(): number {

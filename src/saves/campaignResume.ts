@@ -1,22 +1,53 @@
-// Меню и бой продолжают и сбрасывают одну кампанию выбранного профиля.
+// Меню и бой выбирают одну из двух независимых пар сохранений.
 
-import { setDifficulty, type DifficultyId } from '@/difficulty';
+import { selectSandbox, setDifficulty, type DifficultyId } from '@/difficulty';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
 import type { CombatSave } from './CombatSave';
 import type { ProgressSave } from './ProgressSave';
 
-export class Campaign {
-  constructor(
-    readonly combatSave: CombatSave,
-    readonly progressSave: ProgressSave,
-    readonly baseHp: typeof TankBaseHp = TankBaseHp,
-  ) {}
+type Slot = { combatSave: CombatSave; progressSave: ProgressSave };
 
-  canResumeCampaign(): boolean {
-    return this.combatSave.load() !== null || this.progressSave.load().awaitingShop;
+export class Campaign {
+  private active: Slot;
+
+  constructor(
+    private readonly main: Slot,
+    private readonly sandbox: Slot,
+    private readonly lastIntro: number,
+    readonly baseHp: typeof TankBaseHp = TankBaseHp,
+  ) {
+    this.active = main;
+  }
+
+  get combatSave(): CombatSave {
+    return this.active.combatSave;
+  }
+
+  get progressSave(): ProgressSave {
+    return this.active.progressSave;
+  }
+
+  get waveLimit(): number {
+    return this.active === this.sandbox ? this.lastIntro : Infinity;
+  }
+
+  isFinalWave(wave: number): boolean {
+    return wave >= this.waveLimit;
+  }
+
+  canResumeCampaign(sandbox = this.active === this.sandbox): boolean {
+    const slot = sandbox ? this.sandbox : this.main;
+    return slot.combatSave.load() !== null || slot.progressSave.load().awaitingShop;
+  }
+
+  resume(sandbox: boolean): void {
+    this.active = sandbox ? this.sandbox : this.main;
+    selectSandbox(sandbox);
+    this.syncHp();
   }
 
   startNewCampaign(id: DifficultyId): void {
+    this.active = id === 'sandbox' ? this.sandbox : this.main;
     setDifficulty(id);
     this.progressSave.reset();
     this.syncHp();

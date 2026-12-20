@@ -1,32 +1,51 @@
 // Сложность партии. Новая строка списка — новая сложность.
-// Пока список меняет только цену улучшений и здоровье с уроном боссов и врагов.
 // «Новая игра» записывает выбор. Нет записи — старая партия идёт как стандарт.
 
-import { isDebugRun } from './gameConfig';
+import { giftPrice, isDebugRun } from './gameConfig';
 
 export const DIFFICULTIES = [
-  // null в цене — любая покупка стоит 1, как в подарочной сборке.
-  { id: 'easy', price: null, enemy: 1 },
-  { id: 'normal', price: 1, enemy: 1 },
-  { id: 'hard', price: 2, enemy: 2 },
+  { id: 'rookie', price: 0.8, health: 0.75, damage: 0.6, reward: 1 },
+  { id: 'normal', price: 1, health: 1, damage: 1, reward: 1 },
+  { id: 'veteran', price: 1.1, health: 1.25, damage: 1.3, reward: 1.25 },
+  { id: 'nightmare', price: 1.25, health: 1.5, damage: 1.6, reward: 1.5 },
+  { id: 'sandbox', price: null, health: 1, damage: 1, reward: 1 },
 ] as const;
+
+// Старые партии продолжаются без смены баланса и без ограничения волн.
+const LEGACY = [
+  { id: 'easy', price: null, health: 1, damage: 1, reward: 1 },
+  { id: 'hard', price: 2, health: 2, damage: 2, reward: 1 },
+] as const;
+
+// Подписи берут проценты из тех же строк, что бой и магазины.
+export const difficultyOptions = DIFFICULTIES.map(({ id, health, damage, price, reward }) => ({
+  id,
+  health: Math.round(health * 100),
+  damage: Math.round(damage * 100),
+  price: price === null ? null : String(giftPrice ?? (Math.round(price * 100) + '%')),
+  reward: Math.round(reward * 100),
+}));
 
 export type DifficultyId = (typeof DIFFICULTIES)[number]['id'];
 
-export type Difficulty = (typeof DIFFICULTIES)[number];
+type Difficulty = (typeof DIFFICULTIES)[number] | (typeof LEGACY)[number];
+type StoredId = Difficulty['id'];
 
 const CAMPAIGN_KEY = 'tank-penetration-difficulty:v1';
 const DEBUG_KEY = 'tank-penetration-difficulty:debug';
 
-const byId = new Map<DifficultyId, Difficulty>(DIFFICULTIES.map((row) => [row.id, row]));
+const byId = new Map<StoredId, Difficulty>([...DIFFICULTIES, ...LEGACY].map(row => [row.id, row]));
 
-let picked: DifficultyId | null = readStored();
+let sandbox = false;
+let picked: StoredId | null = readStored();
 
 export function difficultyChosen(): boolean {
-  return picked !== null;
+  return sandbox || picked !== null;
 }
 
 export function setDifficulty(id: DifficultyId): void {
+  selectSandbox(id === 'sandbox');
+  if (id === 'sandbox') return;
   picked = id;
   try {
     localStorage.setItem(storageKey(), id);
@@ -35,40 +54,46 @@ export function setDifficulty(id: DifficultyId): void {
   }
 }
 
-// Множитель цены. null в строке сложности уже превращён в 1.
-export function difficultyPrice(amount: number): number {
-  const price = current().price;
-  if (price === null) {
-    return 1;
-  }
-  if (price === 1) {
-    return amount;
-  }
-  return Math.max(1, Math.round(amount * price));
+// Песочница не перезаписывает сложность основной кампании.
+export function selectSandbox(active: boolean): void {
+  sandbox = active;
 }
 
-// Множитель здоровья и урона. Ноль остаётся нулём: касание стрелка базу не бьёт.
-export function difficultyEnemy(amount: number): number {
-  const scale = current().enemy;
-  if (scale === 1 || amount <= 0) {
-    return amount;
-  }
+function scaled(amount: number, scale: number): number {
+  if (amount <= 0 || scale === 1) return amount;
   return Math.max(1, Math.round(amount * scale));
 }
 
+export function difficultyPrice(amount: number): number {
+  const price = current().price;
+  return price === null ? 1 : scaled(amount, price);
+}
+
+export function difficultyHealth(amount: number): number {
+  return scaled(amount, current().health);
+}
+
+export function difficultyDamage(amount: number): number {
+  return scaled(amount, current().damage);
+}
+
+export function difficultyReward(amount: number): number {
+  return scaled(amount, current().reward);
+}
+
 function current(): Difficulty {
-  return byId.get(picked ?? 'normal') ?? DIFFICULTIES[1];
+  return byId.get(sandbox ? 'sandbox' : picked ?? 'normal')!;
 }
 
 function storageKey(): string {
   return isDebugRun() ? DEBUG_KEY : CAMPAIGN_KEY;
 }
 
-function readStored(): DifficultyId | null {
+function readStored(): StoredId | null {
   try {
     const raw = localStorage.getItem(storageKey());
-    if (raw !== null && byId.has(raw as DifficultyId)) {
-      return raw as DifficultyId;
+    if (raw !== null && raw !== 'sandbox' && byId.has(raw as StoredId)) {
+      return raw as StoredId;
     }
   } catch {
     // Нет хранилища — стандарт, пока игрок не выберет.

@@ -6,6 +6,8 @@ const REGULAR = ['assault', 'gunner', 'truck', 'rocket', 'buggy', 'heli'] as con
 const BOSSES = ['super', 'tank', 'carrier', 'btr'] as const;
 const CYCLE = REGULAR.length + 1 + BOSSES.length + 1;
 
+export const LAST_DEBUG_INTRO = CYCLE - 1;
+
 export function debugAppearance(wave: number): number {
   return Math.max(1, Math.ceil(wave / CYCLE));
 }

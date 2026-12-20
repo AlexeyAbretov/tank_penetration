@@ -107,7 +107,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const settings = createSettings(scene, profile.SettingsView, music, fx, actions.closeSettings);
   const commands = new Commands({ scene, hud, combat, progress: progressShop, actions });
   waves.bind(
-    scene, enemies, enemyShots, Tank.aimPoint(), () => player.isGameOver,
+    scene, enemies, enemyShots, Tank.aimPoint(), () => player.isGameOver || progressShop.isAwaitingShop(),
     actions.openWaveShop, requestSave,
     (wave, banner) => {
       hud.setWave(wave);

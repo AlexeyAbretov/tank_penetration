@@ -48,6 +48,7 @@ export class WaveManager<Waves extends EnemyWaves = EnemyWaves> {
   constructor(
     protected readonly enemyWaves: Waves,
     private readonly game: { width: number },
+    protected readonly isLastWave: (wave: number) => boolean = () => false,
   ) {}
 
   // restart() поднимает ту же сцену и тот же менеджер, а группы и интерфейс создаёт заново.

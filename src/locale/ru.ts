@@ -13,6 +13,7 @@ export const ru = {
 
   menu: {
     title: 'TANK\nPENETRATION',
+    resumeSandbox: 'ПРОДОЛЖИТЬ ПЕСОЧНИЦУ',
     continue: 'ПРОДОЛЖИТЬ',
     newGame: 'НОВАЯ ИГРА',
     settings: 'НАСТРОЙКИ',
@@ -80,6 +81,7 @@ export const ru = {
   },
 
   defeat: {
+    victory: 'ПОБЕДА',
     title: 'БАЗА РАЗБИТА',
     newGame: 'НОВАЯ ИГРА',
     fight: 'В БОЙ',
@@ -87,11 +89,16 @@ export const ru = {
 
   difficulty: {
     title: 'СЛОЖНОСТЬ',
+    stats: (hp: number, damage: number, price: string, reward: number) =>
+      `Здоровье врагов ${hp}% · Урон ${damage}% · Цены ${price} · Награды ${reward}%`,
     options: {
-      easy: { name: 'ЛЕГКО', hint: 'Любая покупка стоит 1. Враги как на стандарте.' },
-      normal: { name: 'СТАНДАРТ', hint: 'Цены, здоровье и урон обычные.' },
-      hard: { name: 'ТЯЖЕЛО', hint: 'Цены, здоровье и урон врагов вдвое.' },
+      rookie: 'НОВИЧОК',
+      normal: 'СТАНДАРТ',
+      veteran: 'ВЕТЕРАН',
+      nightmare: 'КОШМАР',
+      sandbox: 'ПЕСОЧНИЦА',
     },
+    sandboxHint: 'Всё по 1. До БТР включительно. Отдельное сохранение.',
   },
 
   tabs: {

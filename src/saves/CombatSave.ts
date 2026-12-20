@@ -130,6 +130,8 @@ export type SavedRun = {
 };
 
 export class CombatSave {
+  constructor(protected readonly sandbox = false) {}
+
   // В старой обычной партии мог остаться ускоренный темп.
   protected readonly maxHaste: number = 1;
 
@@ -177,7 +179,7 @@ export class CombatSave {
 
   // Обычная партия лежит отдельно от дебага, чтобы проверка юнитов её не затёрла.
   protected storageKey(): string {
-    return CAMPAIGN_KEY;
+    return this.sandbox ? CAMPAIGN_KEY + ':sandbox' : CAMPAIGN_KEY;
   }
 
   // Потолок сохранённого здоровья. Дебаг подставляет свой.

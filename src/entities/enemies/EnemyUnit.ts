@@ -1,7 +1,7 @@
 // Общий предок врагов. Ведёт движение, здоровье и выбытие из боя.
 
 import Phaser from 'phaser';
-import { difficultyEnemy } from '@/difficulty';
+import { difficultyDamage, difficultyHealth } from '@/difficulty';
 import { enemyHasteOf, GAME } from '@/gameConfig';
 import { bisectImage } from '@/gfx/bisect';
 import { scatterGibs, type GibBit } from '@/gfx/gibs';
@@ -106,7 +106,7 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
   // Урон касанием. contactDamage — база наследника, сверху шаг каждых 10 волн.
   // Сложность множит уже сумму: шаг волны тоже растёт вместе с базой.
   touchDamage(): number {
-    return difficultyEnemy(this.contactDamage + this.extraDamage());
+    return difficultyDamage(this.contactDamage + this.extraDamage());
   }
 
   // Центр круга попадания. Снаряд и пуля пулемёта меряют расстояние до этой точки.
@@ -173,7 +173,7 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
     scene.physics.add.existing(this);
 
     // Запас приходит формулой вида. Сложность множит его один раз, в том числе у босса.
-    const life = difficultyEnemy(hp);
+    const life = difficultyHealth(hp);
     this.maxHp = life;
     this.hp = life;
 

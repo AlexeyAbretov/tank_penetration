@@ -1,4 +1,5 @@
 // Очки и монеты принадлежат одной партии. Постоянные прибавки фиксируются при её запуске.
+import { difficultyReward } from '@/difficulty';
 import type { CombatBonuses } from '@/systems/combat/combatBonuses';
 import type { GameHud } from '@/ui/hud/GameHud';
 
@@ -22,8 +23,8 @@ export class RunWallet {
 
   readonly reward = (coinReward: number, scoreReward: number): void => {
     this.setBalance(
-      this.score + scoreReward + this.bonuses.points,
-      this.coins + coinReward + this.bonuses.coins,
+      this.score + difficultyReward(scoreReward) + this.bonuses.points,
+      this.coins + difficultyReward(coinReward) + this.bonuses.coins,
     );
     this.onReward();
   };

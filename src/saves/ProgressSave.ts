@@ -27,6 +27,7 @@ export type SavedProgress = {
   version: 1;
   score: number;
   awaitingShop: boolean;
+  victory: boolean;
   coins: number;
   // Сколько лишних очков даёт каждое убийство. 0 — только базовые 10.
   points: number;
@@ -145,6 +146,8 @@ export type SavedProgress = {
 };
 
 export class ProgressSave {
+  constructor(protected readonly sandbox = false) {}
+
   // Одна запись на экземпляр. Магазин держит её и меняет поля, сцена читает те же числа.
   private current: SavedProgress | null = null;
 
@@ -174,7 +177,7 @@ export class ProgressSave {
 
   // Обычный прогресс лежит отдельно от дебага, чтобы проверка юнитов его не затёрла.
   protected storageKey(): string {
-    return CAMPAIGN_KEY;
+    return this.sandbox ? CAMPAIGN_KEY + ':sandbox' : CAMPAIGN_KEY;
   }
 
   protected empty(): SavedProgress {
@@ -182,6 +185,7 @@ export class ProgressSave {
       version: 1,
       score: 0,
       awaitingShop: false,
+      victory: false,
       coins: 0,
       points: 0,
       damage: 0,
@@ -286,6 +290,7 @@ function parseProgress(value: unknown): SavedProgress | null {
     version: 1,
     score: requiredInt(value.score, 0, SCORE_MAX) ?? 0,
     awaitingShop: value.awaitingShop === true,
+    victory: value.awaitingShop === true && value.victory === true,
     coins: requiredInt(value.coins, 0, LEVEL_MAX) ?? 0,
     points: requiredInt(value.points, 0, LEVEL_MAX) ?? 0,
     damage: requiredInt(value.damage, 0, LEVEL_MAX) ?? 0,

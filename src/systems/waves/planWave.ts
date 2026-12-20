@@ -18,6 +18,8 @@ type WaveKinds = Record<(typeof REINFORCEMENTS)[number], Debut> & {
 // До начала общей шкалы выходит ровно один босс с особыми запасом и наградой.
 const INTRO = { 10: 'super', 20: 'tank', 30: 'carrier', 40: 'btr' } as const;
 
+export const LAST_INTRO_WAVE = Math.max(...Object.keys(INTRO).map(Number));
+
 export function introBoss(wave: number) {
   return Object.hasOwn(INTRO, wave) ? INTRO[wave as keyof typeof INTRO] : null;
 }
@@ -28,7 +30,7 @@ export function isBossWave(wave: number): boolean {
 
 // После четырёх ознакомительных волн 50-я считается как 10-я и для состава, и для урона.
 export function scaledBossWave(wave: number): number {
-  return wave - 40;
+  return wave - LAST_INTRO_WAVE;
 }
 
 // Каждые три выхода добавляется одно тело до предела вида.

@@ -2,18 +2,18 @@
 // Первая партия закрывается только выбором. «Новая игра» поверх паузы или магазина очков ещё и крестиком.
 
 import type Phaser from 'phaser';
-import { DIFFICULTIES, type DifficultyId } from '@/difficulty';
+import { difficultyOptions, type DifficultyId } from '@/difficulty';
 import { t } from '@/locale';
 import { fieldInk, fieldInkStroke, fieldPaper, paintFieldPlate, paintFieldRule, paintOrderBar } from '../militaryDialog';
 
-const PANEL_W = 640;
-const BAR_W = 540;
-const BAR_H = 88;
-const GAP = 16;
+const PANEL_W = 760;
+const BAR_W = 680;
+const BAR_H = 84;
+const GAP = 12;
 const TITLE_BAND = 132;
 
 type Choice = {
-  id: DifficultyId;
+  option: (typeof difficultyOptions)[number];
   name: Phaser.GameObjects.Text;
   hint: Phaser.GameObjects.Text;
 };
@@ -32,7 +32,7 @@ export class DifficultyPanel {
     scene: Phaser.Scene,
     private readonly frame: { width: number; height: number },
   ) {
-    const stack = DIFFICULTIES.length * BAR_H + Math.max(0, DIFFICULTIES.length - 1) * GAP;
+    const stack = difficultyOptions.length * BAR_H + Math.max(0, difficultyOptions.length - 1) * GAP;
     const panelH = TITLE_BAND + stack + 28;
     const firstY = -panelH / 2 + TITLE_BAND + BAR_H / 2;
 
@@ -51,7 +51,7 @@ export class DifficultyPanel {
       .setOrigin(0.5);
 
     const nodes: Phaser.GameObjects.GameObject[] = [this.dim, plate, rule, this.title];
-    this.choices = DIFFICULTIES.map((row, index) => {
+    this.choices = difficultyOptions.map((row, index) => {
       const y = firstY + index * (BAR_H + GAP);
       const face = scene.add.graphics().setPosition(0, y);
       paintOrderBar(face, BAR_W, BAR_H);
@@ -72,7 +72,7 @@ export class DifficultyPanel {
         .setOrigin(0.5);
       hit.on('pointerup', () => this.onPick?.(row.id));
       nodes.push(face, hit, name, hint);
-      return { id: row.id, name, hint };
+      return { option: row, name, hint };
     });
 
     this.closeRoot = this.makeClose(scene);
@@ -126,9 +126,9 @@ export class DifficultyPanel {
     const copy = t().difficulty;
     this.title.setText(copy.title);
     for (const choice of this.choices) {
-      const row = copy.options[choice.id];
-      choice.name.setText(row.name);
-      choice.hint.setText(row.hint);
+      const { id, health, damage, price, reward } = choice.option;
+      choice.name.setText(copy.options[id]);
+      choice.hint.setText(price === null ? copy.sandboxHint : copy.stats(health, damage, price, reward));
     }
   }
 

@@ -237,9 +237,18 @@ export class GameScene extends Phaser.Scene {
       if (this.run.player.isGameOver || this.defeatShop || this.run.shop.shopOpen) {
         return;
       }
-      this.run.shop.open();
-      this.armShopAutoBuy();
+      this.showWaveResult();
     });
+  }
+
+  private showWaveResult(): void {
+    if (this.profile.campaign.isFinalWave(this.profile.waves.wave)) {
+      this.finishRun(true);
+      this.openDefeatShop();
+      return;
+    }
+    this.run.shop.open();
+    this.armShopAutoBuy();
   }
 
   // Секунда после появления магазина волны. Выключенная автопокупка секунду не ставит.
@@ -297,9 +306,9 @@ export class GameScene extends Phaser.Scene {
     this.run.snapshot.request();
   }
 
-  private finishRun(): void {
+  private finishRun(victory = false): void {
     this.run.snapshot.stop();
-    this.profile.progressShop.bank(this.run.wallet.score);
+    this.profile.progressShop.bank(this.run.wallet.score, victory);
     this.profile.campaign.combatSave.clear();
   }
 
@@ -338,7 +347,7 @@ export class GameScene extends Phaser.Scene {
     this.scene.restart();
   }
 
-  // Экран после гибели. Партия к этому моменту уже стёрта, здесь только окно очков.
+  // Магазин после гибели или победы в песочнице. Партия к этому моменту уже стёрта, здесь только окно очков.
   private openDefeatShop(): void {
     this.cancelShopAutoBuy();
     this.defeatShop = true;
@@ -372,11 +381,15 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    if (saved.wave > this.profile.campaign.waveLimit) {
+      this.run.shop.syncTankStats();
+      this.profile.waves.scheduleFirstWave();
+      return;
+    }
     this.run.snapshot.restore(saved);
     if (saved.phase === 'shop') {
       this.profile.waves.resumeShop(saved.wave);
-      this.run.shop.open();
-      this.armShopAutoBuy();
+      this.showWaveResult();
       return;
     }
     this.profile.waves.resumeCombat(saved.wave, saved.spawned, saved.enemies);

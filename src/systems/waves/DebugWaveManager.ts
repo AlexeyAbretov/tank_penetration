@@ -156,6 +156,11 @@ export class DebugWaveManager extends WaveManager<DebugEnemyWaves> {
     this.spawnStamp += 1;
     this.finishSkippedWave();
     this.clearShots();
+    if (this.isLastWave(this.wave)) {
+      this.remainingToSpawn = 0;
+      super.tick();
+      return;
+    }
     this.beginNextWave();
   }
 

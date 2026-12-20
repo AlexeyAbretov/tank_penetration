@@ -12,6 +12,7 @@ export const en: Locale = {
 
   menu: {
     title: 'TANK\nPENETRATION',
+    resumeSandbox: 'RESUME SANDBOX',
     continue: 'CONTINUE',
     newGame: 'NEW GAME',
     settings: 'SETTINGS',
@@ -70,6 +71,7 @@ export const en: Locale = {
   },
 
   defeat: {
+    victory: 'VICTORY',
     title: 'BASE DESTROYED',
     newGame: 'NEW GAME',
     fight: 'TO BATTLE',
@@ -77,11 +79,16 @@ export const en: Locale = {
 
   difficulty: {
     title: 'DIFFICULTY',
+    stats: (hp: number, damage: number, price: string, reward: number) =>
+      `Enemy HP ${hp}% · Damage ${damage}% · Prices ${price} · Rewards ${reward}%`,
     options: {
-      easy: { name: 'EASY', hint: 'Every purchase costs 1. Enemies stay as on Standard.' },
-      normal: { name: 'STANDARD', hint: 'Prices, health and damage are ordinary.' },
-      hard: { name: 'HARD', hint: 'Prices, enemy health and damage are doubled.' },
+      rookie: 'ROOKIE',
+      normal: 'STANDARD',
+      veteran: 'VETERAN',
+      nightmare: 'NIGHTMARE',
+      sandbox: 'SANDBOX',
     },
+    sandboxHint: 'All prices 1. Ends after the APC. Separate save.',
   },
 
   tabs: {

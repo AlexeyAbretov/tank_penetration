@@ -18,6 +18,7 @@ import {
 import { ShopTabs, type ShopTabView } from './ShopTabs';
 
 export type ProgressShopView = {
+  victory: boolean;
   score: number;
   tabs: ShopTabView[];
 };
@@ -172,6 +173,7 @@ export class ProgressShopPanel {
   }
 
   refresh(view: ProgressShopView): void {
+    this.titleText.setText(view.victory ? t().defeat.victory : t().defeat.title);
     this.scoreText.setText(String(view.score));
     this.placeScoreBalance();
     this.tabs.refresh(view.tabs, this.tabHeight(view.tabs.length));

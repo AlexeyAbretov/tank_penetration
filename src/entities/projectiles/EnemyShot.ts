@@ -1,7 +1,7 @@
 // Пуля врага: маленькая картинка с физическим телом и своим уроном.
 
 import { type GameObjects, Physics, type Scene } from 'phaser';
-import { difficultyEnemy } from '@/difficulty';
+import { difficultyDamage } from '@/difficulty';
 import { enemyHasteOf } from '@/gameConfig';
 import { BULLET_FRAME, BULLET_PAINT, type BulletPaint } from '@/gfx/looks';
 import { bake } from '@/gfx/bake';
@@ -43,7 +43,7 @@ export class EnemyShot extends Physics.Arcade.Image {
     scene.add.existing(this);
     scene.physics.add.existing(this);
     // Урон выстрела, уже со сложностью. Рикошет бьёт врагов тем же числом.
-    this.damage = difficultyEnemy(damage);
+    this.damage = difficultyDamage(damage);
     // Чуть выше солдат (10) и чуть ниже снаряда танка (15), чтобы вспышки читались.
     this.setDepth(14);
 

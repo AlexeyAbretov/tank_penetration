@@ -65,3 +65,6 @@ export function enemyHasteOf(registry: { get(key: string): unknown }): number {
   const value = typeof raw === 'number' ? raw : 1;
   return Math.min(ENEMY_HASTE.max, Math.max(1, value));
 }
+
+// В подарочной сборке витрины и подсказки показывают единую цену.
+export const giftPrice = import.meta.env.MODE === 'gift' ? 1 : null;

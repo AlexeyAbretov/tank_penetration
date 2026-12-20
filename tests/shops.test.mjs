@@ -212,15 +212,15 @@ test('автопокупка чередует три улучшения танк
 });
 
 test('общий предел и отдельные цены лазера, повторный клик по купленному авторежиму', () => {
-  const { wave, points, progress, saves, wallet } = shops({ difficulty: 'hard', levels: { knockback: 10 } });
+  const { wave, points, progress, saves, wallet } = shops({ difficulty: 'nightmare', levels: { knockback: 10 } });
   const knock = wave.panel.card('tank', 4);
   wave.purchases.knockbackLevel = 30;
   knock.buy();
   assert.equal(wallet.coins, 1000000);
   const laser = points.panel.card('laser', 1);
-  assert.equal(laser.cost, '¤ 10000');
+  assert.equal(laser.cost, '¤ 6250');
   laser.buy();
-  assert.equal(points.panel.card('laser', 1).cost, '¤ 100000');
+  assert.equal(points.panel.card('laser', 1).cost, '¤ 62500');
   laser.buy();
   laser.buy();
   assert.equal(progress.laserCooldown, 2);
@@ -231,12 +231,12 @@ test('общий предел и отдельные цены лазера, по�
   points.toggleAutoFire();
   auto.buy();
   assert.deepEqual([progress.autoFire, progress.autoFireOn, paints], [true, false, 1]);
-  assert.deepEqual(saves.map(s => s.score), [990000, 890000, 880000, 880000]);
+  assert.deepEqual(saves.map(s => s.score), [993750, 931250, 925000, 925000]);
 });
 
 test('в режиме gift все карточки стоят единицу даже на сложном уровне, у каждого магазина своя валюта', async () => {
   const module = await load('./tests/gameFixture.mjs', 'gift');
-  const { wave, points, progress, wallet, mounts, saves, changes } = shops({ module, difficulty: 'hard' });
+  const { wave, points, progress, wallet, mounts, saves, changes } = shops({ module, difficulty: 'nightmare' });
   for (const shop of [wave, points]) {
     for (const tab of shop.panel.view.tabs) {
       for (const [index, oldCard] of tab.cards.entries()) {
@@ -264,7 +264,7 @@ test('в режиме gift все карточки стоят единицу д�
     assert.equal(value, typeof value === 'boolean' ? true : 1, key);
   }
   for (const [key, value] of Object.entries(progress)) {
-    if (!['score', 'version', 'awaitingShop'].includes(key)) {
+    if (!['score', 'version', 'awaitingShop', 'victory'].includes(key)) {
       assert.equal(value, typeof value === 'boolean' ? true : 1, key);
     }
   }

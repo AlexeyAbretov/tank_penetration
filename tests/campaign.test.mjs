@@ -86,13 +86,13 @@ test('сброс из меню сразу виден магазину боя и 
 
   menu.scene = { start() {} };
   menu.askNewGame();
-  choice.pick('hard');
+  choice.pick('veteran');
   assert.equal(campaign.progressSave.load(), progress);
   assert.equal(game.profile.progressShop.progress.damage, 0);
   assert.equal(game.profile.progressShop.isAwaitingShop(), false);
   assert.equal(progress.score, 0);
   assert.equal(campaign.canResumeCampaign(), false);
-  assert.equal(data.get(difficultyKey), 'hard');
+  assert.equal(data.get(difficultyKey), 'veteran');
   assert.deepEqual(JSON.parse(data.get(progressKey)), progress);
   const [, , reloaded] = factory.scenes();
   assert.deepEqual(reloaded.campaign.progressSave.load(), progress);
@@ -243,14 +243,14 @@ test('сброс в дебаге сохраняет запас здоровья 
   assert.equal(menu.campaign.progressSave.load().score, 1200);
   game.profile.progressShop.toggleAutoAim();
   game.profile.progressShop.toggleAutoShop();
-  menu.campaign.startNewCampaign('hard');
+  menu.campaign.startNewCampaign('nightmare');
   assert.equal(game.profile.progressShop.isAwaitingShop(), false);
   assert.equal(game.profile.progressShop.progress.damage, 0);
   assert.equal(game.profile.progressShop.autoFireEnabled(), true);
   assert.equal(game.profile.progressShop.autoAimEnabled(), true);
   assert.equal(game.profile.progressShop.autoShopEnabled(), true);
   assert.deepEqual(JSON.parse(data.get('tank-penetration-progress:debug')), menu.campaign.progressSave.load());
-  assert.equal(data.get('tank-penetration-difficulty:debug'), 'hard');
+  assert.equal(data.get('tank-penetration-difficulty:debug'), 'nightmare');
   assert.equal(data.has('tank-penetration-combat:debug'), false);
   assert.equal(game.profile.campaign.combatSave.load().hp, 765);
   for (const [key, value] of player) {
@@ -587,4 +587,70 @@ test('ускорение старой партии сохраняется тол
     save.save(run);
     assert.equal(GameSceneFactory.scenes()[2].campaign.combatSave.load().haste, run.haste);
   }
+});
+
+test('сложность раздельно меняет здоровье, урон, цены и обе награды до бонусов', async () => {
+  const { GameSceneFactory, difficultyHealth, difficultyDamage, difficultyPrice, RunWallet } = await loadGame(new Map());
+  const [, , { campaign }] = GameSceneFactory.scenes();
+  for (const [id, hp, damage, price, reward] of [
+    ['rookie', 75, 60, 80, 100], ['normal', 100, 100, 100, 100],
+    ['veteran', 125, 130, 110, 125], ['nightmare', 150, 160, 125, 150],
+    ['sandbox', 100, 100, 1, 100],
+  ]) {
+    campaign.startNewCampaign(id);
+    assert.deepEqual([difficultyHealth(100), difficultyDamage(100), difficultyPrice(100)], [hp, damage, price]);
+    assert.equal(difficultyDamage(0), 0);
+    assert.equal(difficultyHealth(1), id === 'nightmare' ? 2 : 1);
+    const wallet = new RunWallet({ setCoins() {}, setScore() {} }, { points: 3, coins: 5 }, () => {});
+    wallet.reward(100, 200);
+    assert.deepEqual([wallet.getCoins(), wallet.score], [reward + 5, reward * 2 + 3]);
+  }
+});
+
+test('песочница сохраняется отдельно, на последнем БТР открывает победу вместо волны 41', async () => {
+  const data = new Map([[combatKey, oldRun], [difficultyKey, 'hard'], [progressKey, oldProgress]]);
+  const { GameSceneFactory, difficultyPrice } = await loadGame(data);
+  const [, , { campaign }, game] = GameSceneFactory.scenes();
+  campaign.startNewCampaign('sandbox');
+  const { waves, progressShop } = game.profile;
+  assert.equal(progressShop.progress.score, 0);
+  campaign.combatSave.save({ ...JSON.parse(oldRun), wave: 39 });
+  assert.ok(campaign.canResumeCampaign(true));
+  campaign.resume(false);
+  assert.equal(difficultyPrice(100), 200);
+  assert.equal(progressShop.progress.score, 1200);
+  assert.equal(campaign.combatSave.load().wave, 4);
+  const [, , menu2] = GameSceneFactory.scenes();
+  menu2.campaign.resume(true);
+  assert.equal(menu2.campaign.combatSave.load().wave, 39);
+  assert.equal(difficultyPrice(100), 1);
+  campaign.resume(true);
+  let shops = 0;
+  game.run = {
+    snapshot: { stop() {}, restore() {} }, wallet: { score: 250 },
+    shop: { open: () => shops++, dismiss() {}, purchases: {} },
+    hud: { hideKeys() {} }, music: { stop() {} }, fx: { stop() {} },
+    clock: { setMode() {} }, player: { isGameOver: false },
+  };
+  waves.wave = 39;
+  game.showWaveResult();
+  assert.equal(shops, 1);
+  waves.onWaveBegan = () => {};
+  progressShop.panel = { show(view) { assert.equal(view.victory, true); } };
+  game.continueRun({ phase: 'shop', wave: 40 });
+  assert.equal(shops, 1);
+  assert.equal(progressShop.progress.score, 250);
+  assert.equal(campaign.combatSave.load(), null);
+  assert.equal(data.get(combatKey), oldRun);
+  assert.equal(data.get(progressKey), oldProgress);
+  assert.equal(data.get(difficultyKey), 'hard');
+  const [, , reloaded, next] = GameSceneFactory.scenes();
+  assert.ok(reloaded.campaign.canResumeCampaign(true));
+  reloaded.campaign.resume(true);
+  next.profile.progressShop.bank(250);
+  assert.equal(next.profile.progressShop.progress.score, 250);
+  assert.equal(next.profile.progressShop.progress.victory, true);
+  reloaded.campaign.startNewCampaign('rookie');
+  assert.equal(reloaded.campaign.isFinalWave(40), false);
+  assert.ok(reloaded.campaign.canResumeCampaign(true));
 });
