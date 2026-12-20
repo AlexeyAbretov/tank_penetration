@@ -70,8 +70,24 @@ test('один кадр и ряд иконок сохраняют порядок
   assert.deepEqual(accepted, order);
 });
 
+test('ширина напалма определяет границы автопуска и урона', () => {
+  for (const [napalmWidth, half] of [[0, 19], [3, 73.5], [6, 128]]) {
+    const { abilities, units } = battle(['napalm'], '', { napalmWidth });
+    const outside = { ...soldier(1), hp: 100, x: 640 + half + 1 };
+    units.push(outside);
+    abilities.setAuto('napalm', true);
+    abilities.tick(1000, true);
+    assert.equal(abilities.status('napalm').remainingMs, 0);
+    units.push({ ...soldier(2), hp: 100, x: 640 - half });
+    abilities.tick(0, true);
+    abilities.tick(500, true);
+    assert.equal(units[1].hp, 95);
+    assert.equal(outside.hp, 100);
+  }
+});
+
 test('напалм ждёт наземную цель, бьёт раз в полсекунды и догорает после ухода', () => {
-  const { abilities, units } = battle(['napalm']);
+  const { abilities, units } = battle(['napalm'], '', { napalmWidth: 6 });
   const ground = { ...soldier(1), hp: 100, x: 511 };
   const air = { ...soldier(2), hp: 100, x: 640, takes: strike => strike !== 'other' };
   units.push(ground, air);

@@ -42,7 +42,7 @@ export class NapalmAbility extends AutoAbility {
   }
 
   private inside(unit: EnemyUnit): boolean {
-    return Math.abs(unit.x - GAME.width / 2) <= GAME.width * rules.widthShare / 2
+    return Math.abs(unit.x - GAME.width / 2) <= rules.widthFor(GAME.width, this.bonuses.napalmWidthLevel) / 2
       && unit.y >= 0 && unit.y <= GAME.bannerY;
   }
 
@@ -53,7 +53,7 @@ export class NapalmAbility extends AutoAbility {
     this.damage = rules.shop.damage + this.purchases.napalmDamageLevel + this.bonuses.napalmDamage;
     this.leftMs = rules.durationFor(this.purchases.napalmDurationLevel, this.bonuses.napalmDurationLevel);
     this.strip?.destroy();
-    this.strip = new NapalmStrip(this.scene, this.leftMs);
+    this.strip = new NapalmStrip(this.scene, this.leftMs, this.bonuses.napalmWidthLevel);
     this.advance(0);
   }
 

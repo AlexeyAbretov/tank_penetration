@@ -117,6 +117,7 @@ export function progressShopView(
         level('napalmDamage', card.napalmDamage),
         level('napalmDuration', card.napalmDuration, 'duration'),
         level('napalmCooldown', card.reload1, 'cooldown'),
+        level('napalmWidth', card.napalmWidth),
         mode('autoNapalm', auto.use, auto.napalm),
       ]),
       tab('resources', [

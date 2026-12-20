@@ -87,6 +87,7 @@ export type SavedProgress = {
   nuclearCooldown: number;
   pushCooldown: number;
   napalmCooldown: number;
+  napalmWidth: number;
   napalmDuration: number;
   napalmDamage: number;
   // Сколько раз удлинена энергетическая стена. 0 — базовая 1 с. Прогресс сам прибавляет 1 с и останавливается на 2 с.
@@ -214,6 +215,7 @@ export class ProgressSave {
       nuclearCooldown: 0,
       pushCooldown: 0,
       napalmCooldown: 0,
+      napalmWidth: 0,
       napalmDuration: 0,
       napalmDamage: 0,
       wallDuration: 0,
@@ -334,6 +336,7 @@ function parseProgress(value: unknown): SavedProgress | null {
     nuclearCooldown: requiredInt(value.nuclearCooldown, 0, NuclearStrike.maxProgressCooldownLevel) ?? 0,
     pushCooldown: requiredInt(value.pushCooldown, 0, pushRules.maxProgressCooldownLevel()) ?? 0,
     napalmCooldown: requiredInt(value.napalmCooldown, 0, napalmRules.maxProgressCooldownLevel()) ?? 0,
+    napalmWidth: requiredInt(value.napalmWidth, 0, napalmRules.maxProgressWidthLevel) ?? 0,
     napalmDuration: requiredInt(value.napalmDuration, 0, napalmRules.maxProgressDurationLevel) ?? 0,
     napalmDamage: requiredInt(value.napalmDamage, 0, Number.MAX_SAFE_INTEGER) ?? 0,
     // Старые сохранения не писали стену: завеса ждала базовую секунду и базовые 3 минуты.

@@ -18,6 +18,7 @@ import { napalmRules } from '@/abilities/napalm/napalmRules';
 import { RocketSalvo } from '@/entities/RocketSalvo';
 import { Tank } from '@/entities/tank/Tank';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
+import { GAME } from '@/gameConfig';
 import type { SavedProgress } from '@/saves/ProgressSave';
 import type { WavePurchases } from '../wave/WavePurchases';
 import { levelOffer, onceOffer, type LevelOffer } from '../offer';
@@ -140,6 +141,8 @@ export function progressUpgrade(
       return upgrade(300, n => napalmRules.shop.damage + n);
     case 'napalmDuration':
       return upgrade(500, n => napalmRules.durationFor(0, n), napalmRules.maxProgressDurationLevel);
+    case 'napalmWidth':
+      return upgrade(500, n => napalmRules.columnsFor(GAME.width, n), napalmRules.maxProgressWidthLevel);
     case 'napalmCooldown':
       return upgrade(500, n => cooldownFor(0, n, napalmRules));
     case 'pushCooldown':

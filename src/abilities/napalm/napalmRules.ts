@@ -18,7 +18,19 @@ export const napalmRules = {
     return 3000 + 500 * levels;
   },
 
-  widthShare: 0.2,
+  cellWidth: 38,
+  maxProgressWidthLevel: 6,
+  widthFor(fieldWidth: number, level: number): number {
+    const maxWidth = fieldWidth * 0.2;
+    // На широком поле первая клетка сохраняет размер, а последний уровень покрывает пятую часть поля.
+    if (level >= this.maxProgressWidthLevel) return maxWidth;
+    return this.cellWidth + (maxWidth - this.cellWidth) * level / this.maxProgressWidthLevel;
+  },
+
+  columnsFor(fieldWidth: number, level: number): number {
+    return Math.ceil(this.widthFor(fieldWidth, level) / this.cellWidth);
+  },
+
   tickMs: 500,
   burnMs: 3000,
   burnShare: 0.5,

@@ -9,9 +9,10 @@ import { napalmRules as rules } from './napalmRules';
 export class NapalmStrip {
   private earth?: Phaser.GameObjects.Container;
   private fire?: Phaser.GameObjects.Container;
-  private readonly width = GAME.width * rules.widthShare;
+  private readonly width: number;
 
-  constructor(scene: Phaser.Scene, private readonly duration: number) {
+  constructor(scene: Phaser.Scene, private readonly duration: number, private readonly widthLevel: number) {
+    this.width = rules.widthFor(GAME.width, widthLevel);
     if (!scene.textures.exists(campfire.sheetKey)) return;
     const height = GAME.bannerY;
     this.earth = scene.add.container(0, 0).setDepth(2);
@@ -24,7 +25,7 @@ export class NapalmStrip {
       }
     }
 
-    const columns = Math.ceil(this.width / 38);
+    const columns = rules.columnsFor(GAME.width, widthLevel);
     const points = [];
     for (let row = 0; row < 15; row++) {
       for (let col = 0; col < columns; col++) {
@@ -54,7 +55,7 @@ export class NapalmStrip {
 
   update(left: number): void {
     const center = GAME.width / 2;
-    const scale = GAME.width * rules.widthShare / this.width;
+    const scale = rules.widthFor(GAME.width, this.widthLevel) / this.width;
     this.earth?.setX(center).setScale(scale, 1).setAlpha(Math.min(1, (rules.scorchMs + left) / 900));
     if (left <= 0) {
       this.fire?.destroy();

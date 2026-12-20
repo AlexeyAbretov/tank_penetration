@@ -119,6 +119,22 @@ for (const id of fixture.ABILITY_IDS) {
   });
 }
 
+test('ширина напалма покупается за очки до семи клеток на стандартном поле', () => {
+  const { points, progress } = shops();
+  const width = () => points.panel.card('napalm', 3);
+  assert.match(width().info, /1→2$/);
+  for (let level = 1; level <= 6; level++) {
+    const before = progress.score;
+    width().buy();
+    assert.equal(progress.score, before - 500 * level);
+    assert.equal(progress.napalmWidth, level);
+  }
+  assert.match(width().info, / 7$/);
+  assert.equal(width().canBuy, false);
+  width().buy();
+  assert.equal(progress.score, 989500);
+});
+
 test('напалм открывает улучшения за 500 монет, длительность ограничена отдельно в каждом магазине', () => {
   const { wave, wallet, points, progress } = shops();
   const duration = wave.panel.card('napalm', 2);
@@ -231,7 +247,7 @@ test('в режиме gift все карточки стоят единицу д�
       }
     }
   }
-  assert.deepEqual([changes.length, mounts.length, saves.length], [44, 5, 53]);
+  assert.deepEqual([changes.length, mounts.length, saves.length], [44, 5, 54]);
   const restored = shops({ module });
   const snapshot = wave.capture();
   restored.wave.restore(snapshot);

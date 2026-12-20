@@ -137,6 +137,7 @@ export const ru = {
     sweep01: '−0.10 с хода',
     sweep02: '−0.20 с хода',
     stun: '+0.10 с оглушения',
+    napalmWidth: 'Ширина огня в клетках',
     napalmDuration: '+0.5 с горения земли',
     napalmDamage: '+1 урон в секунду',
     duration: '+0.10 с длительности',

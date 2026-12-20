@@ -127,6 +127,7 @@ export const en: Locale = {
     sweep01: '−0.10 s sweep',
     sweep02: '−0.20 s sweep',
     stun: '+0.10 s stun',
+    napalmWidth: 'Fire width in cells',
     napalmDuration: '+0.5 s ground fire',
     napalmDamage: '+1 damage per second',
     duration: '+0.10 s duration',

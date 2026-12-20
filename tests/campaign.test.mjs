@@ -143,6 +143,20 @@ test('открытый магазин не начисляет награду д�
   assert.equal(menu.campaign.canResumeCampaign(), false);
 });
 
+test('старый прогресс начинает с узкой полосы напалма и сохраняет купленную ширину', async () => {
+  const data = new Map([[progressKey, oldProgress]]);
+  const { GameSceneFactory, WavePurchases } = await loadGame(data);
+  const shop = GameSceneFactory.scenes()[3].profile.progressShop;
+  assert.equal(shop.progress.napalmWidth, 0);
+  let view;
+  shop.panel = { show(v) { view = v; }, refresh(v) { view = v; } };
+  shop.open(new WavePurchases());
+  view.tabs.find(tab => tab.id === 'napalm').cards[3].buy();
+  const restored = GameSceneFactory.scenes()[3].profile.progressShop.progress;
+  assert.equal(restored.napalmWidth, 1);
+  assert.equal(restored.score, 700);
+});
+
 test('старый прогресс получает независимые авторежимы только после оплаты', async () => {
   const data = new Map([[progressKey, JSON.stringify({ ...JSON.parse(oldProgress), score: 80500 })]]);
   const { GameSceneFactory, WavePurchases } = await loadGame(data);

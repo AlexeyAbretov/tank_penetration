@@ -40,6 +40,7 @@ export function combatBonuses(progress: Readonly<SavedProgress>) {
     nuclearCooldownLevel: progress.nuclearCooldown,
     pushCooldownLevel: progress.pushCooldown,
     napalmCooldownLevel: progress.napalmCooldown,
+    napalmWidthLevel: progress.napalmWidth,
     napalmDurationLevel: progress.napalmDuration,
     napalmDamage: progress.napalmDamage,
     ionDamage: progress.ionDamage,
