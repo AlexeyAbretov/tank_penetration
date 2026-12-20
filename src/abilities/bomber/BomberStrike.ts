@@ -7,6 +7,7 @@ import { GAME } from '@/gameConfig';
 import { bombBoomAt } from '@/gfx/bombBoom';
 import { craterReach, placeCrater } from '@/gfx/craters';
 import { playBoom } from '@/sounds/BoomSounds';
+import { cooldownFor, maxProgressCooldownLevel, maxShopCooldownLevel } from '../cooldown';
 
 export type BomberFlight = {
   cancel(): void;
@@ -44,29 +45,19 @@ export class BomberStrike {
 
   // Вместе с магазином очков откат не короче 1 минуты. У каждого магазина свой запас в 1 минуту.
   // Шаг — 0,1 минуты.
-  static readonly minCooldownMs = 60_000;
-  static readonly cooldownStepMs = 6_000;
-  static readonly shopCutMsMax = 60_000;
-  static readonly progressCutMsMax = 60_000;
+  private static readonly cooldown = {
+    cooldownMs: BomberStrike.shop.cooldownMs,
+    minCooldownMs: 60_000,
+    cooldownStepMs: 6_000,
+    shopCutMsMax: 60_000,
+    progressCutMsMax: 60_000,
+  };
 
-  static get maxShopCooldownLevel(): number {
-    return BomberStrike.shopCutMsMax / BomberStrike.cooldownStepMs;
-  }
-
-  static get maxProgressCooldownLevel(): number {
-    return BomberStrike.progressCutMsMax / BomberStrike.cooldownStepMs;
-  }
+  static readonly maxShopCooldownLevel = maxShopCooldownLevel(BomberStrike.cooldown);
+  static readonly maxProgressCooldownLevel = maxProgressCooldownLevel(BomberStrike.cooldown);
 
   static cooldownFor(shopLevel: number, progressLevel: number): number {
-    const progressCut = Math.min(
-      BomberStrike.progressCutMsMax,
-      Math.max(0, Math.round(progressLevel)) * BomberStrike.cooldownStepMs,
-    );
-    const shopCut = Math.min(
-      BomberStrike.shopCutMsMax,
-      Math.max(0, Math.round(shopLevel)) * BomberStrike.cooldownStepMs,
-    );
-    return Math.max(BomberStrike.minCooldownMs, BomberStrike.shop.cooldownMs - progressCut - shopCut);
+    return cooldownFor(shopLevel, progressLevel, BomberStrike.cooldown);
   }
 
   // Полоса высот, где ходят враги. Края линии по горизонтали считает impacts.

@@ -4,6 +4,7 @@
 
 import Phaser from 'phaser';
 import { GAME } from '@/gameConfig';
+import { cooldownFor, maxProgressCooldownLevel, maxShopCooldownLevel } from '../cooldown';
 
 type Glint = {
   y: number;
@@ -39,8 +40,14 @@ export class EnergyWall {
   static readonly progressCooldownStepMs = 100;
   static readonly shopCooldownCutMsMax = 500;
   static readonly progressCooldownCutMsMax = 500;
-  static readonly minCooldownMs =
-    EnergyWall.shop.cooldownMs - EnergyWall.shopCooldownCutMsMax - EnergyWall.progressCooldownCutMsMax;
+  private static readonly cooldown = {
+    cooldownMs: EnergyWall.shop.cooldownMs,
+    minCooldownMs: EnergyWall.shop.cooldownMs - EnergyWall.shopCooldownCutMsMax - EnergyWall.progressCooldownCutMsMax,
+    cooldownStepMs: EnergyWall.shopCooldownStepMs,
+    progressStepMs: EnergyWall.progressCooldownStepMs,
+    shopCutMsMax: EnergyWall.shopCooldownCutMsMax,
+    progressCutMsMax: EnergyWall.progressCooldownCutMsMax,
+  };
 
   private x = 0;
   private leftMs = 0;
@@ -69,24 +76,11 @@ export class EnergyWall {
     return EnergyWall.shop.durationMs + shopAdd + progressAdd;
   }
 
-  static get maxShopCooldownLevel(): number {
-    return EnergyWall.shopCooldownCutMsMax / EnergyWall.shopCooldownStepMs;
-  }
-
-  static get maxProgressCooldownLevel(): number {
-    return EnergyWall.progressCooldownCutMsMax / EnergyWall.progressCooldownStepMs;
-  }
+  static readonly maxShopCooldownLevel = maxShopCooldownLevel(EnergyWall.cooldown);
+  static readonly maxProgressCooldownLevel = maxProgressCooldownLevel(EnergyWall.cooldown);
 
   static cooldownFor(shopLevel: number, progressLevel: number): number {
-    const progressCut = Math.min(
-      EnergyWall.progressCooldownCutMsMax,
-      Math.max(0, Math.round(progressLevel)) * EnergyWall.progressCooldownStepMs,
-    );
-    const shopCut = Math.min(
-      EnergyWall.shopCooldownCutMsMax,
-      Math.max(0, Math.round(shopLevel)) * EnergyWall.shopCooldownStepMs,
-    );
-    return Math.max(EnergyWall.minCooldownMs, EnergyWall.shop.cooldownMs - progressCut - shopCut);
+    return cooldownFor(shopLevel, progressLevel, EnergyWall.cooldown);
   }
 
   static preload(scene: Phaser.Scene): void {

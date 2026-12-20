@@ -8,6 +8,7 @@ import { boomAt } from '@/gfx/boom';
 import { placeCrater } from '@/gfx/craters';
 import { bake } from '@/gfx/bake';
 import { playBoom } from '@/sounds/BoomSounds';
+import { cooldownFor, maxProgressCooldownLevel, maxShopCooldownLevel } from '../cooldown';
 
 // Прямоугольник, куда центр мины ставить нельзя. Отступ на корпус уже снаружи.
 export type MineKeepOut = {
@@ -153,26 +154,19 @@ export class Mines {
   }
 
   // Вместе с магазином очков откат не короче 20 с. У каждого магазина свой запас в 20 с, шаг — 1 с.
-  static readonly minCooldownMs = 20_000;
-  static readonly cooldownStepMs = 1_000;
-  static readonly shopCutMsMax = 20_000;
-  static readonly progressCutMsMax = 20_000;
+  private static readonly cooldown = {
+    cooldownMs: Mines.shop.cooldownMs,
+    minCooldownMs: 20_000,
+    cooldownStepMs: 1_000,
+    shopCutMsMax: 20_000,
+    progressCutMsMax: 20_000,
+  };
 
-  static get maxShopCooldownLevel(): number {
-    return Mines.shopCutMsMax / Mines.cooldownStepMs;
-  }
-
-  static get maxProgressCooldownLevel(): number {
-    return Mines.progressCutMsMax / Mines.cooldownStepMs;
-  }
+  static readonly maxShopCooldownLevel = maxShopCooldownLevel(Mines.cooldown);
+  static readonly maxProgressCooldownLevel = maxProgressCooldownLevel(Mines.cooldown);
 
   static cooldownFor(shopLevel: number, progressLevel: number): number {
-    const progressCut = Math.min(
-      Mines.progressCutMsMax,
-      Math.max(0, Math.round(progressLevel)) * Mines.cooldownStepMs,
-    );
-    const shopCut = Math.min(Mines.shopCutMsMax, Math.max(0, Math.round(shopLevel)) * Mines.cooldownStepMs);
-    return Math.max(Mines.minCooldownMs, Mines.shop.cooldownMs - progressCut - shopCut);
+    return cooldownFor(shopLevel, progressLevel, Mines.cooldown);
   }
 
   // Полоса постановки. Правый край — текущая ширина холста: на широком окне мины доходят до него.

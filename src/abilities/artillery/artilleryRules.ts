@@ -1,5 +1,5 @@
 // Числа артиллерийского удара и пределы улучшений для обоих магазинов.
-import type { CooldownConfig } from '../cooldown';
+import { maxProgressCooldownLevel, maxShopCooldownLevel, type CooldownConfig } from '../cooldown';
 
 export const artilleryRules: CooldownConfig & {
     blastRadius: number;
@@ -46,11 +46,10 @@ export const artilleryRules: CooldownConfig & {
     },
 
     maxShopCooldownLevel(): number {
-        return this.shopCutMsMax / this.cooldownStepMs;
+        return maxShopCooldownLevel(this);
     },
 
     maxProgressCooldownLevel(): number {
-        return this.progressCutMsMax / this.cooldownStepMs;
-    }
-
+        return maxProgressCooldownLevel(this);
+    },
 } as const;

@@ -3,10 +3,19 @@
 export type CooldownConfig = {
   minCooldownMs: number;
   cooldownStepMs: number;
+  progressStepMs?: number;
   shopCutMsMax: number;
   progressCutMsMax: number;
   cooldownMs: number;
 };
+
+const progressStep = (config: CooldownConfig) => config.progressStepMs ?? config.cooldownStepMs;
+
+export const maxShopCooldownLevel = (config: CooldownConfig): number =>
+  config.shopCutMsMax / config.cooldownStepMs;
+
+export const maxProgressCooldownLevel = (config: CooldownConfig): number =>
+  config.progressCutMsMax / progressStep(config);
 
 export const cooldownFor = (
   shopLevel: number,
@@ -15,7 +24,7 @@ export const cooldownFor = (
 ): number => {
   const progressCut = Math.min(
     config.progressCutMsMax,
-    Math.max(0, Math.round(progressLevel)) * config.cooldownStepMs,
+    Math.max(0, Math.round(progressLevel)) * progressStep(config),
   );
   const shopCut = Math.min(
     config.shopCutMsMax,

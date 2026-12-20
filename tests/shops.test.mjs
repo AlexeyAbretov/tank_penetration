@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from './load.mjs';
+import { cooldownCases, cooldownLevels } from './cooldownCases.mjs';
 
 globalThis.window = { location: { search: '' } };
 Object.defineProperty(globalThis, 'localStorage', {
@@ -9,6 +10,31 @@ Object.defineProperty(globalThis, 'localStorage', {
   value: { getItem: () => null, setItem() {}, removeItem() {} },
 });
 const fixture = await load('./tests/gameFixture.mjs');
+const { waveUpgrade } = await load('./src/shops/wave/waveOffers.ts');
+const { progressUpgrade, defeatLevels } = await load('./src/shops/progress/progressOffers.ts');
+
+for (const config of cooldownCases) {
+  const { id, base, step, progressMax } = config;
+  test(`${id}: откат, следующий шаг и предел на обеих витринах`, () => {
+    const waveKey = id + 'CooldownLevel';
+    const progressKey = id + 'Cooldown';
+    const purchases = new fixture.WavePurchases();
+    purchases[id + 'Owned'] = true;
+    for (const { progress, wave, limit, current } of cooldownLevels(config)) {
+      purchases[waveKey] = wave;
+      const saved = { score: 1e9, [progressKey]: progress };
+      const coins = waveUpgrade(waveKey, purchases, fixture.combatBonuses(saved), 1e9);
+      const points = progressUpgrade(progressKey, saved, defeatLevels(purchases));
+      const preview = id === 'artillery' || id === 'emp' ? base - Math.min(progress, progressMax) * step : current;
+      const capped = progress >= progressMax || (id === 'nuclear' && wave >= limit);
+      const label = `волна ${wave}, прогресс ${progress}`;
+      assert.deepEqual([coins.current, coins.next, coins.maxed, coins.canBuy],
+        [current, wave >= limit ? current : current - step, wave >= limit, wave < limit], label);
+      assert.deepEqual([points.current, points.next, points.maxed, points.canBuy],
+        [preview, capped ? preview : preview - step, capped, !capped], label);
+    }
+  });
+}
 
 class Panel {
   show(view) { this.view = view; }

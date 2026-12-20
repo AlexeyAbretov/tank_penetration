@@ -1,7 +1,7 @@
 // Числа ЭМИ. Урона нет: вспышка только держит живых и рвёт уже летящие ракеты.
 // Здесь считаем длительность оглушения и задаём пределы для общей формулы отката.
 
-import type { CooldownConfig } from '../cooldown';
+import { maxProgressCooldownLevel, maxShopCooldownLevel, type CooldownConfig } from '../cooldown';
 
 export const empRules: CooldownConfig & {
   stunMs: number;
@@ -32,11 +32,11 @@ export const empRules: CooldownConfig & {
   },
 
   maxShopCooldownLevel(): number {
-    return empRules.shopCutMsMax / empRules.cooldownStepMs;
+    return maxShopCooldownLevel(this);
   },
 
   maxProgressCooldownLevel(): number {
-    return empRules.progressCutMsMax / empRules.cooldownStepMs;
+    return maxProgressCooldownLevel(this);
   },
 
   maxShopStunLevel(): number {

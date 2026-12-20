@@ -7,6 +7,7 @@ import { GAME } from '@/gameConfig';
 import { nuclearCraterKeys, placeCrater } from '@/gfx/craters';
 import { nuke, nukeAt } from '@/gfx/nuke';
 import { playNuclearBoom } from '@/sounds/NuclearExplosion';
+import { cooldownFor, maxProgressCooldownLevel } from '../cooldown';
 
 export type NuclearFlight = {
   cancel(): void;
@@ -37,39 +38,25 @@ export class NuclearStrike {
   // Прогресс снимает не больше полминуты и останавливается на 2:30.
   static readonly progressCutMsMax = 30_000;
 
-  static get minProgressCooldownMs(): number {
-    return NuclearStrike.shop.cooldownMs - NuclearStrike.progressCutMsMax;
-  }
+  private static readonly cooldown = {
+    cooldownMs: NuclearStrike.shop.cooldownMs,
+    minCooldownMs: NuclearStrike.minCooldownMs,
+    cooldownStepMs: NuclearStrike.cooldownStepMs,
+    shopCutMsMax: NuclearStrike.shop.cooldownMs - NuclearStrike.minCooldownMs,
+    progressCutMsMax: NuclearStrike.progressCutMsMax,
+  };
 
-  static get maxProgressCooldownLevel(): number {
-    return (
-      (NuclearStrike.shop.cooldownMs - NuclearStrike.minProgressCooldownMs) / NuclearStrike.cooldownStepMs
-    );
-  }
+  static readonly maxProgressCooldownLevel = maxProgressCooldownLevel(NuclearStrike.cooldown);
 
-  // Прогресс не уводит откат ниже 2:30, даже если в сохранении уровень выше нового потолка.
-  private static progressCutMs(level: number): number {
-    const cut = Math.max(0, Math.round(level)) * NuclearStrike.cooldownStepMs;
-    return Math.min(cut, NuclearStrike.shop.cooldownMs - NuclearStrike.minProgressCooldownMs);
-  }
-
-  // Партия забирает всё, что прогресс ещё не снял, вплоть до 2 минут.
+  // Партия забирает только целые шаги, оставшиеся после постоянного улучшения.
   static maxShopCooldownLevel(progressLevel: number): number {
-    const room =
-      NuclearStrike.shop.cooldownMs -
-      NuclearStrike.progressCutMs(progressLevel) -
-      NuclearStrike.minCooldownMs;
+    const room = cooldownFor(0, progressLevel, NuclearStrike.cooldown) - NuclearStrike.minCooldownMs;
     return Math.max(0, Math.floor(room / NuclearStrike.cooldownStepMs));
   }
 
   static cooldownFor(shopLevel: number, progressLevel: number): number {
-    const progressCut = NuclearStrike.progressCutMs(progressLevel);
-    const maxShop = NuclearStrike.maxShopCooldownLevel(progressLevel);
-    const capped = Math.min(Math.max(0, Math.round(shopLevel)), maxShop);
-    return Math.max(
-      NuclearStrike.minCooldownMs,
-      NuclearStrike.shop.cooldownMs - progressCut - capped * NuclearStrike.cooldownStepMs,
-    );
+    const capped = Math.min(shopLevel, NuclearStrike.maxShopCooldownLevel(progressLevel));
+    return cooldownFor(capped, progressLevel, NuclearStrike.cooldown);
   }
 
   // Кадр листа 400×256. 1.28 — шапка последней фазы почти у верхнего края и накрывает середину поля.

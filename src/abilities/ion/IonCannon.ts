@@ -4,6 +4,7 @@
 import Phaser from 'phaser';
 import { GAME } from '@/gameConfig';
 import type { WorldPoint } from '@/types/WorldPoint';
+import { cooldownFor, maxProgressCooldownLevel, maxShopCooldownLevel } from '../cooldown';
 
 type Edge = 'left' | 'right' | 'top' | 'bottom';
 
@@ -55,29 +56,19 @@ export class IonCannon {
   };
 
   // Вместе с магазином очков откат не короче 20 с. У каждого магазина свой запас в 20 с, шаг — 1 с.
-  static readonly minCooldownMs = 20_000;
-  static readonly cooldownStepMs = 1_000;
-  static readonly shopCutMsMax = 20_000;
-  static readonly progressCutMsMax = 20_000;
+  private static readonly cooldown = {
+    cooldownMs: IonCannon.shop.cooldownMs,
+    minCooldownMs: 20_000,
+    cooldownStepMs: 1_000,
+    shopCutMsMax: 20_000,
+    progressCutMsMax: 20_000,
+  };
 
-  static get maxShopCooldownLevel(): number {
-    return IonCannon.shopCutMsMax / IonCannon.cooldownStepMs;
-  }
-
-  static get maxProgressCooldownLevel(): number {
-    return IonCannon.progressCutMsMax / IonCannon.cooldownStepMs;
-  }
+  static readonly maxShopCooldownLevel = maxShopCooldownLevel(IonCannon.cooldown);
+  static readonly maxProgressCooldownLevel = maxProgressCooldownLevel(IonCannon.cooldown);
 
   static cooldownFor(shopLevel: number, progressLevel: number): number {
-    const progressCut = Math.min(
-      IonCannon.progressCutMsMax,
-      Math.max(0, Math.round(progressLevel)) * IonCannon.cooldownStepMs,
-    );
-    const shopCut = Math.min(
-      IonCannon.shopCutMsMax,
-      Math.max(0, Math.round(shopLevel)) * IonCannon.cooldownStepMs,
-    );
-    return Math.max(IonCannon.minCooldownMs, IonCannon.shop.cooldownMs - progressCut - shopCut);
+    return cooldownFor(shopLevel, progressLevel, IonCannon.cooldown);
   }
 
   // Вместе с магазином волны ход не короче 3 с. У каждого магазина свой запас в 1 с.

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from './load.mjs';
+import { cooldownCases, cooldownLevels } from './cooldownCases.mjs';
 
 globalThis.window = { location: { search: '' } };
 const {
@@ -10,18 +11,44 @@ const {
   GuidedRocket, ProjectileSystem,
 } = await load('./tests/gameFixture.mjs');
 
-function battle(ids, search = '') {
+function battle(ids, search = '', levels = {}) {
   window.location.search = search;
   const [, , , game] = GameSceneFactory.scenes();
   const purchases = new WavePurchases();
   for (const id of ids) purchases[id + 'Owned'] = true;
-  const bonuses = combatBonuses(game.profile.campaign.progressSave.load());
+  const bonuses = combatBonuses({ ...game.profile.campaign.progressSave.load(), ...levels });
   const fixture = abilityCombat(game.profile, purchases, bonuses);
   fixture.units.length = 0;
   fixture.scene.add.graphics = () => ({
     setDepth() { return this; }, setVisible() {}, setAlpha() {}, clear() {}, fillStyle() {}, fillRect() {},
   });
   return { ...fixture, purchases, abilities: fixture.combat.abilities };
+}
+
+test('разные шаги магазинов сохраняются при округлении уровней и расчёте пределов', async () => {
+  const { cooldownFor, maxShopCooldownLevel, maxProgressCooldownLevel } =
+    await load('./src/abilities/cooldown.ts');
+  const config = {
+    cooldownMs: 10_000, minCooldownMs: 9_200,
+    cooldownStepMs: 100, progressStepMs: 200, shopCutMsMax: 500, progressCutMsMax: 400,
+  };
+  assert.equal(maxShopCooldownLevel(config), 5);
+  assert.equal(maxProgressCooldownLevel(config), 2);
+  assert.equal(cooldownFor(1.5, 1.4, config), 9_600);
+  assert.equal(cooldownFor(-1, 3, config), 9_600);
+  assert.equal(cooldownFor(6, 3, config), 9_200);
+});
+
+for (const config of cooldownCases) {
+  const { id } = config;
+  test(`${id}: длительность отката в бою учитывает пределы обоих магазинов`, () => {
+    for (const { progress, wave, limit, current } of cooldownLevels(config)) {
+      const { purchases, abilities } = battle([id], '', { [id + 'Cooldown']: progress });
+      purchases[id + 'CooldownLevel'] = wave;
+      assert.equal(abilities.status(id).durationMs, current, `волна ${wave}, прогресс ${progress}`);
+      if (id === 'nuclear') assert.equal(NuclearStrike.maxShopCooldownLevel(progress), limit);
+    }
+  });
 }
 
 test('один кадр и ряд иконок сохраняют порядок независимо от порядка команд', t => {
