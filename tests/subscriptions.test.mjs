@@ -13,6 +13,8 @@ Object.defineProperty(globalThis, 'localStorage', {
 });
 
 const { GameSceneFactory } = await load('./src/scenes/GameSceneFactory.ts');
+const { BattleEffects } = await load('./src/sounds/BattleEffects.ts');
+const { EffectsVolume } = await load('./src/sounds/EffectsVolume.ts');
 
 test('при каждом входе в меню работает только текущая подписка на размер и громкость', async () => {
   const { ImpactSounds } = await load('./src/sounds/ImpactSounds.ts');
@@ -42,9 +44,7 @@ test('при каждом входе в меню работает только �
   }
 });
 
-test('stop сохраняет подписки боя, destroy снимает их вместе с подпиской взрыва базы', async () => {
-  const { BattleEffects } = await load('./src/sounds/BattleEffects.ts');
-  const { EffectsVolume } = await load('./src/sounds/EffectsVolume.ts');
+test('stop сохраняет подписки боя, destroy снимает их вместе с подпиской взрыва базы', () => {
   const registry = new Map();
   registry.remove = registry.delete;
   const gain = new EffectsVolume();
@@ -70,23 +70,23 @@ test('stop сохраняет подписки боя, destroy снимает и
   assert.equal(other, 2);
 });
 
-// Вместо аудиоустройства запоминаем громкость клипов в конце каждого перехода.
+// У двух одновременных выстрелов один ключ, но разные клипы.
 function recordClips(game) {
-  const clips = new Map();
+  const clips = new Set();
   game.game = { events: new EventEmitter() };
   game.registry = new Map();
   game.registry.remove = game.registry.delete;
   game.sound = {
     add(key, { volume }) {
       const clip = Object.assign(new EventEmitter(), {
-        volume,
+        key, volume,
         play() { this.isPlaying = true; this.isPaused = false; },
         pause() { this.isPlaying = false; this.isPaused = true; },
         resume() { this.play(); },
         stop() { this.isPlaying = false; this.isPaused = false; },
-        destroy() { clips.delete(key); },
+        destroy() { assert.ok(clips.delete(this)); },
       });
-      clips.set(key, clip);
+      clips.add(clip);
       return clip;
     },
   };
@@ -94,8 +94,90 @@ function recordClips(game) {
     killTweensOf() {},
     add({ targets, volume }) { targets.volume = volume; },
   };
-  return clips;
+  return {
+    active: clips,
+    get: key => [...clips].find(clip => clip.key === key),
+    get size() { return clips.size; },
+  };
 }
+
+for (const [field, key, gain] of [
+  ['assaultExplosion', 'assault-explosion', 0.6],
+  ['vehicleExplosion', 'vehicle-explosion', 0.72],
+  ['rocketBurst', 'rocket-burst', 0.6],
+  ['bulletHit', 'bullet-hit-tank', 0.5],
+  ['laserShot', 'laser-shot', 0.5],
+  ['tankShot', 'tank-shot', 0.65],
+  ['tankMgShot', 'tank-mg-shot', 0.4],
+  ['gunnerShot', 'gunner-shot', 0.4],
+]) {
+  test(`${key} — общая пауза и громкость, независимое завершение клипов`, () => {
+    const game = {};
+    const volume = new EffectsVolume();
+    const { active } = recordClips(game);
+    const effects = new BattleEffects(game, volume);
+    const sound = effects[field];
+    sound.play();
+    sound.play();
+    assert.equal(active.size, 2);
+    for (const clip of active) {
+      assert.equal(clip.key, key);
+      assert.equal(clip.volume, gain);
+      assert.ok(clip.isPlaying);
+    }
+    effects.setPaused(true);
+    effects.setVolume(0.5);
+    for (const clip of active) {
+      assert.ok(clip.isPaused);
+      assert.equal(clip.volume, gain * 0.5);
+    }
+    effects.setPaused(false);
+    const [first, second] = active;
+    assert.ok(first.isPlaying && second.isPlaying);
+    second.emit('complete');
+    assert.deepEqual([...active], [first]);
+    effects.setVolume(0.25);
+    assert.equal(first.volume, gain * 0.25);
+    assert.equal(second.volume, gain * 0.5);
+    first.emit('complete');
+    assert.equal(active.size, 0);
+
+    sound.play();
+    const [stopped] = active;
+    effects.stop();
+    assert.equal(active.size, 0);
+    assert.equal(stopped.listenerCount('complete'), 0);
+    sound.play();
+    const [next] = active;
+    assert.ok(next.isPlaying);
+    assert.equal(next.volume, gain * 0.25);
+    effects.setVolume(1);
+    assert.equal(next.volume, gain);
+    const subscriptions = volume.listeners.size;
+    sound.destroy();
+    assert.equal(volume.listeners.size, subscriptions - 1);
+    assert.equal(active.size, 0);
+    assert.equal(next.listenerCount('complete'), 0);
+    effects.destroy();
+    assert.equal(volume.listeners.size, 0);
+  });
+}
+
+test('старый GunnerShot при уничтожении сохраняет в registry плеер новой партии', async () => {
+  const { GunnerShot, playGunnerShot } = await load('./src/sounds/GunnerShot.ts');
+  const [, , menu, game] = GameSceneFactory.scenes();
+  const clips = recordClips(game);
+  const old = new GunnerShot(game, menu.effectsGain);
+  const current = new GunnerShot(game, menu.effectsGain);
+  old.destroy();
+  assert.equal(game.registry.get('gunnerShot'), current);
+  playGunnerShot(game);
+  assert.ok(clips.get('gunner-shot').isPlaying);
+  current.destroy();
+  assert.equal(game.registry.has('gunnerShot'), false);
+  playGunnerShot(game);
+  assert.equal(clips.size, 0);
+});
 
 test('музыка между волнами ждёт и видимой вкладки, и фокуса окна', (t) => {
   const [, , , game] = GameSceneFactory.scenes();
