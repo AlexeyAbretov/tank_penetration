@@ -5,10 +5,10 @@
 import Phaser from 'phaser';
 
 export const craterImages = {
-  'artillery-crater-0': 'assets/artillery-crater-0.png',
-  'artillery-crater-1': 'assets/artillery-crater-1.png',
-  'artillery-crater-2': 'assets/artillery-crater-2.png',
-  'artillery-crater-3': 'assets/artillery-crater-3.png',
+  'artillery-crater-0': 'assets/fx/artillery-crater-0.png',
+  'artillery-crater-1': 'assets/fx/artillery-crater-1.png',
+  'artillery-crater-2': 'assets/fx/artillery-crater-2.png',
+  'artillery-crater-3': 'assets/fx/artillery-crater-3.png',
 } as const;
 
 // Кадр около 200 px. На поле чаша меньше: иначе три воронки накрывают середину экрана.

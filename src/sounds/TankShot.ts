@@ -1,4 +1,4 @@
-// Хлопок выстрела из public/audio/tank_shot.mp3.
+// Хлопок выстрела из public/audio/tank/tank_shot.mp3.
 
 import type Phaser from 'phaser';
 import type { EffectsVolume } from './EffectsVolume';

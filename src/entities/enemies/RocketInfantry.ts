@@ -112,15 +112,15 @@ export class RocketInfantry extends RangedEnemy {
   // Шесть кадров бега с трубой, стойка без рук, руки с трубой поверх. Труп — последняя картинка.
   // Пути в public/. Строки буквальные: singlefile-сборка подменяет их на data:.
   static readonly images = {
-    'rocketman-0': 'assets/rocketman-0.png',
-    'rocketman-1': 'assets/rocketman-1.png',
-    'rocketman-2': 'assets/rocketman-2.png',
-    'rocketman-3': 'assets/rocketman-3.png',
-    'rocketman-4': 'assets/rocketman-4.png',
-    'rocketman-5': 'assets/rocketman-5.png',
-    [RocketInfantry.aimKey]: 'assets/rocketman-aim.png',
-    [RocketInfantry.launcherKey]: 'assets/rocketman-launcher.png',
-    [RocketInfantry.corpseKey]: 'assets/rocketman-corpse.png',
+    'rocketman-0': 'assets/enemies/rocketman/rocketman-0.png',
+    'rocketman-1': 'assets/enemies/rocketman/rocketman-1.png',
+    'rocketman-2': 'assets/enemies/rocketman/rocketman-2.png',
+    'rocketman-3': 'assets/enemies/rocketman/rocketman-3.png',
+    'rocketman-4': 'assets/enemies/rocketman/rocketman-4.png',
+    'rocketman-5': 'assets/enemies/rocketman/rocketman-5.png',
+    [RocketInfantry.aimKey]: 'assets/enemies/rocketman/rocketman-aim.png',
+    [RocketInfantry.launcherKey]: 'assets/enemies/rocketman/rocketman-launcher.png',
+    [RocketInfantry.corpseKey]: 'assets/enemies/rocketman/rocketman-corpse.png',
   } as const;
 
   static readonly frameKeys = (

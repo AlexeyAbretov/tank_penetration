@@ -43,13 +43,13 @@ export class AssaultInfantry extends EnemyUnit {
   // Контакт → подъём → пронос → контакт другой ноги → подъём → пронос. Последний — труп.
   // Пути в public/. Строки буквальные: singlefile-сборка подменяет их на data:.
   static readonly images = {
-    'infantry-0': 'assets/infantry-0.png',
-    'infantry-1': 'assets/infantry-1.png',
-    'infantry-2': 'assets/infantry-2.png',
-    'infantry-3': 'assets/infantry-3.png',
-    'infantry-4': 'assets/infantry-4.png',
-    'infantry-5': 'assets/infantry-5.png',
-    [AssaultInfantry.corpseKey]: 'assets/infantry-corpse.png',
+    'infantry-0': 'assets/enemies/infantry/infantry-0.png',
+    'infantry-1': 'assets/enemies/infantry/infantry-1.png',
+    'infantry-2': 'assets/enemies/infantry/infantry-2.png',
+    'infantry-3': 'assets/enemies/infantry/infantry-3.png',
+    'infantry-4': 'assets/enemies/infantry/infantry-4.png',
+    'infantry-5': 'assets/enemies/infantry/infantry-5.png',
+    [AssaultInfantry.corpseKey]: 'assets/enemies/infantry/infantry-corpse.png',
   } as const;
 
   // Все ключи кроме трупа — в порядке шага.

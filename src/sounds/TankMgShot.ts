@@ -1,4 +1,4 @@
-// Треск пулемёта из public/audio/tank_mg_shot.mp3.
+// Треск пулемёта из public/audio/tank/tank_mg_shot.mp3.
 // В файле срезаны тишина в начале и тихий хвост: хлопок совпадает с вылетом пули.
 
 import type Phaser from 'phaser';

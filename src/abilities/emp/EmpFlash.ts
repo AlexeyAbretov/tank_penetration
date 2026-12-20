@@ -12,7 +12,7 @@ export class EmpFlash {
   static readonly sheetKey = 'emp-flash';
   static readonly animKey = 'emp-flash';
   // Путь буквальный: singlefile-сборка подменяет его на data:.
-  static readonly sheetPath = 'assets/emp-flash.png';
+  static readonly sheetPath = 'assets/abilities/emp-flash.png';
   // Ролик 2 с. Без листа глушение ждёт столько же, чтобы удар не сработал мгновенно.
   static readonly playMs = (FRAMES / FPS) * 1000;
   // С этого кадра у земли всходит полусфера. Раньше в листе только луч.

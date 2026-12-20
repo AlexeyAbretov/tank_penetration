@@ -1,4 +1,4 @@
-// Разрыв сбитой ракеты в воздухе: девятнадцать кадров public/assets/rocket-burst.png в ряд.
+// Разрыв сбитой ракеты в воздухе: девятнадцать кадров public/assets/fx/rocket-burst.png в ряд.
 // Вспышка в центре кадра. Точка — место ракеты в момент сбития.
 
 import Phaser from 'phaser';
@@ -15,7 +15,7 @@ export const airBurst = {
 };
 
 // Путь буквальный: singlefile-сборка подменяет его на data:.
-export const airBurstSheetPath = 'assets/rocket-burst.png';
+export const airBurstSheetPath = 'assets/fx/rocket-burst.png';
 
 export function preloadAirBurst(scene: Phaser.Scene): void {
   if (scene.textures.exists(airBurst.sheetKey)) {

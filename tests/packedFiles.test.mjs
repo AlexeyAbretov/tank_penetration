@@ -5,31 +5,31 @@ import test from 'node:test';
 import { load } from './load.mjs';
 
 const { packGameFiles } = await load('./vite.packedFiles.ts');
-const coin = ['assets/coin-mark.png', 'image/png'];
-const score = ['assets/score-mark.png', 'image/png'];
-const damage = ['assets/enemy-damage-icon.png', 'image/png', 'debug'];
+const coin = ['assets/ui/coin-mark.png', 'image/png'];
+const score = ['assets/ui/score-mark.png', 'image/png'];
+const damage = ['assets/abilities/enemy-damage-icon.png', 'image/png', 'debug'];
 
 test('повтор пути в игре не скрывает пропуск другого при том же числе ссылок', () => {
-  const page = `load('assets/coin-mark.png', "assets/coin-mark.png")`;
+  const page = `load('assets/ui/coin-mark.png', "assets/ui/coin-mark.png")`;
   assert.throws(() => packGameFiles(page, [coin, score], false), {
-    message: 'Нет в игре: assets/score-mark.png\nПовторы в игре: assets/coin-mark.png',
+    message: 'Нет в игре: assets/ui/score-mark.png\nПовторы в игре: assets/ui/coin-mark.png',
   });
 });
 
 test('новый путь вне списка и повтор в packedFiles видны в одной ошибке', () => {
-  const page = 'load("assets/coin-mark.png", "sprites/new.png")';
+  const page = 'load("assets/ui/coin-mark.png", "sprites/new.png")';
   assert.throws(() => packGameFiles(page, [coin, coin], false), {
-    message: 'Нет в packedFiles: sprites/new.png\nПовторы в packedFiles: assets/coin-mark.png',
+    message: 'Нет в packedFiles: sprites/new.png\nПовторы в packedFiles: assets/ui/coin-mark.png',
   });
 });
 
 test('ссылка и запись в списке не заменяют отсутствующий файл', () => {
-  const missing = ['audio/missing-test.ogg', 'audio/ogg'];
-  assert.throws(() => packGameFiles('"audio/missing-test.ogg"', [missing], false), /Нет в public: audio\/missing-test\.ogg/);
+  const missing = ['audio/music/missing-test.ogg', 'audio/ogg'];
+  assert.throws(() => packGameFiles('"audio/music/missing-test.ogg"', [missing], false), /Нет в public: audio\/music\/missing-test\.ogg/);
 });
 
 test('иконка урона обязательна только в дебаге и запрещена в сборке игрока', () => {
-  const page = '"assets/enemy-damage-icon.png"';
+  const page = '"assets/abilities/enemy-damage-icon.png"';
   assert.equal(packGameFiles('', [damage], false), '');
   assert.throws(() => packGameFiles(page, [damage], false), /Ресурсы отладки/);
   assert.throws(() => packGameFiles('', [damage], true), /Нет в игре/);
@@ -38,7 +38,7 @@ test('иконка урона обязательна только в дебаг�
 
 test('в HTML попадает содержимое файла, а иконки оболочек и строки Phaser остаются как есть', () => {
   const rest = '"icons/icon-192.png", "./icons/apple-touch-icon.png", "audio/"';
-  const data = readFileSync('public/assets/coin-mark.png', 'base64');
-  const page = packGameFiles('`assets/coin-mark.png`, ' + rest, [coin], false);
+  const data = readFileSync('public/assets/ui/coin-mark.png', 'base64');
+  const page = packGameFiles('`assets/ui/coin-mark.png`, ' + rest, [coin], false);
   assert.equal(page, '`data:image/png;base64,' + data + '`, ' + rest);
 });

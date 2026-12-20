@@ -50,9 +50,9 @@ export class Btr extends RangedEnemy {
   static readonly gunKey = 'btr-gun';
   static readonly flashKey = 'btr-flash';
   static readonly corpseKey = 'btr-wreck';
-  static readonly imagePath = 'assets/btr.png';
-  static readonly gunPath = 'assets/btr-gun.png';
-  static readonly wreckPath = 'assets/btr-wreck.png';
+  static readonly imagePath = 'assets/enemies/btr/btr.png';
+  static readonly gunPath = 'assets/enemies/btr/btr-gun.png';
+  static readonly wreckPath = 'assets/enemies/btr/btr-wreck.png';
 
   static readonly frame = { w: 256, h: 128 };
   static readonly gunFrame = { w: 112, h: 48 };

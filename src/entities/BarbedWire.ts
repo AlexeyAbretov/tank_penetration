@@ -16,7 +16,7 @@ export class BarbedWire extends GameObjects.Image {
   // Сырая полоса. В бою из неё собирается текстура из двух слоёв.
   private static readonly sourceKey = 'barbed-wire-coil';
   // Путь в public/. Строка буквальная: singlefile-сборка подменяет её на data:.
-  static readonly imagePath = 'assets/barbed-wire.png';
+  static readonly imagePath = 'assets/defenses/barbed-wire.png';
   // Сдвиг второго слоя в пикселях исходной полосы: спирали попадают в просветы первой.
   private static readonly coilShift = 34;
   // Повтор тех же спиралей. Второй слой замыкается на него, а не на всю высоту картинки:

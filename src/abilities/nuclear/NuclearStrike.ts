@@ -17,12 +17,12 @@ export class NuclearStrike {
   static readonly iconKey = 'nuclear-icon';
   static readonly bombKey = 'nuclear-bomb';
   // Путь буквальный: singlefile-сборка подменяет его на data:.
-  static readonly iconPath = 'assets/nuclear-icon.png';
+  static readonly iconPath = 'assets/abilities/nuclear-icon.png';
   static readonly iconRadius = 30;
 
   // Путь в public/. Строка буквальная: singlefile-сборка подменяет её на data:.
   // Кадр 100×210. Низ корпуса — точка опоры: бомба садится им в центр поля.
-  static readonly imagePath = 'assets/nuclear-bomb.png';
+  static readonly imagePath = 'assets/abilities/nuclear-bomb.png';
   static readonly bombFrame = { w: 100, h: 210 };
 
   static readonly shop = {

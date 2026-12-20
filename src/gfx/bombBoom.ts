@@ -1,4 +1,4 @@
-// Разрыв авиабомбы у земли: тридцать два кадра public/assets/bomb-boom.png в ряд.
+// Разрыв авиабомбы у земли: тридцать два кадра public/assets/fx/bomb-boom.png в ряд.
 // Пыль кадров стоит на одной строке, вспышка растёт вверх. Точка — земля под вспышкой.
 // Воронку кладёт вызывающий код. Ролик играет только бомбардировщик.
 
@@ -20,7 +20,7 @@ export const bombBoom = {
 };
 
 // Путь буквальный: singlefile-сборка подменяет его на data:.
-export const bombBoomSheetPath = 'assets/bomb-boom.png';
+export const bombBoomSheetPath = 'assets/fx/bomb-boom.png';
 
 export function preloadBombBoom(scene: Phaser.Scene): void {
   if (scene.textures.exists(bombBoom.sheetKey)) {

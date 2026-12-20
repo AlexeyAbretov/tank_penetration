@@ -1,4 +1,4 @@
-// Разрыв у земли: четыре кадра public/assets/artillery-boom.png в ряд.
+// Разрыв у земли: четыре кадра public/assets/fx/artillery-boom.png в ряд.
 // Пыль всех кадров стоит на одной линии снизу, столб растёт вверх.
 // Точка — земля под вспышкой. Воронку кладёт вызывающий код.
 // Кадры общие: их играет и снаряд, и мина.
@@ -24,7 +24,7 @@ export const boom = {
 };
 
 // Путь буквальный: singlefile-сборка подменяет его на data:.
-export const boomSheetPath = 'assets/artillery-boom.png';
+export const boomSheetPath = 'assets/fx/artillery-boom.png';
 
 export function preloadBoom(scene: Phaser.Scene): void {
   if (scene.textures.exists(boom.sheetKey)) {

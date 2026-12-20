@@ -9,8 +9,8 @@ export class LaserDefense extends GameObjects.Container {
   static readonly turretKey = 'laser-turret';
   // Пути в public/. Строки буквальные: singlefile-сборка подменяет их на data:.
   static readonly images = {
-    'laser-hull': 'assets/laser-hull.png',
-    'laser-turret': 'assets/laser-turret.png',
+    'laser-hull': 'assets/defenses/laser-hull.png',
+    'laser-turret': 'assets/defenses/laser-turret.png',
   } as const;
 
   static readonly shop = {

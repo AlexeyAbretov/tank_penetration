@@ -1,4 +1,4 @@
-// Разрыв сбитой ракеты в воздухе из public/audio/rocket_burst.mp3.
+// Разрыв сбитой ракеты в воздухе из public/audio/enemies/rocket_burst.mp3.
 // В исходнике хлопок сидел в середине: тишина до него и пустой хвост срезаны.
 
 import type Phaser from 'phaser';

@@ -1,6 +1,6 @@
 // Голос ионной пушки, кроме схода: тот лежит в Descent и общий со вспышкой ЭМИ.
-// public/audio/lowFrequency_explosion_000.ogg — подошва бьёт в землю (Kenney Sci-fi Sounds, CC0).
-// public/audio/thrusterFire_000.ogg — шипение хода (тот же набор). Играет, пока столб идёт, и обрывается вместе с ним.
+// public/audio/abilities/lowFrequency_explosion_000.ogg — подошва бьёт в землю (Kenney Sci-fi Sounds, CC0).
+// public/audio/abilities/thrusterFire_000.ogg — шипение хода (тот же набор). Играет, пока столб идёт, и обрывается вместе с ним.
 // Пауза и гибель базы глушат оба.
 // Рестарт сцены звуки общего менеджера не удаляет, поэтому нужен destroy.
 

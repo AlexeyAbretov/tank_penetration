@@ -1,4 +1,4 @@
-// Удар вражеской пули о броню из public/audio/bullet_hit_tank.mp3.
+// Удар вражеской пули о броню из public/audio/tank/bullet_hit_tank.mp3.
 // В файле срезаны тишина в начале и тихий хвост: удар совпадает с искрой.
 
 import type Phaser from 'phaser';

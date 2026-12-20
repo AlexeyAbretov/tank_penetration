@@ -288,15 +288,15 @@
 
 ### Текущий фон
 
-![Поле боя](./public/assets/battlefield.jpg)
+![Поле боя](./public/assets/field/battlefield.jpg)
 
 ### Примеры техники и пехоты
 
-![Танк](./public/assets/tank-hull.png)　![Багги](./public/assets/buggy-0.png)　![Ракетчик](./public/assets/rocketman-0.png)
+![Танк](./public/assets/tank/tank-hull.png)　![Багги](./public/assets/enemies/buggy/buggy-0.png)　![Ракетчик](./public/assets/enemies/rocketman/rocketman-0.png)
 
 ### Иконки
 
-![ЭМИ](./public/assets/emp-flash-icon.png)　![Артиллерия](./public/assets/artillery-icon.png)
+![ЭМИ](./public/assets/abilities/emp-flash-icon.png)　![Артиллерия](./public/assets/abilities/artillery-icon.png)
 
 ## Что хорошо
 

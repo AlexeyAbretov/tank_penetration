@@ -114,15 +114,15 @@ export class GunnerInfantry extends RangedEnemy {
   // Кадры бега с винтовкой, стойка без неё, сам ствол и кисти поверх. Труп — последняя картинка.
   // Пути в public/. Строки буквальные: singlefile-сборка подменяет их на data:.
   static readonly images = {
-    'gunner-0': 'assets/gunner-0.png',
-    'gunner-1': 'assets/gunner-1.png',
-    'gunner-2': 'assets/gunner-2.png',
-    'gunner-3': 'assets/gunner-3.png',
-    'gunner-4': 'assets/gunner-4.png',
-    'gunner-5': 'assets/gunner-5.png',
-    [GunnerInfantry.aimKey]: 'assets/gunner-aim.png',
-    [GunnerInfantry.rifleKey]: 'assets/gunner-rifle.png',
-    [GunnerInfantry.corpseKey]: 'assets/gunner-corpse.png',
+    'gunner-0': 'assets/enemies/gunner/gunner-0.png',
+    'gunner-1': 'assets/enemies/gunner/gunner-1.png',
+    'gunner-2': 'assets/enemies/gunner/gunner-2.png',
+    'gunner-3': 'assets/enemies/gunner/gunner-3.png',
+    'gunner-4': 'assets/enemies/gunner/gunner-4.png',
+    'gunner-5': 'assets/enemies/gunner/gunner-5.png',
+    [GunnerInfantry.aimKey]: 'assets/enemies/gunner/gunner-aim.png',
+    [GunnerInfantry.rifleKey]: 'assets/enemies/gunner/gunner-rifle.png',
+    [GunnerInfantry.corpseKey]: 'assets/enemies/gunner/gunner-corpse.png',
   } as const;
 
   // Шесть кадров шага, в том же порядке, что у штурмовика.

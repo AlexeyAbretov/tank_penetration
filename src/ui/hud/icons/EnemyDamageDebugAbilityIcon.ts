@@ -6,5 +6,5 @@ import { AbilityIconBase } from './AbilityIconBase';
 export class EnemyDamageDebugAbilityIcon extends AbilityIconBase {
   static override iconKey = 'enemy-damage-icon';
   // Путь буквальный: singlefile-сборка подменяет его на data:.
-  static override iconPath = 'assets/enemy-damage-icon.png';
+  static override iconPath = 'assets/abilities/enemy-damage-icon.png';
 }

@@ -6,7 +6,7 @@ import { EnemyShot } from './EnemyShot';
 
 export class HeavyShell extends EnemyShot {
   static readonly textureKey = 'heavy-tank-shell';
-  static readonly imagePath = 'assets/heavy-tank-shell.png';
+  static readonly imagePath = 'assets/enemies/heavy-tank/heavy-tank-shell.png';
   // Кадр 192×96. Нос и огонь занимают почти всю ширину, тело ниже середины.
   static readonly frame = { w: 192, h: 96 };
   // Вдвое меньше кадра на поле: болванка уже ствола, из которого вылетела.
@@ -15,7 +15,7 @@ export class HeavyShell extends EnemyShot {
   static readonly bodySize = { w: 78, h: 28, x: 48, y: 32 };
   // Лист попадания в танк игрока: 12 кадров 96×96 в ряд. В файле каждый кадр держится 70 мс.
   static readonly burstKey = 'heavy-shell-burst';
-  static readonly burstPath = 'assets/heavy-shell-burst.png';
+  static readonly burstPath = 'assets/fx/heavy-shell-burst.png';
   static readonly burstFrame = { w: 96, h: 96 };
   static readonly burstFrames = 12;
   static readonly burstFps = 1000 / 70;

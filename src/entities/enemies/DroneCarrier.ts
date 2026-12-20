@@ -41,9 +41,9 @@ export class DroneCarrier extends FlyingEnemy {
   static readonly spinEnd = 3;
   static readonly spinRate = 12;
   static readonly bodyKey = 'drone-carrier';
-  static readonly imagePath = 'assets/drone-carrier.png';
+  static readonly imagePath = 'assets/enemies/drone-carrier/drone-carrier.png';
   static readonly corpseKey = 'drone-carrier-wreck';
-  static readonly wreckPath = 'assets/drone-carrier-wreck.png';
+  static readonly wreckPath = 'assets/enemies/drone-carrier/drone-carrier-wreck.png';
   static readonly animKey = 'carrier-hover';
   static readonly shadowKey = 'drone-carrier-shadow';
   static readonly shadow = { w: 150, h: 14, drop: 48 };

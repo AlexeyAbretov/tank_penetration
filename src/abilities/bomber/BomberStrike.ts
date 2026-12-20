@@ -18,9 +18,9 @@ export class BomberStrike {
   static readonly planeKey = 'bomber';
   static readonly bombKey = 'air-bomb';
   // Пути буквальные: singlefile-сборка подменяет каждый на data:.
-  static readonly iconPath = 'assets/bomber-icon.png';
-  static readonly planePath = 'assets/bomber.png';
-  static readonly bombPath = 'assets/air-bomb.png';
+  static readonly iconPath = 'assets/abilities/bomber-icon.png';
+  static readonly planePath = 'assets/abilities/bomber.png';
+  static readonly bombPath = 'assets/abilities/air-bomb.png';
   static readonly iconRadius = 30;
   // Холст самолёта. Нос смотрит вправо, поэтому пролёт идёт слева направо.
   static readonly frame = { w: 168, h: 72 };

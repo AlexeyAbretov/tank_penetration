@@ -1,4 +1,4 @@
-// Взрыв штурмовика о броню из public/audio/assault_explosion.mp3.
+// Взрыв штурмовика о броню из public/audio/enemies/assault_explosion.mp3.
 // В файле срезаны тишина в начале и длинный гул: хлопок совпадает со вспышкой.
 
 import type Phaser from 'phaser';

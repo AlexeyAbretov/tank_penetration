@@ -14,7 +14,7 @@ type Glint = {
 export class EnergyWall {
   static readonly iconKey = 'energy-wall-icon';
   // Путь буквальный: singlefile-сборка подменяет его на data:.
-  static readonly iconPath = 'assets/energy-wall-icon.png';
+  static readonly iconPath = 'assets/abilities/energy-wall-icon.png';
   static readonly iconRadius = 30;
 
   static readonly shop = {

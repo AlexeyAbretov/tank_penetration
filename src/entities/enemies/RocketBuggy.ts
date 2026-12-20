@@ -62,8 +62,8 @@ export class RocketBuggy extends RangedEnemy {
   static readonly bodyKey = 'buggy-body';
   static readonly corpseKey = 'buggy-wreck';
   static readonly flameKey = 'buggy-flame';
-  static readonly imagePath = 'assets/buggy-0.png';
-  static readonly wreckPath = 'assets/buggy-wreck.png';
+  static readonly imagePath = 'assets/enemies/buggy/buggy-0.png';
+  static readonly wreckPath = 'assets/enemies/buggy/buggy-wreck.png';
   // Две ракеты, пока номер волны меньше 10. Дальше +1 за каждые 10, не больше восьми.
   static readonly rocketMin = 2;
   static readonly rocketEvery = 10;

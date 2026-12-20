@@ -10,7 +10,7 @@ export function preloadScoreMark(scene: Phaser.Scene): void {
     return;
   }
   // Путь буквальный: singlefile-сборка подменяет его на data:.
-  scene.load.image(scoreMarkKey, 'assets/score-mark.png');
+  scene.load.image(scoreMarkKey, 'assets/ui/score-mark.png');
 }
 
 // Ближайший пиксель: знак мелкий, сглаживание его размывает.

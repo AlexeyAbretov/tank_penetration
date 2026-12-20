@@ -19,7 +19,7 @@ export class RocketSalvo extends GameObjects.Container {
   static readonly rocketKey = 'salvo-rocket';
   static readonly flameKey = 'salvo-flame';
   // Путь в public/. Строка буквальная: singlefile-сборка подменяет её на data:.
-  static readonly imagePath = 'assets/rocket-salvo.png';
+  static readonly imagePath = 'assets/defenses/rocket-salvo.png';
 
   static readonly frame = { w: 168, h: 112 };
 

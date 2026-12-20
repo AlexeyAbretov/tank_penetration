@@ -11,7 +11,7 @@ export const tankBoom = {
   half: 130,
   ground: 8,
   goneMs: 900,
-  // Сырой кадр листа public/assets/tank-boom.png (576×384 → 3×2).
+  // Сырой кадр листа public/assets/tank/tank-boom.png (576×384 → 3×2).
   display: 1.4,
   frame: { w: 192, h: 192 },
   animKey: 'tank-boom',
@@ -20,7 +20,7 @@ export const tankBoom = {
 };
 
 // Путь буквальный: singlefile-сборка подменяет его на data:.
-export const tankBoomSheetPath = 'assets/tank-boom.png';
+export const tankBoomSheetPath = 'assets/tank/tank-boom.png';
 
 export function preloadTankBoom(scene: Phaser.Scene): void {
   // Старый лист мог остаться в кэше с другим размером кадра — тогда анимация ломается.

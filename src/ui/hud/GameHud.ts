@@ -22,7 +22,7 @@ export class GameHud {
       return;
     }
 
-    scene.load.image(GameHud.bannerKey, 'assets/banner.png');
+    scene.load.image(GameHud.bannerKey, 'assets/field/banner.png');
   }
 
   private readonly scoreText: Phaser.GameObjects.Text;
@@ -47,7 +47,7 @@ export class GameHud {
   private readonly banner: Phaser.GameObjects.TileSprite;
   private readonly title: Phaser.GameObjects.Text;
   private readonly versionText: Phaser.GameObjects.Text;
-  // Тёмное окно в плитке ленты, в пикселях assets/banner.png.
+  // Тёмное окно в плитке ленты, в пикселях assets/field/banner.png.
   // Слева камуфляж под название, справа эта плашка.
   private readonly versionPlate = { left: 133, right: 235, top: 8, bottom: 27 };
   private readonly hpFrame: Phaser.GameObjects.Image;

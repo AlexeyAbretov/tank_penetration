@@ -118,14 +118,14 @@ export class PlantedMine {
 export class Mines {
   static readonly iconKey = 'mine-icon';
   // Путь буквальный: singlefile-сборка подменяет его на data:.
-  static readonly iconPath = 'assets/mine-icon.png';
+  static readonly iconPath = 'assets/abilities/mine-icon.png';
   static readonly bodyKey = 'mine-body';
   static readonly clodKey = 'mine-clod';
   static readonly iconRadius = 30;
   // Холст 64×48. Корпус занимает строки 21..44, строка 45 — линия земли.
   static readonly bodyOriginY = 45 / 48;
   // Путь буквальный: singlefile-сборка подменяет его на data:.
-  static readonly imagePath = 'assets/mine-body.png';
+  static readonly imagePath = 'assets/abilities/mine-body.png';
   // На поле корпус вдвое меньше холста. Половина этой ширины — отступ от танка, проволоки и чужой мины.
   static readonly bodyScale = 0.5;
   static readonly footprint = 13;

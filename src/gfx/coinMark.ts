@@ -10,7 +10,7 @@ export function preloadCoinMark(scene: Phaser.Scene): void {
     return;
   }
   // Путь буквальный: singlefile-сборка подменяет его на data:.
-  scene.load.image(coinMarkKey, 'assets/coin-mark.png');
+  scene.load.image(coinMarkKey, 'assets/ui/coin-mark.png');
 }
 
 // Ближайший пиксель: знак мелкий, сглаживание его размывает.

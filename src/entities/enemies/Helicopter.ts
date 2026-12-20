@@ -69,13 +69,13 @@ export class Helicopter extends FlyingEnemy {
   static readonly shadowKey = 'helicopter-shadow';
   // Овал уже корпуса. drop — от точки спрайта до центра пятна: ниже полозьев остаётся трава.
   static readonly shadow = { w: 112, h: 14, drop: 60 };
-  static readonly imagePath = 'assets/helicopter-spin.png';
+  static readonly imagePath = 'assets/enemies/helicopter/helicopter-spin.png';
   // Лист 3×2. Пять кадров с одним винтом, последняя клетка пустая.
   static readonly spinEnd = 4;
   static readonly spinRate = 12;
-  static readonly gunPath = 'assets/helicopter-gun.png';
+  static readonly gunPath = 'assets/enemies/helicopter/helicopter-gun.png';
   static readonly corpseKey = 'helicopter-wreck';
-  static readonly wreckPath = 'assets/helicopter-wreck.png';
+  static readonly wreckPath = 'assets/enemies/helicopter/helicopter-wreck.png';
   // Низ рисунка садится на низ севшего корпуса. Огонь на кабине.
   // Живой рисунок занимает 91 px по высоте, остов в том же кадре — 83.
   // Без увеличения остов оказывается выше тени, там, где корпус был до падения.

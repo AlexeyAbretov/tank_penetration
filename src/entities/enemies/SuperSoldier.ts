@@ -181,15 +181,15 @@ export class SuperSoldier extends EnemyUnit {
   // Шесть кадров бега с пулемётом, стойка без рук, рука со стволом поверх. Труп — последняя картинка.
   // Пути в public/. Строки буквальные: singlefile-сборка подменяет их на data:.
   static readonly images = {
-    'super-0': 'assets/super-0.png',
-    'super-1': 'assets/super-1.png',
-    'super-2': 'assets/super-2.png',
-    'super-3': 'assets/super-3.png',
-    'super-4': 'assets/super-4.png',
-    'super-5': 'assets/super-5.png',
-    [SuperSoldier.aimKey]: 'assets/super-aim.png',
-    [SuperSoldier.gunKey]: 'assets/super-gun.png',
-    [SuperSoldier.corpseKey]: 'assets/super-corpse.png',
+    'super-0': 'assets/enemies/super/super-0.png',
+    'super-1': 'assets/enemies/super/super-1.png',
+    'super-2': 'assets/enemies/super/super-2.png',
+    'super-3': 'assets/enemies/super/super-3.png',
+    'super-4': 'assets/enemies/super/super-4.png',
+    'super-5': 'assets/enemies/super/super-5.png',
+    [SuperSoldier.aimKey]: 'assets/enemies/super/super-aim.png',
+    [SuperSoldier.gunKey]: 'assets/enemies/super/super-gun.png',
+    [SuperSoldier.corpseKey]: 'assets/enemies/super/super-corpse.png',
   } as const;
 
   static readonly frameKeys = (

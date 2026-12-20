@@ -1,4 +1,4 @@
-// Ядерный гриб: девять кадров public/assets/nuke-boom.png в ряд.
+// Ядерный гриб: девять кадров public/assets/fx/nuke-boom.png в ряд.
 // Пыль всех кадров стоит на одной линии снизу, шапка растёт вверх.
 // Точка — земля под грибом. Воронку рисует NuclearStrike отдельно.
 
@@ -20,7 +20,7 @@ export const nuke = {
 };
 
 // Путь буквальный: singlefile-сборка подменяет его на data:.
-export const nukeSheetPath = 'assets/nuke-boom.png';
+export const nukeSheetPath = 'assets/fx/nuke-boom.png';
 
 export function preloadNuke(scene: Phaser.Scene): void {
   if (scene.textures.exists(nuke.sheetKey)) {

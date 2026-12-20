@@ -41,10 +41,10 @@ export class HeavyTank extends RangedEnemy {
   static readonly flashKey = 'heavy-tank-shot';
   static readonly trackKey = 'heavy-tank-track';
   static readonly corpseKey = 'heavy-tank-wreck';
-  static readonly imagePath = 'assets/heavy-tank.png';
-  static readonly gunPath = 'assets/heavy-tank-gun.png';
-  static readonly flashPath = 'assets/heavy-tank-shot.png';
-  static readonly wreckPath = 'assets/heavy-tank-wreck.png';
+  static readonly imagePath = 'assets/enemies/heavy-tank/heavy-tank.png';
+  static readonly gunPath = 'assets/enemies/heavy-tank/heavy-tank-gun.png';
+  static readonly flashPath = 'assets/enemies/heavy-tank/heavy-tank-shot.png';
+  static readonly wreckPath = 'assets/enemies/heavy-tank/heavy-tank-wreck.png';
 
   static readonly frame = { w: 256, h: 128 };
   static readonly gunFrame = { w: 256, h: 128 };

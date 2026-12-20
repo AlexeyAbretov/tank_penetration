@@ -100,15 +100,15 @@ export class PickupTruck extends RangedEnemy {
   // Вспышка не из файла: её рисует renderFlash.
   // Пути буквальные: singlefile-сборка подменяет их на data:.
   static readonly images = {
-    'pickup-0': 'assets/pickup-0.png',
-    'pickup-1': 'assets/pickup-1.png',
-    'pickup-2': 'assets/pickup-2.png',
-    'pickup-3': 'assets/pickup-3.png',
-    'pickup-4': 'assets/pickup-4.png',
-    'pickup-5': 'assets/pickup-5.png',
-    [PickupTruck.aimKey]: 'assets/pickup-aim.png',
-    [PickupTruck.gunKey]: 'assets/pickup-gun.png',
-    [PickupTruck.corpseKey]: 'assets/pickup-wreck.png',
+    'pickup-0': 'assets/enemies/pickup/pickup-0.png',
+    'pickup-1': 'assets/enemies/pickup/pickup-1.png',
+    'pickup-2': 'assets/enemies/pickup/pickup-2.png',
+    'pickup-3': 'assets/enemies/pickup/pickup-3.png',
+    'pickup-4': 'assets/enemies/pickup/pickup-4.png',
+    'pickup-5': 'assets/enemies/pickup/pickup-5.png',
+    [PickupTruck.aimKey]: 'assets/enemies/pickup/pickup-aim.png',
+    [PickupTruck.gunKey]: 'assets/enemies/pickup/pickup-gun.png',
+    [PickupTruck.corpseKey]: 'assets/enemies/pickup/pickup-wreck.png',
   } as const;
 
   static readonly frameKeys = (

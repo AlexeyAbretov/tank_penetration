@@ -18,10 +18,10 @@ export type IonCourse = {
 export class IonCannon {
   static readonly iconKey = 'ion-icon';
   // Пути буквальные: singlefile-сборка подменяет каждый на data:.
-  static readonly iconPath = 'assets/ion-icon.png';
+  static readonly iconPath = 'assets/abilities/ion-icon.png';
   static readonly iconRadius = 30;
   static readonly beamKey = 'ion-beam';
-  static readonly beamPath = 'assets/ion-beam.png';
+  static readonly beamPath = 'assets/abilities/ion-beam.png';
   // Лист 36 кадров 128×256. 0–13 падение и вспышка удара, 14–26 полный столбик, 27–35 верх уходит.
   // Кадр 5 — подошва впервые доходит до низа листа. До него в кадре только небо.
   static readonly beamFrame = { w: 128, h: 256 };

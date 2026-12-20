@@ -30,7 +30,7 @@ export const ru = {
   },
 
   hud: {
-    wave: (wave: number): string => `WAVE  ${wave}`,
+    wave: (wave: number): string => `ВОЛНА  ${wave}`,
     pause: 'ПАУЗА',
     resume: 'Esc, чтобы продолжить',
     newGame: 'НОВАЯ ИГРА',

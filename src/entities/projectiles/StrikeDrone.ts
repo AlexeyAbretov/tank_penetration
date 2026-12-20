@@ -10,7 +10,7 @@ import { AirShot } from './AirShot';
 
 export class StrikeDrone extends AirShot {
   static readonly textureKey = 'strike-drone';
-  static readonly imagePath = 'assets/strike-drone.png';
+  static readonly imagePath = 'assets/enemies/strike-drone/strike-drone.png';
   static readonly frame = { w: 64, h: 48 };
   static readonly frames = 4;
   // Кадры в секунду. Винты мелкие: чаще этого крест не читается.

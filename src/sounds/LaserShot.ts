@@ -1,4 +1,4 @@
-// Короткий импульс лазера из public/audio/laserSmall_000.ogg (Kenney Sci-fi Sounds, CC0).
+// Короткий импульс лазера из public/audio/defenses/laserSmall_000.ogg (Kenney Sci-fi Sounds, CC0).
 
 import type Phaser from 'phaser';
 import type { EffectsVolume } from './EffectsVolume';

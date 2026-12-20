@@ -15,7 +15,7 @@ export class MachineGun extends GameObjects.Container {
   static readonly textureKey = 'mg-bullet';
   static readonly barrelKey = 'tank-mg';
   // Путь в public/. Строка буквальная: singlefile-сборка подменяет её на data:.
-  static readonly imagePath = 'assets/tank-mg.png';
+  static readonly imagePath = 'assets/tank/tank-mg.png';
 
   static readonly shop = {
     cost: 100,

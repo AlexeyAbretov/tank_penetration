@@ -77,7 +77,7 @@ WebView2: проект `webview/TankPenetration.csproj`, сборка — `scrip
 | `src/types` | Контракт фабрики волн, данные появления и записи врагов, координаты | Класс Phaser |
 | `src/debug` | Рамки хитбоксов, линейка поля, подписи здоровья врагов и переключатели проверки | Код обычной партии |
 | `src/images` | Один вызов предзагрузки картинок | Свой рисунок |
-| `public` | Файлы, которые грузит браузер | Логика |
+| `public` | Файлы, которые грузит браузер. Картинки — `assets/<группа>/`, у врага — `assets/enemies/<вид>/`. Звуки — `audio/<группа>/` | Логика |
 
 `src/shops/shopPrice.ts` — единственное место, где подарочная сборка подменяет цену. Вне этой сборки ту же функцию множит выбранная сложность.
 
@@ -301,9 +301,11 @@ WebView2: проект `webview/TankPenetration.csproj`, сборка — `scrip
 
 ## Картинки и звук
 
-Картинка сущности объявляет путь и `preload`. `imagePreloader` только собирает эти вызовы, фон боя `assets/battlefield.jpg` и заставку меню `assets/menu-backdrop.png`. Ленту и иконки способностей грузит `preload` того класса интерфейса, который сцена получила: у дебага там же иконка урона врагов. Звуки ключами грузит `soundPreloader`.
+Картинка сущности объявляет путь и `preload`. `imagePreloader` только собирает эти вызовы, фон боя `assets/field/battlefield.jpg` и заставку меню `assets/field/menu-backdrop.png`. Ленту и иконки способностей грузит `preload` того класса интерфейса, который сцена получила: у дебага там же иконка урона врагов. Звуки ключами грузит `soundPreloader`.
 
-В `vite.singlefile.config.ts` плагин `inlinePackedFiles` работает после `viteSingleFile`, когда в HTML уже остался код выбранного режима. `packGameFiles` из `vite.packedFiles.ts` находит строковые пути вида `каталог/файл.расширение` и сверяет их с `packedFiles`. Пропуски и повторы в коде и списке выводит отдельно по именам. Проверяет наличие файлов в `public/` и подставляет их содержимое как `data:`. Общий путь объявляют один раз у владельца ресурса.
+Картинки лежат в `public/assets`: `tank`, `defenses`, `enemies`, `abilities`, `fx`, `field` и `ui`. В `abilities` лежат и эффекты способностей, и их иконки, включая авторежимы и отладочный урон врагов. У каждого врага своя папка внутри `enemies`: `infantry`, `gunner`, `rocketman`, `pickup`, `buggy`, `helicopter`, `super`, `heavy-tank`, `drone-carrier`, `strike-drone` и `btr`. Звуки — в `public/audio`: `music`, `tank`, `defenses`, `enemies`, `abilities` и `bosses`. Имя файла не меняют при переносе в группу.
+
+В `vite.singlefile.config.ts` плагин `inlinePackedFiles` работает после `viteSingleFile`, когда в HTML уже остался код выбранного режима. `packGameFiles` из `vite.packedFiles.ts` находит строковые пути вида `каталог/файл.расширение`, в том числе вложенные вроде `assets/tank/tank-hull.png`, и сверяет их с `packedFiles`. Пропуски и повторы в коде и списке выводит отдельно по именам. Проверяет наличие файлов в `public/` и подставляет их содержимое как `data:`. Общий путь объявляют один раз у владельца ресурса.
 
 Третье поле `'debug'` в строке `packedFiles` означает, что ресурс обязателен в отладочном HTML и запрещён в обычном и подарочном. Так помечена иконка урона врагов. Иконки оболочек из `public/icons/` в список не входят. Три файла шрифта из `public/fonts` нужны во всех режимах, их подключает `gameFont.ts` до первого кадра.
 
@@ -338,7 +340,7 @@ WebView2: проект `webview/TankPenetration.csproj`, сборка — `scrip
 | Новая клавиша способности | `ABILITY_IDS` и `ABILITY_DIGITS` в `src/abilities/abilityIds.ts` | Иконка в `src/ui/hud/abilityList.ts`, `keys.ability` во всех языках, обработчик для `BattleAbilities` в `CombatSystem`, `docs/manual/play.md` и `docs/manual/skills.md` |
 | Новый вид паузы | Класс `Pause` | Строка в `GameSceneFactory` |
 | Запись нового поля | Тип в `CombatSave` или `ProgressSave` и разбор старых сохранений | Таблица ключей здесь, если ключ новый |
-| Новый игровой файл в `public/` | `preload` владельца буквальной строкой | `imagePreloader` или `soundPreloader`, `packedFiles` с пометкой `'debug'` для отладочных ресурсов |
+| Новый игровой файл в `public/` | `preload` владельца буквальной строкой, файл в группе `assets/` или `audio/`; картинка врага — в `assets/enemies/<вид>/` | `imagePreloader` или `soundPreloader`, `packedFiles` с пометкой `'debug'` для отладочных ресурсов |
 | Общая картинка, взрыв или звук двоим | `src/gfx` или `src/sounds`, имя по сути | Оба хозяина только вызывают |
 | Только проверка | Наследник и ветка фабрики | Боевой класс не трогать флагом |
 | Строка, которую видит игрок | Файл языка в `src/locale` | То же поле в остальных языках. Новый язык — файл и строка в `index.ts` |
@@ -362,7 +364,7 @@ WebView2: проект `webview/TankPenetration.csproj`, сборка — `scrip
 1. В `src/entities/enemies` выбрать предка. Для стрельбы с рубежа подходит `RangedEnemy`, для перелётов между точками зависания — `FlyingEnemy`, для собственного цикла — `EnemyUnit`. Для техники переопределить `mechanical()`. Свой снаряд можно импортировать из `src/entities/projectiles`.
 2. `debutWave`, награда, урон и рубеж — поля этого класса.
 3. Добавить код вида в `src/types/EnemySave.ts`, класс в `ENEMIES` и создание с восстановлением в `EnemyFactory`. Правило выхода задать в `planWave.ts`, место в отладочном круге — в `planDebugWave.ts`.
-4. `preload` картинок, вызов из `imagePreloader`, прогрев в `ensureGameTextures`.
+4. Картинки вида кладут в `public/assets/enemies/<вид>/`. `preload` картинок, вызов из `imagePreloader`, прогрев в `ensureGameTextures`.
 5. Каждый новый файл `public/` — в `packedFiles`.
 6. Обычный вид — `docs/manual/enemies.md`, босс — `docs/manual/bosses.md`, сбор волны — `docs/manual/waves.md`.
 

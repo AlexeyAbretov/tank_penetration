@@ -280,10 +280,10 @@ export class Tank extends GameObjects.Container {
 
   // Пути в public/. Строки буквальные: singlefile-сборка подменяет их на data:.
   static readonly images = {
-    'tank-hull': 'assets/tank-hull.png',
-    'tank-turret': 'assets/tank-turret.png',
-    'tank-gun': 'assets/tank-gun.png',
-    'tank-wreck': 'assets/tank-wreck.png',
+    'tank-hull': 'assets/tank/tank-hull.png',
+    'tank-turret': 'assets/tank/tank-turret.png',
+    'tank-gun': 'assets/tank/tank-gun.png',
+    'tank-wreck': 'assets/tank/tank-wreck.png',
   } as const;
 
   // GameScene и студия зовут до create.

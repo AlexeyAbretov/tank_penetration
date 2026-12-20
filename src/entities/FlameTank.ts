@@ -10,8 +10,8 @@ export class FlameTank extends GameObjects.Container {
   static readonly turretKey = 'flame-turret';
   // Пути в public/. Строки буквальные: singlefile-сборка подменяет их на data:.
   static readonly images = {
-    'flame-hull': 'assets/flame-hull.png',
-    'flame-turret': 'assets/flame-turret.png',
+    'flame-hull': 'assets/defenses/flame-hull.png',
+    'flame-turret': 'assets/defenses/flame-turret.png',
   } as const;
 
   static readonly shop = {

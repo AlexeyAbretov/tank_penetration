@@ -19,7 +19,7 @@ const STREAM_TIP = 34;
 // Насколько далеко от дуги конца костёр ещё задевает.
 const PATCH_REACH = 40;
 
-// Лист public/assets/flame-patch.png: 8 кадров 48×76 в ряд. Основание у нижнего края.
+// Лист public/assets/fx/flame-patch.png: 8 кадров 48×76 в ряд. Основание у нижнего края.
 export const campfire = {
   frame: { w: 48, h: 76 },
   frames: 8,
@@ -29,9 +29,9 @@ export const campfire = {
 };
 
 // Путь буквальный: singlefile-сборка подменяет его на data:.
-export const campfireSheetPath = 'assets/flame-patch.png';
+export const campfireSheetPath = 'assets/fx/flame-patch.png';
 
-// Лист public/assets/flame-stream.png: 8 кадров 192×48 в ряд.
+// Лист public/assets/fx/flame-stream.png: 8 кадров 192×48 в ряд.
 // inset — где начинается огонь. span — длина языка до следующего кадра:
 // у части кадров язык короче холста, шаг берётся по ним, чтобы на стыке не было дыры.
 export const flameStream = {
@@ -45,7 +45,7 @@ export const flameStream = {
 };
 
 // Путь буквальный: singlefile-сборка подменяет его на data:.
-export const flameStreamSheetPath = 'assets/flame-stream.png';
+export const flameStreamSheetPath = 'assets/fx/flame-stream.png';
 
 export function preloadFlameStream(scene: Phaser.Scene): void {
   if (scene.textures.exists(flameStream.sheetKey)) {
@@ -169,7 +169,7 @@ export function placeCampfires(
   });
 }
 
-// Лист public/assets/flame-scorch.png: 4 кадра 460×230. Уголь в середине, край прозрачный.
+// Лист public/assets/fx/flame-scorch.png: 4 кадра 460×230. Уголь в середине, край прозрачный.
 export const scorchedEarth = {
   frame: { w: 460, h: 230 },
   frames: 4,
@@ -181,7 +181,7 @@ export const scorchedEarth = {
 };
 
 // Путь буквальный: singlefile-сборка подменяет его на data:.
-export const scorchedEarthPath = 'assets/flame-scorch.png';
+export const scorchedEarthPath = 'assets/fx/flame-scorch.png';
 
 export function preloadScorchedEarth(scene: Phaser.Scene): void {
   if (scene.textures.exists(scorchedEarth.sheetKey)) {
