@@ -1,9 +1,7 @@
 // Холостой ход машины: целый пиксель тряски и серый выхлоп с кормы.
 
 import type Phaser from 'phaser';
-import { bake } from './bake';
-
-const PUFF_KEY = 'smoke-puff';
+import { smokePuffKey } from './smokePuff';
 
 // Сдвиг корпуса от мотора. gain 1 — сила в бою.
 // Только целые пиксели: дробный сдвиг перерисовывает повёрнутую башню и она дрожит отдельно от корпуса.
@@ -29,7 +27,7 @@ export function exhaustAt(
 ): Phaser.GameObjects.Particles.ParticleEmitter {
   const southeast = drift === 'southeast';
   const down = drift === true || southeast;
-  const engine = scene.add.particles(x, y, puffKey(scene), {
+  const engine = scene.add.particles(x, y, smokePuffKey(scene), {
     lifespan: { min: 900, max: 1600 },
     frequency: 40,
     quantity: 2,
@@ -46,7 +44,7 @@ export function exhaustAt(
 
 // След летящей ракеты. Эмиттер стоит в нуле: клуб кладётся в точку позади носика и там гаснет.
 export function trailAt(scene: Phaser.Scene): Phaser.GameObjects.Particles.ParticleEmitter {
-  const smoke = scene.add.particles(0, 0, puffKey(scene), {
+  const smoke = scene.add.particles(0, 0, smokePuffKey(scene), {
     lifespan: { min: 380, max: 720 },
     speed: { min: 8, max: 24 },
     angle: { min: 0, max: 360 },
@@ -57,18 +55,4 @@ export function trailAt(scene: Phaser.Scene): Phaser.GameObjects.Particles.Parti
   });
   smoke.setDepth(13);
   return smoke;
-}
-
-function puffKey(scene: Phaser.Scene): string {
-  if (!scene.textures.exists(PUFF_KEY)) {
-    bake(scene, PUFF_KEY, 32, 32, (g) => {
-      g.fillStyle(0xffffff, 0.18);
-      g.fillCircle(16, 16, 15);
-      g.fillStyle(0xffffff, 0.4);
-      g.fillCircle(16, 16, 9);
-      g.fillStyle(0xffffff, 0.75);
-      g.fillCircle(16, 16, 4);
-    });
-  }
-  return PUFF_KEY;
 }

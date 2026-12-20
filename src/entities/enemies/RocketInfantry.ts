@@ -7,6 +7,7 @@ import { GAME } from '@/gameConfig';
 import { frameBits, imageBit, type GibCut } from '@/gfx/gibs';
 import { LAUNCHER_FRAME, ROCKET_FLASH_FRAME } from '@/gfx/looks';
 import { bake } from '@/gfx/bake';
+import { smokePuffKey } from '@/gfx/smokePuff';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { RangedEnemy } from './RangedEnemy';
 import { Rocket } from '../projectiles/Rocket';
@@ -459,7 +460,7 @@ export class RocketInfantry extends RangedEnemy {
   ): void {
     const pose = RocketInfantry.backblastPose(x, y, angle, scale);
     const pop = RocketInfantry.flashPop;
-    Rocket.ensurePuff(scene);
+    const smokeKey = smokePuffKey(scene);
     const cos = Math.cos(pose.rotation);
     const sin = Math.sin(pose.rotation);
     for (let i = 0; i < 5; i += 1) {
@@ -467,7 +468,7 @@ export class RocketInfantry extends RangedEnemy {
       const side = (i % 2 === 0 ? 1 : -1) * (1 + i) * scale;
       const px = pose.x + cos * along - sin * side;
       const py = pose.y + sin * along + cos * side;
-      const puff = scene.add.image(px, py, 'smoke-puff').setDepth(11);
+      const puff = scene.add.image(px, py, smokeKey).setDepth(11);
       puff.setScale(0.18 * scale);
       puff.setAlpha(0.5);
       puff.setTint(i < 2 ? 0xd2cdc2 : 0x7a766e);

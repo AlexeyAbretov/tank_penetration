@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import { trailAt } from '@/gfx/engine';
 import { ROCKET_FRAME } from '@/gfx/looks';
 import { bake } from '@/gfx/bake';
+import { smokePuffKey } from '@/gfx/smokePuff';
 import { playRocketLaunch } from '@/sounds/RocketSounds';
 import { AirShot } from './AirShot';
 
@@ -13,11 +14,10 @@ export class Rocket extends AirShot {
   private puffMs = 0;
 
   static ensureTextures(scene: Phaser.Scene): void {
-    if (scene.textures.exists('enemy-rocket')) {
-      return;
+    if (!scene.textures.exists('enemy-rocket')) {
+      bake(scene, 'enemy-rocket', ROCKET_FRAME.w, ROCKET_FRAME.h, (g) => this.render(g));
     }
-    bake(scene, 'enemy-rocket', ROCKET_FRAME.w, ROCKET_FRAME.h, (g) => this.render(g));
-    this.ensurePuff(scene);
+    smokePuffKey(scene);
   }
 
   // Носик справа. Картинку в полёте крутят углом скорости, поэтому нос смотрит вперёд.
@@ -97,21 +97,6 @@ export class Rocket extends AirShot {
       if (smoke.scene) {
         smoke.destroy();
       }
-    });
-  }
-
-  // Общий клуб дыма. Пикап рисует им выхлоп, ракета — след.
-  static ensurePuff(scene: Phaser.Scene): void {
-    if (scene.textures.exists('smoke-puff')) {
-      return;
-    }
-    bake(scene, 'smoke-puff', 32, 32, (g) => {
-      g.fillStyle(0xffffff, 0.18);
-      g.fillCircle(16, 16, 15);
-      g.fillStyle(0xffffff, 0.4);
-      g.fillCircle(16, 16, 9);
-      g.fillStyle(0xffffff, 0.75);
-      g.fillCircle(16, 16, 4);
     });
   }
 

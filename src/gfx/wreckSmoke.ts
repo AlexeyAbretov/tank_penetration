@@ -2,7 +2,7 @@
 // Эмиттер живёт, пока обломок, на котором он сидит, не исчезнет.
 
 import type Phaser from 'phaser';
-import { bake } from './bake';
+import { smokePuffKey } from './smokePuff';
 
 export function wreckSmokeAt(
   scene: Phaser.Scene,
@@ -10,18 +10,7 @@ export function wreckSmokeAt(
   y: number,
   scale = 1,
 ): Phaser.GameObjects.Particles.ParticleEmitter {
-  const key = 'smoke-puff';
-  if (!scene.textures.exists(key)) {
-    bake(scene, key, 32, 32, (g) => {
-      g.fillStyle(0xffffff, 0.18);
-      g.fillCircle(16, 16, 15);
-      g.fillStyle(0xffffff, 0.4);
-      g.fillCircle(16, 16, 9);
-      g.fillStyle(0xffffff, 0.75);
-      g.fillCircle(16, 16, 4);
-    });
-  }
-  const smoke = scene.add.particles(x, y, key, {
+  const smoke = scene.add.particles(x, y, smokePuffKey(scene), {
     lifespan: { min: 900, max: 1700 },
     frequency: 110,
     quantity: 1,

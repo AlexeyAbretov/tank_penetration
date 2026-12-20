@@ -16,6 +16,7 @@ import { ejectCasing } from '@/gfx/casing';
 import { exhaustAt, idleShift } from '@/gfx/engine';
 import { tankBoomAt } from '@/gfx/tankBoom';
 import { bake } from '@/gfx/bake';
+import { smokePuffKey } from '@/gfx/smokePuff';
 
 // Прямоугольник части в координатах её родителя, до поворота башни.
 export type PartBox = { x: number; y: number; w: number; h: number };
@@ -629,22 +630,6 @@ export class Tank extends GameObjects.Container {
     ];
   }
 
-  // Мягкое пятно для обоих дымов: выхлопа на ходу и столба над обломками.
-  private static puffKey(scene: Phaser.Scene): string {
-    const key = 'smoke-puff';
-    if (!scene.textures.exists(key)) {
-      bake(scene, key, 32, 32, (g) => {
-        g.fillStyle(0xffffff, 0.18);
-        g.fillCircle(16, 16, 15);
-        g.fillStyle(0xffffff, 0.4);
-        g.fillCircle(16, 16, 9);
-        g.fillStyle(0xffffff, 0.75);
-        g.fillCircle(16, 16, 4);
-      });
-    }
-    return key;
-  }
-
   // Белое мягкое пятно: цвет пламени задаёт tint частиц.
   private static flameKey(scene: Phaser.Scene): string {
     const key = 'flame-puff';
@@ -695,7 +680,7 @@ export class Tank extends GameObjects.Container {
     const haze = scene.add.particles(
       originX + mid.x * scale,
       originY + (mid.y - 48) * scale,
-      Tank.puffKey(scene),
+      smokePuffKey(scene),
       {
         x: { min: -42 * scale, max: 42 * scale },
         y: { min: -6 * scale, max: 10 * scale },
@@ -722,7 +707,7 @@ export class Tank extends GameObjects.Container {
     y: number,
     power: number,
   ): Phaser.GameObjects.Particles.ParticleEmitter {
-    const smoke = scene.add.particles(x, y, Tank.puffKey(scene), {
+    const smoke = scene.add.particles(x, y, smokePuffKey(scene), {
       x: { min: -16 * power, max: 16 * power },
       y: { min: -4 * power, max: 8 * power },
       lifespan: { min: 1200, max: 2400 },

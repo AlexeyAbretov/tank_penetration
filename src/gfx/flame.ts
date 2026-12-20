@@ -4,7 +4,7 @@
 // У пехоты они идут по задней части, у машины — по капоту. Над ними поднимается дым.
 
 import Phaser from 'phaser';
-import { bake } from './bake';
+import { smokePuffKey } from './smokePuff';
 
 type Point = { x: number; y: number };
 
@@ -474,7 +474,7 @@ function burnSmokeAt(
   y: number,
   hood: boolean,
 ): Phaser.GameObjects.Particles.ParticleEmitter {
-  const smoke = scene.add.particles(x, y, puffKey(scene), {
+  const smoke = scene.add.particles(x, y, smokePuffKey(scene), {
     lifespan: { min: 700, max: 1400 },
     frequency: 80,
     quantity: 1,
@@ -487,21 +487,6 @@ function burnSmokeAt(
   });
   smoke.setDepth(15);
   return smoke;
-}
-
-function puffKey(scene: Phaser.Scene): string {
-  const key = 'smoke-puff';
-  if (!scene.textures.exists(key)) {
-    bake(scene, key, 32, 32, (g) => {
-      g.fillStyle(0xffffff, 0.18);
-      g.fillCircle(16, 16, 15);
-      g.fillStyle(0xffffff, 0.4);
-      g.fillCircle(16, 16, 9);
-      g.fillStyle(0xffffff, 0.75);
-      g.fillCircle(16, 16, 4);
-    });
-  }
-  return key;
 }
 
 function pick(points: Point[], count: number): Point[] {
