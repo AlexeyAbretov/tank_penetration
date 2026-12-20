@@ -4,7 +4,9 @@ import { cooldownLabel } from '@/ui/cooldownLabel';
 import { t } from '@/locale';
 import type { CombatBonuses } from '@/systems/combat/combatBonuses';
 import { durationLabel, levelLabel, seconds, type LevelFormat } from '@/ui/shops/levelLabel';
-import { coinCostPrefix, type ShopCardView, type ShopTabView, type ShopView } from '@/ui/shops/ShopPanel';
+import { costPrefix, type ShopCardView } from '@/ui/shops/ShopCard';
+import type { ShopView } from '@/ui/shops/ShopPanel';
+import type { ShopTabView } from '@/ui/shops/ShopTabs';
 import type { WavePurchases } from './WavePurchases';
 import { gearOffer, gearStats, waveUpgrade, type Gear, type WaveLevel } from './waveOffers';
 
@@ -27,7 +29,7 @@ export function waveShopView(
     return {
       title,
       info: offer.locked ? locked : levelLabel(offer, format),
-      cost: offer.maxed ? card.max : coinCostPrefix + offer.price,
+      cost: offer.maxed ? card.max : costPrefix + offer.price,
       open: offer.open,
       canBuy: offer.canBuy,
       owned: false,
@@ -40,7 +42,7 @@ export function waveShopView(
     return {
       title, owned, open, canBuy,
       info: owned ? held : info,
-      cost: owned ? '' : coinCostPrefix + price,
+      cost: owned ? '' : costPrefix + price,
       buy: () => buyGear(key),
     };
   }

@@ -6,6 +6,9 @@ import { GameSceneFactory } from '@/scenes/GameSceneFactory';
 import { combatBonuses } from '@/systems/combat/combatBonuses';
 
 export { GameSceneFactory, combatBonuses };
+export { setLanguage, t } from '@/locale';
+export { ShopPanel } from '@/ui/shops/ShopPanel';
+export { ProgressShopPanel } from '@/ui/shops/ProgressShopPanel';
 export { WavePurchases } from '@/shops/wave/WavePurchases';
 export { abilityList } from '@/ui/hud/abilityList';
 export { ArtilleryAbility } from '@/abilities/artillery/ArtilleryAbility';

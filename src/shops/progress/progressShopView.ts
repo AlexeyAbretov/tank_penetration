@@ -3,9 +3,9 @@
 import { t } from '@/locale';
 import type { SavedProgress } from '@/saves/ProgressSave';
 import { levelLabel, type LevelFormat } from '@/ui/shops/levelLabel';
-import {
-  scoreCostPrefix, type ProgressCardView, type ProgressShopView, type ProgressTabView,
-} from '@/ui/shops/ProgressShopPanel';
+import { costPrefix, type ShopCardView } from '@/ui/shops/ShopCard';
+import type { ProgressShopView } from '@/ui/shops/ProgressShopPanel';
+import type { ShopTabView } from '@/ui/shops/ShopTabs';
 import {
   autoOffer, progressUpgrade, type AutoMode, type DefeatLevels, type ProgressLevel,
 } from './progressOffers';
@@ -17,28 +17,28 @@ export function progressShopView(
   buyAuto: (key: AutoMode) => void,
 ): ProgressShopView {
   const { tabs, card, auto } = t();
-  function tab(id: keyof typeof tabs, cards: ProgressCardView[]): ProgressTabView {
+  function tab(id: keyof typeof tabs, cards: ShopCardView[]): ShopTabView {
     return { id, label: tabs[id], cards };
   }
 
-  function level(key: ProgressLevel, title: string, format: LevelFormat = 'number'): ProgressCardView {
+  function level(key: ProgressLevel, title: string, format: LevelFormat = 'number'): ShopCardView {
     const offer = progressUpgrade(key, progress, wave);
     return {
       title,
       info: levelLabel(offer, format),
-      cost: offer.maxed ? card.maxShort : scoreCostPrefix + offer.price,
+      cost: offer.maxed ? card.maxShort : costPrefix + offer.price,
       open: offer.open,
       canBuy: offer.canBuy,
       buy: () => buyLevel(key),
     };
   }
 
-  function mode(key: AutoMode, title: string, info: string, held = info): ProgressCardView {
+  function mode(key: AutoMode, title: string, info: string, held = info): ShopCardView {
     const { owned, open, canBuy, price } = autoOffer(key, progress);
     return {
       title, owned, open, canBuy,
       info: owned ? held : info,
-      cost: scoreCostPrefix + price,
+      cost: costPrefix + price,
       buy: () => buyAuto(key),
     };
   }
