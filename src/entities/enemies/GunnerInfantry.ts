@@ -7,6 +7,7 @@ import { ejectCasing } from '@/gfx/casing';
 import { frameBits, imageBit, type GibCut } from '@/gfx/gibs';
 import { GUNNER_FLASH_FRAME, GUNNER_RIFLE_FRAME } from '@/gfx/looks';
 import { bake } from '@/gfx/bake';
+import { weaponOffset } from '@/gfx/weaponOffset';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { RangedEnemy } from './RangedEnemy';
 
@@ -390,7 +391,7 @@ export class GunnerInfantry extends RangedEnemy {
     recoil: { x: number; climb: number },
   ): { x: number; y: number } {
     const mount = GunnerInfantry.mountPoint(anchorX, anchorY, scale);
-    const tip = GunnerInfantry.turned(
+    const tip = weaponOffset(
       aim,
       GunnerInfantry.muzzleTip.x - GunnerInfantry.breech.x + recoil.x,
       GunnerInfantry.muzzleTip.y - GunnerInfantry.breech.y,
@@ -405,21 +406,6 @@ export class GunnerInfantry extends RangedEnemy {
     return {
       x: anchorX + (GunnerInfantry.breech.x - fit.originX * 64) * scale,
       y: anchorY + (GunnerInfantry.breech.y - fit.originY * 64) * scale,
-    };
-  }
-
-  // localX/localY — пиксели текстуры от приклада. Положительный X смотрит назад, к прикладу.
-  private static turned(
-    rotation: number,
-    localX: number,
-    localY: number,
-    scale: number,
-  ): { x: number; y: number } {
-    const cos = Math.cos(rotation);
-    const sin = Math.sin(rotation);
-    return {
-      x: (localX * cos - localY * sin) * scale,
-      y: (localX * sin + localY * cos) * scale,
     };
   }
 
@@ -447,7 +433,7 @@ export class GunnerInfantry extends RangedEnemy {
     recoil: { x: number; climb: number },
   ): { x: number; y: number } {
     const place = GunnerInfantry.riflePlace(anchorX, anchorY, scale, aim, recoil);
-    const mouth = GunnerInfantry.turned(
+    const mouth = weaponOffset(
       place.rotation,
       GunnerInfantry.casingPort.x - GunnerInfantry.armsPivot.x,
       GunnerInfantry.casingPort.y - GunnerInfantry.armsPivot.y,
@@ -466,7 +452,7 @@ export class GunnerInfantry extends RangedEnemy {
   ): { x: number; y: number; rotation: number } {
     const rotation = aim + recoil.climb;
     const muzzle = GunnerInfantry.muzzlePoint(anchorX, anchorY, scale, aim, recoil);
-    const tip = GunnerInfantry.turned(
+    const tip = weaponOffset(
       rotation,
       GunnerInfantry.muzzleTip.x - GunnerInfantry.breech.x,
       GunnerInfantry.muzzleTip.y - GunnerInfantry.breech.y,

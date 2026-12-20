@@ -10,6 +10,7 @@ import type { WreckCut } from '@/gfx/cutWreck';
 import { spawnWreckDebris } from '@/gfx/wreckDebris';
 import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
 import { wreckSmokeAt } from '@/gfx/wreckSmoke';
+import { weaponOffset } from '@/gfx/weaponOffset';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { RangedEnemy } from '../RangedEnemy';
 
@@ -383,7 +384,7 @@ export class PickupTruck extends RangedEnemy {
     aim: number,
   ): { x: number; y: number; angle: number } {
     const mount = PickupTruck.mountPoint(anchorX, anchorY, scale);
-    const tip = PickupTruck.turned(
+    const tip = weaponOffset(
       aim,
       PickupTruck.muzzleTip.x - PickupTruck.breech.x,
       PickupTruck.muzzleTip.y - PickupTruck.breech.y,
@@ -401,21 +402,6 @@ export class PickupTruck extends RangedEnemy {
     return {
       x: anchorX + (PickupTruck.breech.x - PickupTruck.placed.originX * PickupTruck.frame.w) * scale,
       y: anchorY + (PickupTruck.breech.y - PickupTruck.placed.originY * PickupTruck.frame.h) * scale,
-    };
-  }
-
-  // localX/localY — пиксели текстуры от казённика. Положительный X смотрит назад, к прикладу.
-  private static turned(
-    rotation: number,
-    localX: number,
-    localY: number,
-    scale: number,
-  ): { x: number; y: number } {
-    const cos = Math.cos(rotation);
-    const sin = Math.sin(rotation);
-    return {
-      x: (localX * cos - localY * sin) * scale,
-      y: (localX * sin + localY * cos) * scale,
     };
   }
 
@@ -443,7 +429,7 @@ export class PickupTruck extends RangedEnemy {
     recoil: { x: number; climb: number },
   ): { x: number; y: number } {
     const place = PickupTruck.gunPlace(anchorX, anchorY, scale, aim, recoil);
-    const mouth = PickupTruck.turned(
+    const mouth = weaponOffset(
       place.rotation,
       PickupTruck.casingPort.x - PickupTruck.breech.x,
       PickupTruck.casingPort.y - PickupTruck.breech.y,
@@ -462,7 +448,7 @@ export class PickupTruck extends RangedEnemy {
   ): { x: number; y: number; rotation: number } {
     const rotation = aim + recoil.climb;
     const mount = PickupTruck.mountPoint(anchorX, anchorY, scale);
-    const kick = PickupTruck.turned(rotation, recoil.x, 0, scale);
+    const kick = weaponOffset(rotation, recoil.x, 0, scale);
     return { x: mount.x + kick.x, y: mount.y + kick.y, rotation };
   }
 

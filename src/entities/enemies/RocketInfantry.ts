@@ -8,6 +8,7 @@ import { frameBits, imageBit, type GibCut } from '@/gfx/gibs';
 import { LAUNCHER_FRAME, ROCKET_FLASH_FRAME } from '@/gfx/looks';
 import { bake } from '@/gfx/bake';
 import { smokePuffKey } from '@/gfx/smokePuff';
+import { weaponOffset } from '@/gfx/weaponOffset';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { RangedEnemy } from './RangedEnemy';
 import { Rocket } from '../projectiles/Rocket';
@@ -378,7 +379,7 @@ export class RocketInfantry extends RangedEnemy {
     recoil: { x: number; climb: number },
   ): { x: number; y: number } {
     const mount = RocketInfantry.mountPoint(anchorX, anchorY, scale);
-    const tip = RocketInfantry.turned(
+    const tip = weaponOffset(
       aim,
       RocketInfantry.muzzleTip.x - RocketInfantry.breech.x + recoil.x,
       RocketInfantry.muzzleTip.y - RocketInfantry.breech.y,
@@ -396,20 +397,6 @@ export class RocketInfantry extends RangedEnemy {
     };
   }
 
-  private static turned(
-    rotation: number,
-    localX: number,
-    localY: number,
-    scale: number,
-  ): { x: number; y: number } {
-    const cos = Math.cos(rotation);
-    const sin = Math.sin(rotation);
-    return {
-      x: (localX * cos - localY * sin) * scale,
-      y: (localX * sin + localY * cos) * scale,
-    };
-  }
-
   // Раструб у плеча, носик на линии пуска. Подъём крутит раструб вокруг носика, чтобы ракета осталась в середине трубы.
   static poseLauncher(
     launcher: Phaser.GameObjects.Image,
@@ -421,7 +408,7 @@ export class RocketInfantry extends RangedEnemy {
   ): void {
     const rotation = aim + recoil.climb;
     const muzzle = RocketInfantry.muzzlePoint(anchorX, anchorY, scale, aim, recoil);
-    const tip = RocketInfantry.turned(
+    const tip = weaponOffset(
       rotation,
       RocketInfantry.muzzleTip.x - RocketInfantry.breech.x,
       RocketInfantry.muzzleTip.y - RocketInfantry.breech.y,

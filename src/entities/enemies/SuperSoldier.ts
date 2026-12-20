@@ -10,6 +10,7 @@ import { ejectCasing } from '@/gfx/casing';
 import { frameBits, imageBit, type GibCut } from '@/gfx/gibs';
 import { GUNNER_FLASH_FRAME } from '@/gfx/looks';
 import { bake } from '@/gfx/bake';
+import { weaponOffset } from '@/gfx/weaponOffset';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { EnemyShot } from '../projectiles/EnemyShot';
 import { EnemyUnit } from './EnemyUnit';
@@ -582,7 +583,7 @@ export class SuperSoldier extends EnemyUnit {
     recoil: { x: number; climb: number },
   ): { x: number; y: number } {
     const mount = SuperSoldier.mountPoint(anchorX, anchorY, scale);
-    const tip = SuperSoldier.turned(
+    const tip = weaponOffset(
       aim,
       SuperSoldier.muzzleTip.x - SuperSoldier.breech.x + recoil.x,
       SuperSoldier.muzzleTip.y - SuperSoldier.breech.y,
@@ -598,20 +599,6 @@ export class SuperSoldier extends EnemyUnit {
     return {
       x: anchorX + (SuperSoldier.breech.x - fit.originX * frame.w) * scale,
       y: anchorY + (SuperSoldier.breech.y - fit.originY * frame.h) * scale,
-    };
-  }
-
-  private static turned(
-    rotation: number,
-    localX: number,
-    localY: number,
-    scale: number,
-  ): { x: number; y: number } {
-    const cos = Math.cos(rotation);
-    const sin = Math.sin(rotation);
-    return {
-      x: (localX * cos - localY * sin) * scale,
-      y: (localX * sin + localY * cos) * scale,
     };
   }
 
@@ -638,7 +625,7 @@ export class SuperSoldier extends EnemyUnit {
     recoil: { x: number; climb: number },
   ): { x: number; y: number } {
     const place = SuperSoldier.gunPlace(anchorX, anchorY, scale, aim, recoil);
-    const mouth = SuperSoldier.turned(
+    const mouth = weaponOffset(
       place.rotation,
       SuperSoldier.casingPort.x - SuperSoldier.armsPivot.x,
       SuperSoldier.casingPort.y - SuperSoldier.armsPivot.y,
@@ -657,7 +644,7 @@ export class SuperSoldier extends EnemyUnit {
   ): { x: number; y: number; rotation: number } {
     const rotation = aim + recoil.climb;
     const muzzle = SuperSoldier.muzzlePoint(anchorX, anchorY, scale, aim, recoil);
-    const tip = SuperSoldier.turned(
+    const tip = weaponOffset(
       rotation,
       SuperSoldier.muzzleTip.x - SuperSoldier.breech.x,
       SuperSoldier.muzzleTip.y - SuperSoldier.breech.y,
