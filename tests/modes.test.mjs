@@ -107,7 +107,7 @@ test('настройки останавливают поле и оставляю
   check({ fighting: true });
 });
 
-test('в магазине семь откатов и начатая вспышка идут только при закрытых настройках', () => {
+test('в магазине семь откатов стоят, а начатая вспышка продолжается до открытия настроек и после их закрытия', () => {
   const { game, world, check, fixture } = battle();
   const { combat, holds } = fixture;
   const { abilities } = combat;
@@ -131,8 +131,8 @@ test('в магазине семь откатов и начатая вспышк
   assert.deepEqual(holds, []);
   for (const id of ABILITY_IDS) {
     const { remainingMs, durationMs } = abilities.status(id);
-    assert.equal(remainingMs, 60, id);
-    assert.deepEqual(icons.get(id), [true, 60, durationMs], id);
+    assert.equal(remainingMs, 100, id);
+    assert.deepEqual(icons.get(id), [true, 100, durationMs], id);
   }
 
   game.closeSettings();
@@ -141,10 +141,12 @@ test('в магазине семь откатов и начатая вспышк
   for (const id of ABILITY_IDS) abilities.request(id);
   game.updateFrame(60);
   assert.deepEqual(holds, [2000]);
-  for (const id of ABILITY_IDS) assert.equal(abilities.status(id).remainingMs, 0, id);
+  for (const id of ABILITY_IDS) assert.equal(abilities.status(id).remainingMs, 100, id);
   game.run.shop.closeAndContinue();
   check({ fighting: true });
   assert.equal(world.resumes, 1);
+  abilities.tick(100, true);
+  for (const id of ABILITY_IDS) assert.equal(abilities.status(id).remainingMs, 0, id);
 });
 
 test('обычная пауза сменяет тихую без промежуточного запуска физики и звука', () => {

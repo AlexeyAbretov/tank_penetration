@@ -112,7 +112,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     const fighting = clock.fighting;
-    // В магазине откаты и начатые эффекты идут, новые вызовы ждут боя.
+    // В магазине доигрывают начатые эффекты, а перезарядка ждёт боя.
     commands.applyAuto();
     combat.abilities.tick(delta, fighting);
     commands.paintAbilities();

@@ -18,9 +18,9 @@ export abstract class BattleAbility {
     this.cooldownMs = Math.min(this.durationMs, Math.max(0, ms));
   }
 
-  tick(deltaMs: number, _fighting: boolean): void {
+  tick(deltaMs: number, fighting: boolean): void {
     if (this.owned) {
-      this.setCooldown(this.cooldownMs - deltaMs);
+      this.setCooldown(this.cooldownMs - (fighting ? deltaMs : 0));
     }
   }
 
@@ -53,14 +53,17 @@ export abstract class AutoAbility extends BattleAbility {
     }
   }
 
-  // Ручная команда уже обработана. Секунда готовности идёт и в магазине волны.
+  // Секунда до автоприменения складывается только из времени боя.
   tickAuto(deltaMs: number, fighting: boolean): void {
+    if (!fighting) {
+      return;
+    }
     if (!this.enabled || !this.ready) {
       this.readyMs = 0;
       return;
     }
     this.readyMs = Math.min(AUTO_APPLY_DELAY_MS, this.readyMs + deltaMs);
-    if (fighting && this.readyMs >= AUTO_APPLY_DELAY_MS) {
+    if (this.readyMs >= AUTO_APPLY_DELAY_MS) {
       this.launch(true);
     }
   }
