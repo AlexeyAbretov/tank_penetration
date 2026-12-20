@@ -104,7 +104,7 @@ for (const Panel of [ShopPanel, ProgressShopPanel]) {
 
     const many = Array.from({ length: 15 }, (_, i) => ({ ...first, id: String(i) }));
     panel.refresh({ ...view, tabs: many });
-    assert.equal(list.find(node => node.visible && node.width === 250).height, wave ? 40 : 35);
+    assert.equal(list.find(node => node.visible && node.width === 250).height, wave ? 38 : 35);
     assert.equal(mark.visible, false);
     assert.equal(icon.visible, true);
   });

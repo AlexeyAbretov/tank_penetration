@@ -1,5 +1,5 @@
 // Дебаг-партия. Тот же формат, что у обычной, но свой ключ в localStorage.
-// Пустая запись уже с купленными пулемётом, лазером, огнемётом, РСЗО, артиллерией, ионной пушкой, минами, атомным взрывом, энергетической стеной и бомбардировщиком.
+// Пустая запись уже с купленными постройками и способностями.
 // Монеты за них не списываются: магазин просто поднимает флаги через restore.
 
 import { ENEMY_HASTE } from '@/gameConfig';
@@ -11,8 +11,8 @@ const DEBUG_KEY = 'tank-penetration-combat:debug';
 export class DebugCombatSave extends CombatSave {
   protected override readonly maxHaste = ENEMY_HASTE.max;
 
-  // Старый дебаг-сейв записался до мин и атомного взрыва: в файле их нет, а партия с ними начинается.
-  load(): SavedRun | null {
+  // При продолжении старой дебаг-партии тестовые покупки доступны с первого кадра.
+  override load(): SavedRun | null {
     const saved = super.load();
     if (saved) {
       saved.shop.mines = true;
@@ -23,6 +23,7 @@ export class DebugCombatSave extends CombatSave {
       saved.shop.ion = true;
       saved.shop.wall = true;
       saved.shop.bomber = true;
+      saved.shop.push = true;
     }
     return saved;
   }
@@ -49,6 +50,7 @@ export class DebugCombatSave extends CombatSave {
       wallCooldownMs: 0,
       bomberCooldownMs: 0,
       empCooldownMs: 0,
+      pushCooldownMs: 0,
       flameCooldownMs: 0,
       flameWall: null,
       plantedMines: [],
@@ -95,6 +97,7 @@ export class DebugCombatSave extends CombatSave {
         emp: true,
         empCooldown: 0,
         empStun: 0,
+        push: true,
       },
     };
   }

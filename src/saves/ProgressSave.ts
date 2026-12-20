@@ -131,6 +131,8 @@ export type SavedProgress = {
   autoNuclearOn: boolean;
   autoEmp: boolean;
   autoEmpOn: boolean;
+  autoPush: boolean;
+  autoPushOn: boolean;
 };
 
 export class ProgressSave {
@@ -228,6 +230,8 @@ export class ProgressSave {
       autoNuclearOn: false,
       autoEmp: false,
       autoEmpOn: false,
+      autoPush: false,
+      autoPushOn: false,
     };
   }
 
@@ -350,6 +354,8 @@ function parseProgress(value: unknown): SavedProgress | null {
     autoNuclearOn: value.autoNuclear === true && value.autoNuclearOn !== false,
     autoEmp: value.autoEmp === true,
     autoEmpOn: value.autoEmp === true && value.autoEmpOn !== false,
+    autoPush: value.autoPush === true,
+    autoPushOn: value.autoPush === true && value.autoPushOn !== false,
   };
 }
 

@@ -59,6 +59,7 @@ export const en: Locale = {
       wall: 'wall',
       bomber: 'bombs',
       emp: 'EMP',
+      push: 'repulse',
     },
   },
 
@@ -96,6 +97,7 @@ export const en: Locale = {
     wall: 'Energy wall',
     bomber: 'Bomber',
     emp: 'EMP',
+    push: 'Repulse',
     resources: 'Resources',
   },
 
@@ -151,6 +153,7 @@ export const en: Locale = {
     wall: 'blocks an incoming shot',
     nuclear: 'crowds or low base HP',
     emp: 'air raids, crowds or boss attacks',
+    push: 'crowds or boss attacks',
     mines: 'mines after 1 s',
   },
 
@@ -170,6 +173,7 @@ export const en: Locale = {
     volley: (count, damage, cooldown) => `${count}×${damage} · reload ${cooldown}`,
     stun: (stun) => `stun ${stun}`,
     stunReload: (stun, cooldown) => `stun ${stun} · reload ${cooldown}`,
+    pushReload: (cooldown) => `pushes enemies off-screen · reload ${cooldown}`,
     damageReload: (damage, cooldown) => `${damage} · reload ${cooldown}`,
     screen: (cooldown) => `full screen · ${cooldown}`,
     allDamage: (hold, cooldown) => `all damage · ${hold} · ${cooldown}`,

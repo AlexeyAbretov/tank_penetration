@@ -69,6 +69,7 @@ export const ru = {
       wall: 'стена',
       bomber: 'бомбы',
       emp: 'ЭМИ',
+      push: 'импульс',
     } satisfies Record<AbilityId, string>,
   },
 
@@ -106,6 +107,7 @@ export const ru = {
     wall: 'Энергетическая стена',
     bomber: 'Бомбардировщик',
     emp: 'ЭМИ',
+    push: 'Импульс отталкивания',
     resources: 'Ресурсы',
   },
 
@@ -161,6 +163,7 @@ export const ru = {
     wall: 'гасит входящий выстрел',
     nuclear: 'при натиске или угрозе базе',
     emp: 'при налёте, натиске или атаке босса',
+    push: 'при натиске или атаке босса',
     mines: 'мины сами через 1 с',
   },
 
@@ -180,6 +183,7 @@ export const ru = {
     volley: (count: number, damage: number, cooldown: string): string => `${count}×${damage} · откат ${cooldown}`,
     stun: (stun: string): string => `оглушение ${stun}`,
     stunReload: (stun: string, cooldown: string): string => `оглушение ${stun} · откат ${cooldown}`,
+    pushReload: (cooldown: string): string => `выталкивает врагов за край · откат ${cooldown}`,
     damageReload: (damage: number, cooldown: string): string => `${damage} · откат ${cooldown}`,
     screen: (cooldown: string): string => `весь экран · ${cooldown}`,
     allDamage: (hold: string, cooldown: string): string => `весь урон · ${hold} · ${cooldown}`,

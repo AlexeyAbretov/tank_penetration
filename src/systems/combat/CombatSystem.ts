@@ -6,6 +6,7 @@ import { ArtilleryAbility } from '@/abilities/artillery/ArtilleryAbility';
 import { artilleryRules } from '@/abilities/artillery/artilleryRules';
 import { BomberAbility } from '@/abilities/bomber/BomberAbility';
 import { EmpAbility } from '@/abilities/emp/EmpAbility';
+import { PushAbility } from '@/abilities/push/PushAbility';
 import { IonAbility } from '@/abilities/ion/IonAbility';
 import { MinesAbility } from '@/abilities/mines/MinesAbility';
 import { NuclearAbility } from '@/abilities/nuclear/NuclearAbility';
@@ -129,6 +130,19 @@ export class CombatSystem implements CombatPort {
       scene, purchases, bonuses, EnergyWall.outerFace(wallX), () => this.bomberHeight(),
       (x, y) => this.blastEnemies(x, y, BomberStrike.shop.blastRadius, this.bomberDamage()),
     );
+    // ЭМИ проверяется первым. Уже начатый эффект блокирует только автопуск второго.
+    const emp: EmpAbility = new EmpAbility(
+      scene, purchases, bonuses, effects, (ms) => this.pulseEmp(ms),
+      () => !push.sweeping && this.shouldPulseEmp(),
+    );
+    const push: PushAbility = new PushAbility(
+      scene, purchases,
+      (automatic) => {
+        if (automatic && (this.nuclear.falling || emp.flashing)) return [];
+        return (enemies.getChildren() as EnemyUnit[]).filter(unit => this.onScreen(unit) && unit.hp > 0);
+      },
+      () => effects.forceField.play(),
+    );
     this.abilities = new BattleAbilities(scene.input.keyboard, {
       artillery: new ArtilleryAbility(
         scene, purchases, bonuses, () => Math.ceil(BarbedWire.bounds.face + craterReach()),
@@ -144,9 +158,8 @@ export class CombatSystem implements CombatPort {
       }),
       wall: new WallAbility(this.wall, purchases, bonuses, wallX, enemyShots, effects),
       bomber: this.bomber,
-      emp: new EmpAbility(
-        scene, purchases, bonuses, effects, (ms) => this.pulseEmp(ms), () => this.shouldPulseEmp(),
-      ),
+      emp,
+      push,
     }, (id) => this.acceptAbilityRequest(id));
     this.burns = new BurnSystem(scene);
     // Дебаг-наследник здесь включает рамки хитбоксов. В обычной партии метод пуст.

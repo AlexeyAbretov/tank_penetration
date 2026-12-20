@@ -31,6 +31,14 @@ type TroopDrop = (kind: TroopKind, x: number, y: number) => void;
 
 export class Btr extends RangedEnemy {
   override bossPhase: 'approach' | 'attack' = 'approach';
+
+  override get bossAttacking(): boolean {
+    return this.bossPhase === 'attack' && this.goal().shoot;
+  }
+
+  override get wavePushFraction(): number {
+    return 0.6;
+  }
   static readonly debutWave = 60;
   static readonly baseHp = 1000;
   static readonly hpPerAppearance = 500;
@@ -375,6 +383,13 @@ export class Btr extends RangedEnemy {
 
   protected override resumeMarch(): void {
     this.steer(16);
+  }
+
+  protected override resumeAfterWavePush(): void {
+    // Обратный пролёт через точку двери не считается высадкой.
+    this.prevX = this.x;
+    this.prevY = this.y;
+    this.resumeMarch();
   }
 
   protected override act(delta: number): void {

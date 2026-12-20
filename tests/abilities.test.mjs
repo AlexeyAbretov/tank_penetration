@@ -6,9 +6,9 @@ import { cooldownCases, cooldownLevels } from './cooldownCases.mjs';
 
 globalThis.window = { location: { search: '' } };
 const {
-  ABILITY_IDS, AUTO_APPLY_IDS, abilityList, GameSceneFactory, WavePurchases, abilityCombat, combatBonuses,
+  ABILITY_IDS, AUTO_APPLY_IDS, abilityList, GAME, GameSceneFactory, WavePurchases, abilityCombat, combatBonuses,
   ArtilleryAbility, BarbedWire, BomberStrike, EnemyShot, EnergyWall, IonCannon, Mines, NuclearStrike,
-  GuidedRocket, ProjectileSystem, soldier, StrikeDrone,
+  Btr, HeavyTank, GunnerInfantry, GuidedRocket, ProjectileSystem, soldier, StrikeDrone,
 } = await load('./tests/gameFixture.mjs');
 
 function battle(ids, search = '', levels = {}) {
@@ -20,7 +20,8 @@ function battle(ids, search = '', levels = {}) {
   const fixture = abilityCombat(game.profile, purchases, bonuses);
   fixture.units.length = 0;
   fixture.scene.add.graphics = () => ({
-    setDepth() { return this; }, setVisible() {}, setAlpha() {}, clear() {}, fillStyle() {}, fillRect() {},
+    setDepth() { return this; }, setVisible() {}, setAlpha() {}, clear() {}, fillStyle() { return this; },
+    fillRect() {}, fillCircle() {}, destroy() {},
   });
   return { ...fixture, purchases, abilities: fixture.combat.abilities };
 }
@@ -52,7 +53,7 @@ for (const config of cooldownCases) {
 }
 
 test('один кадр и ряд иконок сохраняют порядок независимо от порядка команд', t => {
-  const order = ['artillery', 'mines', 'nuclear', 'ion', 'wall', 'bomber', 'emp'];
+  const order = ['artillery', 'mines', 'nuclear', 'ion', 'wall', 'bomber', 'emp', 'push'];
   assert.deepEqual(AUTO_APPLY_IDS, order);
   assert.deepEqual(ABILITY_IDS, order);
   assert.deepEqual(abilityList.map(icon => icon.id), order);
@@ -81,6 +82,231 @@ test('в дебаге двойное нажатие обнуляет тольк�
     abilities.tick(0, true);
     assert.equal(abilities.status(id).remainingMs, 0, id);
   }
+});
+
+test('импульс проходит от ближних к дальним и выносит только видимых врагов целиком', () => {
+  const { abilities, keys, scene, units, shots, sounds } = battle(['push']);
+  const makeUnit = (x, leftReach) => ({
+    x, y: 340, displayWidth: leftReach * 2, displayHeight: 50, originX: 0.5, originY: 0.5,
+    active: true, outOfCombat: false, hp: 150, pushed: false, wavePushFraction: 1,
+    getBounds() { return { left: this.x - leftReach }; },
+    beginWavePush() { this.pushed = true; return true; },
+    pushWithWave(position) { this.x = position; },
+    endWavePush() { this.pushed = false; },
+  });
+  const near = makeUnit(150, 14);
+  const far = makeUnit(GAME.width - 90, 120);
+  const waiting = makeUnit(GAME.width + 70, 14);
+  const corpse = Object.assign(makeUnit(200, 14), { outOfCombat: true });
+  const rocket = { active: true };
+  shots.push(rocket);
+  units.splice(0, units.length, near, far, waiting, corpse);
+  let destroyed = 0;
+  const g = { setDepth: () => g, clear() {}, fillStyle: () => g, fillRect() {}, destroy: () => ++destroyed };
+  scene.add.graphics = () => g;
+
+  keys.get(104).justDown = true; // NumPad 8
+  abilities.tick(0, true);
+  abilities.tick(100, true);
+  assert.ok(near.x > 150);
+  assert.equal(far.x, GAME.width - 90);
+  assert.equal(near.pushed, true);
+  abilities.tick(600, true);
+  assert.ok(near.getBounds().left > GAME.width);
+  assert.ok(far.getBounds().left > GAME.width);
+  assert.equal(near.pushed, false);
+  assert.equal(far.pushed, false);
+  assert.equal(far.hp, 150);
+  assert.equal(waiting.x, GAME.width + 70);
+  assert.equal(corpse.x, 200);
+  assert.deepEqual(shots, [rocket]);
+  assert.deepEqual(sounds, ['spread']);
+  assert.equal(destroyed, 1);
+  assert.equal(abilities.status('push').remainingMs, 59300);
+});
+
+test('автоимпульс ждёт секунду в бою и пятерых в левой половине либо атаку босса', () => {
+  for (const boss of [false, true]) {
+    const { abilities, units, sounds } = battle(['push']);
+    abilities.setAuto('push', true);
+    for (let i = 0; i < (boss ? 1 : 4); i++) units.push(soldier(i));
+    units.push({ ...soldier(5), x: GAME.width + 100 });
+    if (boss) units[0].bossAttacking = true;
+    abilities.tick(999, true);
+    abilities.tick(50, false);
+    assert.deepEqual(sounds, []);
+    abilities.tick(1, true);
+    if (!boss) {
+      assert.equal(abilities.status('push').remainingMs, 0);
+      units.push(soldier(6));
+      abilities.tick(0, true);
+    }
+    assert.deepEqual(sounds, ['spread']);
+    assert.equal(abilities.status('push').remainingMs, 60000);
+  }
+});
+
+test('автоимпульс считает границы четверти и половины поля, дальние цели не расходуют откат', () => {
+  for (const [count, edge] of [[3, GAME.width / 4], [5, GAME.width / 2]]) {
+    const { abilities, units } = battle(['push']);
+    abilities.setAuto('push', true);
+    for (let i = 0; i < 10; i++) units.push({ ...soldier(i), x: GAME.width - 1 });
+    abilities.tick(1000, true);
+    assert.equal(abilities.status('push').remainingMs, 0);
+    for (const unit of units.slice(0, count)) unit.x = edge - 1;
+    units[0].x = edge + 1;
+    abilities.tick(1, true);
+    assert.equal(abilities.status('push').remainingMs, 0);
+    units[0].x = edge;
+    abilities.tick(1, true);
+    assert.equal(abilities.status('push').remainingMs, 60000);
+  }
+});
+
+// У настоящих классов врагов заменяем тело Arcade и отрисовку.
+function pushUnit(Type, scene, x = 500) {
+  return Object.assign(Object.create(Type.prototype), {
+    scene, x, y: 300, active: true, outOfCombat: false, hp: 100, holdLeft: 0,
+    displayHeight: 50, displayWidth: 40, originX: 0.5, originY: 1,
+    getBounds() { return { left: this.x - 20 }; },
+    syncBar() {}, anims: { isPlaying: false, stop() {} }, texture: {},
+    body: {
+      enable: true, x, prevFrame: { x }, velocity: { x: 0, y: 0 }, updateCenter() {},
+      setVelocity(x, y) { this.velocity = { x, y }; },
+      setVelocityX(x) { this.velocity.x = x; },
+      stop() { this.setVelocity(0, 0); },
+    },
+  });
+}
+
+test('авто-ЭМИ опережает импульс до конца оглушения, затем угрозы считаются заново', () => {
+  const { abilities, scene, units } = battle(['emp', 'push']);
+  for (let i = 0; i < 10; i++) units.push(pushUnit(GunnerInfantry, scene));
+  abilities.setAuto('push', true);
+  abilities.setAuto('emp', true);
+  abilities.tick(1000, true);
+  assert.ok(abilities.status('emp').remainingMs > 0);
+  assert.equal(abilities.status('push').remainingMs, 0);
+  abilities.tick(2000, true);
+  assert.ok(units.every(unit => unit.held()));
+  assert.equal(abilities.status('push').remainingMs, 0);
+  for (const unit of units) unit.tickHold(60000);
+  units.length = 4;
+  abilities.tick(1, true);
+  assert.equal(abilities.status('push').remainingMs, 0);
+  units.push(pushUnit(GunnerInfantry, scene));
+  abilities.tick(1, true);
+  assert.equal(abilities.status('push').remainingMs, 60000);
+});
+
+test('тяжёлый танк и БТР проходят 40% и 60% пути до края и возвращаются к рубежу', () => {
+  const { abilities, scene, units } = battle(['push']);
+  const tank = Object.assign(pushUnit(HeavyTank, scene, 640), {
+    planted: true, holdX: 640, baseSpeed: 32, bossPhase: 'attack',
+  });
+  const btr = Object.assign(pushUnit(Btr, scene, 640), { released: 11, bossPhase: 'attack' });
+  units.push(tank, btr);
+  abilities.setAuto('push', true);
+  abilities.tick(1000, true);
+  abilities.tick(700, true);
+  assert.equal(tank.x, 896);
+  assert.equal(btr.x, 1024);
+  for (const unit of units) {
+    assert.equal(unit.body.prevFrame.x, unit.x);
+    assert.equal(unit.body.x, unit.x);
+    assert.ok(unit.body.velocity.x < 0);
+    assert.equal(unit.bossAttacking, false);
+  }
+});
+
+test('во время фронта авто-ЭМИ ждёт, вручную обе способности можно совместить в любом порядке', () => {
+  for (const first of ['push', 'emp']) {
+    const { abilities, scene, units } = battle(['push', 'emp']);
+    const second = first === 'push' ? 'emp' : 'push';
+    for (let i = 0; i < 10; i++) units.push(pushUnit(GunnerInfantry, scene));
+    abilities.setAuto(second, true);
+    abilities.tick(900, true);
+    abilities.request(first);
+    abilities.tick(0, true);
+    abilities.tick(100, true);
+    assert.equal(abilities.status(second).remainingMs, 0);
+    abilities.request(second);
+    abilities.tick(0, true);
+    assert.ok(abilities.status(second).remainingMs > 0);
+  }
+});
+
+test('стрелок возвращается и стреляет после обоих порядков окончания ЭМИ и толчка', () => {
+  for (const stunFirst of [true, false]) {
+    const { abilities, scene, units } = battle(['push']);
+    let shots = 0;
+    const gunner = Object.assign(pushUnit(GunnerInfantry, scene, 640), {
+      shooting: true, baseSpeed: 50, holdX: 640, fireCooldown: 100, fire() { shots++; },
+    });
+    units.push(gunner);
+    if (stunFirst) gunner.hold(100);
+    abilities.request('push');
+    abilities.tick(0, true);
+    abilities.tick(250, true);
+    if (stunFirst) gunner.tickHold(100);
+    else gunner.hold(1000);
+    assert.equal(gunner.body.velocity.x, 0);
+    abilities.tick(450, true);
+    assert.ok(gunner.x > GAME.width);
+    if (!stunFirst) {
+      assert.equal(gunner.body.velocity.x, 0);
+      gunner.tickHold(1000);
+    }
+    assert.equal(gunner.body.velocity.x, -50);
+    gunner.act(200);
+    assert.equal(shots, 0);
+    gunner.x = 640;
+    gunner.act(100);
+    assert.equal(shots, 1);
+  }
+});
+
+test('БТР пропускает обратное пересечение двери и высаживает следующего солдата один раз', () => {
+  const { abilities, scene, units } = battle(['push']);
+  const drops = [];
+  const btr = Object.assign(pushUnit(Btr, scene), { released: 4, deploy: kind => drops.push(kind) });
+  const door = btr.goal();
+  btr.prevX = btr.x = door.x - 10;
+  btr.prevY = btr.y = door.y;
+  units.push(btr);
+  abilities.request('push');
+  abilities.tick(0, true);
+  abilities.tick(700, true);
+  assert.ok(btr.x > door.x);
+  btr.act(16);
+  assert.deepEqual(drops, []);
+  btr.x = door.x;
+  btr.act(16);
+  btr.act(16);
+  assert.deepEqual(drops, ['rocket']);
+  assert.equal(btr.released, 5);
+});
+
+test('погибшая цель выбывает из фронта, clear освобождает живую на текущей позиции', () => {
+  const { abilities, scene, units } = battle(['push']);
+  const live = pushUnit(GunnerInfantry, scene);
+  const dead = pushUnit(GunnerInfantry, scene);
+  live.baseSpeed = dead.baseSpeed = 50;
+  units.push(live, dead);
+  abilities.request('push');
+  abilities.tick(0, true);
+  abilities.tick(200, true);
+  dead.outOfCombat = true;
+  const deathX = dead.x;
+  abilities.tick(10, true);
+  assert.ok(live.x > deathX);
+  const stoppedAt = live.x;
+  abilities.clear();
+  abilities.tick(700, true);
+  assert.equal(live.x, stoppedAt);
+  assert.equal(live.body.velocity.x, -50);
+  assert.equal(dead.x, deathX);
+  assert.equal(dead.body.velocity.x, 0);
 });
 
 test('артиллерия ждёт секунду, повторная синхронизация флага сохраняет ожидание, очистка отменяет залпы', t => {
@@ -295,7 +521,7 @@ test('при здоровье ниже 30% для бомбы хватает пя
   assert.equal(drop.mock.callCount(), 2);
 });
 
-test('при 20 врагах бомба опережает авто-ЭМИ, после удара решают оставшиеся ракеты', t => {
+test('при 20 врагах бомба опережает авто-ЭМИ и импульс, после удара решают оставшиеся ракеты', t => {
   let impact;
   t.mock.method(NuclearStrike, 'drop', (_, hit) => {
     impact = hit;
@@ -303,12 +529,13 @@ test('при 20 врагах бомба опережает авто-ЭМИ, по
   });
   t.mock.method(NuclearStrike, 'boom', () => {});
   for (const rockets of [0, 3]) {
-    const { abilities, shots, units, sounds } = battle(['emp', 'nuclear']);
+    const { abilities, shots, units, sounds } = battle(['emp', 'nuclear', 'push']);
     abilities.setAuto('nuclear', true);
     for (let i = 0; i < 19; i++) units.push(soldier(i));
     abilities.tick(1000, true);
     assert.equal(abilities.status('nuclear').remainingMs, 0);
     abilities.setAuto('emp', true);
+    abilities.setAuto('push', true);
     units.push(soldier(19));
     abilities.tick(1000, true);
     assert.ok(abilities.status('nuclear').remainingMs > 0);

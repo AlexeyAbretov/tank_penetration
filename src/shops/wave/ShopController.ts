@@ -95,6 +95,7 @@ export class ShopController {
       emp: purchases.empOwned,
       empCooldown: purchases.empCooldownLevel,
       empStun: purchases.empStunLevel,
+      push: purchases.pushOwned,
     };
   }
 
@@ -134,6 +135,7 @@ export class ShopController {
     purchases.empOwned = saved.emp;
     purchases.empCooldownLevel = Math.min(saved.empCooldown, empRules.maxShopCooldownLevel());
     purchases.empStunLevel = Math.min(saved.empStun, empRules.maxShopStunLevel());
+    purchases.pushOwned = saved.push;
     if (saved.wire) installEquipment(this.scene, this.tank, purchases, 'wireOwned');
     if (saved.machineGun) installEquipment(this.scene, this.tank, purchases, 'machineGunOwned');
     if (saved.laser) installEquipment(this.scene, this.tank, purchases, 'laserOwned');

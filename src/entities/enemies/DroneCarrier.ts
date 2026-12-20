@@ -14,6 +14,10 @@ import { StrikeDrone } from '../projectiles/StrikeDrone';
 
 export class DroneCarrier extends FlyingEnemy {
   override bossPhase: 'approach' | 'attack' = 'approach';
+
+  override get bossAttacking(): boolean {
+    return this.phase === 'hover' && this.bossPhase === 'attack';
+  }
   static readonly debutWave = 50;
   // На одной босс-волне больше этого числа не выходит.
   static readonly maxOnField = 2;

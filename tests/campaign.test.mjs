@@ -143,15 +143,15 @@ test('открытый магазин не начисляет награду д�
   assert.equal(menu.campaign.canResumeCampaign(), false);
 });
 
-test('старый прогресс получает два независимых авторежима только после оплаты', async () => {
-  const data = new Map([[progressKey, JSON.stringify({ ...JSON.parse(oldProgress), score: 40000 })]]);
+test('старый прогресс получает независимые авторежимы только после оплаты', async () => {
+  const data = new Map([[progressKey, JSON.stringify({ ...JSON.parse(oldProgress), score: 60000 })]]);
   const { GameSceneFactory, WavePurchases } = await loadGame(data);
   const [, , , game] = GameSceneFactory.scenes();
   const shop = game.profile.progressShop;
   let view;
   shop.panel = { show(v) { view = v; }, refresh(v) { view = v; } };
   shop.open(new WavePurchases());
-  for (const id of ['emp', 'nuclear']) {
+  for (const id of ['emp', 'nuclear', 'push']) {
     assert.equal(shop.autoApplyOwned(id), false);
     assert.equal(shop.autoApplyEnabled(id), false);
     const card = view.tabs.find(tab => tab.id === id).cards.at(-1);
@@ -162,11 +162,14 @@ test('старый прогресс получает два независимы
     assert.equal(shop.autoApplyEnabled(id), true);
   }
   shop.toggleAutoApply('emp');
+  shop.toggleAutoApply('push');
   const [, , , next] = GameSceneFactory.scenes();
   const restored = next.profile.progressShop;
   assert.equal(restored.autoApplyOwned('emp'), true);
   assert.equal(restored.autoApplyEnabled('emp'), false);
   assert.equal(restored.autoApplyEnabled('nuclear'), true);
+  assert.equal(restored.autoApplyOwned('push'), true);
+  assert.equal(restored.autoApplyEnabled('push'), false);
   assert.equal(restored.progress.score, 0);
 });
 
@@ -178,16 +181,18 @@ test('в новом дебаге все три режима включены, п
   assert.equal(shop.autoFireEnabled(), true);
   assert.equal(shop.autoAimEnabled(), true);
   assert.equal(shop.autoShopEnabled(), true);
-  for (const id of ['emp', 'nuclear']) {
+  for (const id of ['emp', 'nuclear', 'push']) {
     assert.equal(shop.autoApplyOwned(id), true);
     assert.equal(shop.autoApplyEnabled(id), false);
   }
   shop.toggleAutoApply('emp');
+  shop.toggleAutoApply('push');
   shop.toggleAutoAim();
   shop.toggleAutoShop();
   const [, , , reloaded] = factory.scenes();
   assert.equal(reloaded.profile.progressShop.autoApplyEnabled('emp'), true);
   assert.equal(reloaded.profile.progressShop.autoApplyEnabled('nuclear'), false);
+  assert.equal(reloaded.profile.progressShop.autoApplyEnabled('push'), true);
   assert.equal(reloaded.profile.progressShop.autoFireEnabled(), true);
   assert.equal(reloaded.profile.progressShop.autoAimOwned(), true);
   assert.equal(reloaded.profile.progressShop.autoAimEnabled(), false);
@@ -290,7 +295,7 @@ test('загрузка ограничивает откат ЭМИ покупка
   Object.assign(old.shop, { emp: true, empCooldown: 4 });
   const timers = {
     artilleryCooldownMs: 101, minesCooldownMs: 202, nuclearCooldownMs: 303, ionCooldownMs: 404,
-    wallCooldownMs: 505, bomberCooldownMs: 606, flameCooldownMs: 707,
+    wallCooldownMs: 505, bomberCooldownMs: 606, flameCooldownMs: 707, pushCooldownMs: 808,
   };
   const data = new Map([
     [combatKey, JSON.stringify({ ...old, ...timers, empCooldownMs: 180000 })],
@@ -307,6 +312,37 @@ test('загрузка ограничивает откат ЭМИ покупка
   const raw = JSON.parse(data.get(combatKey));
   assert.equal(raw.empCooldownMs, 174000);
   for (const [key, ms] of Object.entries(timers)) assert.equal(raw[key], ms, key);
+});
+
+test('покупка импульса и откат проходят через снимок, старая запись не выдаёт покупку', async () => {
+  const data = new Map([[combatKey, oldRun]]);
+  const fixture = await loadGame(data);
+  const first = abilityBattle(fixture);
+  first.game.continueRun(first.game.profile.campaign.combatSave.load());
+  assert.deepEqual(first.abilities.status('push'), { owned: false, remainingMs: 0, durationMs: 60000 });
+  first.game.run.shop.purchases.pushOwned = true;
+  first.abilities.setCooldown('push', 23456);
+  first.game.run.snapshot.write();
+  const next = abilityBattle(fixture);
+  next.game.continueRun(next.game.profile.campaign.combatSave.load());
+  assert.deepEqual(next.abilities.status('push'), { owned: true, remainingMs: 23456, durationMs: 60000 });
+});
+
+test('старая дебаг-партия получает импульс при продолжении и сохраняет остаток отката', async () => {
+  const debugKey = 'tank-penetration-combat:debug';
+  const data = new Map([[debugKey, oldRun]]);
+  const fixture = await loadGame(data, true);
+  const first = abilityBattle(fixture);
+  // Сцена теста обходится без спрайтов уже установленной дебаг-техники.
+  Object.assign(first.game.run.shop.purchases, { laser: {}, flame: {}, salvo: {} });
+  first.game.continueRun(first.game.profile.campaign.combatSave.load());
+  assert.deepEqual(first.abilities.status('push'), { owned: true, remainingMs: 0, durationMs: 60000 });
+  first.abilities.setCooldown('push', 23456);
+  first.game.run.snapshot.write();
+  const next = abilityBattle(fixture);
+  Object.assign(next.game.run.shop.purchases, { laser: {}, flame: {}, salvo: {} });
+  next.game.continueRun(next.game.profile.campaign.combatSave.load());
+  assert.deepEqual(next.abilities.status('push'), { owned: true, remainingMs: 23456, durationMs: 60000 });
 });
 
 test('двойное нажатие в дебаге записывает нулевой откат ЭМИ только в свой профиль', async t => {

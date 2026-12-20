@@ -21,6 +21,10 @@ type Dash = 'run' | 'burst' | 'idle';
 
 export class SuperSoldier extends EnemyUnit {
   override bossPhase: 'approach' | 'attack' = 'approach';
+
+  override get bossAttacking(): boolean {
+    return this.phase === 'burst' && this.bossPhase === 'attack';
+  }
   // База формулы запаса. Полное здоровье считает hpForAppearance.
   static readonly baseHp = 100;
   // Прибавка за каждый шаг шкалы босс-волн, даже если на этом шаге вышел только танк.
@@ -318,6 +322,10 @@ export class SuperSoldier extends EnemyUnit {
   // Волна только что выпустила босса. Сразу выбирает точку и бежит, стойки на месте нет.
   override march(): void {
     this.beginRun();
+  }
+
+  protected override resumeAfterWavePush(): void {
+    this.march();
   }
 
   // Игрок переключил темп. На беге скорость пересчитывается сразу. В очереди и на месте тело стоит.

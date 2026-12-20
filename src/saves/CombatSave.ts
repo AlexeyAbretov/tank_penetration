@@ -6,6 +6,7 @@
 
 import { artilleryRules } from '@/abilities/artillery/artilleryRules';
 import { empRules } from '@/abilities/emp/empRules';
+import { pushRules } from '@/abilities/push/pushRules';
 import { BomberStrike } from '@/abilities/bomber/BomberStrike';
 import { EnergyWall } from '@/abilities/wall/EnergyWall';
 import { IonCannon } from '@/abilities/ion/IonCannon';
@@ -83,6 +84,7 @@ export type ShopSave = {
   empCooldown: number;
   // Уровни оглушения ЭМИ за эту партию. Старые сохранения читают 0: глушение 2 с.
   empStun: number;
+  push: boolean;
 };
 
 export type PlantedMineSave = {
@@ -109,6 +111,7 @@ export type SavedRun = {
   wallCooldownMs: number;
   bomberCooldownMs: number;
   empCooldownMs: number;
+  pushCooldownMs: number;
   flameCooldownMs: number;
   flameWall: FlameWallSave | null;
   wave: number;
@@ -211,6 +214,7 @@ function parseRun(value: unknown, hpMax: number, maxHaste: number): SavedRun | n
   const bomberCooldownMs = requiredInt(value.bomberCooldownMs, 0, BomberStrike.shop.cooldownMs) ?? 0;
   // Старые сохранения не писали перезарядку ЭМИ: вспышки ещё не было.
   const empCooldownMs = requiredInt(value.empCooldownMs, 0, empRules.cooldownMs) ?? 0;
+  const pushCooldownMs = requiredInt(value.pushCooldownMs, 0, pushRules.cooldownMs) ?? 0;
   // Старые сохранения не писали перезарядку огнемёта: струя просто ждёт новый заход.
   const flameCooldownMs = requiredInt(value.flameCooldownMs, 0, 60 * 60 * 1000) ?? 0;
   // Старые сохранения не писали стену огня: на поле её не было.
@@ -240,6 +244,7 @@ function parseRun(value: unknown, hpMax: number, maxHaste: number): SavedRun | n
     wallCooldownMs,
     bomberCooldownMs,
     empCooldownMs,
+    pushCooldownMs,
     flameCooldownMs,
     flameWall,
     wave,
@@ -359,6 +364,7 @@ function parseShop(value: unknown): ShopSave | null {
     emp,
     empCooldown,
     empStun,
+    push: flag(value.push) ?? false,
   };
 }
 

@@ -1,5 +1,6 @@
 // Карточки между волнами. Подписи и команды используют одни и те же ключи покупок.
 
+import { pushRules } from '@/abilities/push/pushRules';
 import { cooldownLabel } from '@/ui/cooldownLabel';
 import { t } from '@/locale';
 import type { CombatBonuses } from '@/systems/combat/combatBonuses';
@@ -122,6 +123,9 @@ export function waveShopView(
         gear('empOwned', card.buy, phrase.stunReload(stun, reload('empCooldownLevel')), phrase.stun(stun)),
         level('empCooldownLevel', card.reload1, 'cooldown'),
         level('empStunLevel', card.stun, 'duration'),
+      ]),
+      tab('push', [
+        gear('pushOwned', card.buy, phrase.pushReload(cooldownLabel(pushRules.cooldownMs))),
       ]),
     ],
   };

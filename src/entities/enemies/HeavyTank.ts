@@ -24,6 +24,14 @@ type Roller = { image: Phaser.GameObjects.Image; cx: number; cy: number; radius:
 
 export class HeavyTank extends RangedEnemy {
   override bossPhase: 'approach' | 'attack' = 'approach';
+
+  override get bossAttacking(): boolean {
+    return this.planted && this.x <= this.holdX && this.bossPhase === 'attack';
+  }
+
+  override get wavePushFraction(): number {
+    return 0.4;
+  }
   override mechanical(): boolean {
     return true;
   }

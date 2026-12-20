@@ -50,4 +50,5 @@ export class WavePurchases {
   empOwned = false;
   empCooldownLevel = 0;
   empStunLevel = 0;
+  pushOwned = false;
 }

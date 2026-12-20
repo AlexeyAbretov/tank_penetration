@@ -17,6 +17,9 @@ export { BarbedWire } from '@/entities/BarbedWire';
 export { BomberStrike } from '@/abilities/bomber/BomberStrike';
 export { EnemyShot } from '@/entities/projectiles/EnemyShot';
 export { EnemyUnit } from '@/entities/enemies/EnemyUnit';
+export { Btr } from '@/entities/enemies/Btr';
+export { HeavyTank } from '@/entities/enemies/HeavyTank';
+export { GunnerInfantry } from '@/entities/enemies/GunnerInfantry';
 export { Helicopter } from '@/entities/enemies/Helicopter';
 export { DroneCarrier } from '@/entities/enemies/DroneCarrier';
 export { EnergyWall } from '@/abilities/wall/EnergyWall';
@@ -65,7 +68,7 @@ export function abilityCombat(profile, purchases, bonuses) {
   const combat = new Combat(scene, {}, { getChildren: () => units }, purchases, bonuses,
     { getChildren: () => shots }, { baseHealthRatio: () => 1, onKill() {} }, {
       descent: { play: () => sounds.push('descent') },
-      empSpread: { play: () => sounds.push('spread') },
+      forceField: { play: () => sounds.push('spread') },
       laserShot: { play: () => sounds.push('wall') },
       ionCannon: { stopSweep() {}, startSweep() {}, playImpact() {} },
     });
@@ -78,6 +81,7 @@ export function soldier(slot) {
     displayWidth: 30, displayHeight: 40, originX: 0.5, originY: 1,
     coinReward: 1, scoreReward: 10,
     march() {},
+    held: () => false,
     mechanical: () => false,
     takes: () => true,
     hit(damage) {

@@ -12,7 +12,7 @@ import type { EffectsVolume } from './EffectsVolume';
 import { Descent } from './Descent';
 import { BtrSounds } from './BtrSounds';
 import { DroneCarrierSounds } from './DroneCarrierSounds';
-import { EmpSpread } from './EmpSpread';
+import { ForceFieldSound } from './ForceFieldSound';
 import { GunnerShot } from './GunnerShot';
 import { HeavyTankSounds } from './HeavyTankSounds';
 import { ImpactSounds } from './ImpactSounds';
@@ -39,7 +39,7 @@ export class BattleEffects {
   readonly tankMgShot: TankMgShot;
   readonly laserShot: LaserShot;
   readonly descent: Descent;
-  readonly empSpread: EmpSpread;
+  readonly forceField: ForceFieldSound;
   readonly ionCannon: IonCannonSounds;
   readonly rocketBurst: RocketBurst;
   readonly gunnerShot: GunnerShot;
@@ -62,7 +62,7 @@ export class BattleEffects {
     this.tankMgShot = new TankMgShot(scene, this.gain);
     this.laserShot = new LaserShot(scene, this.gain);
     this.descent = new Descent(scene, this.gain);
-    this.empSpread = new EmpSpread(scene, this.gain);
+    this.forceField = new ForceFieldSound(scene, this.gain);
     this.ionCannon = new IonCannonSounds(scene, this.gain);
     this.rocketBurst = new RocketBurst(scene, this.gain);
     this.gunnerShot = new GunnerShot(scene, this.gain);
@@ -84,7 +84,7 @@ export class BattleEffects {
       this.tankMgShot,
       this.laserShot,
       this.descent,
-      this.empSpread,
+      this.forceField,
       this.ionCannon,
       this.rocketBurst,
       this.gunnerShot,

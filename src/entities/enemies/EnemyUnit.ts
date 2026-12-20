@@ -60,6 +60,16 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
   outOfCombat = false;
   // Только у боссов. После первого выстрела угроза сохраняется и между залпами.
   bossPhase?: 'approach' | 'attack';
+
+  // Для импульса важна текущая атака. ЭМИ помнит и прошлые через bossPhase.
+  get bossAttacking(): boolean {
+    return false;
+  }
+
+  // Полный толчок уводит за экран. Тяжёлая техника проходит лишь часть пути до края.
+  get wavePushFraction(): number {
+    return 1;
+  }
   // Сколько миллисекунд до следующего удара проволокой. 0 — можно бить сейчас.
   private wireHurtMs = 0;
 
@@ -132,6 +142,8 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
   private paceLatched = false;
   // Остаток глушения. 0 — юнит снова ходит и стреляет.
   private holdLeft = 0;
+  private wavePushed = false;
+  private returningFromPush = false;
   // Шёл в момент вспышки. После срока шаг возвращается, стоявший стрелок остаётся на рубеже.
   private holdWasMoving = false;
   private holdMark?: HoldMark;
@@ -226,7 +238,7 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
     // Мёртвый юнит, магазин (combat === false) или стоящие часы — поведение замирает.
     // preUpdate Phaser зовёт до update сцены, поэтому выход из кадра паузы сам стрельбу не гасит.
     // Иначе стрелок достреливает при замерших твинах, и вспышка остаётся на дуле.
-    if (this.outOfCombat || this.scene.time.paused || this.scene.registry.get('combat') === false) {
+    if (this.outOfCombat || this.wavePushed || this.scene.time.paused || this.scene.registry.get('combat') === false) {
       return;
     }
     // Наследник здесь решает: просто идти или ещё и стрелять.
@@ -295,6 +307,16 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
     this.holdMark = undefined;
     const moving = this.holdWasMoving;
     this.holdWasMoving = false;
+    if (this.wavePushed || this.returningFromPush) {
+      if (this.anims.isPaused) {
+        this.anims.resume();
+      }
+      if (!this.wavePushed && !this.outOfCombat) {
+        this.returningFromPush = false;
+        this.resumeAfterWavePush();
+      }
+      return;
+    }
     if (moving) {
       this.resumeMarch();
       return;
@@ -407,15 +429,51 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
     if (!body?.enable) {
       return;
     }
+    this.shiftWithBody(body, pixels);
+    // Глушение само вернёт шаг. Иначе стойка запомнит ход и после вспышки останется на месте.
+    if (this.reachesBase && !this.wavePushed && this.holdLeft <= 0) {
+      this.resumeMarch();
+    }
+  }
+
+  beginWavePush(): boolean {
+    const body = this.body as Phaser.Physics.Arcade.Body | null;
+    if (!body?.enable || this.outOfCombat) {
+      return false;
+    }
+    this.wavePushed = true;
+    body.stop();
+    return true;
+  }
+
+  pushWithWave(x: number): void {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    body.stop();
+    this.shiftWithBody(body, Math.max(0, x - this.x));
+  }
+
+  endWavePush(): void {
+    this.wavePushed = false;
+    if (!this.active || this.outOfCombat) {
+      return;
+    }
+    // ЭМИ может задержать возврат. После его конца нужно продолжить путь с новой точки.
+    this.returningFromPush = this.held();
+    if (!this.returningFromPush) {
+      this.resumeAfterWavePush();
+    }
+  }
+
+  protected resumeAfterWavePush(): void {
+    this.resumeMarch();
+  }
+
+  private shiftWithBody(body: Phaser.Physics.Arcade.Body, pixels: number): void {
     this.x += pixels;
     body.x += pixels;
     body.prevFrame.x += pixels;
     body.updateCenter();
     this.syncBar();
-    // Глушение само вернёт шаг. Иначе стойка запомнит ход и после вспышки останется на месте.
-    if (this.reachesBase && this.holdLeft <= 0) {
-      this.resumeMarch();
-    }
   }
 
   // Упирает юнита в правый край проволоки и гасит шаг.

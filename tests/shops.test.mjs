@@ -162,7 +162,7 @@ test('в режиме gift все карточки стоят единицу д�
       }
     }
   }
-  assert.deepEqual([changes.length, mounts.length, saves.length], [38, 5, 47]);
+  assert.deepEqual([changes.length, mounts.length, saves.length], [39, 5, 48]);
   const restored = shops({ module });
   const snapshot = wave.capture();
   restored.wave.restore(snapshot);

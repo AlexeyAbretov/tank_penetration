@@ -7,7 +7,7 @@ import { EnemyUnit } from './EnemyUnit';
 export type { Strike } from './EnemyUnit';
 
 export abstract class FlyingEnemy extends EnemyUnit {
-  private phase: 'fly' | 'hover' = 'fly';
+  protected phase: 'fly' | 'hover' = 'fly';
   private destX = 0;
   private destY = 0;
 
@@ -20,6 +20,10 @@ export abstract class FlyingEnemy extends EnemyUnit {
     this.pickDest();
     this.phase = 'fly';
     this.steer();
+  }
+
+  protected override resumeAfterWavePush(): void {
+    this.march();
   }
 
   // Темп меняет скорость перелёта сразу. На зависании тело и так стоит.

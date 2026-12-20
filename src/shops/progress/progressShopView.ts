@@ -109,6 +109,9 @@ export function progressShopView(
         level('empStun', card.stun, 'duration'),
         mode('autoEmp', auto.use, auto.emp),
       ]),
+      tab('push', [
+        mode('autoPush', auto.use, auto.push),
+      ]),
       tab('resources', [
         level('coins', card.coin, 'plus'),
         level('points', card.point, 'plus'),

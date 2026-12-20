@@ -21,10 +21,14 @@ export class EmpAbility extends AutoAbility {
     private readonly scene: Phaser.Scene,
     private readonly purchases: EmpPurchases,
     private readonly bonuses: EmpBonuses,
-    private readonly effects: Pick<BattleEffects, 'descent' | 'empSpread'>,
+    private readonly effects: Pick<BattleEffects, 'descent' | 'forceField'>,
     private readonly onPulse: (stunMs: number) => void,
     private readonly shouldAutoLaunch: () => boolean,
   ) { super(); }
+
+  get flashing(): boolean {
+    return !!this.flash;
+  }
 
   get owned(): boolean {
     return this.purchases.empOwned;
@@ -51,7 +55,7 @@ export class EmpAbility extends AutoAbility {
     const spreading = frame === undefined ? this.elapsedMs >= EmpFlash.spreadMs : frame >= EmpFlash.spreadFrame;
     if (spreading && !this.spreadPlayed) {
       this.spreadPlayed = true;
-      this.effects.empSpread.play();
+      this.effects.forceField.play();
     }
     if (frame === undefined && this.elapsedMs >= EmpFlash.playMs) {
       this.finish(flash);

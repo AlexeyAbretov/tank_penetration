@@ -3,6 +3,7 @@
 import { cooldownFor } from '@/abilities/cooldown';
 import { artilleryRules as artillery } from '@/abilities/artillery/artilleryRules';
 import { empRules as emp } from '@/abilities/emp/empRules';
+import { pushRules } from '@/abilities/push/pushRules';
 import { BomberStrike } from '@/abilities/bomber/BomberStrike';
 import { EnergyWall } from '@/abilities/wall/EnergyWall';
 import { IonCannon } from '@/abilities/ion/IonCannon';
@@ -117,6 +118,7 @@ const equipment = {
   wallOwned: EnergyWall.shop,
   bomberOwned: BomberStrike.shop,
   empOwned: emp.shop,
+  pushOwned: pushRules.shop,
 } satisfies Record<Gear, { cost: number }>;
 
 export function gearOffer(key: Gear, shop: Readonly<WavePurchases>, coins: number) {
