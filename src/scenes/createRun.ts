@@ -100,7 +100,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const wallet = new RunWallet(hud, bonuses, requestSave, save);
   const shop = new Shop(scene, hud, player.tank, wallet, bonuses, actions.nextWave, save, actions.syncMode, ShopView);
   const combat = new Combat(scene, player.tank, enemies, shop.purchases, bonuses, enemyShots,
-    { onKill: wallet.reward, onBaseHit: actions.onBaseHit }, fx);
+    { onKill: wallet.reward, onBaseHit: actions.onBaseHit, baseHealthRatio: () => player.healthRatio }, fx);
   const snapshot = new RunSnapshot(campaign.combatSave, {
     registry: scene.registry, wallet, player, shop, combat, waves, hud,
   });

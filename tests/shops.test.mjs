@@ -162,7 +162,7 @@ test('в режиме gift все карточки стоят единицу д�
       }
     }
   }
-  assert.deepEqual([changes.length, mounts.length, saves.length], [38, 5, 45]);
+  assert.deepEqual([changes.length, mounts.length, saves.length], [38, 5, 47]);
   const restored = shops({ module });
   const snapshot = wave.capture();
   restored.wave.restore(snapshot);
@@ -174,7 +174,7 @@ test('в режиме gift все карточки стоят единицу д�
     assert.equal(restored.wave.capture()[key], false);
     assert.equal(restored.wave.purchases[key], undefined);
   }
-  assert.deepEqual([wallet.coins, progress.score], [1000000 - 38, 1000000 - 45]);
+  assert.deepEqual([wallet.coins, progress.score], [1000000 - changes.length, 1000000 - saves.length]);
   for (const [key, value] of Object.entries(wave.capture())) {
     assert.equal(value, typeof value === 'boolean' ? true : 1, key);
   }

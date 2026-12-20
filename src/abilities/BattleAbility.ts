@@ -3,7 +3,7 @@
 import type { AbilityStatus } from './AbilityController';
 
 export abstract class BattleAbility {
-  private cooldownMs = 0;
+  protected cooldownMs = 0;
 
   abstract get owned(): boolean;
   protected abstract get durationMs(): number;
@@ -53,17 +53,19 @@ export abstract class AutoAbility extends BattleAbility {
     }
   }
 
-  // Секунда до автоприменения складывается только из времени боя.
-  tickAuto(deltaMs: number, fighting: boolean): void {
-    if (!fighting) {
-      return;
-    }
+  override tick(deltaMs: number, fighting: boolean): void {
+    // Если откат закончился посреди кадра, в секунду ожидания входит только остаток кадра.
+    const readyDelta = Math.max(0, deltaMs - this.cooldownMs);
+    super.tick(deltaMs, fighting);
     if (!this.enabled || !this.ready) {
       this.readyMs = 0;
-      return;
+    } else if (fighting) {
+      this.readyMs = Math.min(AUTO_APPLY_DELAY_MS, this.readyMs + readyDelta);
     }
-    this.readyMs = Math.min(AUTO_APPLY_DELAY_MS, this.readyMs + deltaMs);
-    if (this.readyMs >= AUTO_APPLY_DELAY_MS) {
+  }
+
+  tickAuto(): void {
+    if (this.enabled && this.ready && this.readyMs >= AUTO_APPLY_DELAY_MS) {
       this.launch(true);
     }
   }

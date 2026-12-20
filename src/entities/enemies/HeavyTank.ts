@@ -23,6 +23,7 @@ type Axle = { key: string; cx: number; cy: number; radius: number };
 type Roller = { image: Phaser.GameObjects.Image; cx: number; cy: number; radius: number };
 
 export class HeavyTank extends RangedEnemy {
+  override bossPhase: 'approach' | 'attack' = 'approach';
   override mechanical(): boolean {
     return true;
   }
@@ -358,6 +359,7 @@ export class HeavyTank extends RangedEnemy {
     const shot = this.shotPose();
     this.spawnShot(shot.x, shot.y, shot.angle);
     this.onFire(shot.x, shot.y, shot.angle);
+    this.bossPhase = 'attack';
   }
 
   override march(): void {

@@ -8,13 +8,13 @@ Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
   value: { getItem: () => null, setItem() {}, removeItem() {} },
 });
-const { GameSceneFactory, combatBonuses } = await load('./tests/gameFixture.mjs');
+const { GameSceneFactory, combatBonuses, t } = await load('./tests/gameFixture.mjs');
 
 class Panel {
   show(view) { this.view = view; }
   refresh(view) { this.view = view; }
   setPaused() {}
-  get stun() { return this.view.tabs.find(tab => tab.id === 'emp').cards.at(-1); }
+  get stun() { return this.view.tabs.find(tab => tab.id === 'emp').cards.find(card => card.title === t().card.stun); }
 }
 
 function shops({ difficulty = 'normal', owned = true, waveLevel = 0, progressLevel = 0 } = {}) {

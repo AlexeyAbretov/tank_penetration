@@ -2,5 +2,6 @@
 
 export type CombatCallbacks = {
   onKill: (coinReward: number, scoreReward: number) => void;
+  baseHealthRatio: () => number;
   onBaseHit: (amount: number) => void;
 };

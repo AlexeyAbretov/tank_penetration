@@ -122,7 +122,9 @@ export class CombatSystem implements CombatPort {
       scene, purchases, bonuses, () => this.mineKeepOut(), (mine) => this.stepsOn(mine),
       (x, y) => this.blastEnemies(x, y, Mines.shop.blastRadius, this.minesDamage()),
     );
-    this.nuclear = new NuclearAbility(scene, purchases, bonuses, () => this.detonateNuclear());
+    this.nuclear = new NuclearAbility(
+      scene, purchases, bonuses, () => this.detonateNuclear(), () => this.shouldDropNuclear(),
+    );
     this.bomber = new BomberAbility(
       scene, purchases, bonuses, EnergyWall.outerFace(wallX), () => this.bomberHeight(),
       (x, y) => this.blastEnemies(x, y, BomberStrike.shop.blastRadius, this.bomberDamage()),
@@ -142,7 +144,9 @@ export class CombatSystem implements CombatPort {
       }),
       wall: new WallAbility(this.wall, purchases, bonuses, wallX, enemyShots, effects),
       bomber: this.bomber,
-      emp: new EmpAbility(scene, purchases, bonuses, effects, (ms) => this.pulseEmp(ms)),
+      emp: new EmpAbility(
+        scene, purchases, bonuses, effects, (ms) => this.pulseEmp(ms), () => this.shouldPulseEmp(),
+      ),
     }, (id) => this.acceptAbilityRequest(id));
     this.burns = new BurnSystem(scene);
     // Дебаг-наследник здесь включает рамки хитбоксов. В обычной партии метод пуст.
@@ -260,6 +264,36 @@ export class CombatSystem implements CombatPort {
     }
     const unit = alive[Phaser.Math.Between(0, alive.length - 1)];
     return unit ? unit.hitCenter() : null;
+  }
+
+  private shouldDropNuclear(): boolean {
+    const critical = this.callbacks.baseHealthRatio() < 0.3;
+    let count = 0;
+    for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
+      if (!this.onScreen(unit) || unit.hp <= 0) continue;
+      count++;
+      if (count >= 20 || (critical && (count >= 5 || unit.bossPhase !== undefined))) return true;
+    }
+    return false;
+  }
+
+  private shouldPulseEmp(): boolean {
+    // В порядке ABILITY_IDS бомба уже могла стартовать в этом кадре.
+    // После удара считаем уцелевших заново, даже если облако ещё видно.
+    if (this.nuclear.falling) return false;
+    let count = 0;
+    for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
+      if (!this.onScreen(unit) || unit.hp <= 0) continue;
+      count++;
+      if (count >= 10 || unit.bossPhase === 'attack') return true;
+    }
+    let flying = 0;
+    for (const shot of this.enemyShots.getChildren()) {
+      if (!(shot instanceof AirShot) || !shot.active || shot.hasBounced()) continue;
+      flying++;
+      if (flying >= 3) return true;
+    }
+    return false;
   }
 
   // Купол уже погас. Пехота и техника стоят. Ракеты и ударные дроны рвутся без урона по танку.

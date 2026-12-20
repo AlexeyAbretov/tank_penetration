@@ -127,6 +127,10 @@ export type SavedProgress = {
   autoWall: boolean;
   // Выключатель уже купленного автоприменения. Пока false, завеса ждёт клавишу или иконку.
   autoWallOn: boolean;
+  autoNuclear: boolean;
+  autoNuclearOn: boolean;
+  autoEmp: boolean;
+  autoEmpOn: boolean;
 };
 
 export class ProgressSave {
@@ -220,6 +224,10 @@ export class ProgressSave {
       autoBomberOn: false,
       autoWall: false,
       autoWallOn: false,
+      autoNuclear: false,
+      autoNuclearOn: false,
+      autoEmp: false,
+      autoEmpOn: false,
     };
   }
 
@@ -338,6 +346,10 @@ function parseProgress(value: unknown): SavedProgress | null {
     // Старые сохранения не писали автоприменение завесы: она ждала клавишу.
     autoWall: value.autoWall === true,
     autoWallOn: value.autoWall === true && value.autoWallOn !== false,
+    autoNuclear: value.autoNuclear === true,
+    autoNuclearOn: value.autoNuclear === true && value.autoNuclearOn !== false,
+    autoEmp: value.autoEmp === true,
+    autoEmpOn: value.autoEmp === true && value.autoEmpOn !== false,
   };
 }
 

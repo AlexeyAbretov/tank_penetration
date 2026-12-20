@@ -15,5 +15,5 @@ export const ABILITY_DIGITS = {
   emp: 7,
 } as const satisfies Record<AbilityId, 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9>;
 
-export const AUTO_APPLY_IDS = ['artillery', 'mines', 'ion', 'wall', 'bomber'] as const satisfies readonly AbilityId[];
+export const AUTO_APPLY_IDS = ABILITY_IDS;
 export type AutoApplyId = typeof AUTO_APPLY_IDS[number];

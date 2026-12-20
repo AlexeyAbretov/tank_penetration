@@ -8,7 +8,7 @@ globalThis.window = { location: { search: '' } };
 const {
   ABILITY_IDS, AUTO_APPLY_IDS, abilityList, GameSceneFactory, WavePurchases, abilityCombat, combatBonuses,
   ArtilleryAbility, BarbedWire, BomberStrike, EnemyShot, EnergyWall, IonCannon, Mines, NuclearStrike,
-  GuidedRocket, ProjectileSystem,
+  GuidedRocket, ProjectileSystem, soldier, StrikeDrone,
 } = await load('./tests/gameFixture.mjs');
 
 function battle(ids, search = '', levels = {}) {
@@ -53,6 +53,7 @@ for (const config of cooldownCases) {
 
 test('один кадр и ряд иконок сохраняют порядок независимо от порядка команд', t => {
   const order = ['artillery', 'mines', 'nuclear', 'ion', 'wall', 'bomber', 'emp'];
+  assert.deepEqual(AUTO_APPLY_IDS, order);
   assert.deepEqual(ABILITY_IDS, order);
   assert.deepEqual(abilityList.map(icon => icon.id), order);
   const { abilities, keys, combat } = battle(order, '?debug');
@@ -236,7 +237,119 @@ test('ручная стена не ждёт выстрела, автостена
   assert.equal(combat.shieldFace(), null);
 });
 
-test('атомный удар требует команды, магазин ждёт облако и последний разрыв бомбы', t => {
+function airShot(Type) {
+  return Object.assign(Object.create(Type.prototype), { active: true });
+}
+
+test('авто-ЭМИ ждёт секунду после отката и считает ракеты и дроны вместе', () => {
+  const { abilities, shots, sounds } = battle(['emp']);
+  abilities.setAuto('emp', true);
+  abilities.setCooldown('emp', 500);
+  shots.push(airShot(GuidedRocket), airShot(StrikeDrone), airShot(GuidedRocket));
+  abilities.tick(1499, true);
+  abilities.tick(5000, false);
+  assert.deepEqual(sounds, []);
+  shots[2].active = false;
+  shots.push(airShot(EnemyShot));
+  abilities.tick(1, true);
+  assert.equal(abilities.status('emp').remainingMs, 0);
+  shots[2].active = true;
+  abilities.tick(1, true);
+  assert.deepEqual(sounds, ['descent']);
+});
+
+test('авто-ЭМИ ждёт десятого живого врага в кадре или начала атаки босса', () => {
+  for (const boss of [false, true]) {
+    const { abilities, units, sounds } = battle(['emp']);
+    abilities.setAuto('emp', true);
+    for (let i = 0; i < 9; i++) units.push(soldier(i));
+    units.push({ ...soldier(9), x: 9000 }, { ...soldier(10), outOfCombat: true }, { ...soldier(11), hp: 0 });
+    if (boss) units[0].bossPhase = 'approach';
+    abilities.tick(1000, true);
+    assert.deepEqual(sounds, []);
+    if (boss) units[0].bossPhase = 'attack';
+    else units[9].x = 500;
+    abilities.tick(1, true);
+    assert.deepEqual(sounds, ['descent']);
+  }
+});
+
+test('при здоровье ниже 30% для бомбы хватает пяти врагов или одного босса', t => {
+  const drop = t.mock.method(NuclearStrike, 'drop', () => ({ cancel() {} }));
+  for (const boss of [false, true]) {
+    const { abilities, units, combat } = battle(['nuclear']);
+    abilities.setAuto('nuclear', true);
+    for (let i = 0; i < (boss ? 1 : 5); i++) units.push(soldier(i));
+    if (boss) units[0].bossPhase = 'approach';
+    combat.callbacks.baseHealthRatio = () => 0.3;
+    abilities.tick(1000, true);
+    assert.equal(abilities.status('nuclear').remainingMs, 0);
+    combat.callbacks.baseHealthRatio = () => 0.299;
+    units[0].active = false;
+    abilities.tick(1, true);
+    assert.equal(abilities.status('nuclear').remainingMs, 0);
+    units[0].active = true;
+    abilities.tick(1, true);
+    assert.ok(abilities.status('nuclear').remainingMs > 0);
+  }
+  assert.equal(drop.mock.callCount(), 2);
+});
+
+test('при 20 врагах бомба опережает авто-ЭМИ, после удара решают оставшиеся ракеты', t => {
+  let impact;
+  t.mock.method(NuclearStrike, 'drop', (_, hit) => {
+    impact = hit;
+    return { cancel() {} };
+  });
+  t.mock.method(NuclearStrike, 'boom', () => {});
+  for (const rockets of [0, 3]) {
+    const { abilities, shots, units, sounds } = battle(['emp', 'nuclear']);
+    abilities.setAuto('nuclear', true);
+    for (let i = 0; i < 19; i++) units.push(soldier(i));
+    abilities.tick(1000, true);
+    assert.equal(abilities.status('nuclear').remainingMs, 0);
+    abilities.setAuto('emp', true);
+    units.push(soldier(19));
+    abilities.tick(1000, true);
+    assert.ok(abilities.status('nuclear').remainingMs > 0);
+    for (let i = 0; i < rockets; i++) shots.push(airShot(GuidedRocket));
+    abilities.tick(200, true);
+    assert.deepEqual(sounds, []);
+    impact();
+    abilities.tick(1, true);
+    assert.deepEqual(sounds, rockets ? ['descent'] : []);
+  }
+});
+
+test('очистка отменяет падение бомбы и сбрасывает ожидание ЭМИ', t => {
+  const { abilities, units, sounds } = battle(['emp', 'nuclear']);
+  const cancel = t.mock.fn();
+  t.mock.method(NuclearStrike, 'drop', () => ({ cancel }));
+  abilities.setAuto('emp', true);
+  abilities.request('nuclear');
+  abilities.tick(1000, true);
+  abilities.clear();
+  assert.equal(cancel.mock.callCount(), 1);
+  units.push({ ...soldier(0), bossPhase: 'attack' });
+  abilities.tick(999, true);
+  assert.deepEqual(sounds, []);
+  abilities.tick(1, true);
+  assert.deepEqual(sounds, ['descent']);
+});
+
+test('ручной ЭМИ доступен во время падения бомбы даже без целей', t => {
+  const { abilities, sounds } = battle(['emp', 'nuclear']);
+  t.mock.method(NuclearStrike, 'drop', () => ({ cancel() {} }));
+  for (const id of ['emp', 'nuclear']) {
+    abilities.setAuto(id, true);
+    abilities.request(id);
+  }
+  abilities.tick(1000, true);
+  assert.deepEqual(sounds, ['descent']);
+  assert.ok(abilities.status('nuclear').remainingMs > 0);
+});
+
+test('атомный удар без авторежима требует команды, магазин ждёт облако и последний разрыв бомбы', t => {
   const { abilities, combat, scene } = battle(['bomber', 'nuclear']);
   let drop, bomb;
   t.mock.method(NuclearStrike, 'drop', (_, onImpact) => {
@@ -267,7 +380,6 @@ test('атомный удар требует команды, магазин жд
 });
 
 test('луч идёт в магазине с длительностью на момент пуска', t => {
-  assert.deepEqual(AUTO_APPLY_IDS, ['artillery', 'mines', 'ion', 'wall', 'bomber']);
   const { scene, purchases, abilities } = battle(['ion']);
   const beam = {
     setDepth() { return this; }, setPosition(x) { this.x = x; }, setOrigin() {}, setScale() {},

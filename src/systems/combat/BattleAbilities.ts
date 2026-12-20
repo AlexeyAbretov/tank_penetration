@@ -3,9 +3,9 @@
 import Phaser from 'phaser';
 import type { AbilityController, AbilityStatus } from '@/abilities/AbilityController';
 import { ABILITY_DIGITS, ABILITY_IDS, type AbilityId, type AutoApplyId } from '@/abilities/abilityIds';
-import { AutoAbility, type BattleAbility } from '@/abilities/BattleAbility';
+import type { AutoAbility } from '@/abilities/BattleAbility';
 
-type Handlers = Record<AbilityId, BattleAbility> & Record<AutoApplyId, AutoAbility>;
+type Handlers = Record<AbilityId, AutoAbility>;
 
 export class BattleAbilities implements AbilityController {
   private readonly pending = new Set<AbilityId>();
@@ -58,8 +58,8 @@ export class BattleAbilities implements AbilityController {
     if (requested && ability.owned && this.acceptRequest(id) && canActivate) {
       ability.request();
     }
-    if (ability instanceof AutoAbility) {
-      ability.tickAuto(deltaMs, canActivate);
+    if (canActivate) {
+      ability.tickAuto();
     }
   }
 

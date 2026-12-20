@@ -90,7 +90,10 @@ export function progressShopView(
         level('minesCooldown', card.reload1, 'cooldown'),
         mode('autoMines', auto.use, auto.mines),
       ]),
-      tab('nuclear', [level('nuclearCooldown', card.reload1, 'cooldown')]),
+      tab('nuclear', [
+        level('nuclearCooldown', card.reload1, 'cooldown'),
+        mode('autoNuclear', auto.use, auto.nuclear),
+      ]),
       tab('wall', [
         level('wallDuration', card.duration, 'duration'),
         level('wallCooldown', card.reload01, 'cooldown'),
@@ -104,6 +107,7 @@ export function progressShopView(
       tab('emp', [
         level('empCooldown', card.reload1, 'cooldown'),
         level('empStun', card.stun, 'duration'),
+        mode('autoEmp', auto.use, auto.emp),
       ]),
       tab('resources', [
         level('coins', card.coin, 'plus'),

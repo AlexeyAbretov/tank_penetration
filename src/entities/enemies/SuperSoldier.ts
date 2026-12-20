@@ -20,6 +20,7 @@ import { EnemyUnit } from './EnemyUnit';
 type Dash = 'run' | 'burst' | 'idle';
 
 export class SuperSoldier extends EnemyUnit {
+  override bossPhase: 'approach' | 'attack' = 'approach';
   // База формулы запаса. Полное здоровье считает hpForAppearance.
   static readonly baseHp = 100;
   // Прибавка за каждый шаг шкалы босс-волн, даже если на этом шаге вышел только танк.
@@ -473,6 +474,7 @@ export class SuperSoldier extends EnemyUnit {
       return false;
     }
     this.fireOne();
+    this.bossPhase = 'attack';
     this.shotsLeft -= 1;
     this.shotWait = SuperSoldier.burstGap;
     if (this.shotsLeft <= 0) {

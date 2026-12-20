@@ -63,7 +63,7 @@ export function abilityCombat(profile, purchases, bonuses) {
     afterConstruct() {}
   }
   const combat = new Combat(scene, {}, { getChildren: () => units }, purchases, bonuses,
-    { getChildren: () => shots }, {}, {
+    { getChildren: () => shots }, { baseHealthRatio: () => 1, onKill() {} }, {
       descent: { play: () => sounds.push('descent') },
       empSpread: { play: () => sounds.push('spread') },
       laserShot: { play: () => sounds.push('wall') },

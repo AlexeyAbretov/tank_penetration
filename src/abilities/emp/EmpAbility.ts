@@ -4,7 +4,7 @@ import type Phaser from 'phaser';
 import type { BattleEffects } from '@/sounds/BattleEffects';
 import type { CombatBonuses } from '@/systems/combat/combatBonuses';
 import type { WavePurchases } from '@/shops/wave/WavePurchases';
-import { BattleAbility } from '../BattleAbility';
+import { AutoAbility } from '../BattleAbility';
 import { cooldownFor } from '../cooldown';
 import { EmpFlash } from './EmpFlash';
 import { empRules } from './empRules';
@@ -12,7 +12,7 @@ import { empRules } from './empRules';
 type EmpPurchases = Readonly<Pick<WavePurchases, 'empOwned' | 'empCooldownLevel' | 'empStunLevel'>>;
 type EmpBonuses = Pick<CombatBonuses, 'empCooldownLevel' | 'empStunLevel'>;
 
-export class EmpAbility extends BattleAbility {
+export class EmpAbility extends AutoAbility {
   private flash?: EmpFlash;
   private elapsedMs = 0;
   private spreadPlayed = false;
@@ -23,6 +23,7 @@ export class EmpAbility extends BattleAbility {
     private readonly bonuses: EmpBonuses,
     private readonly effects: Pick<BattleEffects, 'descent' | 'empSpread'>,
     private readonly onPulse: (stunMs: number) => void,
+    private readonly shouldAutoLaunch: () => boolean,
   ) { super(); }
 
   get owned(): boolean {
@@ -57,8 +58,8 @@ export class EmpAbility extends BattleAbility {
     }
   }
 
-  protected launch(): void {
-    if (this.flash) {
+  protected launch(automatic: boolean): void {
+    if (this.flash || (automatic && !this.shouldAutoLaunch())) {
       return;
     }
     this.startCooldown();
@@ -70,7 +71,8 @@ export class EmpAbility extends BattleAbility {
     this.effects.descent.play();
   }
 
-  cancel(): void {
+  override cancel(): void {
+    super.cancel();
     this.flash?.cancel();
     this.flash = undefined;
   }

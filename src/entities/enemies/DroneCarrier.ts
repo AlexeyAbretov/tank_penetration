@@ -13,6 +13,7 @@ import { FlyingEnemy, type Strike } from './FlyingEnemy';
 import { StrikeDrone } from '../projectiles/StrikeDrone';
 
 export class DroneCarrier extends FlyingEnemy {
+  override bossPhase: 'approach' | 'attack' = 'approach';
   static readonly debutWave = 50;
   // На одной босс-волне больше этого числа не выходит.
   static readonly maxOnField = 2;
@@ -281,6 +282,7 @@ export class DroneCarrier extends FlyingEnemy {
     this.elapsed += step;
     if (this.shotsLeft > 0 && this.elapsed >= this.nextShot) {
       this.fireDrone();
+      this.bossPhase = 'attack';
       this.shotsLeft -= 1;
       if (this.shotsLeft > 0) {
         this.nextShot += Phaser.Math.Between(DroneCarrier.droneGapMin, DroneCarrier.droneGapMax);

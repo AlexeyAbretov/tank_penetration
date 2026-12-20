@@ -13,6 +13,8 @@ const STARTING_PURCHASES = [
   ['autoIon', 'autoIonOn', false],
   ['autoWall', 'autoWallOn', false],
   ['autoBomber', 'autoBomberOn', false],
+  ['autoNuclear', 'autoNuclearOn', false],
+  ['autoEmp', 'autoEmpOn', false],
 ] as const;
 
 export class DebugProgressSave extends ProgressSave {

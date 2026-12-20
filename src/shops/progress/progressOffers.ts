@@ -35,6 +35,8 @@ const autoPrices = {
   autoIon: 20_000,
   autoWall: 20_000,
   autoBomber: 20_000,
+  autoNuclear: 20_000,
+  autoEmp: 20_000,
 } satisfies Record<AutoMode, number>;
 
 export function autoOffer(key: AutoMode, progress: Readonly<SavedProgress>) {

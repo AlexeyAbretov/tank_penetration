@@ -30,6 +30,7 @@ type Drop = { kind: TroopKind; y: number; stop: 0 | 1 };
 type TroopDrop = (kind: TroopKind, x: number, y: number) => void;
 
 export class Btr extends RangedEnemy {
+  override bossPhase: 'approach' | 'attack' = 'approach';
   static readonly debutWave = 60;
   static readonly baseHp = 1000;
   static readonly hpPerAppearance = 500;
@@ -626,6 +627,7 @@ export class Btr extends RangedEnemy {
     const shot = this.shotPose();
     this.spawnShot(shot.x, shot.y, shot.angle);
     this.onFire(shot.x, shot.y, shot.angle);
+    this.bossPhase = 'attack';
   }
 
   private aimRotation(): number {

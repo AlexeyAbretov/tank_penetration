@@ -149,6 +149,8 @@ export const en: Locale = {
     beam: 'beam after 1 s',
     flyover: 'flyover after 1 s',
     wall: 'blocks an incoming shot',
+    nuclear: 'crowds or low base HP',
+    emp: 'air raids, crowds or boss attacks',
     mines: 'mines after 1 s',
   },
 

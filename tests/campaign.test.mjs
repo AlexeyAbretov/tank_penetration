@@ -143,6 +143,33 @@ test('открытый магазин не начисляет награду д�
   assert.equal(menu.campaign.canResumeCampaign(), false);
 });
 
+test('старый прогресс получает два независимых авторежима только после оплаты', async () => {
+  const data = new Map([[progressKey, JSON.stringify({ ...JSON.parse(oldProgress), score: 40000 })]]);
+  const { GameSceneFactory, WavePurchases } = await loadGame(data);
+  const [, , , game] = GameSceneFactory.scenes();
+  const shop = game.profile.progressShop;
+  let view;
+  shop.panel = { show(v) { view = v; }, refresh(v) { view = v; } };
+  shop.open(new WavePurchases());
+  for (const id of ['emp', 'nuclear']) {
+    assert.equal(shop.autoApplyOwned(id), false);
+    assert.equal(shop.autoApplyEnabled(id), false);
+    const card = view.tabs.find(tab => tab.id === id).cards.at(-1);
+    const before = shop.progress.score;
+    card.buy();
+    card.buy();
+    assert.equal(shop.progress.score, before - 20000);
+    assert.equal(shop.autoApplyEnabled(id), true);
+  }
+  shop.toggleAutoApply('emp');
+  const [, , , next] = GameSceneFactory.scenes();
+  const restored = next.profile.progressShop;
+  assert.equal(restored.autoApplyOwned('emp'), true);
+  assert.equal(restored.autoApplyEnabled('emp'), false);
+  assert.equal(restored.autoApplyEnabled('nuclear'), true);
+  assert.equal(restored.progress.score, 0);
+});
+
 test('в новом дебаге все три режима включены, после загрузки выключатели сохраняют выбор', async () => {
   const data = new Map();
   const { GameSceneFactory: factory } = await loadGame(data, true);
@@ -151,9 +178,16 @@ test('в новом дебаге все три режима включены, п
   assert.equal(shop.autoFireEnabled(), true);
   assert.equal(shop.autoAimEnabled(), true);
   assert.equal(shop.autoShopEnabled(), true);
+  for (const id of ['emp', 'nuclear']) {
+    assert.equal(shop.autoApplyOwned(id), true);
+    assert.equal(shop.autoApplyEnabled(id), false);
+  }
+  shop.toggleAutoApply('emp');
   shop.toggleAutoAim();
   shop.toggleAutoShop();
   const [, , , reloaded] = factory.scenes();
+  assert.equal(reloaded.profile.progressShop.autoApplyEnabled('emp'), true);
+  assert.equal(reloaded.profile.progressShop.autoApplyEnabled('nuclear'), false);
   assert.equal(reloaded.profile.progressShop.autoFireEnabled(), true);
   assert.equal(reloaded.profile.progressShop.autoAimOwned(), true);
   assert.equal(reloaded.profile.progressShop.autoAimEnabled(), false);

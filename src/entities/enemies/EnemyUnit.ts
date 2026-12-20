@@ -58,6 +58,8 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
   // true, когда юнит уже «выбыл»: дошёл до базы или его убили.
   // По такому юниту больше не стреляют и он сам больше не действует.
   outOfCombat = false;
+  // Только у боссов. После первого выстрела угроза сохраняется и между залпами.
+  bossPhase?: 'approach' | 'attack';
   // Сколько миллисекунд до следующего удара проволокой. 0 — можно бить сейчас.
   private wireHurtMs = 0;
 

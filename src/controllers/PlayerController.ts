@@ -58,6 +58,10 @@ export class PlayerController {
     return this.hp;
   }
 
+  get healthRatio(): number {
+    return this.hp / this.baseHp;
+  }
+
   reset(): void {
     this.hp = this.baseHp;
     this.gameOver = false;
