@@ -78,6 +78,7 @@ WebView2: проект `webview/TankPenetration.csproj`, сборка — `scrip
 | `src/debug` | Рамки хитбоксов, линейка поля, подписи здоровья врагов и переключатели проверки | Код обычной партии |
 | `src/images` | Один вызов предзагрузки картинок | Свой рисунок |
 | `public` | Файлы, которые грузит браузер. Картинки — `assets/<группа>/`, у врага — `assets/enemies/<вид>/`. Звуки — `audio/<группа>/` | Логика |
+| `tests` | Автотесты без клиента. В корне лежат `load.mjs`, `phaserStub.mjs`, `gameFixture.mjs` и `cooldownCases.mjs`. Остальные файлы — в подпапках по области: `abilities`, `combat`, `shops`, `saves`, `waves`, `ui`, `gfx`, `debug`, `scenes`, `sounds`, `build`, `docs` | Игровая логика |
 
 `src/shops/shopPrice.ts` — единственное место, где подарочная сборка подменяет цену. Вне этой сборки ту же функцию множит выбранная сложность.
 
