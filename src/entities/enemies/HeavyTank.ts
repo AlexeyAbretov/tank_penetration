@@ -3,7 +3,7 @@
 // Гусеница прокручивается на ходу, каждый каток крутится целиком, и остаются две колеи на всю длину ленты, каждую толщиной с неё. После загрузки след дорисовывается от правого края поля: путь туда известен. При гибели колеи гаснут. Ствол отдельный: отдача сдвигает его в башню.
 // Корпус дрожит от мотора и гудит, пока жив. С кормы идёт чёрный дым на юго-восток.
 // Лязг гусениц только на ходу: рубеж и ЭМИ корпус останавливают, и лязг смолкает.
-// При гибели живой корпус сменяется сгоревшим остовом. Дым идёт из пролома башни.
+// При гибели живой корпус сменяется сгоревшим остовом того же размера. Дым идёт из пролома башни.
 
 import Phaser, { type Scene } from 'phaser';
 import { GAME, enemyHasteOf } from '@/gameConfig';
@@ -61,9 +61,9 @@ export class HeavyTank extends RangedEnemy {
     bodyX: 50,
     bodyY: 32,
   };
-  // Остов на том же холсте, но рисунок сдвинут относительно живого корпуса.
-  // Живой якорь (143, 112) приходится на пиксель остова (146, 111): гусеница остаётся на той же земле.
-  static readonly wreckFit = { originX: 146 / 256, originY: 111 / 128 };
+  // Остов на том же холсте, но рисунок крупнее живого корпуса: длина корпуса 202 px против 193.
+  // 193/202 сажает остов в ту же длину. Якорь (142, 114) держит гусеницу на той же земле.
+  static readonly wreckFit = { originX: 142 / 256, originY: 114 / 128, scale: 193 / 202 };
   // Пролом крыши башни. Столб дыма стоит здесь, пока остов лежит.
   static readonly wreckFlame = { x: 148, y: 40 };
   // Тот же срок, что труп пехоты.
@@ -502,7 +502,7 @@ export class HeavyTank extends RangedEnemy {
     return null;
   }
 
-  // Лежащая картинка сдвинута относительно живого кадра. Опора после смены текстуры сажает гусеницу на землю.
+  // Лежащая картинка сдвинута и крупнее живого кадра. Опора и масштаб после смены текстуры сажают гусеницу на землю.
   override kill(blastAt?: WorldPoint): void {
     const wasAlive = !this.outOfCombat;
     super.kill(blastAt);
@@ -531,6 +531,10 @@ export class HeavyTank extends RangedEnemy {
     if (!slain) {
       return;
     }
+    // Дым считает уже посаженный остов: иначе масштаб ещё живого корпуса уводит столб.
+    if (this.texture.key === HeavyTank.corpseKey) {
+      this.seatWreck();
+    }
     const nose = this.x - 50 * this.scaleX;
     const rear = this.x + 36 * this.scaleX;
     const chest = this.y - 36 * this.scaleY;
@@ -547,6 +551,7 @@ export class HeavyTank extends RangedEnemy {
   private seatWreck(): void {
     const fit = HeavyTank.wreckFit;
     this.setOrigin(fit.originX, fit.originY);
+    this.setScale(HeavyTank.placed.scale * fit.scale);
   }
 
   // Пролом башни в мире. Считает по опоре остова, а не по якорю ещё живого корпуса.

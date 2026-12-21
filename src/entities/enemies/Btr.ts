@@ -2,6 +2,7 @@
 // Сначала высаживает ракетчиков и штурмовиков, потом стрелков, на рубеже пулемёта бьёт очередью как пикап.
 // Диски колёс крутятся на всём пути. На рубеже пулемёта крутится только ствол.
 // Пока корпус жив, мотор гудит. Рубеж пулемёта и ЭМИ колёса останавливают, гул оставляют.
+// При гибели остаётся сгоревший остов того же размера, что живой корпус.
 
 import Phaser from 'phaser';
 import { enemyHasteOf, GAME } from '@/gameConfig';
@@ -68,7 +69,9 @@ export class Btr extends RangedEnemy {
     bodyX: 38,
     bodyY: 34,
   };
-  static readonly wreckFit = { originX: 140 / 256, originY: 64 / 128 };
+  // Остов крупнее живого корпуса: длина 224 px против 194. 194/224 сажает его в ту же длину.
+  // Якорь (133, 57) держит шины на той же земле.
+  static readonly wreckFit = { originX: 133 / 256, originY: 57 / 128, scale: 194 / 224 };
   // Пролом башни на остове. Дым стоит здесь, пока корпус лежит.
   static readonly wreckFlame = { x: 118, y: 38 };
   // Щека башни. Корень на три пикселя внутрь грани: отдача его не выдёргивает.
@@ -749,6 +752,7 @@ export class Btr extends RangedEnemy {
   private seatWreck(): void {
     const fit = Btr.wreckFit;
     this.setOrigin(fit.originX, fit.originY);
+    this.setScale(Btr.scale * fit.scale);
   }
 
   private wreckPoint(): { x: number; y: number } {

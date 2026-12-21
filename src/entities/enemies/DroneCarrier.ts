@@ -1,6 +1,7 @@
 // Летающая дрономатка. Босс дальней четверти поля: зависает и выпускает залп ударных дронов.
 // Здоровье снимают снаряд танка, пулемёт, рикошет и атомный взрыв. ЭМИ только держит её на месте.
 // Пока корпус жив и винты крутятся, они шумят. Под ЭМИ и после гибели шум молчит.
+// Остов садится на тень уже в размер живого корпуса.
 
 import Phaser from 'phaser';
 import { GAME } from '@/gameConfig';
@@ -59,6 +60,9 @@ export class DroneCarrier extends FlyingEnemy {
     bodyX: 36,
     bodyY: 48,
   };
+  // Остов крупнее живого корпуса: длина 237 px против 199. 199/237 сажает его в ту же длину.
+  // Якорь (125, 78) держит корпус на той же тени.
+  static readonly wreckFit = { originX: 125 / 256, originY: 78 / 128, scale: 199 / 237 };
   static readonly blast = [
     { x: 70, y: 70 },
     { x: 190, y: 64 },
@@ -254,6 +258,7 @@ export class DroneCarrier extends FlyingEnemy {
         }
         this.setTexture(DroneCarrier.corpseKey);
         this.setRotation(0);
+        this.seatWreck();
         this.smoke = wreckSmokeAt(this.scene, this.x, this.y - 18 * this.scaleY, 0.8 * this.scaleX);
         this.smoke.setDepth(this.depth + 0.4);
       },
@@ -350,6 +355,12 @@ export class DroneCarrier extends FlyingEnemy {
       top: Math.max(140, Math.round(head)),
       bottom: Math.min(540, Math.round(GAME.bannerY - foot)),
     };
+  }
+
+  private seatWreck(): void {
+    const fit = DroneCarrier.wreckFit;
+    this.setOrigin(fit.originX, fit.originY);
+    this.setScale(DroneCarrier.placed.scale * fit.scale);
   }
 
   // Шум, пока этот корпус жив и не под ЭМИ. Остов и падение уже молчат.
