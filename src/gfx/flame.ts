@@ -421,6 +421,56 @@ export function inPatch(px: number, py: number, points: Point[]): boolean {
   return false;
 }
 
+export type FlameRect = {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+};
+
+function gapToRect(px: number, py: number, rect: FlameRect): number {
+  const x = Phaser.Math.Clamp(px, rect.left, rect.right);
+  const y = Phaser.Math.Clamp(py, rect.top, rect.bottom);
+  return Math.hypot(px - x, py - y);
+}
+
+// Отрезок с радиусом: у струи он растёт к концу, у дуги костров держится постоянным.
+function sweepHitsRect(
+  from: Point,
+  to: Point,
+  rect: FlameRect,
+  reachAt: (t: number) => number,
+): boolean {
+  const length = Math.hypot(to.x - from.x, to.y - from.y);
+  if (length < 1) {
+    return gapToRect(from.x, from.y, rect) <= reachAt(0);
+  }
+  const steps = Math.max(1, Math.ceil(length / 4));
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const x = from.x + (to.x - from.x) * t;
+    const y = from.y + (to.y - from.y) * t;
+    if (gapToRect(x, y, rect) <= reachAt(t)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Длинный корпус: нос уже в струе, пока середина ещё вне её.
+export function streamHitsRect(from: Point, to: Point, rect: FlameRect): boolean {
+  return sweepHitsRect(from, to, rect, (t) => Phaser.Math.Linear(STREAM_MUZZLE, STREAM_TIP, t));
+}
+
+export function patchHitsRect(rect: FlameRect, points: Point[]): boolean {
+  for (let i = 1; i < points.length; i += 1) {
+    if (sweepHitsRect(points[i - 1], points[i], rect, () => PATCH_REACH)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export class BurnEffect {
   private readonly tongues: Phaser.GameObjects.Sprite[];
   private readonly smoke: Phaser.GameObjects.Particles.ParticleEmitter;

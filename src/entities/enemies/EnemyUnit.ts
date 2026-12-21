@@ -118,7 +118,7 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
     return null;
   }
 
-  // Центр фигуры попадания. Прицел, луч и огонь целятся в эту точку.
+  // Центр фигуры попадания. Прицел и луч целятся в эту точку. Круглая цель для огня тоже.
   hitCenter(): { x: number; y: number } {
     const rect = this.hitRect();
     if (rect) {

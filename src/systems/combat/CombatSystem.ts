@@ -35,7 +35,7 @@ import { Tank } from '@/entities/tank/Tank';
 import { GAME } from '@/gameConfig';
 import { airBurstAt } from '@/gfx/airBurst';
 import { craterHalfHeight, craterReach } from '@/gfx/craters';
-import { inPatch, inStream, PATCH_REACH, placeCampfires, syncFlameStream, syncScorchedEarth } from '@/gfx/flame';
+import { inPatch, inStream, patchHitsRect, PATCH_REACH, placeCampfires, streamHitsRect, syncFlameStream, syncScorchedEarth } from '@/gfx/flame';
 import { createShellBlast } from '@/gfx/particles';
 import { playBoom } from '@/sounds/BoomSounds';
 import type { BattleEffects } from '@/sounds/BattleEffects';
@@ -1123,8 +1123,7 @@ export class CombatSystem implements CombatPort {
       if (!this.flameTarget(unit) || hit.has(unit) || !unit.takes('other')) {
         continue;
       }
-      const center = unit.hitCenter();
-      if (!inStream(center.x, center.y, from, to)) {
+      if (!this.flameInStream(unit, from, to)) {
         continue;
       }
       hit.add(unit);
@@ -1140,8 +1139,7 @@ export class CombatSystem implements CombatPort {
       if (!this.flameTarget(unit) || patch.hit.has(unit) || !unit.takes('other')) {
         continue;
       }
-      const center = unit.hitCenter();
-      if (!inPatch(center.x, center.y, patch.points)) {
+      if (!this.flameInPatch(unit, patch.points)) {
         continue;
       }
       patch.hit.add(unit);
@@ -1156,8 +1154,7 @@ export class CombatSystem implements CombatPort {
       if (!this.flameTarget(unit) || !unit.takes('other') || this.burns.isBurning(unit)) {
         continue;
       }
-      const center = unit.hitCenter();
-      if (!inPatch(center.x, center.y, patch.points)) {
+      if (!this.flameInPatch(unit, patch.points)) {
         continue;
       }
       this.burns.ignite(unit);
@@ -1186,6 +1183,29 @@ export class CombatSystem implements CombatPort {
 
   private flameTarget(unit: EnemyUnit): boolean {
     return unit.active && !unit.outOfCombat;
+  }
+
+  // Прямоугольный корпус засчитывается целиком: нос БТР уже в огне, пока середина ещё справа.
+  private flameInStream(
+    unit: EnemyUnit,
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+  ): boolean {
+    const rect = unit.hitRect();
+    if (rect) {
+      return streamHitsRect(from, to, rect);
+    }
+    const center = unit.hitCenter();
+    return inStream(center.x, center.y, from, to);
+  }
+
+  private flameInPatch(unit: EnemyUnit, points: { x: number; y: number }[]): boolean {
+    const rect = unit.hitRect();
+    if (rect) {
+      return patchHitsRect(rect, points);
+    }
+    const center = unit.hitCenter();
+    return inPatch(center.x, center.y, points);
   }
 
   private flameTip(from: { x: number; y: number }, angle: number): { x: number; y: number } {
