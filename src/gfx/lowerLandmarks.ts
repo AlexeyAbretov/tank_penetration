@@ -173,6 +173,34 @@ export function drawBarrels(ctx: Canvas, stage: number) {
   box(ctx, grain, 34, 39, 42, 2);
 }
 
+function pebble(ctx: Canvas, x: number, y: number, w: number, h: number) {
+  box(ctx, shade, x + 2, y + h - 2, w, 4);
+  box(ctx, '#39382c', x, y + 2, w, h - 2);
+  box(ctx, '#585844', x + 1, y + 1, w - 2, h - 3);
+  box(ctx, '#9b936f', x + 2, y, w - 5, 3);
+  box(ctx, '#b4aa80', x + 3, y, Math.max(3, w - 10), 2);
+}
+
+export function drawStones(ctx: Canvas, stage: number, variant = 0) {
+  // Группы разные, чтобы линия иконок не читалась как повтор одного валуна.
+  const groups = [
+    [[34, 28, 28, 18], [64, 36, 16, 10], [82, 32, 12, 8]],
+    [[30, 34, 18, 12], [50, 26, 22, 14], [74, 36, 14, 9], [90, 30, 10, 7]],
+    [[36, 32, 20, 13], [58, 28, 24, 15], [84, 36, 14, 9]],
+  ] as const;
+  const rocks = groups[variant] ?? groups[0];
+  if (!stage) {
+    for (const [x, y, w, h] of rocks) pebble(ctx, x, y, w, h);
+    return;
+  }
+  const [x, y, w, h] = rocks[0];
+  pebble(ctx, x - 4, y + 8, Math.round(w * 0.55), Math.max(6, h - 6));
+  pebble(ctx, x + Math.round(w * 0.45), y + 10, Math.round(w * 0.5), Math.max(6, h - 7));
+  for (const [px, py, pw, ph] of rocks.slice(1)) pebble(ctx, px + 2, py + 6, pw - 2, Math.max(5, ph - 3));
+  box(ctx, '#39382c', x + 8, y + h + 4, 6, 3);
+  box(ctx, '#9b936f', x + 18, y + h + 6, 5, 2);
+}
+
 export function drawSandbags(ctx: Canvas, stage: number) {
   box(ctx, shade, 22, 46, 78, 7);
   const bags = stage === 0

@@ -303,12 +303,14 @@ test('ориентиры старой партии целы, пень переж
   next.run.landmarks.impact({ kind: 'blast', x: 290, y: 482, radius: 30 });
   next.run.landmarks.impact({ kind: 'blast', x: 1120, y: 450, radius: 30 });
   next.run.landmarks.impact({ kind: 'blast', x: 620, y: 520, radius: 20 });
+  next.run.landmarks.impact({ kind: 'blast', x: 286, y: 598, radius: 16 });
   assert.equal(next.run.landmarks.capture().shrub, undefined);
   next.run.landmarks.impact({ kind: 'fire', x: 666, y: 502, radius: 40 });
   next.run.snapshot.write();
   const restored = resume();
-  const damaged = { tree: 2, signpost: 1, crates: 1, woodpile: 1, cart: 1, bricks: 1, shrub: 1 };
+  const damaged = { tree: 2, signpost: 1, crates: 1, woodpile: 1, cart: 1, bricks: 1, shrub: 1, stones: 1 };
   assert.deepEqual(restored.run.landmarks.capture(), damaged);
+  restored.run.landmarks.impact({ kind: 'fire', x: 286, y: 598, radius: 20 });
   restored.run.landmarks.impact({ kind: 'blast', x: 1188, y: 110, radius: 30 });
   restored.run.landmarks.impact({ kind: 'blast', x: 1120, y: 450, radius: 30 });
   restored.run.snapshot.write();

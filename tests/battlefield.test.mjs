@@ -72,12 +72,17 @@ test('близкий удар меняет только задетые орие�
   assert.deepEqual(field.capture(), { tree: 2 });
   field.impact({ kind: 'fire', x: 346, y: 104, radius: 10 });
   field.impact({ kind: 'fire', x: 950, y: 84, radius: 10 });
+  field.impact({ kind: 'fire', x: 538, y: 586, radius: 12 });
   assert.deepEqual(field.capture(), { tree: 2, bush: 1 });
   blast(300, 100, 36);
   assert.deepEqual(field.capture(), { tree: 2, bush: 1, rock: 1, fence: 1 });
+  blast(286, 598, 16);
+  assert.equal(field.capture().stones, 1);
   field.impact({ kind: 'nuclear' });
   assert.equal(field.capture().wall, 1);
-  assert.equal(frames.length, 5);
+  assert.equal(field.capture().stones2, 1);
+  assert.equal(field.capture().stones3, 1);
+  assert.equal(frames.length, 6);
 });
 
 test('нижние ориентиры и обломки остаются над полным рядом с десятой кнопкой', async () => {
@@ -109,7 +114,9 @@ test('нижние ориентиры и обломки остаются над 
             if (origin.y === 0) return;
             assert.ok(x >= 0 && y >= 0 && x + w <= width && y + h <= height);
             assert.ok(origin.x + x >= 240 && origin.x + x + w < 1280);
-            assert.ok(origin.y + y + h < top);
+            // Камни стоят на линии иконок. Остальные нижние ориентиры остаются выше ряда.
+            if (key.startsWith('landmark-stones')) assert.ok(origin.y + y + h < 638);
+            else assert.ok(origin.y + y + h < top);
           },
         };
         return { key, getContext: () => ctx, refresh() {
@@ -119,7 +126,9 @@ test('нижние ориентиры и обломки остаются над 
     },
   };
   const layer = createLandmarkLayer(scene, false);
-  for (const id of ['woodpile', 'bricks', 'shrub', 'cart']) {
+  const lowerIds = ['bricks', 'bricks2', 'shrub', 'shrub2', 'shrub3', 'shrub4',
+    'stones', 'stones2', 'stones3'];
+  for (const id of lowerIds) {
     const { y, depth } = positions.get('landmark-' + id);
     const base = y + 48;
     assert.ok(unitDepth(base - 1) < depth, id + ' закрывает ноги за собой');
@@ -129,32 +138,80 @@ test('нижние ориентиры и обломки остаются над 
   assert.equal(unitDepth(360), 10.9);
   assert.equal(unitDepth(360, EnemyUnit, true), 8.45);
   const baseY = id => positions.get('landmark-' + id).y + 48;
-  assert.ok(baseY('cart') < baseY('woodpile') && baseY('woodpile') < baseY('shrub'));
+  assert.ok(baseY('stones2') < baseY('stones3') && baseY('stones3') < baseY('stones'));
+  assert.ok(baseY('shrub2') < baseY('stones2'));
   assert.ok(baseY('shrub') < baseY('bricks'));
-  const blast = { kind: 'blast', x: 1120, y: 450, radius: 25 };
-  layer.landmarks.impact(blast);
-  assert.deepEqual(layer.landmarks.capture(), { cart: 1 });
-  assert.ok(positions.get('landmark-cart').depth > unitDepth(baseY('cart') - 12));
-  layer.landmarks.impact({ kind: 'fire', x: 290, y: 482, radius: 40 });
-  layer.landmarks.impact(blast);
-  layer.landmarks.impact(blast);
-  assert.deepEqual(layer.landmarks.capture(), { cart: 2, woodpile: 1 });
-  assert.equal(stages.get('landmark-cart'), 3);
-  assert.equal(stages.get('landmark-woodpile'), 2);
+  layer.landmarks.impact({ kind: 'fire', x: 286, y: 598, radius: 24 });
+  layer.landmarks.impact({ kind: 'napalm', center: 538, width: 40 });
+  assert.equal(layer.landmarks.capture().stones, undefined);
+  assert.equal(layer.landmarks.capture().stones2, undefined);
+  layer.landmarks.impact({ kind: 'blast', x: 286, y: 598, radius: 16 });
+  assert.equal(layer.landmarks.capture().stones, 1);
+  assert.equal(stages.get('landmark-stones'), 2);
   layer.landmarks.impact({ kind: 'napalm', center: 640, width: 128 });
-  assert.deepEqual(layer.landmarks.capture(), { cart: 2, woodpile: 1, shrub: 1, tree: 1 });
+  assert.equal(layer.landmarks.capture().shrub, 1);
+  assert.equal(layer.landmarks.capture().tree, 1);
+  assert.equal(layer.landmarks.capture().stones2, undefined);
   const center = { kind: 'blast', x: 620, y: 520, radius: 20 };
   layer.landmarks.impact(center);
   assert.equal(layer.landmarks.capture().bricks, 1);
   layer.landmarks.impact(center);
   assert.equal(layer.landmarks.capture().bricks, 2);
+  layer.landmarks.impact({ kind: 'blast', x: 666, y: 502, radius: 20 });
   for (const [key, { y, depth }] of positions) {
-    if (y > 0 && ['woodpile', 'bricks', 'shrub', 'cart'].some(id => key === 'landmark-' + id)) {
+    if (y > 0 && lowerIds.some(id => key === 'landmark-' + id)
+      && (key === 'landmark-bricks' || key === 'landmark-shrub' || key === 'landmark-stones')) {
       assert.ok(depth < unitDepth(480), 'обломки лежат под ногами');
     }
   }
   assert.equal(stages.get('landmark-bricks'), 3);
   assert.equal(stages.get('landmark-shrub'), 2);
+  layer.destroy();
+  assert.equal(positions.size, 0);
+});
+
+test('полевые камни стоят на линии иконок и раскалываются только от взрыва', async () => {
+  const { createLandmarkLayer } = await load('./src/gfx/landmarkLayer.ts');
+  const { stones } = await load('./src/systems/combat/Landmarks.ts');
+  const positions = new Map();
+  const skillY = 638 - 48;
+  const scene = {
+    add: { image(x, y, key) {
+      positions.set(key, { x, y });
+      return { setOrigin() { return this; }, setDepth() {} };
+    } },
+    textures: {
+      get: () => ({ getSourceImage: () => ({}) }),
+      remove: key => positions.delete(key),
+      createCanvas(key, width, height) {
+        const ctx = {
+          translate() {}, clearRect() {}, save() {}, beginPath() {}, lineTo() {},
+          clip() {}, drawImage() {}, restore() {},
+          fillRect(x, y, w, h) {
+            if (!key.startsWith('landmark-stones')) return;
+            const origin = positions.get(key);
+            assert.ok(x >= 0 && y >= 0 && x + w <= width && y + h <= height);
+            assert.ok(origin.x + x >= 240 && origin.x + x + w < 1280);
+            assert.ok(origin.y + y + h < 638);
+          },
+        };
+        return { key, getContext: () => ctx, refresh() {} };
+      },
+    },
+  };
+  const layer = createLandmarkLayer(scene, false);
+  for (const group of stones) {
+    const origin = positions.get('landmark-' + group.id);
+    assert.equal(origin.x, group.x - 64);
+    assert.equal(origin.y, group.y - 48);
+    assert.ok(Math.abs(group.y - skillY) <= 30, group.id + ' стоит на линии иконок');
+  }
+  layer.landmarks.impact({ kind: 'fire', x: stones[0].x, y: stones[0].y, radius: 12 });
+  layer.landmarks.impact({ kind: 'napalm', center: stones[1].x, width: 24 });
+  assert.equal(layer.landmarks.capture().stones, undefined);
+  assert.equal(layer.landmarks.capture().stones2, undefined);
+  layer.landmarks.impact({ kind: 'blast', x: stones[2].x, y: stones[2].y, radius: 12 });
+  assert.equal(layer.landmarks.capture().stones3, 1);
   layer.destroy();
   assert.equal(positions.size, 0);
 });
@@ -324,7 +381,7 @@ test('трава под напалмом, силуэт дерева над ог�
   }
   assert.ok(shadows[1] < shadows[0], 'тень пня короче тени ствола');
   layer.landmarks.impact({ kind: 'napalm', center: 640, width: 256 });
-  assert.equal(refreshes, 13);
+  assert.equal(refreshes, 16);
   assert.ok(roadside.has('1076,84') && roadside.has('1174,69'));
   layer.landmarks.restore({ signpost: 1, crates: 1 });
   assert.ok(!roadside.has('1076,84') && !roadside.has('1174,69'));

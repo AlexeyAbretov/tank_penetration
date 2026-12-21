@@ -1,9 +1,9 @@
 // Повреждения закрывают только нужный участок фона. Все координаты в пикселях исходной поляны.
 import type Phaser from 'phaser';
-import { bricks, Landmarks, shrub, type LandmarkState } from '@/systems/combat/Landmarks';
+import { bricks, Landmarks, shrub, stones, type LandmarkState } from '@/systems/combat/Landmarks';
 import { groundDepth } from './groundDepth';
 import { drawBareBush } from './bareBush';
-import { drawBricks, drawShrub, } from './lowerLandmarks';
+import { drawBricks, drawShrub, drawStones } from './lowerLandmarks';
 
 export function createLandmarkLayer(scene: Phaser.Scene, sandbox: boolean) {
   const texture = scene.textures.createCanvas('field-landmarks', 1024, 152);
@@ -18,6 +18,8 @@ export function createLandmarkLayer(scene: Phaser.Scene, sandbox: boolean) {
     // lowerObject(scene, woodpile, drawWoodpile),
     ...bricks.map((brick) => lowerObject(scene, brick, drawBricks)),
     ...shrub.map((shrub) => lowerObject(scene, shrub, drawShrub)),
+    ...stones.map((group, variant) => lowerObject(scene, group,
+      (ctx, stage) => drawStones(ctx, stage, variant))),
     // lowerObject(scene, cart, drawCart),
     // lowerObject(scene, barrels, drawBarrels),
     // lowerObject(scene, sandbags, drawSandbags),

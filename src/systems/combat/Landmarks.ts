@@ -12,12 +12,17 @@ export const shrub = [
   { id: 'shrub3', x: 800, y: 480, radius: 18, wood: true, max: 1 },
   { id: 'shrub4', x: 1000, y: 520, radius: 18, wood: true, max: 1 },
 ] as const;
+export const stones = [
+  { id: 'stones', x: 286, y: 598, radius: 28, wood: false, max: 1 },
+  { id: 'stones2', x: 538, y: 586, radius: 26, wood: false, max: 1 },
+  { id: 'stones3', x: 908, y: 596, radius: 26, wood: false, max: 1 },
+] as const;
 export const cart = { id: 'cart', x: 1120, y: 450, radius: 46, wood: true, max: 2 } as const;
 export const barrels = { id: 'barrels', x: 850, y: 500, radius: 30, wood: true, max: 1 } as const;
 export const sandbags = { id: 'sandbags', x: 1010, y: 526, radius: 34, wood: false, max: 2 } as const;
 
 const sites = [
-  woodpile, ...bricks, ...shrub, cart, barrels, sandbags,
+  woodpile, ...bricks, ...shrub, ...stones, cart, barrels, sandbags,
   { id: 'tree', x: 716, y: 132, radius: 22, wood: true, max: 2 },
   { id: 'bush', x: 950, y: 84, radius: 22, wood: true, max: 1 },
   { id: 'rock', x: 346, y: 104, radius: 16, wood: false, max: 1 },
