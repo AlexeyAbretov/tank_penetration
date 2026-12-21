@@ -3,6 +3,7 @@
 
 import Phaser from 'phaser';
 import { DebugBattlefield } from '@/debug/DebugBattlefield';
+import type { FieldStages } from '@/gfx/fieldStages';
 import { isSandbox } from '@/difficulty';
 import { t, type KeyLine } from '@/locale';
 import { EnemyDamageDebugAbility } from '@/debug/EnemyDamageDebugAbility';
@@ -22,10 +23,9 @@ const debugMark = '#ff5a48';
 const debugBar = 0xff5a48;
 
 export class DebugGameHud extends GameHud {
-  // Лист эскизов и иконка урона нужны только отладочному профилю.
+  // Иконка урона нужна только отладочному профилю.
   static override preload(scene: Phaser.Scene): void {
     super.preload(scene);
-    DebugBattlefield.preload(scene);
     EnemyDamageDebugAbilityIcon.preload(scene);
   }
 
@@ -48,7 +48,8 @@ export class DebugGameHud extends GameHud {
   private readonly loseFace: Phaser.GameObjects.Graphics;
   private readonly loseMark: Phaser.GameObjects.Text;
   private quietOn = false;
-  private readonly preview?: DebugBattlefield;
+  private preview?: DebugBattlefield;
+  private readonly scene: Phaser.Scene;
 
   // Дебаг-клавиши только в окне списка. Верхняя плашка остаётся статусом партии.
   protected override controlHints(): readonly KeyLine[] {
@@ -90,6 +91,7 @@ export class DebugGameHud extends GameHud {
 
   constructor(scene: Phaser.Scene, frame: HudFrame, maxHp: number) {
     super(scene, frame, maxHp);
+    this.scene = scene;
 
     this.debugLabel = scene.add
       .text(frame.width / 2, this.statusY, t().debug.mark, {
@@ -150,18 +152,21 @@ export class DebugGameHud extends GameHud {
     this.loseFace = lose.face;
     this.loseMark = this.addMark(scene, 'F');
 
-    if (!isSandbox()) {
-      this.preview = new DebugBattlefield(scene, () => this.paintDebugLabel());
-      this.preview.resize(frame.width);
-      this.debugLabel.setInteractive({ useHandCursor: true })
-        .on('pointerup', () => this.preview?.cycle());
-    }
     this.placeDebugRow();
     this.paintDebugLabel();
   }
 
-  override setWave(wave: number): void {
-    super.setWave(wave);
+  // Отладка листает тот же слой, что обычная кампания двигает по волне.
+  override bindFieldStages(stages: FieldStages | undefined): void {
+    super.bindFieldStages(stages);
+    if (!stages) return;
+    this.preview = new DebugBattlefield(this.scene, stages, () => this.paintDebugLabel());
+    this.debugLabel.setInteractive({ useHandCursor: true })
+      .on('pointerup', () => this.preview?.cycle());
+    this.paintDebugLabel();
+  }
+
+  protected override applyFieldWave(wave: number): void {
     this.preview?.setWave(wave);
   }
 

@@ -6,6 +6,7 @@ import { load } from './load.mjs';
 
 globalThis.window = { location: { search: '' } };
 const { GameSceneFactory, ABILITY_IDS, AUTO_APPLY_IDS } = await load('./tests/gameFixture.mjs');
+const { createFieldStages } = await load('./src/gfx/fieldStages.ts');
 
 // Храним только положение, видимость и подписки. Иконки в игре занимают 64 × 64.
 class Item extends EventEmitter {
@@ -49,6 +50,7 @@ function makeHud(debug = false, sandbox = false) {
     },
   };
   const hud = new profile.Hud(scene, frame, 100);
+  hud.bindFieldStages(createFieldStages(scene, sandbox));
   const covers = (worldX, worldY) => hud.coversPointer({ worldX, worldY });
   return { profile, scene, frame, hud, covers, row: hud.abilityRow };
 }
@@ -99,10 +101,25 @@ test('Щелчок по номеру поля не стреляет, удерж�
   assert.equal(hud.preview.previewWave, 1);
 });
 
-test('Обычный профиль и отладочная песочница оставляют исходное поле', () => {
-  for (const [debug, sandbox] of [[false, false], [true, true]]) {
-    const { hud, scene, profile } = makeHud(debug, sandbox);
+test('Обычная кампания меняет эскиз после босса, песочница оставляет исходное поле', () => {
+  const campaign = makeHud();
+  campaign.hud.setWave(10);
+  assert.equal(campaign.hud.fieldStages.stage, 0);
+  campaign.hud.setWave(11);
+  assert.equal(campaign.hud.fieldStages.previewWave, 10);
+  campaign.hud.setWave(21);
+  assert.equal(campaign.hud.fieldStages.previewWave, 20);
+  campaign.hud.setWave(101);
+  assert.equal(campaign.hud.fieldStages.previewWave, 100);
+  assert.equal(campaign.scene.input.keyboard.listenerCount('keydown'), 0);
+  assert.equal(campaign.hud.controlHints().some(line => line.key === 'C'), false);
+  campaign.scene.events.emit('shutdown');
+  assert.equal(campaign.hud.fieldStages.images.length, 0);
+
+  for (const debug of [false, true]) {
+    const { hud, scene, profile } = makeHud(debug, true);
     hud.setWave(11);
+    assert.equal(hud.fieldStages, undefined);
     assert.equal(hud.preview, undefined);
     assert.equal(scene.input.keyboard.listenerCount('keydown'), 0);
     assert.equal(hud.controlHints().some(line => line.key === 'C'), false);

@@ -1,9 +1,11 @@
 // База и поворот дороги неподвижны. За правым краем повторяется только открытый луг.
 import type Phaser from 'phaser';
+import { preloadFieldStages } from './fieldStages';
 
 export function preloadBattlefield(scene: Phaser.Scene): void {
   scene.load.image('battlefield', 'assets/field/battlefield.png');
   scene.load.image('meadow', 'assets/field/meadow.png');
+  preloadFieldStages(scene);
 }
 
 export function createBattlefield(scene: Phaser.Scene, width: number) {

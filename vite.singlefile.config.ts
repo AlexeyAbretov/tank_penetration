@@ -60,7 +60,7 @@ const packedFiles = [
   ['assets/abilities/nuclear-icon.png', 'image/png'],
   ['assets/field/battlefield.png', 'image/png'],
   ['assets/field/meadow.png', 'image/png'],
-  ['assets/field/field-studies.png', 'image/png', 'debug'],
+  ['assets/field/field-studies.png', 'image/png'],
   ['assets/field/menu-backdrop.png', 'image/png'],
   ['assets/field/banner.png', 'image/png'],
   ['assets/ui/coin-mark.png', 'image/png'],

@@ -13,6 +13,7 @@ import { ENEMY_HASTE, GAME, enemyHasteOf } from '@/gameConfig';
 import { isSandbox } from '@/difficulty';
 import { createBaseDecor } from '@/gfx/baseDecor';
 import { createBattlefield } from '@/gfx/battlefield';
+import { createFieldStages } from '@/gfx/fieldStages';
 import { createGroundMarks } from '@/gfx/groundMarks';
 import { createLandmarkLayer } from '@/gfx/landmarkLayer';
 import { ensureGameTextures } from '@/gfx/ensureGameTextures';
@@ -88,6 +89,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const enemies = scene.physics.add.group();
 
   const hud = new Hud(scene, GAME, Player.baseHp());
+  hud.bindFieldStages(createFieldStages(scene, isSandbox()));
   const difficulty = new DifficultyPanel(scene, GAME);
   progressShop.bind(scene, actions.continueAfterDefeat, actions.askDifficulty, () => commands.syncAutoFire());
   hud.setHaste?.(1);

@@ -16,7 +16,10 @@ test('При расширении растёт только луг, при су�
   const frames = new Map();
   const visible = new Set();
   const scene = {
-    load: { image: (key, path) => frames.set(key, frame(path)) },
+    load: {
+      image: (key, path) => frames.set(key, frame(path)),
+      spritesheet() {},
+    },
     textures: { getFrame: key => frames.get(key) },
     add: {
       image(x, y, key) {
@@ -283,6 +286,18 @@ test('трава под напалмом, силуэт дерева над ог�
   assert.equal(next.landmarks, undefined);
   next.destroy();
   assert.equal(keys.size, 0);
+});
+
+test('Эскиз кампании меняется на волне после босса и дальше десятого не растёт', async () => {
+  const { campaignFieldStage } = await load('./src/gfx/fieldStages.ts');
+  assert.equal(campaignFieldStage(1), 0);
+  assert.equal(campaignFieldStage(10), 0);
+  assert.equal(campaignFieldStage(11), 1);
+  assert.equal(campaignFieldStage(20), 1);
+  assert.equal(campaignFieldStage(21), 2);
+  assert.equal(campaignFieldStage(100), 9);
+  assert.equal(campaignFieldStage(101), 10);
+  assert.equal(campaignFieldStage(120), 10);
 });
 
 test('Кадры воронок сохраняют размеры для отступов и масштаба взрывов', () => {

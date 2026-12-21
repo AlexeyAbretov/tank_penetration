@@ -1,6 +1,7 @@
 // Счёт, здоровье, баннер и кнопки боя. HUD объединяет свои зоны ввода для сцены.
 import Phaser from 'phaser';
 import { t, type KeyLine } from '@/locale';
+import type { FieldStages } from '@/gfx/fieldStages';
 import { coinMarkKey } from '@/gfx/coinMark';
 import { scoreMarkKey } from '@/gfx/scoreMark';
 import { hpMarkColor } from '@/gfx/textures';
@@ -66,6 +67,7 @@ export class GameHud {
   private readonly settingsFace: Phaser.GameObjects.Graphics;
   private readonly settingsGear: Phaser.GameObjects.Graphics;
   private wave = 0;
+  protected fieldStages?: FieldStages;
   private bannerWave = 0;
   private bannerBoss = false;
   private bannerTitle: string | null = null;
@@ -233,6 +235,18 @@ export class GameHud {
   // Широкое окно сдвигает правый край. Полоска, кнопки и затемнения едут за ним.
   layout(): void {
     this.placeHud();
+    this.fieldStages?.resize(this.frame.width);
+  }
+
+  // Слой эскизов собирает партия. Песочница передаёт пустое значение и оставляет исходную поляну.
+  bindFieldStages(stages: FieldStages | undefined): void {
+    this.fieldStages = stages;
+    this.fieldStages?.resize(this.frame.width);
+  }
+
+  // Обычная кампания выбирает эскиз по номеру волны. Отладка подменяет этот шаг своим кругом боссов.
+  protected applyFieldWave(wave: number): void {
+    this.fieldStages?.setWave(wave);
   }
 
   private placeHud(): void {
@@ -292,6 +306,7 @@ export class GameHud {
   setWave(wave: number): void {
     this.wave = wave;
     this.waveText.setText(t().hud.wave(wave));
+    this.applyFieldWave(wave);
 
     this.layoutStatus();
   }
