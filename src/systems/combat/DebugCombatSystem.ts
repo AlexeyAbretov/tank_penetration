@@ -106,7 +106,8 @@ export class DebugCombatSystem extends CombatSystem {
   }
 
   private paintHiddenPurchases(): void {
-    const gear = ShowGear.isEnabled;
+    // die() уже спрятал навеску вместе с корпусом. Иначе POST_UPDATE вернул бы живые машины на обломки.
+    const gear = ShowGear.isEnabled && !this.tank.isDead;
     this.purchases.machineGun?.setVisible(gear);
     this.purchases.laser?.setVisible(gear);
     this.purchases.flame?.setVisible(gear);

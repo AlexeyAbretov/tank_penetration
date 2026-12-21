@@ -301,6 +301,12 @@ export class Tank extends GameObjects.Container {
   private readonly gun: Phaser.GameObjects.Image;
   // После гибели корпус уже спрятан, повторный die ничего не делает.
   private dead = false;
+
+  // Дебаг читает это, чтобы после взрыва не вернуть навеску на поле.
+  get isDead(): boolean {
+    return this.dead;
+  }
+
   // Редкий выхлоп, пока мотор работает. Гаснет в момент гибели.
   private engine?: Phaser.GameObjects.Particles.ParticleEmitter;
   // Столбы дыма над очагами. Живут, пока контейнер танка на сцене.
@@ -510,8 +516,8 @@ export class Tank extends GameObjects.Container {
     return shot;
   }
 
-  // Гибель базы: живой танк гаснет, на его месте остаётся куча обломков,
-  // а над ней на секунду встаёт ядерный гриб.
+  // Гибель базы: живой танк и навеска гаснут, на месте корпуса остаются обломки,
+  // взрыв, огонь и дым.
   die(): void {
     if (this.dead) {
       return;

@@ -45,3 +45,33 @@ test('скрытая техника и колючка рисуют поле ка
   assert.equal(field.machineGunOwned, true);
   assert.equal(field.wireOwned, true);
 });
+
+test('после гибели базы дебаг не возвращает технику на поле', async t => {
+  const data = new Map();
+  useStorage(t, {
+    getItem: key => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+  });
+  const { DebugCombatSystem } = await load('./src/systems/combat/DebugCombatSystem.ts');
+  const shown = { machineGun: true, laser: true, flame: true, salvo: true, wire: true };
+  const piece = (key) => ({
+    setVisible(on) { shown[key] = on; },
+  });
+  const paint = DebugCombatSystem.prototype.paintHiddenPurchases;
+  const combat = {
+    tank: { isDead: false },
+    purchases: {
+      machineGun: piece('machineGun'),
+      laser: piece('laser'),
+      flame: piece('flame'),
+      salvo: piece('salvo'),
+      wire: piece('wire'),
+    },
+  };
+  paint.call(combat);
+  assert.deepEqual(shown, { machineGun: true, laser: true, flame: true, salvo: true, wire: true });
+  combat.tank.isDead = true;
+  for (const key of Object.keys(shown)) shown[key] = false;
+  paint.call(combat);
+  assert.deepEqual(shown, { machineGun: false, laser: false, flame: false, salvo: false, wire: true });
+});
