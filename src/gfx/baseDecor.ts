@@ -61,6 +61,41 @@ export function paintBase(ctx: CanvasRenderingContext2D, gear: Equipment, count:
     ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);
   }
+  function scorch(lobes: readonly (readonly [number, number, number, number])[], twist: number): void {
+    let minX = 248;
+    let minY = 638;
+    let maxX = 0;
+    let maxY = 0;
+    for (const [cx, cy, rx, ry] of lobes) {
+      minX = Math.min(minX, cx - rx - 8);
+      minY = Math.min(minY, cy - ry - 8);
+      maxX = Math.max(maxX, cx + rx + 8);
+      maxY = Math.max(maxY, cy + ry + 8);
+    }
+    const x0 = Math.max(0, Math.floor(minX / 2) * 2);
+    const y0 = Math.max(0, Math.floor(minY / 2) * 2);
+    const x1 = Math.min(248, Math.ceil(maxX));
+    const y1 = Math.min(638, Math.ceil(maxY));
+    let seed = Math.imul(Math.round(twist * 10) + 3, 7919) + y0;
+    for (let y = y0; y < y1; y += 2) {
+      for (let x = x0; x < x1; x += 2) {
+        seed = Math.imul(seed, 1664525) + 1013904223;
+        const grain = (seed >>> 24) / 256;
+        let d = Infinity;
+        for (const [cx, cy, rx, ry] of lobes) {
+          const nx = (x + 1 - cx) / rx;
+          const ny = (y + 1 - cy) / ry;
+          const ang = Math.atan2(ny, nx);
+          // Край гуляет по углу, иначе доли снова складываются в ровный овал.
+          const wobble = 1 + 0.2 * Math.sin(ang * 3 + twist) + 0.12 * Math.cos(ang * 5 - twist);
+          d = Math.min(d, Math.hypot(nx, ny) / wobble);
+        }
+        if (d > 0.9 + grain * 0.16) continue;
+        if (d > 0.72 && grain < 0.3) continue;
+        rect(d < 0.42 ? '#1a1614d4' : d < 0.72 ? '#211c19b8' : '#2a2420a0', x, y, 2, 2);
+      }
+    }
+  }
   const shadow = '#211b1880';
   const edge = '#292820';
   // Рваная кромка примятой травы привязана к месту, без случайных чисел боя.
@@ -138,13 +173,19 @@ export function paintBase(ctx: CanvasRenderingContext2D, gear: Equipment, count:
     ctx.restore();
   }
   if (ruined) {
-    for (const y of [390, ...(gear.flameOwned ? [290] : []), ...(gear.laserOwned ? [550] : []),
-      ...(gear.salvoOwned ? [150] : [])]) {
-      for (let i = 0; i < 28; i++) {
-        const inset = Math.abs(i - 14) * 4 + i * 13 % 19;
-        rect('#211c19aa', inset, y + i * 5 - 70, 174 - inset * 2, 5);
-        rect('#201c1a99', 35 + i * 31 % 85, y + i * 3 - 42, 26, 5);
-      }
+    // У каждой машины свой след: гусеницы, настил, кабель и колёса оставляют разную сажу.
+    scorch([[26, 418, 20, 9], [56, 420, 24, 10], [88, 418, 26, 9], [120, 416, 24, 10],
+      [148, 414, 16, 8], [64, 408, 46, 7], [38, 426, 18, 8]], 0.4);
+    if (gear.flameOwned) {
+      scorch([[22, 308, 18, 9], [58, 310, 20, 11], [94, 308, 20, 9], [130, 310, 20, 11],
+        [156, 306, 14, 9], [48, 324, 14, 12], [106, 328, 16, 13], [138, 322, 12, 10]], 1.8);
+    }
+    if (gear.laserOwned) {
+      scorch([[90, 548, 26, 11], [70, 556, 16, 10], [48, 546, 14, 13], [38, 568, 11, 16]], 2.7);
+    }
+    if (gear.salvoOwned) {
+      scorch([[28, 174, 13, 11], [62, 176, 13, 11], [108, 174, 15, 11], [142, 170, 15, 13],
+        [48, 168, 28, 6], [100, 166, 30, 6]], 3.5);
     }
   }
 }

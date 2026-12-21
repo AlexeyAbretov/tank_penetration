@@ -63,6 +63,66 @@ test('покупки добавляют детали по одной, поряд
   next.destroy();
 });
 
+test('после поражения у каждой машины свой рваный след сажи', () => {
+  const colors = new Set(['#1a1614d4', '#211c19b8', '#2a2420a0']);
+  function scorchOf(frames, before) {
+    return frames.at(-1).filter((stroke) => stroke[0] === 'fillRect' && !before.has(stroke.join())
+      && colors.has(stroke[5]));
+  }
+  function band(list, top, bottom) {
+    return list.filter(([, , y]) => y >= top && y < bottom);
+  }
+  function signature(list) {
+    const minX = Math.min(...list.map(([, x]) => x));
+    const minY = Math.min(...list.map(([, , y]) => y));
+    return list.map(([, x, y]) => `${x - minX},${y - minY}`).sort().join(';');
+  }
+  const gear = new WavePurchases();
+  gear.flame = {};
+  gear.laser = {};
+  gear.salvo = {};
+  const { frames, base } = position(gear);
+  base.sync();
+  const before = new Set(frames.at(-1).map((stroke) => stroke.join()));
+  base.ruin();
+  const scorch = scorchOf(frames, before);
+  assert.ok(scorch.every(([, , , w, h]) => w === 2 && h === 2));
+  const painted = new Set(scorch.map(([, x, y]) => `${x},${y}`));
+  const filled = (x, y) => painted.has(`${x - x % 2},${y - y % 2}`);
+  const marks = {
+    salvo: band(scorch, 150, 250),
+    flame: band(scorch, 280, 360),
+    tank: band(scorch, 390, 450),
+    laser: band(scorch, 520, 600),
+  };
+  const prints = Object.values(marks).map(signature);
+  assert.equal(new Set(prints).size, 4);
+  for (const list of Object.values(marks)) {
+    const width = Math.max(...list.map(([, x]) => x)) - Math.min(...list.map(([, x]) => x)) + 2;
+    const height = Math.max(...list.map(([, , y]) => y)) - Math.min(...list.map(([, , y]) => y)) + 2;
+    assert.ok(width > height * 1.4);
+  }
+  for (const [x, y] of [[28, 174], [142, 170], [90, 308], [48, 324], [88, 418], [148, 414],
+    [90, 548], [38, 568]]) {
+    assert.equal(filled(x, y), true);
+  }
+  assert.equal(filled(84, 192), false);
+  assert.equal(filled(20, 80), false);
+  const tankOnly = new WavePurchases();
+  const lone = position(tankOnly);
+  lone.base.sync();
+  const loneBefore = new Set(lone.frames.at(-1).map((stroke) => stroke.join()));
+  lone.base.ruin();
+  const loneScorch = scorchOf(lone.frames, loneBefore);
+  assert.ok(loneScorch.length > 80);
+  assert.equal(band(loneScorch, 150, 250).length, 0);
+  assert.equal(band(loneScorch, 280, 360).length, 0);
+  assert.equal(band(loneScorch, 520, 600).length, 0);
+  assert.ok(band(loneScorch, 390, 450).length > 80);
+  base.destroy();
+  lone.base.destroy();
+});
+
 test('гильза остаётся только после выстрела танка, после восьмой холст не обновляется', () => {
   const { base, frames } = position(new WavePurchases());
   let ready = false;
