@@ -1,4 +1,4 @@
-// Позиция кампании. После покупки и загрузки рисунок собирается из установленных машин.
+// Позиция кампании. До покупки на местах техники лежит лагерный хлам, после покупок рисунок собирается из установленных машин.
 import type Phaser from 'phaser';
 
 type Equipment = {
@@ -33,6 +33,8 @@ export function createBaseDecor(scene: Phaser.Scene, sandbox: boolean, gear: Equ
     paintBase(texture.getContext(), gear, casings, ruined);
     texture.refresh();
   };
+  // Новая партия иначе оставляет холст пустым до первого выстрела или покупки.
+  sync();
 
   return {
     sync,
@@ -106,6 +108,41 @@ export function paintBase(ctx: CanvasRenderingContext2D, gear: Equipment, count:
       rect('#4d432e66', 184 - inset, y, 36 + inset, 4);
       rect('#ae905455', 226 - inset, y, 9, 3);
     }
+  } else {
+    // Узкая тропа, колья и мотки лежат на месте будущей полосы и не держат пехоту.
+    for (let y = 76; y < 626; y += 4) {
+      const wobble = y * 13 % 7;
+      rect('#6a5a3844', 188 + wobble % 3, y, 20, 3);
+      rect('#8a734844', 194, y + 1, 8, 2);
+    }
+    for (const y of [92, 172, 252, 332, 412, 492, 572]) {
+      rect(shadow, 197, y + 8, 6, 3);
+      rect('#382f22', 196, y, 5, 10);
+      rect('#69492e', 197, y, 3, 9);
+      rect('#bc945d', 197, y, 3, 2);
+    }
+    for (const [cx, cy] of [[186, 208], [208, 368], [184, 528]]) {
+      rect(shadow, cx - 11, cy + 5, 24, 4);
+      for (const [dx, dy] of [[-8, -2], [-6, -5], [-2, -6], [3, -6], [7, -4], [9, 0],
+        [7, 4], [3, 6], [-2, 6], [-6, 4], [-9, 0]]) {
+        rect('#3d3c34', cx + dx, cy + dy, 3, 2);
+      }
+      rect('#6a5a40', cx - 2, cy - 1, 5, 2);
+    }
+  }
+  function crate(x: number, y: number): void {
+    rect(shadow, x + 2, y + 14, 28, 6);
+    rect(edge, x, y, 26, 16);
+    rect('#7a5430', x + 2, y + 2, 22, 12);
+    rect('#a67c48', x + 2, y + 2, 22, 3);
+    rect('#5a3c22', x + 12, y + 2, 2, 12);
+  }
+  function drum(x: number, y: number): void {
+    rect(shadow, x + 2, y + 16, 16, 5);
+    rect('#3a3428', x, y, 16, 18);
+    rect('#6b5a38', x + 2, y + 2, 12, 14);
+    rect('#c4a15a', x + 2, y + 2, 12, 3);
+    rect('#3a3428', x + 2, y + 8, 12, 2);
   }
   if (gear.salvoOwned) {
     // Только следы под колёсами, чтобы не загромождать направляющие.
@@ -113,6 +150,16 @@ export function paintBase(ctx: CanvasRenderingContext2D, gear: Equipment, count:
       rect(shadow, x, 163, 7, 9);
       rect('#6c533d80', x + 3, 172, 7, 3);
     }
+  } else {
+    // Ящики и свёрнутый брезент лежат на месте будущей РСЗО и не закрывают ствол.
+    rect('#6a5a3844', 10, 118, 142, 50);
+    crate(16, 128);
+    crate(48, 122);
+    crate(80, 130);
+    rect(shadow, 118, 142, 36, 8);
+    rect('#4d5a3a', 116, 128, 38, 16);
+    rect('#6d7a52', 118, 130, 34, 5);
+    rect('#3a4430', 118, 138, 34, 4);
   }
   if (gear.flameOwned) {
     rect(shadow, 3, 291, 164, 23);
@@ -124,6 +171,16 @@ export function paintBase(ctx: CanvasRenderingContext2D, gear: Equipment, count:
       rect('#ceab72', x, y + 15, 17, 2);
       rect('#67472f', x + 3, y + 5, 2, 8);
       rect(edge, x + 12, y + 11, 2, 2);
+    }
+  } else {
+    // Бочки и запасные траки занимают площадку огнемёта, пока машины нет.
+    drum(14, 258);
+    drum(36, 252);
+    drum(58, 260);
+    for (let i = 0; i < 4; i++) {
+      rect(shadow, 98, 276 + i * 5, 46, 4);
+      rect('#3d3c34', 96, 272 + i * 5, 44, 4);
+      rect('#6a6554', 98, 272 + i * 5, 40, 2);
     }
   }
   if (gear.machineGunOwned) {
@@ -139,6 +196,10 @@ export function paintBase(ctx: CanvasRenderingContext2D, gear: Equipment, count:
       rect('#999575', x, 432, 6, 5);
     }
     for (const x of [119, 125, 131]) rect('#efd182', x, 437, 3, 7);
+  } else {
+    // Деревянные ящики снабжения стоят там, где потом ляжет патронный ящик.
+    crate(104, 430);
+    crate(132, 434);
   }
   if (gear.laserOwned) {
     // Петля кабеля уходит под заднюю часть установки.
@@ -159,6 +220,17 @@ export function paintBase(ctx: CanvasRenderingContext2D, gear: Equipment, count:
     rect(edge, 92, 583, 17, 18);
     rect(ruined ? '#49332a' : '#62e5cc', 95, 586, 11, 5);
     rect('#bf8545', 95, 595, 5, 3);
+  } else {
+    // Катушка и запасное колесо лежат ниже танка, пока нет лазера и генератора.
+    rect(shadow, 18, 556, 28, 6);
+    rect('#3a3428', 16, 536, 26, 22);
+    rect('#6a5a40', 20, 540, 18, 14);
+    rect('#3d3c34', 24, 544, 10, 6);
+    rect('#8a7348', 27, 532, 4, 8);
+    rect(shadow, 78, 568, 28, 6);
+    rect('#2f2e28', 74, 546, 30, 24);
+    rect('#5a584c', 80, 552, 18, 12);
+    rect('#8c896c', 86, 556, 6, 4);
   }
   for (let i = 0; i < count; i++) {
     const [x, y, angle] = brass[i];

@@ -40,7 +40,7 @@ export class IonCannon {
   }
 
   static readonly shop = {
-    cost: 100,
+    cost: 600,
     damage: 50,
     // Пока подошва держит ту же цель. Первый удар — в момент накрытия.
     tickMs: 100,

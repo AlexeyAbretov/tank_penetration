@@ -7,6 +7,7 @@ import type { FieldStages } from '@/gfx/fieldStages';
 import { isSandbox } from '@/difficulty';
 import { t, type KeyLine } from '@/locale';
 import { EnemyDamageDebugAbility } from '@/debug/EnemyDamageDebugAbility';
+import { ShowHudIcons } from '@/debug/ShowHudIcons';
 import {
   DEBUG_FORFEIT_EVENT,
   DEBUG_QUIET_PAUSE_EVENT,
@@ -114,8 +115,14 @@ export class DebugGameHud extends GameHud {
     };
 
     scene.events.on('quiet-pause', onQuietPause);
+    // Настройки не рисуют ряд способностей, а скрытие должно убрать иконки сразу.
+    const paintIcons = (): void => {
+      this.abilityRow.setShown(ShowHudIcons.isEnabled);
+    };
+    scene.events.on(Phaser.Scenes.Events.POST_UPDATE, paintIcons);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       scene.events.off('quiet-pause', onQuietPause);
+      scene.events.off(Phaser.Scenes.Events.POST_UPDATE, paintIcons);
     });
 
     const damage = this.abilityRow.addToggle(EnemyDamageDebugAbilityIcon.iconKey);

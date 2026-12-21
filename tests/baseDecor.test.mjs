@@ -10,7 +10,7 @@ const { CombatSystem } = await load('./src/systems/combat/CombatSystem.ts');
 function position(gear) {
   const frames = [];
   const strokes = [];
-  const ctx = { clearRect() { strokes.length = 0; } };
+  const ctx = { clearRect() { strokes.length = 0; ctx.strokeStyle = undefined; } };
   for (const name of ['fillRect', 'beginPath', 'moveTo', 'bezierCurveTo', 'stroke', 'save', 'restore', 'translate', 'rotate']) {
     ctx[name] = (...args) => strokes.push([name, ...args, ctx.fillStyle, ctx.strokeStyle]);
   }
@@ -33,13 +33,18 @@ test('покупки добавляют детали по одной, поряд
   const gear = new WavePurchases();
   const { frames, base, scene } = position(gear);
   base.restore(0);
-  assert.deepEqual(frames[0], []);
+  const start = frames[0];
+  const stakes = start.filter((stroke) => stroke[0] === 'fillRect' && stroke[5] === '#69492e');
+  assert.ok(stakes.length > 0);
+  assert.ok(stakes.every(([, x]) => x >= 170 && x <= 232));
   const keys = ['wire', 'machineGun', 'laser', 'salvo', 'flame'];
   for (const key of keys) {
     gear[key] = {};
     base.sync();
-    assert.ok(frames.at(-1).length > frames.at(-2).length);
+    assert.notDeepEqual(frames.at(-1), frames.at(-2));
   }
+  assert.equal(frames[1].some((stroke) => stroke[0] === 'fillRect' && stroke[5] === '#69492e'), false);
+  assert.ok(frames[1].some((stroke) => stroke[0] === 'fillRect' && stroke[5] === '#76603866'));
   gear.mgDamageLevel++;
   gear.fireRateLevel++;
   base.sync();
@@ -56,7 +61,7 @@ test('покупки добавляют детали по одной, поряд
   const next = createBaseDecor(scene, false, fresh);
   assert.equal(next.capture(), 0);
   next.sync();
-  assert.deepEqual(frames.at(-1), []);
+  assert.deepEqual(frames.at(-1), start);
   for (const key of keys.reverse()) fresh[key] = {};
   next.restore(1);
   assert.deepEqual(frames.at(-1), before);
@@ -123,6 +128,38 @@ test('после поражения у каждой машины свой рва
   lone.base.destroy();
 });
 
+test('лагерный хлам уходит с площадки вместе с покупкой своей машины', () => {
+  function has(frame, color, top, bottom) {
+    return frame.some((stroke) => stroke[0] === 'fillRect' && stroke[5] === color
+      && stroke[2] >= top && stroke[2] < bottom);
+  }
+  const gear = new WavePurchases();
+  const { frames, base } = position(gear);
+  const start = frames[0];
+  assert.equal(has(start, '#7a5430', 118, 150), true);
+  assert.equal(has(start, '#c4a15a', 250, 270), true);
+  assert.equal(has(start, '#7a5430', 428, 450), true);
+  assert.equal(has(start, '#6a5a40', 536, 556), true);
+  gear.salvo = {};
+  base.sync();
+  assert.equal(has(frames.at(-1), '#7a5430', 118, 150), false);
+  assert.ok(frames.at(-1).some((stroke) => stroke[0] === 'fillRect' && stroke[5] === '#6c533d80'));
+  assert.equal(has(frames.at(-1), '#c4a15a', 250, 270), true);
+  gear.flame = {};
+  base.sync();
+  assert.equal(has(frames.at(-1), '#c4a15a', 250, 270), false);
+  assert.ok(frames.at(-1).some((stroke) => stroke[0] === 'fillRect' && stroke[5] === '#ceab72'));
+  gear.machineGun = {};
+  base.sync();
+  assert.equal(has(frames.at(-1), '#7a5430', 428, 450), false);
+  assert.ok(frames.at(-1).some((stroke) => stroke[0] === 'fillRect' && stroke[5] === '#757340'));
+  gear.laser = {};
+  base.sync();
+  assert.equal(has(frames.at(-1), '#6a5a40', 536, 556), false);
+  assert.ok(frames.at(-1).some((stroke) => stroke[0] === 'fillRect' && stroke[5] === '#727667'));
+  base.destroy();
+});
+
 test('гильза остаётся только после выстрела танка, после восьмой холст не обновляется', () => {
   const { base, frames } = position(new WavePurchases());
   let ready = false;
@@ -138,6 +175,6 @@ test('гильза остаётся только после выстрела т�
     assert.equal(base.capture(), Math.min(i, 8));
     assert.equal(frames.at(-1).filter(([op]) => op === 'translate').length, Math.min(i, 8));
   }
-  assert.equal(frames.length, 8);
+  assert.equal(frames.length, 9);
   base.destroy();
 });

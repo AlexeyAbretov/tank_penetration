@@ -25,9 +25,9 @@ export type CommandBindings = {
 };
 
 export class RunCommands {
-  private readonly hud: GameHud;
-  private readonly combat: CombatPort;
-  private readonly progress: ProgressShopController;
+  protected readonly hud: GameHud;
+  protected readonly combat: CombatPort;
+  protected readonly progress: ProgressShopController;
   private readonly pauseKey?: Phaser.Input.Keyboard.Key;
 
   constructor({ scene, hud, combat, progress, actions }: CommandBindings) {

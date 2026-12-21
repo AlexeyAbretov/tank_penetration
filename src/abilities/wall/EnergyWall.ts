@@ -18,7 +18,7 @@ export class EnergyWall {
   static readonly iconRadius = 30;
 
   static readonly shop = {
-    cost: 100,
+    cost: 600,
     // Без покупок завеса стоит одну секунду.
     durationMs: 1_000,
     cooldownMs: 3 * 60_000,

@@ -9,7 +9,10 @@ import type { AbilityId } from '@/abilities/abilityIds';
 import { FieldRulerOverlay } from '@/debug/FieldRulerOverlay';
 import { HitboxOverlay } from '@/debug/HitboxOverlay';
 import { PierceMarkOverlay } from '@/debug/PierceMarkOverlay';
+import { ShowGear } from '@/debug/ShowGear';
+import { ShowWire } from '@/debug/ShowWire';
 import { WeaponQuiet, type QuietWeapon } from '@/debug/WeaponQuiet';
+import type { WavePurchases } from '@/shops/wave/WavePurchases';
 import { CombatSystem } from './CombatSystem';
 
 const DOUBLE_MS = 400;
@@ -41,23 +44,74 @@ export class DebugCombatSystem extends CombatSystem {
     };
     this.scene.input.on('pointerdown', onDown);
     this.scene.input.on('pointerup', onUp);
+    // Настройки останавливают tick, а скрытие должно сразу убрать машины с поля.
+    const paintHidden = (): void => this.paintHiddenPurchases();
+    this.scene.events.on(Phaser.Scenes.Events.POST_UPDATE, paintHidden);
     this.scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scene.input.off('pointerdown', onDown);
       this.scene.input.off('pointerup', onUp);
+      this.scene.events.off(Phaser.Scenes.Events.POST_UPDATE, paintHidden);
     });
   }
 
   override tick(delta: number, allowFire: boolean, autoFire: boolean): void {
-    super.tick(delta, allowFire, autoFire);
+    // Бой смотрит на ссылки покупок. На кадр скрытая техника и колючка снимаются,
+    // пушка танка остаётся, после шага установки возвращаются на место.
+    const shop = this.purchases as WavePurchases;
+    const hideGear = !ShowGear.isEnabled;
+    const hideWire = !ShowWire.isEnabled;
+    const saved = hideGear || hideWire
+      ? {
+        machineGun: shop.machineGun,
+        laser: shop.laser,
+        flame: shop.flame,
+        salvo: shop.salvo,
+        wire: shop.wire,
+      }
+      : null;
+    if (hideGear) {
+      shop.machineGun = undefined;
+      shop.laser = undefined;
+      shop.flame = undefined;
+      shop.salvo = undefined;
+    }
+    if (hideWire) {
+      shop.wire = undefined;
+    }
+    try {
+      super.tick(delta, allowFire, autoFire);
+    } finally {
+      if (saved) {
+        if (hideGear) {
+          shop.machineGun = saved.machineGun;
+          shop.laser = saved.laser;
+          shop.flame = saved.flame;
+          shop.salvo = saved.salvo;
+        }
+        if (hideWire) {
+          shop.wire = saved.wire;
+        }
+      }
+    }
     this.tank.setQuiet(WeaponQuiet.isQuiet('tank'));
     this.purchases.machineGun?.setQuiet(WeaponQuiet.isQuiet('tank'));
     this.purchases.laser?.setQuiet(WeaponQuiet.isQuiet('laser'));
     this.purchases.flame?.setQuiet(WeaponQuiet.isQuiet('flame'));
     this.purchases.salvo?.setQuiet(WeaponQuiet.isQuiet('salvo'));
+    this.paintHiddenPurchases();
   }
 
   protected override weaponLive(kind: WeaponTap): boolean {
     return !WeaponQuiet.isQuiet(kind);
+  }
+
+  private paintHiddenPurchases(): void {
+    const gear = ShowGear.isEnabled;
+    this.purchases.machineGun?.setVisible(gear);
+    this.purchases.laser?.setVisible(gear);
+    this.purchases.flame?.setVisible(gear);
+    this.purchases.salvo?.setVisible(gear);
+    this.purchases.wire?.setVisible(ShowWire.isEnabled);
   }
 
   protected override handleFireInput(pointer: Phaser.Input.Pointer, autoFire: boolean): void {

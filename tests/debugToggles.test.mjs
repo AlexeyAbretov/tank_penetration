@@ -8,6 +8,9 @@ const keys = {
   FieldRuler: 'tank-penetration-ruler:debug',
   PierceMarks: 'tank-penetration-pierce-mark:debug',
   EnemyDamageDebugAbility: 'tank-penetration-enemy-damage:debug',
+  ShowGear: 'tank-penetration-show-gear:debug',
+  ShowWire: 'tank-penetration-show-wire:debug',
+  ShowHudIcons: 'tank-penetration-show-hud-icons:debug',
 };
 
 function useStorage(t, storage) {

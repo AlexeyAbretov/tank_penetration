@@ -24,6 +24,7 @@ import { DebugQuietPause } from '@/controllers/DebugQuietPause';
 import { PauseStack } from '@/controllers/PauseStack';
 import { ScreenPause } from '@/controllers/ScreenPause';
 import { DebugProgressShopController } from '@/shops/progress/DebugProgressShopController';
+import { debugFieldGear } from '@/debug/debugFieldGear';
 import { DebugShopController } from '@/shops/wave/DebugShopController';
 import { ProgressShopController } from '@/shops/progress/ProgressShopController';
 import { DebugWaveManager } from '@/systems/waves/DebugWaveManager';
@@ -76,6 +77,7 @@ export class GameSceneFactory {
       ShopView: debug ? DebugShopPanel : ShopPanel,
       Shop: debug ? DebugShopController : ShopController,
       Commands: debug ? DebugRunCommands : RunCommands,
+      fieldLook: debug ? debugFieldGear : undefined,
     });
     const menu = new MainMenuScene(campaign, musicGain, effectsGain);
     return [new BootScene(), new PreloadScene(Hud), menu, game];

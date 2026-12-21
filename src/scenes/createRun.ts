@@ -58,6 +58,14 @@ export type GameProfile = {
   ShopView: typeof ShopPanel;
   Shop: typeof ShopController;
   Commands: typeof RunCommands;
+  // Только дебаг. Поле читает эти флаги вместо покупок, магазин их не видит.
+  fieldLook?(purchases: Readonly<WavePurchases>): {
+    machineGunOwned: boolean;
+    wireOwned: boolean;
+    flameOwned: boolean;
+    laserOwned: boolean;
+    salvoOwned: boolean;
+  };
 };
 
 type RunActions = CommandActions & {
@@ -114,7 +122,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
     base?.sync();
     save();
   }, actions.syncMode, ShopView);
-  const base = createBaseDecor(scene, isSandbox(), shop.purchases);
+  const base = createBaseDecor(scene, isSandbox(), profile.fieldLook?.(shop.purchases) ?? shop.purchases);
   const combat = new Combat(scene, player.tank, enemies, shop.purchases, bonuses, enemyShots,
     { onKill: wallet.reward, onBaseHit: actions.onBaseHit, baseHealthRatio: () => player.healthRatio,
       onTankShot: base?.shot, markGround: ground?.mark, onFieldImpact: landmarks?.impact }, fx);
@@ -181,11 +189,17 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
     progressShop.applyLanguage();
   });
   scene.scale.on(Phaser.Scale.Events.RESIZE, layout);
+  // Настройки держат кадр боя, а декор должен смениться сразу после скрытия покупок.
+  const syncDecor = (): void => {
+    base?.sync();
+  };
+  scene.events.on(Phaser.Scenes.Events.POST_UPDATE, syncDecor);
   window.addEventListener('pagehide', snapshot.write);
   window.addEventListener('beforeunload', snapshot.write);
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
     stopLanguage();
     scene.scale.off(Phaser.Scale.Events.RESIZE, layout);
+    scene.events.off(Phaser.Scenes.Events.POST_UPDATE, syncDecor);
     window.removeEventListener('pagehide', snapshot.write);
     window.removeEventListener('beforeunload', snapshot.write);
     snapshot.stop();

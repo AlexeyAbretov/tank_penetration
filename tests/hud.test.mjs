@@ -162,6 +162,24 @@ test('версия остаётся на тёмной плашке между н
   assert.equal(banner.tilePositionX, 0);
 });
 
+test('скрытие ряда убирает купленные иконки и не держит выстрел', () => {
+  const { row, frame, covers } = makeHud(true);
+  const y = frame.bannerY - 48;
+  row.setAbility('ion', true, 0);
+  row.setAutoApply('ion', true, false);
+  row.autoFire.set(true, true);
+  assert.equal(covers(56, y), true);
+  row.setShown(false);
+  assert.equal(covers(56, y), false);
+  assert.equal(covers(71, y - 38), false);
+  assert.equal(covers(1224, y), false);
+  row.setAbility('mines', true, 0);
+  assert.equal(covers(56, y), false);
+  row.setShown(true);
+  assert.equal(covers(56, y), true);
+  assert.equal(covers(144, y), true);
+});
+
 test('скрытые иконки пропускают выстрел, видимые сдвигаются при покупке и изменении ширины', () => {
   const { row, frame, hud, covers } = makeHud();
   const y = frame.bannerY - 48;

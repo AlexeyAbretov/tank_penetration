@@ -131,7 +131,7 @@ export class Mines {
   static readonly footprint = 13;
 
   static readonly shop = {
-    cost: 100,
+    cost: 600,
     count: 3,
     damage: 10,
     cooldownMs: 60_000,

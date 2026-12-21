@@ -1,5 +1,7 @@
 // Дебаг принимает проигрыш и перезапуск волны даже над витриной.
 import Phaser from 'phaser';
+import { AUTO_APPLY_IDS } from '@/abilities/abilityIds';
+import { ShowHudIcons } from '@/debug/ShowHudIcons';
 import { DEBUG_FORFEIT_EVENT, DEBUG_RESTART_WAVE_EVENT } from '@/gameConfig';
 import { RunCommands, type CommandBindings } from './RunCommands';
 
@@ -32,5 +34,21 @@ export class DebugRunCommands extends RunCommands {
 
   override forfeitPressed(): boolean {
     return !!this.forfeitKey && Phaser.Input.Keyboard.JustDown(this.forfeitKey);
+  }
+
+  // Скрытый ряд не пускает автоприменение. Сохранённые выключатели не трогаем.
+  override applyAuto(): void {
+    if (!ShowHudIcons.isEnabled) {
+      for (const id of AUTO_APPLY_IDS) {
+        this.combat.abilities.setAuto(id, false);
+      }
+      return;
+    }
+    super.applyAuto();
+  }
+
+  override paintAbilities(): void {
+    this.hud.abilityRow.setShown(ShowHudIcons.isEnabled);
+    super.paintAbilities();
   }
 }

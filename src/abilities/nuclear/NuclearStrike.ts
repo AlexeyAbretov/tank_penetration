@@ -26,7 +26,7 @@ export class NuclearStrike {
   static readonly bombFrame = { w: 100, h: 210 };
 
   static readonly shop = {
-    cost: 500,
+    cost: 800,
     cooldownMs: 3 * 60_000,
     craterMs: 5_000,
     fallMs: 780,

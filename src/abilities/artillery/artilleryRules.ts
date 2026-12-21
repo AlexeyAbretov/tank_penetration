@@ -32,7 +32,7 @@ export const artilleryRules: CooldownConfig & {
     afterShotMs: 0,
 
     shop: {
-        cost: 100,
+        cost: 600,
         shells: 3,
         damage: 20,
     },

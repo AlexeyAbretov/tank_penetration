@@ -27,10 +27,13 @@ function setIconVisible(root: Phaser.GameObjects.Container, visible: boolean): v
 }
 
 class RoundToggle {
+  private owned = false;
+
   constructor(
     readonly root: Phaser.GameObjects.Container,
     private readonly glow: Phaser.GameObjects.Image,
     private readonly onVisibility: () => void,
+    private readonly rowShown: () => boolean,
   ) {}
 
   onClick(request: () => void): void {
@@ -42,12 +45,19 @@ class RoundToggle {
   }
 
   set(owned: boolean, enabled: boolean): void {
-    if (this.root.visible !== owned) {
-      setIconVisible(this.root, owned);
-      this.onVisibility();
-    }
+    this.owned = owned;
+    this.show(this.rowShown());
     this.root.setAlpha(enabled ? 1 : 0.72);
     this.glow.setVisible(enabled);
+  }
+
+  // Скрытие ряда не забывает покупку: после показа круг встаёт на прежнее место.
+  show(shown: boolean): void {
+    const visible = this.owned && shown;
+    if (this.root.visible !== visible) {
+      setIconVisible(this.root, visible);
+      this.onVisibility();
+    }
   }
 }
 
@@ -71,6 +81,8 @@ export class AbilityRow {
   readonly autoShop: RoundToggle;
   readonly autoAim: RoundToggle;
   readonly autoFire: RoundToggle;
+  // Дебаг прячет весь ряд. Обычная партия оставляет его видимым.
+  private rowShown = true;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -101,7 +113,7 @@ export class AbilityRow {
       .container(0, this.skillY(), [glyph, glow])
       .setDepth(depth)
       .setVisible(false);
-    const toggle = new RoundToggle(root, glow, () => this.layout());
+    const toggle = new RoundToggle(root, glow, () => this.layout(), () => this.rowShown);
     this.toggles.push(toggle);
     return toggle;
   }
@@ -145,6 +157,24 @@ export class AbilityRow {
     }
   }
 
+  // Прячет иконки, выключатели автоприменения и правые круги. Покупки при этом не снимаются.
+  setShown(shown: boolean): void {
+    if (this.rowShown === shown) {
+      return;
+    }
+    this.rowShown = shown;
+    for (const icon of this.abilities) {
+      setIconVisible(icon.root, shown && icon.owned);
+    }
+    for (const badge of this.autoApplies) {
+      this.paintBadgeVisible(badge, shown && badge.shown);
+    }
+    for (const toggle of this.toggles) {
+      toggle.show(shown);
+    }
+    this.layout();
+  }
+
   // Выключатель есть, когда автоприменение куплено и сама способность уже стоит на поле.
   setAutoApply(id: AutoApplyId, purchased: boolean, enabled: boolean): void {
     const badge = this.autoApplyBadge(id);
@@ -156,19 +186,8 @@ export class AbilityRow {
     const appeared = badge.shown !== shown;
     if (appeared) {
       badge.shown = shown;
-      badge.root.setVisible(shown);
-      if (shown) {
-        if (!badge.root.input?.enabled) {
-          badge.root.setInteractive({
-            hitArea: new Phaser.Geom.Circle(0, 0, AUTO_POWER_HIT),
-            hitAreaCallback: Phaser.Geom.Circle.Contains,
-            useHandCursor: true,
-          });
-        }
-      } else if (badge.root.input?.enabled) {
-        badge.root.disableInteractive();
-      }
     }
+    this.paintBadgeVisible(badge, shown && this.rowShown);
     if (!shown || (!appeared && badge.enabled === enabled)) {
       return;
     }
@@ -272,6 +291,21 @@ export class AbilityRow {
     }
   }
 
+  private paintBadgeVisible(badge: AutoApplyBadge, visible: boolean): void {
+    badge.root.setVisible(visible);
+    if (visible) {
+      if (!badge.root.input?.enabled) {
+        badge.root.setInteractive({
+          hitArea: new Phaser.Geom.Circle(0, 0, AUTO_POWER_HIT),
+          hitAreaCallback: Phaser.Geom.Circle.Contains,
+          useHandCursor: true,
+        });
+      }
+    } else if (badge.root.input?.enabled) {
+      badge.root.disableInteractive();
+    }
+  }
+
   private makeAutoApply(scene: Phaser.Scene, id: AutoApplyId): AutoApplyBadge {
     const disc = scene.add.graphics();
     const root = scene.add.container(0, 0, [disc]).setDepth(54).setVisible(false);
@@ -316,9 +350,10 @@ export class AbilityRow {
   }
 
   private paintAbility(icon: AbilityIcon, owned: boolean, cooldownMs: number): void {
-    if (icon.owned !== owned) {
+    const visible = owned && this.rowShown;
+    if (icon.owned !== owned || icon.root.visible !== visible) {
       icon.owned = owned;
-      setIconVisible(icon.root, owned);
+      setIconVisible(icon.root, visible);
       this.layout();
       this.syncControls();
     }

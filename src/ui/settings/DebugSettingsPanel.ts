@@ -5,28 +5,36 @@
 // Клавиша A добавляет юнита в идущую волну и этим числом не ограничена.
 // Здоровье танка пишется в localStorage в том же закрытии, что и кнопка «Готово».
 // Хитбокс и линейка в одной строке. Пробитие — строкой ниже.
+// Техника и колючка в одной строке. Иконки над лентой — строкой ниже.
 // Переключаются сразу, не дожидаясь «Готово».
 // Пробитие только пишет на снаряде, пробьёт он или нет. Сам выстрел не меняет.
+// Выключенная техника пропадает с поля и перестаёт стрелять. Колючка тоже снимает удержание.
+// Поле при этом выглядит как до покупки. Выключенные иконки прячут ряд и глушат автоприменение скиллов.
 
 import Phaser from 'phaser';
 import { FieldRuler } from '@/debug/FieldRuler';
 import { t } from '@/locale';
 import { Hitboxes } from '@/debug/Hitboxes';
 import { PierceMarks } from '@/debug/PierceMarks';
+import { ShowGear } from '@/debug/ShowGear';
+import { ShowHudIcons } from '@/debug/ShowHudIcons';
+import { ShowWire } from '@/debug/ShowWire';
 import { TankDebugBaseHp } from '@/entities/tank/TankDebugBaseHp';
 import { DebugEnemyFactory } from '@/entities/enemies/DebugEnemyFactory';
 import { SETTINGS_CONTENT_LEFT, SETTINGS_CONTENT_RIGHT, SettingsPanel } from './SettingsPanel';
 
-const WAVE_Y = 176;
-const HP_Y = 228;
-const TOGGLE_Y = 280;
-const PIERCE_Y = 332;
+const WAVE_Y = 168;
+const HP_Y = 216;
+const TOGGLE_Y = 264;
+const PIERCE_Y = 312;
+const GEAR_Y = 360;
+const ICONS_Y = 408;
 const INPUT_W = 100;
 const INPUT_H = 40;
 const GAP = 16;
 const TOGGLE_W = 72;
-const CARD_EXTRA = 192;
-const DONE_Y = 396;
+const CARD_EXTRA = 252;
+const DONE_Y = 456;
 // Те же края, что у дорожки и «0%».
 const CONTENT_RIGHT = SETTINGS_CONTENT_RIGHT;
 const CONTENT_LEFT = SETTINGS_CONTENT_LEFT;
@@ -39,13 +47,21 @@ export class DebugSettingsPanel extends SettingsPanel {
   private readonly hitboxLabel: Phaser.GameObjects.Text;
   private readonly rulerLabel: Phaser.GameObjects.Text;
   private readonly pierceLabel: Phaser.GameObjects.Text;
+  private readonly gearLabel: Phaser.GameObjects.Text;
+  private readonly wireLabel: Phaser.GameObjects.Text;
+  private readonly iconsLabel: Phaser.GameObjects.Text;
   private readonly waveCaption: Phaser.GameObjects.Text;
   private readonly hpCaption: Phaser.GameObjects.Text;
   private readonly hitboxCaption: Phaser.GameObjects.Text;
   private readonly rulerCaption: Phaser.GameObjects.Text;
   private readonly pierceCaption: Phaser.GameObjects.Text;
+  private readonly gearCaption: Phaser.GameObjects.Text;
+  private readonly wireCaption: Phaser.GameObjects.Text;
+  private readonly iconsCaption: Phaser.GameObjects.Text;
   private readonly hitboxButton: Phaser.GameObjects.Rectangle;
   private readonly pierceButton: Phaser.GameObjects.Rectangle;
+  private readonly gearButton: Phaser.GameObjects.Rectangle;
+  private readonly iconsButton: Phaser.GameObjects.Rectangle;
   private readonly scene: Phaser.Scene;
   private readonly view: { width: number; height: number };
 
@@ -121,6 +137,32 @@ export class DebugSettingsPanel extends SettingsPanel {
     this.pierceButton = pierce.button;
     this.paintPierce();
 
+    const gear = this.makeLeftToggle(scene, copy.gear, () => {
+      ShowGear.toggle();
+      this.paintGear();
+    }, GEAR_Y);
+    this.gearLabel = gear.label;
+    this.gearCaption = gear.caption;
+    this.gearButton = gear.button;
+    this.paintGear();
+
+    const wire = this.makeToggle(scene, RULER_BTN_X, copy.wire, () => {
+      ShowWire.toggle();
+      this.paintWire();
+    }, GEAR_Y);
+    this.wireLabel = wire.label;
+    this.wireCaption = wire.caption;
+    this.paintWire();
+
+    const icons = this.makeLeftToggle(scene, copy.icons, () => {
+      ShowHudIcons.toggle();
+      this.paintIcons();
+    }, ICONS_Y);
+    this.iconsLabel = icons.label;
+    this.iconsCaption = icons.caption;
+    this.iconsButton = icons.button;
+    this.paintIcons();
+
     scene.scale.on(Phaser.Scale.Events.RESIZE, this.placeFields, this);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       scene.scale.off(Phaser.Scale.Events.RESIZE, this.placeFields, this);
@@ -137,13 +179,21 @@ export class DebugSettingsPanel extends SettingsPanel {
     this.hitboxCaption.setText(copy.hitbox);
     this.rulerCaption.setText(copy.ruler);
     this.pierceCaption.setText(copy.pierce);
+    this.gearCaption.setText(copy.gear);
+    this.wireCaption.setText(copy.wire);
+    this.iconsCaption.setText(copy.icons);
     this.placeLeftToggle(this.hitboxCaption, this.hitboxButton, this.hitboxLabel);
     this.placeLeftToggle(this.pierceCaption, this.pierceButton, this.pierceLabel);
+    this.placeLeftToggle(this.gearCaption, this.gearButton, this.gearLabel);
+    this.placeLeftToggle(this.iconsCaption, this.iconsButton, this.iconsLabel);
     this.field.setAttribute('aria-label', copy.waveCount);
     this.hpField.setAttribute('aria-label', copy.tankHp);
     this.paintHitbox();
     this.paintRuler();
     this.paintPierce();
+    this.paintGear();
+    this.paintWire();
+    this.paintIcons();
   }
 
   override layout(): void {
@@ -166,6 +216,9 @@ export class DebugSettingsPanel extends SettingsPanel {
       this.paintHitbox();
       this.paintRuler();
       this.paintPierce();
+      this.paintGear();
+      this.paintWire();
+      this.paintIcons();
       this.centerExtended();
       this.placeFields();
     } else {
@@ -237,19 +290,20 @@ export class DebugSettingsPanel extends SettingsPanel {
     btnX: number,
     title: string,
     onClick: () => void,
+    y = TOGGLE_Y,
   ): { label: Phaser.GameObjects.Text; caption: Phaser.GameObjects.Text } {
     const caption = scene.add
-      .text(btnX - TOGGLE_W / 2 - GAP, TOGGLE_Y, title, {
+      .text(btnX - TOGGLE_W / 2 - GAP, y, title, {
         fontSize: '22px',
         color: '#d4ccb8',
       })
       .setOrigin(1, 0.5);
     const button = scene.add
-      .rectangle(btnX, TOGGLE_Y, TOGGLE_W, INPUT_H, 0x1a2214)
+      .rectangle(btnX, y, TOGGLE_W, INPUT_H, 0x1a2214)
       .setStrokeStyle(2, 0x6e6240)
       .setInteractive({ useHandCursor: true });
     const label = scene.add
-      .text(btnX, TOGGLE_Y, '', {
+      .text(btnX, y, '', {
         fontSize: '22px',
         color: '#e6d7a8',
       })
@@ -374,6 +428,24 @@ export class DebugSettingsPanel extends SettingsPanel {
     const copy = t().settings;
     this.pierceLabel.setText(on ? copy.on : copy.off);
     this.pierceLabel.setColor(on ? '#e6d7a8' : '#8a7d68');
+  }
+
+  private paintGear(): void {
+    this.paintFlag(this.gearLabel, ShowGear.isEnabled);
+  }
+
+  private paintWire(): void {
+    this.paintFlag(this.wireLabel, ShowWire.isEnabled);
+  }
+
+  private paintIcons(): void {
+    this.paintFlag(this.iconsLabel, ShowHudIcons.isEnabled);
+  }
+
+  private paintFlag(label: Phaser.GameObjects.Text, on: boolean): void {
+    const copy = t().settings;
+    label.setText(on ? copy.on : copy.off);
+    label.setColor(on ? '#e6d7a8' : '#8a7d68');
   }
 
   private commitHp(): void {
