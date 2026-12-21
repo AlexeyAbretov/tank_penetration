@@ -32,7 +32,7 @@ import { Tank } from '@/entities/tank/Tank';
 import { GAME } from '@/gameConfig';
 import { airBurstAt } from '@/gfx/airBurst';
 import { craterReach } from '@/gfx/craters';
-import { inPatch, inStream, placeCampfires, syncFlameStream, syncScorchedEarth } from '@/gfx/flame';
+import { inPatch, inStream, PATCH_REACH, placeCampfires, syncFlameStream, syncScorchedEarth } from '@/gfx/flame';
 import { createShellBlast } from '@/gfx/particles';
 import { playBoom } from '@/sounds/BoomSounds';
 import type { BattleEffects } from '@/sounds/BattleEffects';
@@ -166,6 +166,7 @@ export class CombatSystem implements CombatPort {
         scene, purchases, bonuses, () => enemies.getChildren() as EnemyUnit[],
         unit => this.flameTarget(unit) && unit.hp > 0 && unit.takes('other'),
         (unit, damage) => this.hurtEnemy(unit, damage),
+        (center, width) => this.callbacks.onFieldImpact?.({ kind: 'napalm', center, width }),
       ),
     }, (id) => this.acceptAbilityRequest(id));
     this.burns = new BurnSystem(scene);
@@ -437,6 +438,7 @@ export class CombatSystem implements CombatPort {
   }
 
   private blastEnemies(x: number, y: number, radius: number, damage: number): void {
+    this.callbacks.onFieldImpact?.({ kind: 'blast', x, y, radius });
     (this.enemies.getChildren() as EnemyUnit[]).forEach((unit) => {
       if (!unit.active || unit.outOfCombat) {
         return;
@@ -516,6 +518,7 @@ export class CombatSystem implements CombatPort {
   }
 
   private detonateNuclear(): void {
+    this.callbacks.onFieldImpact?.({ kind: 'nuclear' });
     (this.enemies.getChildren() as EnemyUnit[]).forEach((unit) => {
       if (!this.onScreen(unit)) {
         return;
@@ -576,12 +579,15 @@ export class CombatSystem implements CombatPort {
     // Один удар на снаряд. Осколки взрыва второй раз не звенят.
     this.effects.impacts.play();
 
+    const blastRadius = this.blastRadius();
     if (direct) {
-      if (!(direct instanceof FlyingEnemy)) this.callbacks.markGround?.('shell', x, y);
+      if (!(direct instanceof FlyingEnemy)) {
+        this.callbacks.markGround?.('shell', x, y);
+        this.callbacks.onFieldImpact?.({ kind: 'blast', x, y, radius: blastRadius });
+      }
       this.shellHit(direct);
     }
 
-    const blastRadius = this.blastRadius();
     if (blastRadius <= 0) {
       return;
     }
@@ -838,6 +844,7 @@ export class CombatSystem implements CombatPort {
         this.flamePatch.marks.push({ point: tip, fire });
         this.flamePatch.points.push(tip);
         this.callbacks.markGround?.('fire', tip.x, tip.y);
+        this.callbacks.onFieldImpact?.({ kind: 'fire', x: tip.x, y: tip.y, radius: PATCH_REACH });
         syncScorchedEarth(this.scene, this.flamePatch.earth, this.flamePatch.points);
       }
       sweep.placed += 1;

@@ -15,8 +15,8 @@ export class NapalmStrip {
     this.width = rules.widthFor(GAME.width, widthLevel);
     if (!scene.textures.exists(campfire.sheetKey)) return;
     const height = GAME.bannerY;
-    this.earth = scene.add.container(0, 0).setDepth(2);
-    const fire = scene.add.container(0, 0).setDepth(8.95);
+    this.earth = scene.add.container(0, 0).setDepth(0.1);
+    const fire = scene.add.container(0, 0).setDepth(0.2);
     this.fire = fire;
     if (scene.textures.exists(scorchedEarth.sheetKey)) {
       for (let y = 0, i = 0; y < height; y += 68, i++) {

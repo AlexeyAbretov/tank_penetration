@@ -19,6 +19,7 @@ import { TankBaseHp } from '@/entities/tank/TankBaseHp';
 import { GAME } from '@/gameConfig';
 import { maxBaseCasings } from '@/gfx/baseDecor';
 import { readGround } from '@/systems/combat/GroundDamage';
+import { readLandmarks, type LandmarkState } from '@/systems/combat/Landmarks';
 import { MAX_WAVE_SIZE } from '@/systems/waves/planWave';
 import {
   ENEMY_KINDS,
@@ -125,6 +126,7 @@ export type SavedRun = {
   flameWall: FlameWallSave | null;
   baseCasings?: number;
   ground?: number[];
+  landmarks?: LandmarkState;
   wave: number;
   phase: WavePhase;
   spawned: number;
@@ -264,6 +266,7 @@ function parseRun(value: unknown, hpMax: number, maxHaste: number): SavedRun | n
     flameWall,
     baseCasings: requiredInt(value.baseCasings, 0, maxBaseCasings) ?? undefined,
     ground: readGround(value.ground),
+    landmarks: readLandmarks(value.landmarks),
     wave,
     phase,
     spawned,

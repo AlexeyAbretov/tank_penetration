@@ -53,6 +53,201 @@ test('При расширении растёт только луг, при су�
   assert.ok(visible.has(base));
 });
 
+test('близкий удар меняет только задетые ориентиры, огонь не разрушает камень', async () => {
+  const { Landmarks } = await load('./src/systems/combat/Landmarks.ts');
+  const frames = [];
+  const field = new Landmarks(state => frames.push({ ...state }));
+  const blast = (x, y, radius) => field.impact({ kind: 'blast', x, y, radius });
+  blast(716, 185, 30);
+  blast(716, -1, 300);
+  assert.equal(frames.length, 0);
+  blast(716, 184, 30);
+  assert.deepEqual(field.capture(), { tree: 1 });
+  field.impact({ kind: 'napalm', center: 716, width: 38 });
+  blast(716, 132, 30);
+  assert.equal(frames.length, 2);
+  assert.deepEqual(field.capture(), { tree: 2 });
+  field.impact({ kind: 'fire', x: 346, y: 104, radius: 10 });
+  field.impact({ kind: 'fire', x: 950, y: 84, radius: 10 });
+  assert.deepEqual(field.capture(), { tree: 2, bush: 1 });
+  blast(300, 100, 36);
+  assert.deepEqual(field.capture(), { tree: 2, bush: 1, rock: 1, fence: 1 });
+  field.impact({ kind: 'nuclear' });
+  assert.equal(field.capture().wall, 1);
+  assert.equal(frames.length, 5);
+});
+
+test('нижние ориентиры и обломки остаются над полным рядом с десятой кнопкой', async () => {
+  const { createLandmarkLayer } = await load('./src/gfx/landmarkLayer.ts');
+  const { EnemyUnit, Helicopter } = await load('./tests/gameFixture.mjs');
+  function unitDepth(y, Unit = EnemyUnit, outOfCombat = false) {
+    const unit = Object.assign(Object.create(Unit.prototype), { y, outOfCombat, pinDepth() {} });
+    unit.placeDepth();
+    return unit.depth;
+  }
+  const positions = new Map();
+  const stages = new Map();
+  // Включая переключатель автоприменения над кнопкой. Проверяем всю ширину ряда.
+  const top = 638 - 48 - 22 - 16;
+  const scene = {
+    add: { image(x, y, key) {
+      positions.set(key, { x, y });
+      return { setOrigin() { return this; }, setDepth(z) { positions.get(key).depth = z; } };
+    } },
+    textures: {
+      get: () => ({ getSourceImage: () => ({}) }),
+      remove: key => positions.delete(key),
+      createCanvas(key, width, height) {
+        const ctx = {
+          translate() {}, clearRect() {}, save() {}, beginPath() {}, lineTo() {},
+          clip() {}, drawImage() {}, restore() {},
+          fillRect(x, y, w, h) {
+            const origin = positions.get(key);
+            if (origin.y === 0) return;
+            assert.ok(x >= 0 && y >= 0 && x + w <= width && y + h <= height);
+            assert.ok(origin.x + x >= 240 && origin.x + x + w < 1280);
+            assert.ok(origin.y + y + h < top);
+          },
+        };
+        return { key, getContext: () => ctx, refresh() {
+          if (positions.get(key).y > 0) stages.set(key, (stages.get(key) ?? 0) + 1);
+        } };
+      },
+    },
+  };
+  const layer = createLandmarkLayer(scene, false);
+  for (const id of ['woodpile', 'bricks', 'shrub', 'cart']) {
+    const { y, depth } = positions.get('landmark-' + id);
+    const base = y + 48;
+    assert.ok(unitDepth(base - 1) < depth, id + ' закрывает ноги за собой');
+    assert.ok(unitDepth(base + 8) > depth, id + ' остаётся за ближним солдатом');
+    assert.ok(unitDepth(base - 30, Helicopter) > depth);
+  }
+  assert.equal(unitDepth(360), 10.9);
+  assert.equal(unitDepth(360, EnemyUnit, true), 8.45);
+  const baseY = id => positions.get('landmark-' + id).y + 48;
+  assert.ok(baseY('cart') < baseY('woodpile') && baseY('woodpile') < baseY('shrub'));
+  assert.ok(baseY('shrub') < baseY('bricks'));
+  const blast = { kind: 'blast', x: 1120, y: 450, radius: 25 };
+  layer.landmarks.impact(blast);
+  assert.deepEqual(layer.landmarks.capture(), { cart: 1 });
+  assert.ok(positions.get('landmark-cart').depth > unitDepth(baseY('cart') - 12));
+  layer.landmarks.impact({ kind: 'fire', x: 290, y: 482, radius: 40 });
+  layer.landmarks.impact(blast);
+  layer.landmarks.impact(blast);
+  assert.deepEqual(layer.landmarks.capture(), { cart: 2, woodpile: 1 });
+  assert.equal(stages.get('landmark-cart'), 3);
+  assert.equal(stages.get('landmark-woodpile'), 2);
+  layer.landmarks.impact({ kind: 'napalm', center: 640, width: 128 });
+  assert.deepEqual(layer.landmarks.capture(), { cart: 2, woodpile: 1, shrub: 1, tree: 1 });
+  const center = { kind: 'blast', x: 620, y: 520, radius: 20 };
+  layer.landmarks.impact(center);
+  assert.equal(layer.landmarks.capture().bricks, 1);
+  layer.landmarks.impact(center);
+  assert.equal(layer.landmarks.capture().bricks, 2);
+  for (const [key, { y, depth }] of positions) {
+    if (y > 0 && ['woodpile', 'bricks', 'shrub', 'cart'].some(id => key === 'landmark-' + id)) {
+      assert.ok(depth < unitDepth(480), 'обломки лежат под ногами');
+    }
+  }
+  assert.equal(stages.get('landmark-bricks'), 3);
+  assert.equal(stages.get('landmark-shrub'), 2);
+  layer.destroy();
+  assert.equal(positions.size, 0);
+});
+
+test('трава под напалмом, силуэт дерева над огнём, текстуры освобождаются', async () => {
+  const { createLandmarkLayer } = await load('./src/gfx/landmarkLayer.ts');
+  const { NapalmStrip } = await load('./src/abilities/napalm/NapalmStrip.ts');
+  const keys = new Set();
+  const depths = new Map();
+  const napalm = [];
+  const sprite = {
+    setOrigin() { return this; }, setDepth() { return this; }, play() {},
+    setScale() { return this; }, setFlipX() {}, setDisplaySize() { return this; },
+  };
+  let refreshes = 0;
+  let grass = 0;
+  let silhouettes = 0;
+  const rows = new Map();
+  const shadows = [];
+  const roadside = new Set();
+  const scene = {
+    anims: { exists: () => true },
+    textures: {
+      exists: () => true,
+      createCanvas(key, canvasWidth, canvasHeight) {
+        assert.ok(!keys.has(key));
+        keys.add(key);
+        let clipped = false;
+        const ctx = {
+          translate() {}, save() {}, beginPath() {}, lineTo() {},
+          clearRect(x, y, w) { if (x + w > 1100) roadside.clear(); },
+          fillRect(x, y, width, height) {
+            if (x > 1000) {
+              assert.ok(x + width <= 220 + canvasWidth && y + height <= canvasHeight);
+              roadside.add(x + ',' + y);
+            }
+            if (depths.get(key) < napalm[0] && y === 134) shadows.push(width);
+          },
+          clip() { clipped = true; }, restore() { clipped = false; },
+          drawImage(field, sx, sy, w, h, x, y) {
+            if (clipped) {
+              assert.ok(depths.get(key) > napalm[1]);
+              silhouettes++;
+            } else {
+              assert.ok(depths.get(key) < napalm[0]);
+              if (w > 2 && x > 600 && x < 820) {
+                assert.ok(!rows.has(y), 'трава дерева ложится без перекрытий');
+                rows.set(y, [x, x + w]);
+              }
+              grass++;
+            }
+          },
+        };
+        return { key, getContext: () => ctx, refresh() { refreshes++; } };
+      },
+      get: () => ({ getSourceImage: () => ({}), setFilter() {} }),
+      remove: key => keys.delete(key),
+    },
+    add: {
+      image: (x, y, key) => ({ setOrigin() { return this; }, setDepth(z) { depths.set(key, z); } }),
+      container: () => ({ setDepth(z) { napalm.push(z); return this; }, add() {}, destroy() {} }),
+      sprite: () => sprite, particles: () => ({}),
+    },
+  };
+  const strip = new NapalmStrip(scene, 3000, 6);
+  assert.ok(napalm[0] < napalm[1]);
+  const layer = createLandmarkLayer(scene, false);
+  assert.ok(silhouettes > 0);
+  for (const stage of [1, 2]) {
+    grass = silhouettes = 0;
+    rows.clear();
+    layer.landmarks.impact({ kind: 'napalm', center: 640, width: 256 });
+    assert.equal(layer.landmarks.capture().tree, stage);
+    assert.ok(grass > 0 && silhouettes > 0);
+    for (let y = 0; y <= 146; y += 2) assert.ok(rows.has(y));
+    const [left, right] = rows.get(130);
+    assert.ok(left <= 666 && right >= 814, 'закрыта вся тень кроны');
+    assert.ok(rows.get(100)[0] > 650, 'куст у кладки остался на месте');
+  }
+  assert.ok(shadows[1] < shadows[0], 'тень пня короче тени ствола');
+  layer.landmarks.impact({ kind: 'napalm', center: 640, width: 256 });
+  assert.equal(refreshes, 13);
+  assert.ok(roadside.has('1076,84') && roadside.has('1174,69'));
+  layer.landmarks.restore({ signpost: 1, crates: 1 });
+  assert.ok(!roadside.has('1076,84') && !roadside.has('1174,69'));
+  assert.ok(roadside.has('1076,120') && roadside.has('1158,89'));
+  layer.landmarks.impact({ kind: 'blast', x: 1188, y: 110, radius: 20 });
+  assert.ok(!roadside.has('1158,89') && roadside.has('1160,102'));
+  strip.destroy();
+  layer.destroy();
+  const next = createLandmarkLayer(scene, true);
+  assert.equal(next.landmarks, undefined);
+  next.destroy();
+  assert.equal(keys.size, 0);
+});
+
 test('Кадры воронок сохраняют размеры для отступов и масштаба взрывов', () => {
   assert.deepEqual(Object.values(craterImages).map(frame), [
     { width: 193, height: 77 },

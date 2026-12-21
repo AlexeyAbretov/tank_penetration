@@ -1,6 +1,9 @@
 // Что сцена сообщает бою. Тип отдельно, чтобы его можно было прочитать, не импортируя класс боя.
 
+import type { FieldImpact } from './Landmarks';
+
 export type CombatCallbacks = {
+  onFieldImpact?: (impact: FieldImpact) => void;
   onTankShot?: () => void;
   markGround?: (kind: 'shell' | 'fire', x: number, y: number) => void;
   onKill: (coinReward: number, scoreReward: number) => void;

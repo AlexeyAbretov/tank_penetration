@@ -16,6 +16,11 @@ export abstract class FlyingEnemy extends EnemyUnit {
   protected abstract beginHover(): void;
   protected abstract tickHover(step: number): void;
 
+  // В полёте корпус выше наземных объектов, но ниже проволоки и снарядов.
+  protected override liveDepth(y: number): number {
+    return 12.8 + Phaser.Math.Clamp(y / GAME.height, 0, 1) * 0.1;
+  }
+
   override march(): void {
     this.pickDest();
     this.phase = 'fly';

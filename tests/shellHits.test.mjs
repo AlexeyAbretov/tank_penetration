@@ -9,7 +9,7 @@ const { resolveShellHits } = await load('./src/systems/combat/resolveShellHits.t
 const soldier = (x, radius = EnemyUnit.shellHitRadius, name = 'солдат', y = 0) => ({ name, x, y, radius });
 const drone = (x, y = 0) => ({ x, y });
 
-function fire({ steps, units = [], target, pierce = false, blastRadius = 0, markGround }) {
+function fire({ steps, units = [], target, pierce = false, blastRadius = 0, markGround, onFieldImpact }) {
   const hits = [];
   const blasts = [];
   const soldiers = units.map(({ name, x, y, radius, Unit = EnemyUnit }) => Object.assign(Object.create(Unit.prototype), {
@@ -31,7 +31,7 @@ function fire({ steps, units = [], target, pierce = false, blastRadius = 0, mark
     shellFlights: new Map([[shell, flight]]),
     enemies: { getChildren: () => soldiers },
     enemyShots: { getChildren: () => drones },
-    callbacks: { markGround },
+    callbacks: { markGround, onFieldImpact },
     effects: { impacts: { play() {} } },
     shellDamage: () => 1,
     shellKnockback: () => 0,
@@ -68,7 +68,9 @@ const narrow = soldier(170, 20);
 test('след остаётся только в точке наземного разрыва', t => {
   t.mock.method(StrikeDrone, 'burstAt', () => {});
   const marks = [];
-  const shoot = input => fire({ steps: [240], markGround: (...args) => marks.push(args), ...input });
+  const impacts = [];
+  const shoot = input => fire({ steps: [240], markGround: (...args) => marks.push(args),
+    onFieldImpact: hit => impacts.push(hit), ...input });
   shoot({ steps: [2000] });
   shoot({ units: [narrow], pierce: true });
   shoot({ target: drone(170) });
@@ -79,6 +81,7 @@ test('след остаётся только в точке наземного р
   assert.deepEqual(marks, []);
   shoot({ units: [narrow], target: drone(140), pierce: true });
   assert.deepEqual(marks, [['shell', 150, 0]]);
+  assert.deepEqual(impacts, [{ kind: 'blast', x: 150, y: 0, radius: 0 }]);
 });
 
 function check(title, input, expected) {

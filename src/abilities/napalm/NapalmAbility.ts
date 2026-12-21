@@ -30,6 +30,7 @@ export class NapalmAbility extends AutoAbility {
     private readonly targets: () => readonly EnemyUnit[],
     private readonly vulnerable: (unit: EnemyUnit) => boolean,
     private readonly hit: (unit: EnemyUnit, damage: number) => void,
+    private readonly ignite?: (center: number, width: number) => void,
   ) {
     super();
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cancel, this);
@@ -54,6 +55,7 @@ export class NapalmAbility extends AutoAbility {
     this.leftMs = rules.durationFor(this.purchases.napalmDurationLevel, this.bonuses.napalmDurationLevel);
     this.strip?.destroy();
     this.strip = new NapalmStrip(this.scene, this.leftMs, this.bonuses.napalmWidthLevel);
+    this.ignite?.(GAME.width / 2, rules.widthFor(GAME.width, this.bonuses.napalmWidthLevel));
     this.advance(0);
   }
 

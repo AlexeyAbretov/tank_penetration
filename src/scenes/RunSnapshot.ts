@@ -7,6 +7,7 @@ import { captureAbilityCooldowns, restoreAbilityCooldowns } from '@/saves/abilit
 import type { CombatSave, SavedRun } from '@/saves/CombatSave';
 import type { WaveManager } from '@/systems/waves/WaveManager';
 import type { CombatPort } from '@/systems/combat/CombatPort';
+import type { Landmarks } from '@/systems/combat/Landmarks';
 import type { GameHud } from '@/ui/hud/GameHud';
 import type { RunWallet } from './RunWallet';
 
@@ -17,6 +18,7 @@ type RunState = {
   combat: CombatPort;
   base?: { capture(): number; restore(count: number): void };
   ground?: { capture(): number[]; restore(saved: number[]): void };
+  landmarks?: Pick<Landmarks, 'capture' | 'restore'>;
   waves: WaveManager;
   hud: GameHud;
   wallet: RunWallet;
@@ -41,6 +43,7 @@ export class RunSnapshot {
     combat.setFlameCooldown(saved.flameCooldownMs);
     combat.restoreMines(saved.plantedMines);
     this.state.ground?.restore(saved.ground ?? []);
+    this.state.landmarks?.restore(saved.landmarks ?? {});
     combat.restoreFlameWall(saved.flameWall);
     registry.set(ENEMY_HASTE.key, saved.haste);
     hud.setHaste?.(saved.haste);
@@ -95,6 +98,7 @@ export class RunSnapshot {
       flameWall: combat.captureFlameWall(),
       baseCasings: this.state.base?.capture(),
       ground: this.state.ground?.capture(),
+      landmarks: this.state.landmarks?.capture(),
       plantedMines: combat.captureMines(),
       ...wave,
       shop: shop.capture(),

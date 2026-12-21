@@ -17,7 +17,7 @@ type Body = Phaser.GameObjects.Sprite & {
 const STREAM_MUZZLE = 16;
 const STREAM_TIP = 34;
 // Насколько далеко от дуги конца костёр ещё задевает.
-const PATCH_REACH = 40;
+export const PATCH_REACH = 40;
 
 // Лист public/assets/fx/flame-patch.png: 8 кадров 48×76 в ряд. Основание у нижнего края.
 export const campfire = {

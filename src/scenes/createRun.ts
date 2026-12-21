@@ -14,6 +14,7 @@ import { isSandbox } from '@/difficulty';
 import { createBaseDecor } from '@/gfx/baseDecor';
 import { createBattlefield } from '@/gfx/battlefield';
 import { createGroundMarks } from '@/gfx/groundMarks';
+import { createLandmarkLayer } from '@/gfx/landmarkLayer';
 import { ensureGameTextures } from '@/gfx/ensureGameTextures';
 import { createAmbientEmbers } from '@/gfx/particles';
 import { onLanguage } from '@/locale';
@@ -78,6 +79,8 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   campaign.syncHp();
   const bonuses = combatBonuses(campaign.progressSave.load());
   const field = createBattlefield(scene, GAME.width);
+  const layer = createLandmarkLayer(scene, isSandbox());
+  const landmarks = layer?.landmarks;
   const ground = createGroundMarks(scene, isSandbox());
   createAmbientEmbers(scene);
   scene.input.mouse?.disableContextMenu();
@@ -112,9 +115,9 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const base = createBaseDecor(scene, isSandbox(), shop.purchases);
   const combat = new Combat(scene, player.tank, enemies, shop.purchases, bonuses, enemyShots,
     { onKill: wallet.reward, onBaseHit: actions.onBaseHit, baseHealthRatio: () => player.healthRatio,
-      onTankShot: base?.shot, markGround: ground?.mark }, fx);
+      onTankShot: base?.shot, markGround: ground?.mark, onFieldImpact: landmarks?.impact }, fx);
   const snapshot = new RunSnapshot(campaign.combatSave, {
-    registry: scene.registry, wallet, player, shop, combat, waves, hud, ground, base,
+    registry: scene.registry, wallet, player, shop, combat, waves, hud, ground, base, landmarks,
   });
   const settings = createSettings(scene, profile.SettingsView, music, fx, actions.closeSettings);
   const commands = new Commands({ scene, hud, combat, progress: progressShop, actions });
@@ -185,6 +188,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
     window.removeEventListener('beforeunload', snapshot.write);
     snapshot.stop();
     ground?.destroy();
+    layer?.destroy();
     base?.destroy();
     clock.shutdown();
     music.destroy();

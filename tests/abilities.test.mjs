@@ -72,7 +72,9 @@ test('один кадр и ряд иконок сохраняют порядок
 
 test('ширина напалма определяет границы автопуска и урона', () => {
   for (const [napalmWidth, half] of [[0, 19], [3, 73.5], [6, 128]]) {
-    const { abilities, units } = battle(['napalm'], '', { napalmWidth });
+    const { abilities, units, combat } = battle(['napalm'], '', { napalmWidth });
+    const impacts = [];
+    combat.callbacks.onFieldImpact = hit => impacts.push(hit);
     const outside = { ...soldier(1), hp: 100, x: 640 + half + 1 };
     units.push(outside);
     abilities.setAuto('napalm', true);
@@ -83,6 +85,7 @@ test('ширина напалма определяет границы автоп
     abilities.tick(500, true);
     assert.equal(units[1].hp, 95);
     assert.equal(outside.hp, 100);
+    assert.deepEqual(impacts, [{ kind: 'napalm', center: 640, width: half * 2 }]);
   }
 });
 

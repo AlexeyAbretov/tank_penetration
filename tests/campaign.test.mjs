@@ -277,6 +277,48 @@ function abilityBattle({ GameSceneFactory, abilityCombat, combatBonuses, prepare
   return { game, abilities: combat.abilities, sounds, holds, keys };
 }
 
+test('ориентиры старой партии целы, пень переживает загрузку и повторную запись', async () => {
+  const data = new Map([[combatKey, oldRun]]);
+  const fixture = await loadGame(data);
+  const { Landmarks } = await load('./src/systems/combat/Landmarks.ts');
+  function resume() {
+    const { game } = abilityBattle(fixture);
+    game.run.landmarks = new Landmarks(() => {});
+    fixture.prepareSnapshot(game, {});
+    game.continueRun(game.profile.campaign.combatSave.load());
+    return game;
+  }
+  const game = resume();
+  assert.deepEqual(game.run.landmarks.capture(), {});
+  game.run.combat.callbacks.onFieldImpact = game.run.landmarks.impact;
+  game.run.combat.enemies.getChildren().length = 0;
+  game.run.combat.blastEnemies(716, 132, 30, 1);
+  game.run.snapshot.write();
+  const next = resume();
+  assert.deepEqual(next.run.landmarks.capture(), { tree: 1 });
+  next.run.landmarks.impact({ kind: 'fire', x: 716, y: 132, radius: 10 });
+  next.run.landmarks.impact({ kind: 'blast', x: 1080, y: 132, radius: 30 });
+  assert.deepEqual(next.run.landmarks.capture(), { tree: 2, signpost: 1 });
+  next.run.landmarks.impact({ kind: 'fire', x: 1188, y: 110, radius: 10 });
+  next.run.landmarks.impact({ kind: 'blast', x: 290, y: 482, radius: 30 });
+  next.run.landmarks.impact({ kind: 'blast', x: 1120, y: 450, radius: 30 });
+  next.run.landmarks.impact({ kind: 'blast', x: 620, y: 520, radius: 20 });
+  assert.equal(next.run.landmarks.capture().shrub, undefined);
+  next.run.landmarks.impact({ kind: 'fire', x: 666, y: 502, radius: 40 });
+  next.run.snapshot.write();
+  const restored = resume();
+  const damaged = { tree: 2, signpost: 1, crates: 1, woodpile: 1, cart: 1, bricks: 1, shrub: 1 };
+  assert.deepEqual(restored.run.landmarks.capture(), damaged);
+  restored.run.landmarks.impact({ kind: 'blast', x: 1188, y: 110, radius: 30 });
+  restored.run.landmarks.impact({ kind: 'blast', x: 1120, y: 450, radius: 30 });
+  restored.run.snapshot.write();
+  assert.deepEqual(resume().run.landmarks.capture(), { ...damaged, crates: 2, cart: 2 });
+  const saved = JSON.parse(data.get(combatKey));
+  saved.landmarks = { tree: 2, wall: 2, bush: '1', unknown: 1 };
+  data.set(combatKey, JSON.stringify(saved));
+  assert.deepEqual(resume().run.landmarks.capture(), { tree: 2 });
+});
+
 test('старая партия без гильз, повторная запись, предел и отдельная песочница', async () => {
   const data = new Map([[combatKey, oldRun]]);
   const fixture = await loadGame(data);

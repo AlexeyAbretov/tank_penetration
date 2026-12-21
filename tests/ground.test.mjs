@@ -82,12 +82,13 @@ test('границы, насыщение и восстановление скр�
 
 test('новый костёр оставляет гарь один раз, восстановление стены её не усиливает', () => {
   const marks = [];
+  const impacts = [];
   const sprite = {
     setOrigin() { return this; }, setDepth() { return this; }, play() {}, destroy() {},
     setScale() {}, removeAll() {},
   };
   const combat = Object.assign(Object.create(CombatSystem.prototype), {
-    callbacks: { markGround: (...args) => marks.push(args) },
+    callbacks: { markGround: (...args) => marks.push(args), onFieldImpact: hit => impacts.push(hit) },
     scene: {
       add: { sprite: () => sprite, container: () => sprite },
       anims: { exists: () => true },
@@ -101,6 +102,7 @@ test('новый костёр оставляет гарь один раз, во�
   combat.restoreFlameWall(saved);
   assert.deepEqual(combat.captureFlameWall(), saved);
   assert.equal(marks.length, 1);
+  assert.deepEqual(impacts.map(hit => hit.kind), ['fire']);
 });
 
 test('свежая чаша сменяется грунтом, повтор не копит изображения и текстуры', () => {

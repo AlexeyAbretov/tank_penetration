@@ -5,6 +5,7 @@ import { difficultyDamage, difficultyHealth } from '@/difficulty';
 import { enemyHasteOf, GAME } from '@/gameConfig';
 import { bisectImage } from '@/gfx/bisect';
 import { scatterGibs, type GibBit } from '@/gfx/gibs';
+import { groundDepth } from '@/gfx/groundDepth';
 import { hullLightning, stunMark, type HoldMark } from '@/gfx/hold';
 import type { WorldPoint } from '@/types/WorldPoint';
 
@@ -180,7 +181,7 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
     const placed = EnemyUnit.placed;
     // Глубина от ноги: нижний на экране ближе и рисуется поверх верхнего.
     // Живые остаются под проволокой (13) и пулями (14).
-    this.setDepth(EnemyUnit.layerFor(y, false));
+    this.setDepth(this.liveDepth(y));
     // Точка «ног»: картинка стоит на координате (x, y) почти нижним краем, чуть выше центра по X.
     this.setOrigin(placed.originX, placed.originY);
     // Спрайт солдата нарисован мелким (64×80), на поле его увеличиваем.
@@ -711,15 +712,16 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
     this.healthOverlay?.sync(top);
   }
 
-  // Живой: 9…12.8. Труп: 8…8.9, ниже любого живого.
-  private static layerFor(y: number, slain: boolean): number {
-    const t = Phaser.Math.Clamp(y / GAME.height, 0, 1);
-    return slain ? 8 + t * 0.9 : 9 + t * 3.8;
+  protected liveDepth(y: number): number {
+    return groundDepth(y);
   }
 
   // Тело и отдельная картинка оружия. Оружие добавляет наследник: у предка его нет.
   private placeDepth(): void {
-    this.setDepth(EnemyUnit.layerFor(this.y, this.outOfCombat));
+    // Павшие остаются ниже всех живых, включая технику после падения.
+    this.setDepth(this.outOfCombat
+      ? 8 + Phaser.Math.Clamp(this.y / GAME.height, 0, 1) * 0.9
+      : this.liveDepth(this.y));
     this.pinDepth();
   }
 
