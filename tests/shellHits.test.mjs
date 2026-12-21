@@ -1,9 +1,9 @@
-// Попадания снаряда в кадре боя и порядок входа в круги без запуска Phaser.
+// Попадания снаряда в кадре боя и порядок входа в фигуры целей без запуска Phaser.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from './load.mjs';
 
-const { CombatSystem, EnemyUnit, Helicopter, DroneCarrier, Physics, StrikeDrone } = await load('./tests/gameFixture.mjs');
+const { CombatSystem, EnemyUnit, Helicopter, DroneCarrier, HeavyTank, Btr, Physics, StrikeDrone } = await load('./tests/gameFixture.mjs');
 const { resolveShellHits } = await load('./src/systems/combat/resolveShellHits.ts');
 
 const soldier = (x, radius = EnemyUnit.shellHitRadius, name = 'солдат', y = 0) => ({ name, x, y, radius });
@@ -12,12 +12,15 @@ const drone = (x, y = 0) => ({ x, y });
 function fire({ steps, units = [], target, pierce = false, blastRadius = 0, markGround, onFieldImpact }) {
   const hits = [];
   const blasts = [];
-  const soldiers = units.map(({ name, x, y, radius, Unit = EnemyUnit }) => Object.assign(Object.create(Unit.prototype), {
-    // hitCenter() и точка урона осколками на 42 пикселя выше ног.
-    name, x, y: Unit === EnemyUnit ? y + 42 : y, displayHeight: 100, hitRadius: radius, active: true, outOfCombat: false,
-    // Цель переживает удар, чтобы повторный урон был виден в журнале.
-    hit() { hits.push(name); return false; },
-  }));
+  const soldiers = units.map((unit) => {
+    const { name, x, y, radius, Unit = EnemyUnit } = unit;
+    return Object.assign(Object.create(Unit.prototype), unit, {
+      // hitCenter() и точка урона осколками на 42 пикселя выше ног.
+      name, x, y: Unit === EnemyUnit ? y + 42 : y, displayHeight: unit.displayHeight ?? 100, hitRadius: radius, active: true, outOfCombat: false,
+      // Цель переживает удар, чтобы повторный урон был виден в журнале.
+      hit() { hits.push(name); return false; },
+    });
+  });
   const drones = target ? [Object.assign(Object.create(StrikeDrone.prototype), target, {
     active: true,
     destroy() { this.active = false; hits.push('дрон'); },
@@ -75,7 +78,14 @@ test('след остаётся только в точке наземного р
   shoot({ units: [narrow], pierce: true });
   shoot({ target: drone(170) });
   for (const Unit of [Helicopter, DroneCarrier]) {
-    const result = shoot({ units: [{ ...narrow, Unit }] });
+    const placed = Unit.placed;
+    const result = shoot({
+      units: [{
+        ...narrow, Unit,
+        originX: placed.originX, originY: placed.originY,
+        scaleX: placed.scale, scaleY: placed.scale,
+      }],
+    });
     assert.equal(result.blasts.length, 1);
   }
   assert.deepEqual(marks, []);
@@ -161,6 +171,53 @@ check('при наклонном полёте осколки расходятс�
   steps: [{ x: 160, y: 80 }], blastRadius: 4,
 }, { ...burst(124, 'первый', 'рядом'), blasts: [[124, 32]] });
 
+function hullBoss(Unit, name, x, y) {
+  const fit = Unit.hullFit ?? Unit.placed;
+  const scale = Unit.scale ?? fit.scale;
+  return {
+    name, x, y, radius: 20, Unit,
+    originX: fit.originX, originY: fit.originY,
+    scaleX: scale, scaleY: scale,
+  };
+}
+
+// Разрыв у края корпуса. Круг по ширине здесь не нужен: осколки достают прямоугольник.
+test('осколки у края корпуса БТР задевают прямоугольник', t => {
+  t.mock.method(StrikeDrone, 'burstAt', () => {});
+  // Корпус правее разрыва и чуть ниже линии y = 0: прямого входа нет, край ещё в радиусе 40.
+  const btr = hullBoss(Btr, 'бтр', 298, 52.5);
+  const rect = Object.assign(Object.create(Btr.prototype), btr).hitRect();
+  assert.ok(rect.left > 100 && rect.top > 0);
+  const result = fire({
+    units: [soldier(100, 20), btr],
+    steps: [100],
+    blastRadius: 40,
+  });
+  assert.deepEqual(result.hits, ['солдат', 'бтр']);
+  assert.deepEqual(result.blasts, [[100, 0]]);
+});
+
+test('снаряд над крышей БТР проходит мимо прямоугольника корпуса', t => {
+  t.mock.method(StrikeDrone, 'burstAt', () => {});
+  const btr = hullBoss(Btr, 'бтр', 200, 80);
+  const rect = Object.assign(Object.create(Btr.prototype), btr).hitRect();
+  assert.ok(rect.top > 20);
+  const result = fire({ units: [btr], steps: [280] });
+  assert.deepEqual(result, miss);
+});
+
+test('снаряд в корпус БТР взрывается на ближней грани прямоугольника', t => {
+  t.mock.method(StrikeDrone, 'burstAt', () => {});
+  const btr = hullBoss(Btr, 'бтр', 323.4, 42.5);
+  const rect = Object.assign(Object.create(Btr.prototype), btr).hitRect();
+  assert.ok(rect.left > 100 && rect.left < 280);
+  assert.ok(Math.abs(rect.top) < 1e-6);
+  const result = fire({ units: [btr], steps: [280] });
+  assert.equal(result.hits[0], 'бтр');
+  assert.ok(Math.abs(result.blasts[0][0] - rect.left) < 1e-6);
+  assert.equal(result.blasts[0][1], 0);
+});
+
 check('попадание на последнем шаге происходит до уборки снаряда за краем', {
   units: [narrow], steps: [1400],
 }, burst(150, 'солдат'));
@@ -208,3 +265,41 @@ test('нулевой шаг задевает только круги, содер
     { target: 'центр', along: 0 },
   ]);
 });
+
+test('снаряд впервые входит в прямоугольник и касается его грани', () => {
+  const box = { target: 'бтр', left: 10, top: 4, right: 30, bottom: 16 };
+  assert.deepEqual(resolveShellHits({ x0: 0, y0: 10, x1: 40, y1: 10 }, [box]), [
+    { target: 'бтр', along: 0.25 },
+  ]);
+  assert.deepEqual(resolveShellHits({ x0: 0, y0: 4, x1: 40, y1: 4 }, [box]), [
+    { target: 'бтр', along: 0.25 },
+  ]);
+  assert.deepEqual(resolveShellHits({ x0: 0, y0: 3, x1: 40, y1: 3 }, [box]), []);
+  assert.deepEqual(resolveShellHits({ x0: 20, y0: 10, x1: 20, y1: 10 }, [box]), [
+    { target: 'бтр', along: 0 },
+  ]);
+});
+
+for (const [Unit, name, fit, scale, frame] of [
+  [Btr, 'БТР', Btr.hullFit, Btr.scale, Btr.frame],
+  [HeavyTank, 'тяжёлый танк', HeavyTank.placed, HeavyTank.placed.scale, HeavyTank.frame],
+  [DroneCarrier, 'дрономатка', DroneCarrier.placed, DroneCarrier.placed.scale, DroneCarrier.frame],
+]) {
+  test(`прямоугольник попадания ${name} совпадает с корпусом`, () => {
+    const unit = Object.assign(Object.create(Unit.prototype), {
+      x: 400, y: 300,
+      originX: fit.originX, originY: fit.originY,
+      scaleX: scale, scaleY: scale,
+    });
+    const rect = unit.hitRect();
+    const left = unit.x + (fit.bodyX - fit.originX * frame.w) * scale;
+    const top = unit.y + (fit.bodyY - fit.originY * frame.h) * scale;
+    assert.ok(Math.abs(rect.left - left) < 1e-6);
+    assert.ok(Math.abs(rect.top - top) < 1e-6);
+    assert.ok(Math.abs(rect.right - (left + fit.bodyW * scale)) < 1e-6);
+    assert.ok(Math.abs(rect.bottom - (top + fit.bodyH * scale)) < 1e-6);
+    const center = unit.hitCenter();
+    assert.ok(Math.abs(center.x - (rect.left + rect.right) / 2) < 1e-6);
+    assert.ok(Math.abs(center.y - (rect.top + rect.bottom) / 2) < 1e-6);
+  });
+}

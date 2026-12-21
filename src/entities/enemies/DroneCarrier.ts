@@ -145,8 +145,14 @@ export class DroneCarrier extends FlyingEnemy {
     return strike === 'shell' || strike === 'mg' || strike === 'ricochet' || strike === 'nuclear';
   }
 
-  override hitCenter(): { x: number; y: number } {
-    return { x: this.x, y: this.y };
+  // Корпус широкий и низкий: круг по ширине ловил бы выстрел над винтами и под днищем.
+  override hitRect(): { left: number; top: number; right: number; bottom: number } {
+    return this.rectFromFit(DroneCarrier.frame, DroneCarrier.placed);
+  }
+
+  override ionSole(): number {
+    const rect = this.hitRect();
+    return (rect.right - rect.left) / 2;
   }
 
   override mechanical(): boolean {

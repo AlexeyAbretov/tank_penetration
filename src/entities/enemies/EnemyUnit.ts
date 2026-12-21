@@ -11,6 +11,9 @@ import type { WorldPoint } from '@/types/WorldPoint';
 
 export type Strike = 'shell' | 'mg' | 'ion' | 'nuclear' | 'ricochet' | 'other';
 
+// Прямоугольник попадания в пикселях поля. Его держат тяжёлый танк, дрономатка и БТР.
+export type HitRect = { left: number; top: number; right: number; bottom: number };
+
 // Дополнение к полоске живёт вместе с ней. Восстановление здоровья не считается ударом.
 export interface HealthOverlay {
   sync(barY: number): void;
@@ -110,9 +113,33 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
     return difficultyDamage(this.contactDamage + this.extraDamage());
   }
 
-  // Центр круга попадания. Снаряд и пуля пулемёта меряют расстояние до этой точки.
+  // Прямоугольник корпуса для снаряда и пули. null — бой берёт круг вокруг hitCenter.
+  hitRect(): HitRect | null {
+    return null;
+  }
+
+  // Центр фигуры попадания. Прицел, луч и огонь целятся в эту точку.
   hitCenter(): { x: number; y: number } {
+    const rect = this.hitRect();
+    if (rect) {
+      return { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 };
+    }
     return { x: this.x, y: this.y - this.displayHeight * 0.42 };
+  }
+
+  // Прямоугольник setSize на спрайте. body.width до первого шага физики ещё без масштаба.
+  protected rectFromFit(
+    frame: { w: number; h: number },
+    fit: { bodyX: number; bodyY: number; bodyW: number; bodyH: number },
+  ): HitRect {
+    const left = this.x + (fit.bodyX - this.originX * frame.w) * this.scaleX;
+    const top = this.y + (fit.bodyY - this.originY * frame.h) * this.scaleY;
+    return {
+      left,
+      top,
+      right: left + fit.bodyW * Math.abs(this.scaleX),
+      bottom: top + fit.bodyH * Math.abs(this.scaleY),
+    };
   }
 
   // Радиус круга для снаряда танка.
@@ -120,8 +147,8 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
     return this.hitRadius;
   }
 
-  // Круг, который должна задеть подошва ионной пушки. null — хватает радиуса самого пятна.
-  // Крупный вид возвращает свой круг: иначе пятно берёт только середину корпуса.
+  // Радиус, который должна задеть подошва ионной пушки. null — хватает радиуса самого пятна.
+  // Крупный вид возвращает половину корпуса: иначе пятно берёт только середину.
   ionSole(): number | null {
     return null;
   }

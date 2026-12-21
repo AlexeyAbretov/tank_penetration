@@ -90,6 +90,8 @@ for (const Type of [EnemyShot, Rocket]) {
     const { combat, shot } = flight(Type, 7);
     const units = [EnemyUnit, Helicopter, DroneCarrier].map((Unit, i) => Object.assign(Object.create(Unit.prototype), {
       active: true, outOfCombat: false, x: 850 + i * 100, y: 300, displayHeight: 0, hitRadius: 20,
+      originX: Unit.placed?.originX ?? 0.5, originY: Unit.placed?.originY ?? 0.62,
+      scaleX: Unit.placed?.scale ?? 1, scaleY: Unit.placed?.scale ?? 1,
       hits: [],
       hit(damage) { this.hits.push(damage); return false; },
     }));

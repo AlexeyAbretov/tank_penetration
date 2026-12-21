@@ -340,8 +340,14 @@ export class HeavyTank extends RangedEnemy {
     });
   }
 
+  // Корпус длинный и низкий: круг по ширине ловил бы выстрел над башней и под гусеницей.
+  override hitRect(): { left: number; top: number; right: number; bottom: number } {
+    return this.rectFromFit(HeavyTank.frame, HeavyTank.placed);
+  }
+
   override ionSole(): number {
-    return this.shellRadius();
+    const rect = this.hitRect();
+    return (rect.right - rect.left) / 2;
   }
 
   // Предок стреляет через 350 мс после остановки. Здесь первый выстрел в тот же кадр, дальше раз в 4 с.

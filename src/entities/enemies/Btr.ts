@@ -352,8 +352,14 @@ export class Btr extends RangedEnemy {
     return true;
   }
 
+  // Корпус длинный и низкий: круг по ширине ловил бы выстрел над крышей и под шинами.
+  override hitRect(): { left: number; top: number; right: number; bottom: number } {
+    return this.rectFromFit(Btr.frame, Btr.hullFit);
+  }
+
   override ionSole(): number {
-    return this.shellRadius();
+    const rect = this.hitRect();
+    return (rect.right - rect.left) / 2;
   }
 
   override preUpdate(time: number, delta: number): void {

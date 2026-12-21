@@ -46,7 +46,7 @@ import type { CombatPort } from './CombatPort';
 import type { CombatBonuses } from './combatBonuses';
 import { BattleAbilities } from './BattleAbilities';
 import { BurnSystem } from './BurnSystem';
-import { resolveShellHits, type ShellHitbox } from './resolveShellHits';
+import { rectAlong, resolveShellHits, type ShellHitbox } from './resolveShellHits';
 
 // pierce — первая цель на пути получит урон без взрыва снаряда, он полетит дальше.
 // passed — кого этот снаряд уже прошил. Повторно его не бьём и осколками того же разрыва не задеваем.
@@ -600,6 +600,9 @@ export class CombatSystem implements CombatPort {
 
   // Круг до корпуса, не до одной точки торса. Нос пикапа впереди якоря и иначе выпадает из взрыва.
   private inBlast(unit: EnemyUnit, x: number, y: number, radius: number): boolean {
+    if (unit.hitRect()) {
+      return this.blastReaches(unit, x, y, radius);
+    }
     const gap = this.hullGapX(unit, x);
     const torso = this.torsoPoint(unit);
     return Math.hypot(gap, unit.y - y) <= radius || Math.hypot(gap, torso.y - y) <= radius;
@@ -755,8 +758,7 @@ export class CombatSystem implements CombatPort {
       if (unit === direct || unit === passed || !unit.active || unit.outOfCombat) {
         return;
       }
-      const torso = this.torsoPoint(unit);
-      if (Phaser.Math.Distance.Between(x, y, torso.x, torso.y) <= blastRadius) {
+      if (this.blastReaches(unit, x, y, blastRadius)) {
         this.shellHit(unit);
       }
     });
@@ -815,19 +817,19 @@ export class CombatSystem implements CombatPort {
       const flight = this.shellFlights.get(shell);
       const step = this.projectileStep(shell);
       // Предыдущий снаряд мог сдвинуть или уничтожить цель. При равном входе юниты идут раньше дронов.
-      const circles: ShellHitbox<EnemyUnit | StrikeDrone>[] = [];
+      const hitboxes: ShellHitbox<EnemyUnit | StrikeDrone>[] = [];
       for (const unit of units) {
         if (unit.active && !unit.outOfCombat && unit !== flight?.passed) {
-          circles.push({ target: unit, ...unit.hitCenter(), radius: unit.shellRadius() });
+          hitboxes.push(this.unitHitbox(unit));
         }
       }
       for (const shot of shots) {
         if (shot instanceof StrikeDrone && shot.active) {
-          circles.push({ target: shot, x: shot.x, y: shot.y, radius: StrikeDrone.reach });
+          hitboxes.push({ target: shot, x: shot.x, y: shot.y, radius: StrikeDrone.reach });
         }
       }
 
-      for (const { target, along } of resolveShellHits(step, circles)) {
+      for (const { target, along } of resolveShellHits(step, hitboxes)) {
         if (flight?.pierce) {
           flight.pierce = false;
           if (target instanceof StrikeDrone) {
@@ -839,7 +841,7 @@ export class CombatSystem implements CombatPort {
           continue;
         }
 
-        // Дрон рвётся в своём центре. По юниту осколки расходятся от точки входа в круг.
+        // Дрон рвётся в своём центре. По юниту осколки расходятся от точки входа в фигуру.
         if (target instanceof StrikeDrone) {
           const { x, y } = target;
           this.downDrone(target, false);
@@ -1277,8 +1279,7 @@ export class CombatSystem implements CombatPort {
         if (!unit.active || unit.outOfCombat) {
           continue;
         }
-        const center = unit.hitCenter();
-        const at = this.reachAlong(step, center.x, center.y, unit.mgReach());
+        const at = this.hitAlong(step, unit, unit.mgReach());
         if (at === null || at >= along) {
           continue;
         }
@@ -1308,7 +1309,7 @@ export class CombatSystem implements CombatPort {
         drone.destroy();
         continue;
       }
-      // Пуля долетела до круга попадания.
+      // Пуля долетела до фигуры попадания.
       this.effects.impacts.play();
       this.hurtEnemy(struck as EnemyUnit, this.mgDamage(), false, undefined, 'mg');
     }
@@ -1345,7 +1346,7 @@ export class CombatSystem implements CombatPort {
   }
 
   // Рикошет наносит исходный урон каждому врагу на пути ровно один раз, в том числе в воздухе.
-  // Стрелявший ничем не выделен: круг попадания тот же, что у пули пулемёта.
+  // Стрелявший ничем не выделен: фигура попадания та же, что у пули пулемёта.
   private resolveRicochetHits(): void {
     const units = [...this.enemies.getChildren()] as EnemyUnit[];
     const live = new Set<EnemyShot>();
@@ -1366,12 +1367,12 @@ export class CombatSystem implements CombatPort {
         if (!unit.active || unit.outOfCombat || struck.has(unit)) {
           continue;
         }
-        const center = unit.hitCenter();
-        if (this.reachAlong(step, center.x, center.y, unit.shellRadius()) === null) {
+        if (this.hitAlong(step, unit, unit.shellRadius()) === null) {
           continue;
         }
         struck.add(unit);
         if (rocket) {
+          const center = unit.hitCenter();
           Rocket.burstAt(this.scene, center.x, center.y);
           this.effects.rocketSounds.playHit();
         } else {
@@ -1436,11 +1437,43 @@ export class CombatSystem implements CombatPort {
     );
   }
 
+  private unitHitbox(unit: EnemyUnit): ShellHitbox<EnemyUnit> {
+    const rect = unit.hitRect();
+    if (rect) {
+      return { target: unit, ...rect };
+    }
+    return { target: unit, ...unit.hitCenter(), radius: unit.shellRadius() };
+  }
+
+  // Доля пути до фигуры попадания. У прямоугольного босса круг по ширине не используем.
+  private hitAlong(
+    step: { x0: number; y0: number; x1: number; y1: number },
+    unit: EnemyUnit,
+    radius: number,
+  ): number | null {
+    const rect = unit.hitRect();
+    if (rect) {
+      return rectAlong(step, rect);
+    }
+    const center = unit.hitCenter();
+    return this.reachAlong(step, center.x, center.y, radius);
+  }
+
+  // Осколки достают ближайшую точку корпуса. У круга это по-прежнему центр фигуры.
+  private blastReaches(unit: EnemyUnit, x: number, y: number, radius: number): boolean {
+    const rect = unit.hitRect();
+    if (rect) {
+      const cx = Math.min(rect.right, Math.max(rect.left, x));
+      const cy = Math.min(rect.bottom, Math.max(rect.top, y));
+      return Math.hypot(x - cx, y - cy) <= radius;
+    }
+    const torso = this.torsoPoint(unit);
+    return Phaser.Math.Distance.Between(x, y, torso.x, torso.y) <= radius;
+  }
+
+  // Осколки круглой цели меряют ту же точку, что круг попадания.
   private torsoPoint(unit: EnemyUnit): { x: number; y: number } {
-    return {
-      x: unit.x,
-      y: unit.y - unit.displayHeight * 0.42,
-    };
+    return unit.hitCenter();
   }
 
   // Атомный удар и столкновение с базой звучат отдельно.
