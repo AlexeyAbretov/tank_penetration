@@ -3,6 +3,7 @@
 import Phaser from 'phaser';
 import { Tank } from '@/entities/tank/Tank';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
+import { tankBoom } from '@/gfx/tankBoom';
 import type { GameHud } from '@/ui/hud/GameHud';
 import type { TankDeath } from '@/sounds/TankDeath';
 
@@ -14,15 +15,17 @@ type DefeatDeps = {
 };
 
 export class PlayerController {
-  // Гибель базы: спрайт взрыва короче, огонь и дым над обломками держатся дольше.
-  // Магазин очков выходит, когда это уже можно рассмотреть.
-  private static readonly defeatShopDelayMs = 2400;
+  // После того как спрайт взрыва базы уже погас, магазин ещё ждёт эту паузу.
+  // Огонь и дым над обломками к этому моменту можно рассмотреть.
+  static readonly defeatShopDelayMs = 2400;
 
   readonly tank: Tank;
   private hp: number;
   private baseHp: number;
   private gameOver = false;
   private unwatch = (): void => {};
+  // Ожидание магазина после взрыва. SHUTDOWN снимает его, чтобы старая партия не открыла витрину.
+  private defeatTimer?: Phaser.Time.TimerEvent;
 
   // Запас новой партии. Дебаг-наследник подставляет число из настроек.
   static baseHp(): number {
@@ -42,6 +45,8 @@ export class PlayerController {
     this.unwatch = this.watchBaseHp();
     this.tank.scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unwatch();
+      this.defeatTimer?.remove(false);
+      this.defeatTimer = undefined;
     });
   }
 
@@ -98,24 +103,24 @@ export class PlayerController {
     }
     this.hud.setHp(this.hp);
     if (this.hp <= 0) {
-      this.defeat(false);
+      this.defeat();
     }
   }
 
   // Последнее попадание показываем до взрыва базы. При сдаче удара нет.
   protected onDamage?(amount: number, lost: number): void;
 
-  // F в дебаге. Та же гибель, но полоска уже на нуле и магазин очков без паузы на взрыв.
+  // F в дебаге. Та же гибель: полоска на нуле, взрыв и та же пауза до магазина очков.
   forfeit(): void {
     if (this.gameOver) {
       return;
     }
     this.hp = 0;
     this.hud.setHp(this.hp);
-    this.defeat(true);
+    this.defeat();
   }
 
-  private defeat(shopAtOnce: boolean): void {
+  private defeat(): void {
     this.gameOver = true;
     this.defeatDeps.stopCombat();
     this.defeatDeps.clearPlayerCombat();
@@ -126,12 +131,13 @@ export class PlayerController {
     this.deathSound.play();
     this.tank.die();
     this.scene.cameras.main.shake(680, 0.014);
-    if (shopAtOnce) {
-      this.onDefeated();
-      return;
-    }
-    this.scene.time.delayedCall(PlayerController.defeatShopDelayMs, () => {
-      this.onDefeated();
-    });
+    // Сначала доигрывает взрыв, затем пауза на разбитую позицию.
+    this.defeatTimer = this.scene.time.delayedCall(
+      tankBoom.goneMs + PlayerController.defeatShopDelayMs,
+      () => {
+        this.defeatTimer = undefined;
+        this.onDefeated();
+      },
+    );
   }
 }

@@ -50,8 +50,20 @@ export const Scale = { Events: { RESIZE: 'resize' } };
 export const Scenes = { Events: { SHUTDOWN: 'shutdown', UPDATE: 'update', POST_UPDATE: 'postupdate' } };
 export const GameObjects = {
   Container: class extends EventEmitter {
-    add() {}
+    constructor(scene, x, y) {
+      super();
+      this.scene = scene;
+      this.list = [];
+      Object.assign(this, { x, y });
+    }
+    add(child) {
+      const kids = Array.isArray(child) ? child : [child];
+      this.list.push(...kids);
+      return this;
+    }
     setPosition(x, y) { Object.assign(this, { x, y }); }
+    setDepth() { return this; }
+    setSize() { return this; }
   },
   Image: class {
     setDisplaySize() {}

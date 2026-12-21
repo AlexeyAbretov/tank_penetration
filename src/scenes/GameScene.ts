@@ -287,7 +287,7 @@ export class GameScene extends Phaser.Scene {
     this.run.shop.dismiss();
   }
 
-  // Обычная гибель без паузы на взрыв: хп 0, очки в копилку, партия стёрта, магазин очков.
+  // Сдача в дебаге: хп 0, очки в копилку, партия стёрта. Магазин ждёт взрыв, как при обычной гибели.
   private forfeitRun(): void {
     if (this.run.player.isGameOver || this.defeatShop) {
       return;
