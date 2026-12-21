@@ -14,6 +14,8 @@ export type CombatPort = {
   shieldFace(): number | null;
   shieldGlint(y: number): void;
   clearProjectiles(): void;
+  // Гибель базы: купленные машины рвутся хлопками и оставляют обломки.
+  wreckGear(): void;
   captureMines(): { x: number; y: number }[];
   // Лежащая мина правее нового края сдвигается влево и не ложится на соседнюю.
   pullMines(): void;

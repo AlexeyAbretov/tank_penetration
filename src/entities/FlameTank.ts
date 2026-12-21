@@ -3,16 +3,21 @@
 
 import Phaser, { GameObjects } from 'phaser';
 import { exhaustAt, idleShift } from '@/gfx/engine';
-import { setTextureFilter } from '@/gfx/textureFilter';
+import { wreckHull } from '@/gfx/hullWreck';
 import { paintQuiet } from '@/gfx/looks';
+import { setTextureFilter } from '@/gfx/textureFilter';
 
 export class FlameTank extends GameObjects.Container {
   static readonly hullKey = 'flame-hull';
   static readonly turretKey = 'flame-turret';
+  static readonly hullWreckKey = 'flame-hull-wreck';
+  static readonly turretWreckKey = 'flame-turret-wreck';
   // Пути в public/. Строки буквальные: singlefile-сборка подменяет их на data:.
   static readonly images = {
-    'flame-hull': 'assets/defenses/flame-hull.png',
-    'flame-turret': 'assets/defenses/flame-turret.png',
+    'flame-hull': 'assets/defenses/flame/flame-hull.png',
+    'flame-turret': 'assets/defenses/flame/flame-turret.png',
+    'flame-hull-wreck': 'assets/defenses/flame/flame-hull-wreck.png',
+    'flame-turret-wreck': 'assets/defenses/flame/flame-turret-wreck.png',
   } as const;
 
   static readonly shop = {
@@ -89,7 +94,7 @@ export class FlameTank extends GameObjects.Container {
   }
 
   static ensureTextures(scene: Phaser.Scene): void {
-    for (const key of [FlameTank.hullKey, FlameTank.turretKey]) {
+    for (const key of [FlameTank.hullKey, FlameTank.turretKey, FlameTank.hullWreckKey, FlameTank.turretWreckKey]) {
       if (scene.textures.exists(key)) {
         setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
       }
@@ -108,6 +113,19 @@ export class FlameTank extends GameObjects.Container {
 
   setAim(angle: number): void {
     this.turret.setRotation(angle);
+  }
+
+  // Гибель базы: хлопки по корпусу и остов. Скрытую в дебаге машину не трогаем.
+  wreck(): void {
+    if (!this.visible) {
+      return;
+    }
+    this.stopEngine();
+    wreckHull(this.scene, [
+      { image: this.hull, wreckKey: FlameTank.hullWreckKey },
+      { image: this.turret, wreckKey: FlameTank.turretWreckKey },
+    ], 3);
+    this.setVisible(false);
   }
 
   // Срез ствола в координатах поля.

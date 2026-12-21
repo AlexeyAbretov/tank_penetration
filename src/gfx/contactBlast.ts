@@ -1,11 +1,19 @@
 // Хлопок о землю или броню: вспышка, кольцо, искры и дым.
-// Куски формы рисует штурмовик, воронку — мина. Звук играет тот, кто вызвал.
+// Куски формы рисует штурмовик, остов корпуса базы — hullWreck. Воронку кладёт мина.
+// Звук играет тот, кто вызвал.
 
 import Phaser from 'phaser';
 import { bake } from './bake';
 
 // chest — центр хлопка. feetY — земля, от которой расходится кольцо.
-export function contactBlast(scene: Phaser.Scene, x: number, chest: number, feetY: number): void {
+// jolt — тряска камеры. У гибели базы камеру уже трясёт взрыв танка.
+export function contactBlast(
+  scene: Phaser.Scene,
+  x: number,
+  chest: number,
+  feetY: number,
+  jolt = true,
+): void {
   ensureSpark(scene);
 
   const flash = scene.add
@@ -98,7 +106,9 @@ export function contactBlast(scene: Phaser.Scene, x: number, chest: number, feet
     });
   });
 
-  scene.cameras.main.shake(120, 0.005);
+  if (jolt) {
+    scene.cameras.main.shake(120, 0.005);
+  }
 }
 
 function ensureSpark(scene: Phaser.Scene): void {

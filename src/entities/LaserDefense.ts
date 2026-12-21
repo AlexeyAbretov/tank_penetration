@@ -2,16 +2,21 @@
 
 import Phaser, { GameObjects } from 'phaser';
 import { exhaustAt, idleShift } from '@/gfx/engine';
-import { setTextureFilter } from '@/gfx/textureFilter';
+import { wreckHull } from '@/gfx/hullWreck';
 import { paintQuiet } from '@/gfx/looks';
+import { setTextureFilter } from '@/gfx/textureFilter';
 
 export class LaserDefense extends GameObjects.Container {
   static readonly hullKey = 'laser-hull';
   static readonly turretKey = 'laser-turret';
+  static readonly hullWreckKey = 'laser-hull-wreck';
+  static readonly turretWreckKey = 'laser-turret-wreck';
   // Пути в public/. Строки буквальные: singlefile-сборка подменяет их на data:.
   static readonly images = {
-    'laser-hull': 'assets/defenses/laser-hull.png',
-    'laser-turret': 'assets/defenses/laser-turret.png',
+    'laser-hull': 'assets/defenses/laser/laser-hull.png',
+    'laser-turret': 'assets/defenses/laser/laser-turret.png',
+    'laser-hull-wreck': 'assets/defenses/laser/laser-hull-wreck.png',
+    'laser-turret-wreck': 'assets/defenses/laser/laser-turret-wreck.png',
   } as const;
 
   static readonly shop = {
@@ -136,8 +141,21 @@ export class LaserDefense extends GameObjects.Container {
     paintQuiet(this.turret, quiet);
   }
 
+  // Гибель базы: хлопки по корпусу и остов. Скрытую в дебаге машину не трогаем.
+  wreck(): void {
+    if (!this.visible) {
+      return;
+    }
+    this.stopEngine();
+    wreckHull(this.scene, [
+      { image: this.hull, wreckKey: LaserDefense.hullWreckKey },
+      { image: this.turret, wreckKey: LaserDefense.turretWreckKey },
+    ], 3);
+    this.setVisible(false);
+  }
+
   static ensureTextures(scene: Phaser.Scene): void {
-    for (const key of [LaserDefense.hullKey, LaserDefense.turretKey]) {
+    for (const key of [LaserDefense.hullKey, LaserDefense.turretKey, LaserDefense.hullWreckKey, LaserDefense.turretWreckKey]) {
       if (scene.textures.exists(key)) {
         setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
       }

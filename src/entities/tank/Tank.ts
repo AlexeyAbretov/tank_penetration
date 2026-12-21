@@ -16,6 +16,7 @@ import { ejectCasing } from '@/gfx/casing';
 import { exhaustAt, idleShift } from '@/gfx/engine';
 import { tankBoomAt } from '@/gfx/tankBoom';
 import { bake } from '@/gfx/bake';
+import { flamePuffKey } from '@/gfx/flamePuff';
 import { setTextureFilter } from '@/gfx/textureFilter';
 import { smokePuffKey } from '@/gfx/smokePuff';
 
@@ -516,8 +517,8 @@ export class Tank extends GameObjects.Container {
     return shot;
   }
 
-  // Гибель базы: живой танк и навеска гаснут, на месте корпуса остаются обломки,
-  // взрыв, огонь и дым.
+  // Гибель базы: живой танк гаснет, на месте корпуса остаются обломки,
+  // взрыв, огонь и дым. Навеску к этому моменту уже разобрал бой.
   die(): void {
     if (this.dead) {
       return;
@@ -639,20 +640,7 @@ export class Tank extends GameObjects.Container {
 
   // Белое мягкое пятно: цвет пламени задаёт tint частиц.
   private static flameKey(scene: Phaser.Scene): string {
-    const key = 'flame-puff';
-    if (!scene.textures.exists(key)) {
-      bake(scene, key, 32, 32, (g) => {
-        g.fillStyle(0xffffff, 0.12);
-        g.fillCircle(16, 16, 15);
-        g.fillStyle(0xffffff, 0.35);
-        g.fillCircle(16, 16, 10);
-        g.fillStyle(0xffffff, 0.7);
-        g.fillCircle(16, 16, 5);
-        g.fillStyle(0xffffff, 1);
-        g.fillCircle(16, 16, 2);
-      });
-    }
-    return key;
+    return flamePuffKey(scene);
   }
 
   // Один столб — для студии, когда нужен старый API с якорем.

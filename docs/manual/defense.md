@@ -10,4 +10,4 @@
 | <img src="../catalog/barbed-wire.png" height="72" alt="Колючая проволока"> | Колючая проволока | Полоса перед танком не пускает пехоту к базе и ранит её. |
 | <img src="../catalog/flame-tank.png" height="56" alt="Огнемёт"> | Огнемёт | Башня ведёт струю по дуге, на земле остаётся огонь. |
 | <img src="../catalog/laser.png" height="56" alt="Лазерная установка"> | Лазерная установка | Сбивает ракету или ударный дрон, которые уже летят. |
-| <img src="../../public/assets/defenses/rocket-salvo.png" height="56" alt="РСЗО"> | РСЗО | Сама пускает ракеты в дальнюю половину поля. |
+| <img src="../../public/assets/defenses/rocket-salvo/rocket-salvo.png" height="56" alt="РСЗО"> | РСЗО | Сама пускает ракеты в дальнюю половину поля. |

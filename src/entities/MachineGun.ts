@@ -1,7 +1,10 @@
 // Пулемёт перед люком башни: одна вертикальная опора, стреляет вдоль прицела.
 
 import Phaser, { GameObjects } from 'phaser';
+import { bake } from '@/gfx/bake';
 import { ejectCasing } from '@/gfx/casing';
+import type { GibCut } from '@/gfx/gibs';
+import { wreckHull } from '@/gfx/hullWreck';
 import {
   BULLET_FRAME,
   MG_BULLET_PAINT,
@@ -9,7 +12,6 @@ import {
   paintQuiet,
   type BulletPaint,
 } from '@/gfx/looks';
-import { bake } from '@/gfx/bake';
 import { setTextureFilter } from '@/gfx/textureFilter';
 
 export class MachineGun extends GameObjects.Container {
@@ -129,6 +131,14 @@ export class MachineGun extends GameObjects.Container {
   // Окно наверху коробки, левее цапфы. Дуло у правого края картинки.
   static readonly casingPort = { x: 20, y: 0 };
 
+  // Опора и ствол. После гибели базы эти куски остаются у обломков танка.
+  static readonly wreckCuts: readonly (readonly GibCut[])[] = [
+    [
+      { x: 0, y: 0, w: 28, h: 25 },
+      { x: 28, y: 4, w: 44, h: 16 },
+    ],
+  ];
+
   private readonly barrel: Phaser.GameObjects.Image;
   private readonly worldPoint = new Phaser.Math.Vector2();
 
@@ -144,6 +154,15 @@ export class MachineGun extends GameObjects.Container {
   // Серый ствол, пока очередь выключена.
   setQuiet(quiet: boolean): void {
     paintQuiet(this.barrel, quiet);
+  }
+
+  // Гибель базы: хлопки по стволу и обломки. Скрытый в дебаге пулемёт не трогаем.
+  wreck(): void {
+    if (!this.visible) {
+      return;
+    }
+    wreckHull(this.scene, [{ image: this.barrel, cuts: MachineGun.wreckCuts[0] }], 2);
+    this.setVisible(false);
   }
 
   // Прямоугольник картинки в координатах башни. Просмотр и попадания берут одно и то же.

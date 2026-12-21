@@ -109,6 +109,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
     stopCombat: actions.syncMode,
     clearPlayerCombat: () => {
       combat.clearProjectiles();
+      combat.wreckGear();
       base?.ruin();
     },
   }, actions.openDefeatShop, fx.tankDeath);

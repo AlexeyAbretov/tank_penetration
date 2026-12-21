@@ -2,9 +2,10 @@
 
 import Phaser, { GameObjects } from 'phaser';
 import { GAME } from '@/gameConfig';
-import { exhaustAt, idleShift, trailAt } from '@/gfx/engine';
-import { paintQuiet } from '@/gfx/looks';
 import { bake } from '@/gfx/bake';
+import { exhaustAt, idleShift, trailAt } from '@/gfx/engine';
+import { wreckHull } from '@/gfx/hullWreck';
+import { paintQuiet } from '@/gfx/looks';
 import { setTextureFilter } from '@/gfx/textureFilter';
 import { playRocketLaunch } from '@/sounds/RocketSounds';
 
@@ -17,10 +18,12 @@ type Point = { x: number; y: number };
 
 export class RocketSalvo extends GameObjects.Container {
   static readonly hullKey = 'rocket-salvo';
+  static readonly wreckKey = 'rocket-salvo-wreck';
   static readonly rocketKey = 'salvo-rocket';
   static readonly flameKey = 'salvo-flame';
-  // Путь в public/. Строка буквальная: singlefile-сборка подменяет её на data:.
-  static readonly imagePath = 'assets/defenses/rocket-salvo.png';
+  // Пути в public/. Строки буквальные: singlefile-сборка подменяет их на data:.
+  static readonly imagePath = 'assets/defenses/rocket-salvo/rocket-salvo.png';
+  static readonly wreckPath = 'assets/defenses/rocket-salvo/rocket-salvo-wreck.png';
 
   static readonly frame = { w: 168, h: 112 };
 
@@ -103,6 +106,7 @@ export class RocketSalvo extends GameObjects.Container {
 
   static preload(scene: Phaser.Scene): void {
     scene.load.image(RocketSalvo.hullKey, RocketSalvo.imagePath);
+    scene.load.image(RocketSalvo.wreckKey, RocketSalvo.wreckPath);
   }
 
   // Картинка установки, без летящих ракет.
@@ -115,9 +119,21 @@ export class RocketSalvo extends GameObjects.Container {
     paintQuiet(this.hull, quiet);
   }
 
+  // Гибель базы: хлопки по корпусу и остов. Скрытую в дебаге машину не трогаем.
+  wreck(): void {
+    if (!this.visible) {
+      return;
+    }
+    this.stopEngine();
+    wreckHull(this.scene, [{ image: this.hull, wreckKey: RocketSalvo.wreckKey }], 3);
+    this.setVisible(false);
+  }
+
   static ensureTextures(scene: Phaser.Scene): void {
-    if (scene.textures.exists(RocketSalvo.hullKey)) {
-      setTextureFilter(scene.textures.get(RocketSalvo.hullKey), Phaser.Textures.FilterMode.NEAREST);
+    for (const key of [RocketSalvo.hullKey, RocketSalvo.wreckKey]) {
+      if (scene.textures.exists(key)) {
+        setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
+      }
     }
     if (!scene.textures.exists(RocketSalvo.rocketKey)) {
       bake(scene, RocketSalvo.rocketKey, 22, 8, (g) => RocketSalvo.renderRocket(g));

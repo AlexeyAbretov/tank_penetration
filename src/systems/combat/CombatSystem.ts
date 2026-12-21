@@ -250,6 +250,13 @@ export class CombatSystem implements CombatPort {
     this.burns.clear();
   }
 
+  wreckGear(): void {
+    this.purchases.salvo?.wreck();
+    this.purchases.flame?.wreck();
+    this.purchases.laser?.wreck();
+    this.purchases.machineGun?.wreck();
+  }
+
   // Дебаг глушит пушку с пулемётом, лазер, огнемёт или РСЗО. В обычной партии все стреляют.
   protected weaponLive(kind: 'tank' | 'laser' | 'flame' | 'salvo'): boolean {
     const live = { tank: true, laser: true, flame: true, salvo: true };
