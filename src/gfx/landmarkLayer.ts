@@ -3,6 +3,7 @@ import type Phaser from 'phaser';
 import { bricks, Landmarks, shrub, stones, type LandmarkState } from '@/systems/combat/Landmarks';
 import { groundDepth } from './groundDepth';
 import { drawBareBush } from './bareBush';
+import { drawTreeWood } from './bareTree';
 import { drawBricks, drawShrub, drawStones } from './lowerLandmarks';
 
 export function createLandmarkLayer(scene: Phaser.Scene, sandbox: boolean) {
@@ -108,7 +109,19 @@ function grassRow(ctx: CanvasRenderingContext2D, field: CanvasImageSource,
   ctx.globalAlpha = 1;
 }
 
-function drawTreeGround(ctx: CanvasRenderingContext2D, field: CanvasImageSource, stump: boolean) {
+function drawTreeGround(ctx: CanvasRenderingContext2D, field: CanvasImageSource, stage: number) {
+  if (!stage) {
+    // У целого дерева стираем только старый ствол и нижние ветви.
+    // Под корнями продолжаем тень кроны с правой стороны того же дерева.
+    for (let y = 92; y < 120; y += 2) {
+      const x = y < 110 ? 700 : 678;
+      grassRow(ctx, field, x, y, 758 - x, x + 120, 538 - y, 1);
+    }
+    for (let y = 120; y < 144; y += 2) {
+      grassRow(ctx, field, 694, y, 42, 746, y, 1);
+    }
+    return;
+  }
   // На этом участке луга оттенки идут от светлого к тёмному в обратном порядке.
   // Каждая строка ложится один раз, без стыков между кроной, стволом и тенью.
   for (let i = 1; i < treeOutline.length; i++) {
@@ -123,7 +136,7 @@ function drawTreeGround(ctx: CanvasRenderingContext2D, field: CanvasImageSource,
     }
   }
   ctx.fillStyle = '#2119114d';
-  const radius = stump ? 24 : 42;
+  const radius = stage === 2 ? 24 : 42;
   for (let dy = -6; dy <= 6; dy += 2) {
     const half = Math.round(radius * Math.sqrt(1 - (dy / 7) ** 2));
     ctx.fillRect(694 + radius - half, 134 + dy, half * 2, 2);
@@ -139,7 +152,7 @@ function drawGround(ctx: CanvasRenderingContext2D, field: CanvasImageSource, sta
       grassRow(ctx, field, x, top, w, x - 174, top + 180, alpha);
     }
   }
-  if (state.tree) drawTreeGround(ctx, field, state.tree === 2);
+  drawTreeGround(ctx, field, state.tree ?? 0);
   if (state.bush) grass(924, 56, 48, 36);
   if (state.wall) grass(464, 62, 66, 44);
 }
@@ -218,43 +231,17 @@ function draw(ctx: CanvasRenderingContext2D, field: CanvasImageSource, state: La
       branch(1194, 102, 3, 2, 5, 4);
     }
   }
-  // Из исходного рисунка над огнём остаётся только силуэт дерева без земли и тени.
-  function silhouette(points: number[][]) {
+  // При первом ударе исчезает только листва. Ствол под ней уже тот же.
+  drawTreeWood(ctx, state.tree === 2);
+  if (!state.tree) {
+    const points = [[631, 73], [644, 56], [658, 54], [651, 28], [678, 4], [704, 0],
+      [741, 7], [777, 61], [751, 90], [742, 92], [720, 98], [708, 94], [654, 89]];
     ctx.save();
     ctx.beginPath();
     for (const [x, y] of points) ctx.lineTo(x, y);
     ctx.clip();
     ctx.drawImage(field, 0, 0);
     ctx.restore();
-  }
-  if (!state.tree) {
-    silhouette([[631, 73], [644, 56], [658, 54], [651, 28], [678, 4], [704, 0],
-      [741, 7], [777, 61], [751, 90], [708, 99], [654, 89]]);
-  }
-  if (state.tree !== 2) {
-    silhouette([[706, 94], [721, 97], [723, 115], [753, 92], [755, 97],
-      [724, 123], [724, 129], [709, 129], [708, 123], [681, 116], [681, 110], [708, 117]]);
-  }
-  silhouette([[709, 123], [724, 123], [735, 137], [731, 141], [723, 135],
-    [709, 135], [698, 141], [698, 137]]);
-  if (state.tree) {
-    if (state.tree === 1) {
-      branch(710, 98, -1, -4, 14, 12);
-      branch(708, 86, -4, -2, 10, 7);
-      branch(684, 72, -1, -4, 5, 5);
-      branch(708, 76, 4, -3, 10, 7);
-      branch(728, 60, 1, -4, 6, 5);
-      branch(700, 52, -3, -3, 5, 6);
-      box(light, 698, 46, 8, 2);
-      box(light, 744, 49, 5, 2);
-    } else {
-      box(char, 706, 116, 18, 12);
-      box(bark, 709, 118, 8, 13);
-      box(light, 708, 116, 13, 4);
-      box(bark, 712, 117, 6, 2);
-      box(char, 706, 110, 4, 8);
-      box(char, 720, 113, 3, 6);
-    }
   }
   if (state.bush) {
     drawBareBush(ctx, 926, 52, 48, 32);

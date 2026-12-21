@@ -317,6 +317,8 @@ test('трава под напалмом, силуэт дерева над ог�
   let refreshes = 0;
   let grass = 0;
   let silhouettes = 0;
+  const wood = new Set();
+  const trunk = [];
   const rows = new Map();
   const shadows = [];
   const roadside = new Set();
@@ -330,8 +332,16 @@ test('трава под напалмом, силуэт дерева над ог�
         let clipped = false;
         const ctx = {
           translate() {}, save() {}, beginPath() {}, lineTo() {},
-          clearRect(x, y, w) { if (x + w > 1100) roadside.clear(); },
+          clearRect(x, y, w) {
+            if (key === 'landmark-ground') rows.clear();
+            if (x + w > 1100) roadside.clear();
+          },
           fillRect(x, y, width, height) {
+            if (key === 'field-landmarks' && x >= 650 && x < 780) {
+              assert.ok(depths.get(key) > napalm[1]);
+              if (y >= 100) trunk.push([x, y, width, height, this.fillStyle]);
+              for (let row = y; row < y + height; row++) wood.add(row);
+            }
             if (x > 1000) {
               assert.ok(x + width <= 220 + canvasWidth && y + height <= canvasHeight);
               roadside.add(x + ',' + y);
@@ -367,13 +377,20 @@ test('трава под напалмом, силуэт дерева над ог�
   const strip = new NapalmStrip(scene, 3000, 6);
   assert.ok(napalm[0] < napalm[1]);
   const layer = createLandmarkLayer(scene, false);
-  assert.ok(silhouettes > 0);
+  assert.ok(trunk.length > 0);
+  const leafyTrunk = trunk.slice();
+  assert.equal(silhouettes, 1, 'с исходной поляны берём только крону');
   for (const stage of [1, 2]) {
+    trunk.length = 0;
     grass = silhouettes = 0;
-    rows.clear();
+    wood.clear();
     layer.landmarks.impact({ kind: 'napalm', center: 640, width: 256 });
     assert.equal(layer.landmarks.capture().tree, stage);
-    assert.ok(grass > 0 && silhouettes > 0);
+    assert.ok(grass > 0);
+    assert.equal(silhouettes, 0, 'старые ветви и основание не просвечивают');
+    if (stage === 1) assert.deepEqual(trunk, leafyTrunk);
+    for (let y = stage === 1 ? 50 : 120; y <= 135; y++) assert.ok(wood.has(y));
+    if (stage === 2) assert.ok(!wood.has(90));
     for (let y = 0; y <= 146; y += 2) assert.ok(rows.has(y));
     const [left, right] = rows.get(130);
     assert.ok(left <= 666 && right >= 814, 'закрыта вся тень кроны');
