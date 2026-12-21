@@ -10,7 +10,7 @@ import { EnemyUnit } from './EnemyUnit';
 // Свой ключ, не ключ партии: «новая игра» стирает бой, а размер волны остаётся.
 const WAVE_COUNT_KEY = 'tank-penetration-wave-count:debug';
 const DEFAULT_REGULAR_COUNT = 3;
-const REGULAR_MAX = 50;
+const REGULAR_MAX = 120;
 
 export class DebugEnemyFactory extends EnemyFactory {
   // Потолок обычной волны. Поле в настройках выше не ставит.
