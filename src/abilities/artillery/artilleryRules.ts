@@ -16,6 +16,8 @@ export const artilleryRules: CooldownConfig & {
     maxProgressCooldownLevel: () => number;
     maxShellLevel: () => number;
     shellCount: (level: number) => number;
+    autoCrowd: number;
+    autoCritical: number;
 } = {
     minCooldownMs: 20_000,
     cooldownStepMs: 1_000,
@@ -36,6 +38,10 @@ export const artilleryRules: CooldownConfig & {
         shells: 3,
         damage: 20,
     },
+
+    // Автозалп ждёт наземное скопление в полосе удара. Воздух в счёт не входит.
+    autoCrowd: 3,
+    autoCritical: 0.3,
 
     shellCount(level: number): number {
         return Math.min(this.shellMax, this.shop.shells + Math.max(0, Math.round(level)));

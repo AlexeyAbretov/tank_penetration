@@ -24,6 +24,7 @@ export { Btr } from '@/entities/enemies/Btr';
 export { HeavyTank } from '@/entities/enemies/HeavyTank';
 export { GunnerInfantry } from '@/entities/enemies/GunnerInfantry';
 export { Helicopter } from '@/entities/enemies/Helicopter';
+export { PickupTruck } from '@/entities/enemies/pickup/PickupTruck';
 export { DroneCarrier } from '@/entities/enemies/DroneCarrier';
 export { EnergyWall } from '@/abilities/wall/EnergyWall';
 export { IonCannon } from '@/abilities/ion/IonCannon';
@@ -87,8 +88,11 @@ export function soldier(slot) {
     coinReward: 1, scoreReward: 10,
     march() {},
     held: () => false,
+    dropHold() {},
     mechanical: () => false,
     takes: () => true,
+    hitCenter() { return { x: this.x, y: this.y - this.displayHeight * 0.42 }; },
+    ionSole: () => null,
     hit(damage) {
       this.hp = Math.max(0, this.hp - damage);
       return this.hp === 0;

@@ -13,7 +13,7 @@ import { AutoAbility } from '../BattleAbility';
 
 type IonField = {
   wireFace: number;
-  mark(): WorldPoint | null;
+  mark(automatic: boolean): WorldPoint | null;
   targets(): readonly EnemyUnit[];
   onHit(unit: EnemyUnit, angle: number): void;
 };
@@ -46,6 +46,7 @@ export class IonAbility extends AutoAbility {
     private readonly bonuses: Pick<CombatBonuses, 'ionCooldownLevel' | 'ionSweepLevel' | 'ionWidthLevel'>,
     private readonly effects: Pick<BattleEffects, 'descent' | 'ionCannon'>,
     private readonly field: IonField,
+    private readonly shouldAutoLaunch: () => boolean,
   ) { super(); }
 
   get owned(): boolean {
@@ -68,12 +69,16 @@ export class IonAbility extends AutoAbility {
     this.clearIonCraters();
   }
 
-  protected launch(): void {
+  protected launch(automatic: boolean): void {
+    // Автолуч не обрывает ещё идущий столб и не бьёт в пустое поле.
+    if (automatic && (this.ionRun || !this.shouldAutoLaunch())) {
+      return;
+    }
     this.startCooldown();
     this.cancelIon(true);
     const course = IonCannon.course(
       this.purchases.wireOwned ? this.field.wireFace : 0,
-      this.field.mark(),
+      this.field.mark(automatic),
       this.bonuses.ionWidthLevel,
       Math.ceil(craterReach()),
       Math.ceil(craterHalfHeight()),

@@ -22,7 +22,10 @@ import { MachineGun } from '@/entities/MachineGun';
 import { Mines, type PlantedMine, type MineKeepOut } from '@/abilities/mines/Mines';
 import { RocketSalvo } from '@/entities/RocketSalvo';
 import { AssaultInfantry } from '@/entities/enemies/AssaultInfantry';
+import { Btr } from '@/entities/enemies/Btr';
 import { EnemyUnit, type Strike } from '@/entities/enemies/EnemyUnit';
+import { HeavyTank } from '@/entities/enemies/HeavyTank';
+import { PickupTruck } from '@/entities/enemies/pickup/PickupTruck';
 import { FlyingEnemy } from '@/entities/enemies/FlyingEnemy';
 import { AirShot } from '@/entities/projectiles/AirShot';
 import { EnemyShot } from '@/entities/projectiles/EnemyShot';
@@ -31,7 +34,7 @@ import { StrikeDrone } from '@/entities/projectiles/StrikeDrone';
 import { Tank } from '@/entities/tank/Tank';
 import { GAME } from '@/gameConfig';
 import { airBurstAt } from '@/gfx/airBurst';
-import { craterReach } from '@/gfx/craters';
+import { craterHalfHeight, craterReach } from '@/gfx/craters';
 import { inPatch, inStream, PATCH_REACH, placeCampfires, syncFlameStream, syncScorchedEarth } from '@/gfx/flame';
 import { createShellBlast } from '@/gfx/particles';
 import { playBoom } from '@/sounds/BoomSounds';
@@ -129,8 +132,9 @@ export class CombatSystem implements CombatPort {
       scene, purchases, bonuses, () => this.detonateNuclear(), () => this.shouldDropNuclear(),
     );
     this.bomber = new BomberAbility(
-      scene, purchases, bonuses, EnergyWall.outerFace(wallX), () => this.bomberHeight(),
+      scene, purchases, bonuses, EnergyWall.outerFace(wallX), (automatic) => this.bomberHeight(automatic),
       (x, y) => this.blastEnemies(x, y, BomberStrike.shop.blastRadius, this.bomberDamage()),
+      () => this.shouldFlyBomber(),
     );
     // ЭМИ проверяется первым. Уже начатый эффект блокирует только автопуск второго.
     const emp: EmpAbility = new EmpAbility(
@@ -149,15 +153,16 @@ export class CombatSystem implements CombatPort {
       artillery: new ArtilleryAbility(
         scene, purchases, bonuses, () => Math.ceil(BarbedWire.bounds.face + craterReach()),
         (x, y) => this.blastEnemies(x, y, artilleryRules.blastRadius, this.artilleryDamage()),
+        () => this.shouldFireArtillery(),
       ),
       mines: this.mines,
       nuclear: this.nuclear,
       ion: new IonAbility(scene, purchases, bonuses, effects, {
         wireFace: BarbedWire.bounds.face,
-        mark: () => this.ionMark(),
+        mark: (automatic) => this.ionMark(automatic),
         targets: () => enemies.getChildren() as EnemyUnit[],
         onHit: (unit, angle) => this.hurtIon(unit, angle),
-      }),
+      }, () => this.shouldFireIon()),
       wall: new WallAbility(this.wall, purchases, bonuses, wallX, enemyShots, effects),
       bomber: this.bomber,
       emp,
@@ -282,7 +287,8 @@ export class CombatSystem implements CombatPort {
   }
 
   // Место одного живого врага. Пушка проводит через него прямую и дальше эту точку не спрашивает.
-  private ionMark(): WorldPoint | null {
+  // Автолуч берёт врага, через которого прямая накроет больше живых.
+  private ionMark(automatic = false): WorldPoint | null {
     const alive: EnemyUnit[] = [];
     for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
       if (unit.active && !unit.outOfCombat) {
@@ -292,8 +298,45 @@ export class CombatSystem implements CombatPort {
     if (alive.length === 0) {
       return null;
     }
-    const unit = alive[Phaser.Math.Between(0, alive.length - 1)];
-    return unit ? unit.hitCenter() : null;
+    if (!automatic) {
+      const unit = alive[Phaser.Math.Between(0, alive.length - 1)];
+      return unit ? unit.hitCenter() : null;
+    }
+    const visible = alive.filter((unit) => this.onScreen(unit) && unit.hp > 0);
+    const pool = visible.length > 0 ? visible : alive;
+    let best = pool[0];
+    let bestHits = -1;
+    for (const candidate of pool) {
+      const hits = this.ionCoverCount(candidate, pool);
+      if (hits > bestHits) {
+        best = candidate;
+        bestHits = hits;
+      }
+    }
+    return best ? best.hitCenter() : null;
+  }
+
+  private ionCoverCount(through: EnemyUnit, alive: EnemyUnit[]): number {
+    const course = IonCannon.course(
+      this.purchases.wireOwned ? BarbedWire.bounds.face : 0,
+      through.hitCenter(),
+      this.bonuses.ionWidthLevel,
+      Math.ceil(craterReach()),
+      Math.ceil(craterHalfHeight()),
+    );
+    let hits = 0;
+    for (const unit of alive) {
+      if (IonCannon.covers(unit.hitCenter(), course.from, course.to, this.ionReach(unit))) {
+        hits++;
+      }
+    }
+    return hits;
+  }
+
+  private ionReach(unit: EnemyUnit): number {
+    const sole = IonCannon.reach(this.bonuses.ionWidthLevel);
+    const body = unit.ionSole();
+    return body === null ? sole : Math.max(sole, body);
   }
 
   private shouldDropNuclear(): boolean {
@@ -380,14 +423,112 @@ export class CombatSystem implements CombatPort {
   }
 
   // Высота — случайный живой. Пустое поле берёт случайную высоту в той же полосе.
-  private bomberHeight(): number {
+  // Автопролёт берёт высоту самой плотной наземной линии. Воздух бомбы не берут.
+  private bomberHeight(automatic = false): number {
     const field = BomberStrike.field;
-    const living = (this.enemies.getChildren() as EnemyUnit[]).filter((unit) => unit.active && !unit.outOfCombat);
+    const living = automatic
+      ? this.livingOnScreen().filter((unit) => unit.takes('other'))
+      : (this.enemies.getChildren() as EnemyUnit[]).filter((unit) => unit.active && !unit.outOfCombat);
     if (living.length === 0) {
       return Phaser.Math.Between(field.minY, field.maxY);
     }
-    const unit = living[Phaser.Math.Between(0, living.length - 1)];
-    return unit.y;
+    if (!automatic) {
+      const unit = living[Phaser.Math.Between(0, living.length - 1)];
+      return unit.y;
+    }
+    let best = living[0];
+    let bestHits = -1;
+    for (const candidate of living) {
+      let hits = 0;
+      for (const unit of living) {
+        if (Math.abs(unit.y - candidate.y) <= BomberStrike.shop.blastRadius) {
+          hits++;
+        }
+      }
+      if (hits > bestHits) {
+        best = candidate;
+        bestHits = hits;
+      }
+    }
+    return best.y;
+  }
+
+  // Пока бомба падает, автозалп, автолуч и автопролёт ждут: иначе удар уйдёт в поле, которое взрыв сейчас очистит.
+  private holdStrikeAuto(): boolean {
+    return this.nuclear.falling;
+  }
+
+  private livingOnScreen(): EnemyUnit[] {
+    return (this.enemies.getChildren() as EnemyUnit[]).filter((unit) => this.onScreen(unit) && unit.hp > 0);
+  }
+
+  private inArtilleryBand(unit: EnemyUnit): boolean {
+    const minX = Math.ceil(BarbedWire.bounds.face + craterReach());
+    return unit.x >= minX && unit.x <= ArtilleryAbility.field.maxX
+      && unit.y >= ArtilleryAbility.field.minY && unit.y <= ArtilleryAbility.field.maxY;
+  }
+
+  private shouldFireArtillery(): boolean {
+    if (this.holdStrikeAuto()) {
+      return false;
+    }
+    const critical = this.callbacks.baseHealthRatio() < artilleryRules.autoCritical;
+    let count = 0;
+    for (const unit of this.livingOnScreen()) {
+      // Разрыв идёт как обычный удар. Вертолёт и дрономатка его не принимают.
+      if (!this.inArtilleryBand(unit) || !unit.takes('other')) {
+        continue;
+      }
+      count++;
+      if (count >= artilleryRules.autoCrowd || unit.bossPhase !== undefined || (critical && count >= 1)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private shouldFireIon(): boolean {
+    if (this.holdStrikeAuto()) {
+      return false;
+    }
+    const living = this.livingOnScreen();
+    if (living.length === 0) {
+      return false;
+    }
+    if (living.length >= IonCannon.shop.autoCrowd || this.callbacks.baseHealthRatio() < IonCannon.shop.autoCritical) {
+      return true;
+    }
+    return living.some((unit) => unit.bossPhase !== undefined || this.ionHeavy(unit));
+  }
+
+  private ionHeavy(unit: EnemyUnit): boolean {
+    return unit instanceof PickupTruck || unit instanceof Btr || unit instanceof HeavyTank;
+  }
+
+  private shouldFlyBomber(): boolean {
+    if (this.holdStrikeAuto()) {
+      return false;
+    }
+    // Бомбы идут как обычный удар. Вертолёт и дрономатка их не принимают.
+    const living = this.livingOnScreen().filter((unit) => unit.takes('other'));
+    if (living.length === 0) {
+      return false;
+    }
+    if (
+      living.length >= BomberStrike.shop.autoCrowd
+      || this.callbacks.baseHealthRatio() < BomberStrike.shop.autoCritical
+      || living.some((unit) => unit.bossPhase !== undefined)
+    ) {
+      return true;
+    }
+    const height = this.bomberHeight(true);
+    let line = 0;
+    for (const unit of living) {
+      if (Math.abs(unit.y - height) <= BomberStrike.shop.blastRadius) {
+        line++;
+      }
+    }
+    return line >= BomberStrike.shop.autoLine;
   }
 
   // Луч не передаёт центр разрыва: убитый режется пополам, а не разлетается осколками.

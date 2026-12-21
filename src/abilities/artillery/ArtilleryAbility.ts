@@ -43,6 +43,7 @@ export class ArtilleryAbility extends AutoAbility {
     private readonly bonuses: Pick<CombatBonuses, 'artilleryCooldownLevel' | 'artilleryShells'>,
     private readonly minX: () => number,
     private readonly onImpact: (x: number, y: number) => void,
+    private readonly shouldAutoLaunch: () => boolean,
   ) { super(); }
 
   get owned(): boolean {
@@ -54,7 +55,10 @@ export class ArtilleryAbility extends AutoAbility {
   }
 
   // Сразу хлопок. Снаряды падают, когда он доиграл: пауза afterShotMs сейчас нулевая.
-  protected launch(): void {
+  protected launch(automatic: boolean): void {
+    if (automatic && !this.shouldAutoLaunch()) {
+      return;
+    }
     this.startCooldown();
     const token = this.artilleryToken;
     const spots = this.armSpots();

@@ -42,6 +42,10 @@ export class BomberStrike {
     flyY: 78,
     // Пиксели в секунду. Поле 1280 самолёт проходит чуть дольше двух секунд.
     speed: 560,
+    // Автопролёт ждёт наземную линию, наземного босса или тесное наземное поле. Воздух в счёт не входит.
+    autoLine: 3,
+    autoCrowd: 8,
+    autoCritical: 0.3,
   };
 
   // Вместе с магазином очков откат не короче 1 минуты. У каждого магазина свой запас в 1 минуту.
@@ -108,10 +112,12 @@ export class BomberStrike {
 
   // Самолёт пересекает поле слева направо и роняет бомбу над каждой точкой.
   // onImpact — взрыв, когда носик сел. Отмена гасит и самолёт, и бомбы, которые ещё летят.
+  // onDone зовётся, когда самолёт ушёл с поля: автопролёт к этому моменту уже может ждать следующий заход.
   static pass(
     scene: Phaser.Scene,
     points: { x: number; y: number }[],
     onImpact: (x: number, y: number) => void,
+    onDone?: () => void,
   ): BomberFlight {
     const shop = BomberStrike.shop;
     const startX = -BomberStrike.frame.w / 2;
@@ -133,6 +139,9 @@ export class BomberStrike {
       onComplete: () => {
         if (!cancelled && plane.scene) {
           plane.destroy();
+        }
+        if (!cancelled) {
+          onDone?.();
         }
       },
     });

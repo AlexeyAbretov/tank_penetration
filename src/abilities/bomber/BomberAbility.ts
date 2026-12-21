@@ -16,9 +16,14 @@ export class BomberAbility extends AutoAbility {
     private readonly purchases: Readonly<Pick<WavePurchases, 'bomberOwned' | 'bomberCooldownLevel'>>,
     private readonly bonuses: Pick<CombatBonuses, 'bomberCooldownLevel'>,
     private readonly pastX: number,
-    private readonly height: () => number,
+    private readonly height: (automatic: boolean) => number,
     private readonly onBlast: (x: number, y: number) => void,
+    private readonly shouldAutoLaunch: () => boolean,
   ) { super(); }
+
+  get flying(): boolean {
+    return this.flight !== undefined;
+  }
 
   get owned(): boolean {
     return this.purchases.bomberOwned;
@@ -32,14 +37,20 @@ export class BomberAbility extends AutoAbility {
     return Math.max(0, this.blastUntil - this.scene.time.now);
   }
 
-  protected launch(): void {
+  protected launch(automatic: boolean): void {
+    // Автопролёт ждёт конца текущего захода, иначе новый самолёт снимет ещё летящие бомбы.
+    if (automatic && (this.flight || !this.shouldAutoLaunch())) {
+      return;
+    }
     this.startCooldown();
     this.flight?.cancel();
-    const points = BomberStrike.impacts(this.pastX, this.height());
+    const points = BomberStrike.impacts(this.pastX, this.height(automatic));
     this.flight = BomberStrike.pass(this.scene, points, (x, y) => {
       BomberStrike.boom(this.scene, x, y);
       this.blastUntil = Math.max(this.blastUntil, this.scene.time.now + bombBoom.goneMs);
       this.onBlast(x, y);
+    }, () => {
+      this.flight = undefined;
     });
   }
 

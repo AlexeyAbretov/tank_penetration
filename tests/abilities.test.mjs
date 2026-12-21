@@ -8,7 +8,7 @@ globalThis.window = { location: { search: '' } };
 const {
   ABILITY_IDS, AUTO_APPLY_IDS, abilityList, GAME, GameSceneFactory, WavePurchases, abilityCombat, combatBonuses,
   ArtilleryAbility, BarbedWire, BomberStrike, EnemyShot, EnergyWall, IonCannon, Mines, NuclearStrike,
-  Btr, HeavyTank, GunnerInfantry, GuidedRocket, ProjectileSystem, soldier, StrikeDrone,
+  Btr, HeavyTank, GunnerInfantry, GuidedRocket, ProjectileSystem, soldier, StrikeDrone, PickupTruck,
 } = await load('./tests/gameFixture.mjs');
 
 function battle(ids, search = '', levels = {}) {
@@ -439,7 +439,7 @@ test('погибшая цель выбывает из фронта, clear осв
 });
 
 test('артиллерия ждёт секунду, повторная синхронизация флага сохраняет ожидание, очистка отменяет залпы', t => {
-  const { abilities, purchases, scene, combat, keys } = battle(['artillery']);
+  const { abilities, purchases, scene, combat, keys, units } = battle(['artillery']);
   const timers = [];
   scene.time.delayedCall = (_, fire) => {
     const timer = { fire, remove() { this.removed = true; } };
@@ -467,6 +467,10 @@ test('артиллерия ждёт секунду, повторная синх�
   abilities.tick(0, true);
   assert.equal(marks.length, 0);
   abilities.tick(1, true);
+  assert.equal(marks.length, 0);
+  assert.equal(abilities.status('artillery').remainingMs, 0);
+  units.push(soldier(0), soldier(1), soldier(2));
+  abilities.tick(1, true);
   assert.equal(marks.length, 3);
   assert.equal(abilities.status('artillery').remainingMs, 60000);
   purchases.artilleryCooldownLevel++;
@@ -484,6 +488,68 @@ test('артиллерия ждёт секунду, повторная синх�
   assert.ok(timers.every(timer => timer.removed));
   assert.ok(marks.every(mark => mark.cleared));
   assert.equal(cancel.mock.callCount(), 1);
+});
+
+test('автоартиллерия ждёт троих в полосе удара, босса или низкое здоровье базы', t => {
+  const fx = ArtilleryAbility.effects;
+  t.mock.method(fx, 'mark', () => ({ clear() {} }));
+  t.mock.method(fx, 'drop', () => ({ cancel() {} }));
+  for (const mode of ['crowd', 'boss', 'critical']) {
+    const { abilities, units, combat, scene } = battle(['artillery']);
+    scene.time.delayedCall = () => ({ remove() {} });
+    abilities.setAuto('artillery', true);
+    units.push(soldier(0), soldier(1));
+    if (mode === 'boss') units[0].bossPhase = 'approach';
+    if (mode === 'critical') combat.callbacks.baseHealthRatio = () => 0.299;
+    abilities.tick(1000, true);
+    if (mode === 'crowd') {
+      assert.equal(abilities.status('artillery').remainingMs, 0);
+      units.push({ ...soldier(2), y: 80 });
+      abilities.tick(1, true);
+      assert.equal(abilities.status('artillery').remainingMs, 0);
+      units[2].y = 300;
+      abilities.tick(1, true);
+    }
+    assert.ok(abilities.status('artillery').remainingMs > 0, mode);
+  }
+});
+
+test('автоартиллерия не тратит залп на вертолёт и дрономатку', t => {
+  t.mock.method(ArtilleryAbility.effects, 'mark', () => ({ clear() {} }));
+  t.mock.method(ArtilleryAbility.effects, 'drop', () => ({ cancel() {} }));
+  const { abilities, units, combat, scene } = battle(['artillery']);
+  scene.time.delayedCall = () => ({ remove() {} });
+  const air = (slot) => ({ ...soldier(slot), takes: strike => strike !== 'other' });
+  units.push(air(0), air(1), { ...air(2), bossPhase: 'attack' });
+  abilities.setAuto('artillery', true);
+  combat.callbacks.baseHealthRatio = () => 0.2;
+  abilities.tick(1000, true);
+  assert.equal(abilities.status('artillery').remainingMs, 0);
+  units.push(soldier(3));
+  abilities.tick(1, true);
+  assert.ok(abilities.status('artillery').remainingMs > 0);
+});
+
+test('ручная артиллерия бьёт пустое поле, автозалп ждёт конца падения атомной бомбы', t => {
+  const { abilities, units, scene } = battle(['artillery', 'nuclear']);
+  scene.time.delayedCall = () => ({ remove() {} });
+  t.mock.method(ArtilleryAbility.effects, 'mark', () => ({ clear() {} }));
+  t.mock.method(ArtilleryAbility.effects, 'drop', () => ({ cancel() {} }));
+  t.mock.method(NuclearStrike, 'drop', () => ({ cancel() {} }));
+  abilities.request('artillery');
+  abilities.tick(0, true);
+  assert.ok(abilities.status('artillery').remainingMs > 0);
+  abilities.setCooldown('artillery', 0);
+  for (let i = 0; i < 3; i++) units.push(soldier(i));
+  abilities.setAuto('artillery', true);
+  abilities.request('nuclear');
+  abilities.tick(0, true);
+  abilities.tick(1000, true);
+  assert.equal(abilities.status('artillery').remainingMs, 0);
+  abilities.clear();
+  abilities.setAuto('artillery', true);
+  abilities.tick(1000, true);
+  assert.ok(abilities.status('artillery').remainingMs > 0);
 });
 
 test('мины ждут места без отката, сохраняются и сдвигаются при сужении поля', t => {
@@ -721,6 +787,8 @@ test('атомный удар без авторежима требует ком�
   abilities.setAuto('bomber', true);
   abilities.tick(1000, true);
   assert.equal(drop, undefined);
+  abilities.request('bomber');
+  abilities.tick(0, true);
   abilities.request('nuclear');
   abilities.tick(0, true);
   assert.equal(combat.nuclearCloudLeft(), 0);
@@ -735,8 +803,7 @@ test('атомный удар без авторежима требует ком�
   assert.equal(combat.nuclearCloudLeft(), NuclearStrike.cloudMs - 100);
 });
 
-test('луч идёт в магазине с длительностью на момент пуска', t => {
-  const { scene, purchases, abilities } = battle(['ion']);
+function ionScene(scene) {
   const beam = {
     setDepth() { return this; }, setPosition(x) { this.x = x; }, setOrigin() {}, setScale() {},
     play() {}, once() {}, destroy() { this.destroyed = true; },
@@ -745,7 +812,14 @@ test('луч идёт в магазине с длительностью на м�
   scene.add.container = () => ({ setDepth() { return this; }, getData() {} });
   scene.cameras = { main: { shake() {} } };
   scene.time.delayedCall = () => {};
+  return beam;
+}
+
+test('луч идёт в магазине с длительностью на момент пуска', t => {
+  const { scene, purchases, abilities, units } = battle(['ion']);
+  const beam = ionScene(scene);
   t.mock.method(IonCannon, 'course', () => ({ from: { x: 300, y: 200 }, to: { x: 900, y: 200 } }));
+  units.push(soldier(0), soldier(1));
   abilities.setAuto('ion', true);
   abilities.tick(1000, true);
   purchases.ionSweepLevel++;
@@ -754,4 +828,118 @@ test('луч идёт в магазине с длительностью на м�
   abilities.tick(IonCannon.shop.sweepMs / 2, false);
   assert.equal(beam.x, 900);
   assert.equal(beam.destroyed, true);
+});
+
+test('автолуч ждёт двоих, босса, тяжёлую машину или низкое здоровье базы', t => {
+  for (const mode of ['crowd', 'boss', 'heavy', 'critical']) {
+    const { abilities, units, combat, scene } = battle(['ion']);
+    ionScene(scene);
+    t.mock.method(IonCannon, 'course', () => ({ from: { x: 300, y: 200 }, to: { x: 900, y: 200 } }));
+    abilities.setAuto('ion', true);
+    units.push(soldier(0));
+    if (mode === 'boss') units[0].bossPhase = 'approach';
+    if (mode === 'heavy') {
+      const pickup = soldier(0);
+      delete pickup.paceRank;
+      units[0] = Object.assign(Object.create(PickupTruck.prototype), pickup);
+    }
+    if (mode === 'critical') combat.callbacks.baseHealthRatio = () => 0.299;
+    abilities.tick(1000, true);
+    if (mode === 'crowd') {
+      assert.equal(abilities.status('ion').remainingMs, 0);
+      units.push(soldier(1));
+      abilities.tick(1, true);
+    }
+    assert.ok(abilities.status('ion').remainingMs > 0, mode);
+  }
+});
+
+test('ручной луч бьёт пустое поле, автолуч не обрывает текущий столб', t => {
+  const { abilities, units, scene } = battle(['ion']);
+  ionScene(scene);
+  t.mock.method(IonCannon, 'course', () => ({ from: { x: 300, y: 200 }, to: { x: 900, y: 200 } }));
+  abilities.request('ion');
+  abilities.tick(0, true);
+  assert.ok(abilities.status('ion').remainingMs > 0);
+  units.push(soldier(0), soldier(1));
+  abilities.setAuto('ion', true);
+  abilities.setCooldown('ion', 0);
+  abilities.tick(1000, true);
+  assert.equal(abilities.status('ion').remainingMs, 0);
+  abilities.tick(IonCannon.shop.sweepMs, true);
+  abilities.tick(1, true);
+  assert.ok(abilities.status('ion').remainingMs > 0);
+});
+
+test('автобомбардировщик ждёт плотную линию, босса, тесное поле или низкое здоровье базы', t => {
+  t.mock.method(BomberStrike, 'boom', () => {});
+  for (const mode of ['line', 'boss', 'crowd', 'critical']) {
+    const { abilities, units, combat } = battle(['bomber']);
+    let height;
+    t.mock.method(BomberStrike, 'pass', (_, points) => {
+      height = points[0].y;
+      return { cancel() {} };
+    });
+    abilities.setAuto('bomber', true);
+    if (mode === 'line') {
+      units.push(
+        { ...soldier(0), y: 220 }, { ...soldier(1), y: 220 }, { ...soldier(2), y: 220 }, { ...soldier(3), y: 400 },
+      );
+    } else if (mode === 'crowd') {
+      for (let i = 0; i < 7; i++) units.push({ ...soldier(i), y: 200 + i * 50 });
+    } else {
+      units.push(soldier(0));
+      if (mode === 'boss') units[0].bossPhase = 'approach';
+      if (mode === 'critical') combat.callbacks.baseHealthRatio = () => 0.299;
+    }
+    abilities.tick(1000, true);
+    if (mode === 'crowd') {
+      assert.equal(abilities.status('bomber').remainingMs, 0);
+      units.push({ ...soldier(7), y: 200 + 7 * 50 });
+      abilities.tick(1, true);
+    }
+    assert.ok(abilities.status('bomber').remainingMs > 0, mode);
+    if (mode === 'line') assert.equal(height, 220);
+  }
+});
+
+test('автобомбардировщик не тратит пролёт на вертолёт и дрономатку', t => {
+  t.mock.method(BomberStrike, 'boom', () => {});
+  const { abilities, units, combat } = battle(['bomber']);
+  let height;
+  t.mock.method(BomberStrike, 'pass', (_, points) => {
+    height = points[0].y;
+    return { cancel() {} };
+  });
+  const air = (slot, y) => ({ ...soldier(slot), y, takes: strike => strike !== 'other' });
+  for (let i = 0; i < 8; i++) units.push(air(i, 180 + i * 40));
+  units[0].bossPhase = 'attack';
+  combat.callbacks.baseHealthRatio = () => 0.2;
+  abilities.setAuto('bomber', true);
+  abilities.tick(1000, true);
+  assert.equal(abilities.status('bomber').remainingMs, 0);
+  units.push({ ...soldier(8), y: 220 }, { ...soldier(9), y: 220 }, { ...soldier(10), y: 220 });
+  abilities.tick(1, true);
+  assert.ok(abilities.status('bomber').remainingMs > 0);
+  assert.equal(height, 220);
+});
+
+test('ручной бомбардировщик летит по пустому полю, автопролёт ждёт конца текущего захода', t => {
+  const { abilities, units } = battle(['bomber']);
+  let done;
+  t.mock.method(BomberStrike, 'pass', (_, __, ___, onDone) => {
+    done = onDone;
+    return { cancel() {} };
+  });
+  abilities.request('bomber');
+  abilities.tick(0, true);
+  assert.ok(abilities.status('bomber').remainingMs > 0);
+  for (let i = 0; i < 3; i++) units.push({ ...soldier(i), y: 220 });
+  abilities.setAuto('bomber', true);
+  abilities.setCooldown('bomber', 0);
+  abilities.tick(1000, true);
+  assert.equal(abilities.status('bomber').remainingMs, 0);
+  done();
+  abilities.tick(1, true);
+  assert.ok(abilities.status('bomber').remainingMs > 0);
 });
