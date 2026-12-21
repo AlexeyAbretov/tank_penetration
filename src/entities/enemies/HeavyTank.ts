@@ -3,15 +3,15 @@
 // Гусеница прокручивается на ходу, каждый каток крутится целиком, и остаются две колеи на всю длину ленты, каждую толщиной с неё. После загрузки след дорисовывается от правого края поля: путь туда известен. При гибели колеи гаснут. Ствол отдельный: отдача сдвигает его в башню.
 // Корпус дрожит от мотора и гудит, пока жив. С кормы идёт чёрный дым на юго-восток.
 // Лязг гусениц только на ходу: рубеж и ЭМИ корпус останавливают, и лязг смолкает.
-// При гибели живой корпус сменяется сгоревшим остовом того же размера. Дым идёт из пролома башни.
+// При гибели по корпусу проходит серия хлопков штурмовика, живой корпус сменяется сгоревшим остовом того же размера. Дым идёт из пролома башни.
 
 import Phaser, { type Scene } from 'phaser';
 import { GAME, enemyHasteOf } from '@/gameConfig';
 import { ejectCasing } from '@/gfx/casing';
 import { exhaustAt, idleShift } from '@/gfx/engine';
 import { bake } from '@/gfx/bake';
+import { blastAlong } from '@/gfx/blastAlong';
 import { setTextureFilter } from '@/gfx/textureFilter';
-import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
 import { wreckSmokeAt } from '@/gfx/wreckSmoke';
 import { playArtilleryShot } from '@/sounds/BoomSounds';
 import { syncHeavyTankDrive } from '@/sounds/HeavyTankSounds';
@@ -68,6 +68,8 @@ export class HeavyTank extends RangedEnemy {
   static readonly wreckFlame = { x: 148, y: 40 };
   // Тот же срок, что труп пехоты.
   static readonly wreckMs = 5000;
+  // Хлопки штурмовика случайно по корпусу. Длинная машина получает больше, чем постройка базы.
+  static readonly deathBlasts = 4;
   // Левая грань башни, строки 34–53: посадочное место высотой 20 px. Ось по его середине.
   static readonly breech = { x: 107, y: 44 };
   // Казённик на кадре занимает 108 px по высоте. 0.17 сажает его в срез, не выше и не ниже грани.
@@ -535,10 +537,7 @@ export class HeavyTank extends RangedEnemy {
     if (this.texture.key === HeavyTank.corpseKey) {
       this.seatWreck();
     }
-    const nose = this.x - 50 * this.scaleX;
-    const rear = this.x + 36 * this.scaleX;
-    const chest = this.y - 36 * this.scaleY;
-    vehicleDeathBlast(this.scene, { x: nose, y: chest }, { x: rear, y: chest - 8 });
+    blastAlong(this.scene, this, HeavyTank.deathBlasts);
     const at = this.wreckPoint();
     const smoke = wreckSmokeAt(this.scene, at.x, at.y, this.scaleX);
     this.scene.time.delayedCall(HeavyTank.wreckMs, () => {

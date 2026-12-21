@@ -1,13 +1,13 @@
 // Летающая дрономатка. Босс дальней четверти поля: зависает и выпускает залп ударных дронов.
 // Здоровье снимают снаряд танка, пулемёт, рикошет и атомный взрыв. ЭМИ только держит её на месте.
 // Пока корпус жив и винты крутятся, они шумят. Под ЭМИ и после гибели шум молчит.
-// Остов садится на тень уже в размер живого корпуса.
+// При гибели по корпусу проходит серия хлопков штурмовика. Остов садится на тень уже в размер живого корпуса.
 
 import Phaser from 'phaser';
 import { GAME } from '@/gameConfig';
 import { bake } from '@/gfx/bake';
+import { blastAlong } from '@/gfx/blastAlong';
 import { setTextureFilter } from '@/gfx/textureFilter';
-import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
 import { wreckSmokeAt } from '@/gfx/wreckSmoke';
 import { syncDroneRotors } from '@/sounds/DroneCarrierSounds';
 import type { WorldPoint } from '@/types/WorldPoint';
@@ -63,10 +63,8 @@ export class DroneCarrier extends FlyingEnemy {
   // Остов крупнее живого корпуса: длина 237 px против 199. 199/237 сажает его в ту же длину.
   // Якорь (125, 78) держит корпус на той же тени.
   static readonly wreckFit = { originX: 125 / 256, originY: 78 / 128, scale: 199 / 237 };
-  static readonly blast = [
-    { x: 70, y: 70 },
-    { x: 190, y: 64 },
-  ] as const;
+  // Хлопки штурмовика случайно по корпусу. Длинная машина получает больше, чем постройка базы.
+  static readonly deathBlasts = 4;
   static readonly fallMs = 620;
   static readonly wreckMs = 5000;
   private static nextRotor = 1;
@@ -231,8 +229,7 @@ export class DroneCarrier extends FlyingEnemy {
     if (!slain) {
       return;
     }
-    const [front, rear] = DroneCarrier.blast;
-    vehicleDeathBlast(this.scene, this.framePoint(front.x, front.y), this.framePoint(rear.x, rear.y));
+    blastAlong(this.scene, this, DroneCarrier.deathBlasts);
   }
 
   protected override corpseTexture(): string | null {
@@ -367,15 +364,5 @@ export class DroneCarrier extends FlyingEnemy {
   private voice(): void {
     const spinning = this.active && !this.outOfCombat && !this.held();
     syncDroneRotors(this.scene, this.rotorId, spinning);
-  }
-
-  private framePoint(px: number, py: number): { x: number; y: number } {
-    const frame = this.frame;
-    const ox = this.originX * frame.width;
-    const oy = this.originY * frame.height;
-    return {
-      x: this.x + (px - ox) * this.scaleX,
-      y: this.y + (py - oy) * this.scaleY,
-    };
   }
 }

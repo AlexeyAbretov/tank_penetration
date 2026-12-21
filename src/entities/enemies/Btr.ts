@@ -2,14 +2,14 @@
 // Сначала высаживает ракетчиков и штурмовиков, потом стрелков, на рубеже пулемёта бьёт очередью как пикап.
 // Диски колёс крутятся на всём пути. На рубеже пулемёта крутится только ствол.
 // Пока корпус жив, мотор гудит. Рубеж пулемёта и ЭМИ колёса останавливают, гул оставляют.
-// При гибели остаётся сгоревший остов того же размера, что живой корпус.
+// При гибели по корпусу проходит серия хлопков штурмовика и остаётся сгоревший остов того же размера, что живой корпус.
 
 import Phaser from 'phaser';
 import { enemyHasteOf, GAME } from '@/gameConfig';
 import { ejectCasing } from '@/gfx/casing';
 import { bake } from '@/gfx/bake';
+import { blastAlong } from '@/gfx/blastAlong';
 import { setTextureFilter } from '@/gfx/textureFilter';
-import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
 import { wreckSmokeAt } from '@/gfx/wreckSmoke';
 import { syncBtrEngine } from '@/sounds/BtrSounds';
 import type { TroopKind } from '@/types/SpawnContext';
@@ -74,6 +74,8 @@ export class Btr extends RangedEnemy {
   static readonly wreckFit = { originX: 133 / 256, originY: 57 / 128, scale: 194 / 224 };
   // Пролом башни на остове. Дым стоит здесь, пока корпус лежит.
   static readonly wreckFlame = { x: 118, y: 38 };
+  // Хлопки штурмовика случайно по корпусу. Длинная машина получает больше, чем постройка базы.
+  static readonly deathBlasts = 4;
   // Щека башни. Корень на три пикселя внутрь грани: отдача его не выдёргивает.
   static readonly breech = { x: 103, y: 40 };
   // Правый срез ствола. Вокруг него крутится пушка.
@@ -459,9 +461,7 @@ export class Btr extends RangedEnemy {
     if (!slain) {
       return;
     }
-    const nose = this.texPoint(52, 62);
-    const cab = this.texPoint(150, 52);
-    vehicleDeathBlast(this.scene, nose, cab);
+    blastAlong(this.scene, this, Btr.deathBlasts);
   }
 
   protected override pinDepth(): void {

@@ -1,4 +1,4 @@
-// Разбор корпусов базы: хлопки вдоль картинки и остов, который остаётся до ухода со сцены.
+// Разбор корпусов базы: хлопки по картинке и остов, который остаётся до ухода со сцены.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import EventEmitter from 'eventemitter3';

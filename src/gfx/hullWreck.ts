@@ -4,13 +4,11 @@
 // Над кучей горят несколько случайных очагов, над каждым поднимается дым.
 
 import Phaser from 'phaser';
-import { contactBlast } from './contactBlast';
+import { blastAlong } from './blastAlong';
 import { flamePuffKey } from './flamePuff';
 import type { GibCut } from './gibs';
 import { smokePuffKey } from './smokePuff';
 
-// Пауза между хлопками вдоль одного корпуса, чтобы они читались по очереди.
-const blastGapMs = 90;
 // Куски лежат над землёй и под живым танком.
 const debrisDepth = 24;
 
@@ -46,25 +44,6 @@ export function wreckHull(
     }
   }
   burnAt(scene, hull);
-}
-
-function blastAlong(scene: Phaser.Scene, hull: Phaser.GameObjects.Image, count: number): void {
-  const bounds = hull.getBounds();
-  const feetY = bounds.bottom;
-  const chest = bounds.y + bounds.height * 0.42;
-  const shots = Math.max(1, count);
-  for (let i = 0; i < shots; i += 1) {
-    const x = bounds.x + bounds.width * ((i + 0.5) / shots);
-    const fire = (): void => {
-      // Камера уже трясётся от взрыва танка.
-      contactBlast(scene, x, chest, feetY, false);
-    };
-    if (i === 0) {
-      fire();
-      continue;
-    }
-    scene.time.delayedCall(i * blastGapMs, fire);
-  }
 }
 
 function leaveWreck(scene: Phaser.Scene, image: Phaser.GameObjects.Image, key: string): void {
