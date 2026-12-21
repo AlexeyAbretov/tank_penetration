@@ -80,9 +80,25 @@ export class BarbedWire extends GameObjects.Image {
     const scale = height / frame.height;
     const shift = Math.round(BarbedWire.coilShift * scale);
     const period = Math.round(BarbedWire.coilPeriod * scale);
-    canvas.context.drawImage(source, 0, 0, width, height);
-    canvas.context.drawImage(source, 0, shift, width, height);
-    canvas.context.drawImage(source, 0, shift - period, width, height);
+    // Верх PNG срезан. Под строкой характеристик оставляем первую целую дугу
+    // смещённого слоя. Контур задан в пикселях исходной полосы.
+    const ctx = canvas.context;
+    ctx.save();
+    ctx.scale(width / frame.width, scale);
+    ctx.beginPath();
+    ctx.moveTo(0, 13);
+    ctx.lineTo(9, 11);
+    ctx.bezierCurveTo(16, 1, 26, 1, 34, 10);
+    ctx.lineTo(frame.width, 13);
+    ctx.lineTo(frame.width, frame.height);
+    ctx.lineTo(0, frame.height);
+    ctx.closePath();
+    ctx.clip();
+    ctx.resetTransform();
+    ctx.drawImage(source, 0, 0, width, height);
+    ctx.drawImage(source, 0, shift, width, height);
+    ctx.drawImage(source, 0, shift - period, width, height);
+    ctx.restore();
     canvas.refresh();
     scene.textures.get(this.textureKey).setFilter(Phaser.Textures.FilterMode.LINEAR);
   }
