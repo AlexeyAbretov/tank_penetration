@@ -3,18 +3,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from './load.mjs';
 
-const { CombatSystem, EnemyUnit, Physics, StrikeDrone } = await load('./tests/gameFixture.mjs');
+const { CombatSystem, EnemyUnit, Helicopter, DroneCarrier, Physics, StrikeDrone } = await load('./tests/gameFixture.mjs');
 const { resolveShellHits } = await load('./src/systems/combat/resolveShellHits.ts');
 
 const soldier = (x, radius = EnemyUnit.shellHitRadius, name = 'солдат', y = 0) => ({ name, x, y, radius });
 const drone = (x, y = 0) => ({ x, y });
 
-function fire({ steps, units = [], target, pierce = false, blastRadius = 0 }) {
+function fire({ steps, units = [], target, pierce = false, blastRadius = 0, markGround }) {
   const hits = [];
   const blasts = [];
-  const soldiers = units.map(({ name, x, y, radius }) => Object.assign(Object.create(EnemyUnit.prototype), {
+  const soldiers = units.map(({ name, x, y, radius, Unit = EnemyUnit }) => Object.assign(Object.create(Unit.prototype), {
     // hitCenter() и точка урона осколками на 42 пикселя выше ног.
-    name, x, y: y + 42, displayHeight: 100, hitRadius: radius, active: true, outOfCombat: false,
+    name, x, y: Unit === EnemyUnit ? y + 42 : y, displayHeight: 100, hitRadius: radius, active: true, outOfCombat: false,
     // Цель переживает удар, чтобы повторный урон был виден в журнале.
     hit() { hits.push(name); return false; },
   }));
@@ -31,6 +31,7 @@ function fire({ steps, units = [], target, pierce = false, blastRadius = 0 }) {
     shellFlights: new Map([[shell, flight]]),
     enemies: { getChildren: () => soldiers },
     enemyShots: { getChildren: () => drones },
+    callbacks: { markGround },
     effects: { impacts: { play() {} } },
     shellDamage: () => 1,
     shellKnockback: () => 0,
@@ -63,6 +64,22 @@ const burst = (x, ...hits) => ({ ...miss, active: false, hits, blasts: [[x, 0]] 
 const passed = { ...miss, hits: ['солдат'], passed: 'солдат' };
 const onSoldier = burst(100, 'солдат');
 const narrow = soldier(170, 20);
+
+test('след остаётся только в точке наземного разрыва', t => {
+  t.mock.method(StrikeDrone, 'burstAt', () => {});
+  const marks = [];
+  const shoot = input => fire({ steps: [240], markGround: (...args) => marks.push(args), ...input });
+  shoot({ steps: [2000] });
+  shoot({ units: [narrow], pierce: true });
+  shoot({ target: drone(170) });
+  for (const Unit of [Helicopter, DroneCarrier]) {
+    const result = shoot({ units: [{ ...narrow, Unit }] });
+    assert.equal(result.blasts.length, 1);
+  }
+  assert.deepEqual(marks, []);
+  shoot({ units: [narrow], target: drone(140), pierce: true });
+  assert.deepEqual(marks, [['shell', 150, 0]]);
+});
 
 function check(title, input, expected) {
   test(title, t => {

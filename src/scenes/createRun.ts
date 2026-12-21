@@ -10,7 +10,9 @@ import type { EnemyShot } from '@/entities/projectiles/EnemyShot';
 import type { EnemyUnit } from '@/entities/enemies/EnemyUnit';
 import { Tank } from '@/entities/tank/Tank';
 import { ENEMY_HASTE, GAME, enemyHasteOf } from '@/gameConfig';
+import { isSandbox } from '@/difficulty';
 import { createBattlefield } from '@/gfx/battlefield';
+import { createGroundMarks } from '@/gfx/groundMarks';
 import { ensureGameTextures } from '@/gfx/ensureGameTextures';
 import { createAmbientEmbers } from '@/gfx/particles';
 import { onLanguage } from '@/locale';
@@ -75,6 +77,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   campaign.syncHp();
   const bonuses = combatBonuses(campaign.progressSave.load());
   const field = createBattlefield(scene, GAME.width);
+  const ground = createGroundMarks(scene, isSandbox());
   createAmbientEmbers(scene);
   scene.input.mouse?.disableContextMenu();
   const enemyShots = scene.physics.add.group();
@@ -100,9 +103,10 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const wallet = new RunWallet(hud, bonuses, requestSave, save);
   const shop = new Shop(scene, hud, player.tank, wallet, bonuses, actions.nextWave, save, actions.syncMode, ShopView);
   const combat = new Combat(scene, player.tank, enemies, shop.purchases, bonuses, enemyShots,
-    { onKill: wallet.reward, onBaseHit: actions.onBaseHit, baseHealthRatio: () => player.healthRatio }, fx);
+    { onKill: wallet.reward, onBaseHit: actions.onBaseHit, baseHealthRatio: () => player.healthRatio,
+      markGround: ground?.mark }, fx);
   const snapshot = new RunSnapshot(campaign.combatSave, {
-    registry: scene.registry, wallet, player, shop, combat, waves, hud,
+    registry: scene.registry, wallet, player, shop, combat, waves, hud, ground,
   });
   const settings = createSettings(scene, profile.SettingsView, music, fx, actions.closeSettings);
   const commands = new Commands({ scene, hud, combat, progress: progressShop, actions });
@@ -172,6 +176,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
     window.removeEventListener('pagehide', snapshot.write);
     window.removeEventListener('beforeunload', snapshot.write);
     snapshot.stop();
+    ground?.destroy();
     clock.shutdown();
     music.destroy();
     fx.destroy();

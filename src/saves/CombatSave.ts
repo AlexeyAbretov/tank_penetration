@@ -17,6 +17,7 @@ import { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
 import { Tank } from '@/entities/tank/Tank';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
 import { GAME } from '@/gameConfig';
+import { readGround } from '@/systems/combat/GroundDamage';
 import { MAX_WAVE_SIZE } from '@/systems/waves/planWave';
 import {
   ENEMY_KINDS,
@@ -121,6 +122,7 @@ export type SavedRun = {
   napalmCooldownMs: number;
   flameCooldownMs: number;
   flameWall: FlameWallSave | null;
+  ground?: number[];
   wave: number;
   phase: WavePhase;
   spawned: number;
@@ -258,6 +260,7 @@ function parseRun(value: unknown, hpMax: number, maxHaste: number): SavedRun | n
     napalmCooldownMs,
     flameCooldownMs,
     flameWall,
+    ground: readGround(value.ground),
     wave,
     phase,
     spawned,

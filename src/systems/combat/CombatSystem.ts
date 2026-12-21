@@ -23,6 +23,7 @@ import { Mines, type PlantedMine, type MineKeepOut } from '@/abilities/mines/Min
 import { RocketSalvo } from '@/entities/RocketSalvo';
 import { AssaultInfantry } from '@/entities/enemies/AssaultInfantry';
 import { EnemyUnit, type Strike } from '@/entities/enemies/EnemyUnit';
+import { FlyingEnemy } from '@/entities/enemies/FlyingEnemy';
 import { AirShot } from '@/entities/projectiles/AirShot';
 import { EnemyShot } from '@/entities/projectiles/EnemyShot';
 import { Rocket } from '@/entities/projectiles/Rocket';
@@ -575,6 +576,7 @@ export class CombatSystem implements CombatPort {
     this.effects.impacts.play();
 
     if (direct) {
+      if (!(direct instanceof FlyingEnemy)) this.callbacks.markGround?.('shell', x, y);
       this.shellHit(direct);
     }
 
@@ -834,6 +836,7 @@ export class CombatSystem implements CombatPort {
         }
         this.flamePatch.marks.push({ point: tip, fire });
         this.flamePatch.points.push(tip);
+        this.callbacks.markGround?.('fire', tip.x, tip.y);
         syncScorchedEarth(this.scene, this.flamePatch.earth, this.flamePatch.points);
       }
       sweep.placed += 1;

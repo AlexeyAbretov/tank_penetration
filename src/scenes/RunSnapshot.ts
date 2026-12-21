@@ -15,6 +15,7 @@ type RunState = {
   player: PlayerController;
   shop: ShopController;
   combat: CombatPort;
+  ground?: { capture(): number[]; restore(saved: number[]): void };
   waves: WaveManager;
   hud: GameHud;
   wallet: RunWallet;
@@ -37,6 +38,7 @@ export class RunSnapshot {
     restoreAbilityCooldowns(combat.abilities, saved);
     combat.setFlameCooldown(saved.flameCooldownMs);
     combat.restoreMines(saved.plantedMines);
+    this.state.ground?.restore(saved.ground ?? []);
     combat.restoreFlameWall(saved.flameWall);
     registry.set(ENEMY_HASTE.key, saved.haste);
     hud.setHaste?.(saved.haste);
@@ -89,6 +91,7 @@ export class RunSnapshot {
       ...captureAbilityCooldowns(combat.abilities),
       flameCooldownMs: Math.round(combat.flameCooldown),
       flameWall: combat.captureFlameWall(),
+      ground: this.state.ground?.capture(),
       plantedMines: combat.captureMines(),
       ...wave,
       shop: shop.capture(),

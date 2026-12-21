@@ -259,7 +259,7 @@ test('сброс в дебаге сохраняет запас здоровья 
 });
 
 // Сцена записывает настоящий магазин и бой. Волна и интерфейс обходятся без холста.
-function abilityBattle({ GameSceneFactory, abilityCombat, combatBonuses, prepareSnapshot }) {
+function abilityBattle({ GameSceneFactory, abilityCombat, combatBonuses, prepareSnapshot }, ground) {
   const [, , , game] = GameSceneFactory.scenes();
   game.run = {};
   game.registry = new Map();
@@ -272,9 +272,39 @@ function abilityBattle({ GameSceneFactory, abilityCombat, combatBonuses, prepare
     () => {}, () => {}, () => {}, class {});
   const { combat, sounds, holds, keys } = abilityCombat(game.profile, game.run.shop.purchases, bonuses);
   game.run.combat = combat;
+  game.run.ground = ground;
   prepareSnapshot(game, bonuses);
   return { game, abilities: combat.abilities, sounds, holds, keys };
 }
+
+test('старая партия получает чистую землю, оба следа переживают повторную запись', async () => {
+  const data = new Map([[combatKey, oldRun]]);
+  const fixture = await loadGame(data);
+  const { GroundDamage } = fixture;
+  const ground = new GroundDamage(() => {});
+  const { game } = abilityBattle(fixture, ground);
+  game.continueRun(game.profile.campaign.combatSave.load());
+  assert.deepEqual(ground.capture(), []);
+  ground.stamp('shell', 900, 130);
+  ground.stamp('fire', 360, 400);
+  game.run.snapshot.write();
+  const saved = JSON.parse(data.get(combatKey));
+  assert.deepEqual(saved.ground, ground.capture());
+  assert.ok(saved.ground.length > 0);
+  const restored = new GroundDamage(() => {});
+  const next = abilityBattle(fixture, restored).game;
+  next.continueRun(next.profile.campaign.combatSave.load());
+  next.run.snapshot.write();
+  assert.deepEqual(restored.capture(), saved.ground);
+  assert.deepEqual(JSON.parse(data.get(combatKey)).ground, saved.ground);
+
+  next.profile.campaign.resume(true);
+  next.run.ground = fixture.createGroundMarks(next, true);
+  fixture.prepareSnapshot(next, {});
+  next.run.snapshot.write();
+  assert.equal('ground' in JSON.parse(data.get(combatKey + ':sandbox')), false);
+  assert.deepEqual(JSON.parse(data.get(combatKey)).ground, saved.ground);
+});
 
 test('v1 без empCooldownMs даёт готовый ЭМИ, загрузка во время вспышки возвращает только откат', async () => {
   const old = JSON.parse(oldRun);
@@ -615,6 +645,7 @@ test('песочница сохраняется отдельно, на посл�
   const { waves, progressShop } = game.profile;
   assert.equal(progressShop.progress.score, 0);
   campaign.combatSave.save({ ...JSON.parse(oldRun), wave: 39 });
+  assert.equal(campaign.combatSave.load().ground, undefined);
   assert.ok(campaign.canResumeCampaign(true));
   campaign.resume(false);
   assert.equal(difficultyPrice(100), 200);

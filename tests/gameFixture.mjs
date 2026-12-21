@@ -8,6 +8,8 @@ import { combatBonuses } from '@/systems/combat/combatBonuses';
 export { GameSceneFactory, combatBonuses, RunWallet };
 export { difficultyHealth, difficultyDamage, difficultyPrice } from '@/difficulty';
 export { GAME } from '@/gameConfig';
+export { GroundDamage, readGround } from '@/systems/combat/GroundDamage';
+export { createGroundMarks } from '@/gfx/groundMarks';
 export { setLanguage, t } from '@/locale';
 export { ShopPanel } from '@/ui/shops/ShopPanel';
 export { ProgressShopPanel } from '@/ui/shops/ProgressShopPanel';

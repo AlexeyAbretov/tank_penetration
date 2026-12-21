@@ -33,6 +33,7 @@ class ArcadeSprite extends ArcadeImage {
 }
 
 const math = {
+  Linear: (from, to, t) => from + (to - from) * t,
   Vector2: class {},
   Angle: {
     Wrap: angle => Math.atan2(Math.sin(angle), Math.cos(angle)),
