@@ -105,6 +105,46 @@ test('новый костёр оставляет гарь один раз, во�
   assert.deepEqual(impacts.map(hit => hit.kind), ['fire']);
 });
 
+test('пятно после воронки срезает прямые углы крайних ячеек', () => {
+  const events = new EventEmitter();
+  const pixels = new Set();
+  const scene = {
+    events,
+    textures: {
+      createCanvas(key) {
+        const left = Number(key.slice(7));
+        const ctx = {
+          clearRect(x, y, w, h) {
+            for (let dy = 0; dy < h; dy++) {
+              for (let dx = 0; dx < w; dx++) pixels.delete(`${left + x + dx},${y + dy}`);
+            }
+          },
+          fillRect(x, y, w, h) {
+            for (let dy = 0; dy < h; dy++) {
+              for (let dx = 0; dx < w; dx++) pixels.add(`${left + x + dx},${y + dy}`);
+            }
+          },
+        };
+        return { key, getContext: () => ctx, refresh() {} };
+      },
+      remove() {},
+    },
+    add: { image: (x, y) => ({
+      x, y, setOrigin() { return this; }, setDepth() { return this; },
+      setScale() { return this; }, destroy() {},
+    }) },
+    tweens: { add() {}, killTweensOf() {} },
+  };
+  const marks = createGroundMarks(scene, false);
+  marks.mark('shell', 256, 200);
+  events.emit('postupdate');
+  // Верхний левый угол крайней ячейки раньше заливался зерном целиком.
+  assert.equal(pixels.has('240,184'), false);
+  assert.equal(pixels.has('224,192'), false);
+  assert.ok(pixels.has('260,200'));
+  marks.destroy();
+});
+
 test('свежая чаша сменяется грунтом, повтор не копит изображения и текстуры', () => {
   const events = new EventEmitter();
   let refreshes = 0;
