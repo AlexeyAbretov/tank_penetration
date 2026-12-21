@@ -196,6 +196,57 @@ test('тень куста овальная и пропадает вместе с
   layer.destroy();
 });
 
+test('после удара у куста остаются голые развилки без щепок у земли', async () => {
+  const { createLandmarkLayer } = await load('./src/gfx/landmarkLayer.ts');
+  const twigs = [];
+  const leaves = [];
+  const scene = {
+    add: { image() {
+      return { setOrigin() { return this; }, setDepth() {} };
+    } },
+    textures: {
+      get: () => ({ getSourceImage: () => ({}) }),
+      remove() {},
+      createCanvas(key) {
+        let color = '';
+        const ctx = {
+          translate() {}, clearRect() {}, save() {}, beginPath() {}, lineTo() {},
+          clip() {}, drawImage() {}, restore() {},
+          set fillStyle(value) { color = value; },
+          fillRect(x, y, w, h) {
+            if (key === 'landmark-shrub' && (color === '#6b4428' || color === '#3c2816')) {
+              twigs.push({ x, y, w, h, color });
+            }
+            if (key === 'landmark-shrub' && (color === '#465d24' || color === '#657c2e' || color === '#354821')) {
+              leaves.push({ x, y, w, h, color });
+            }
+            if (key === 'landmark-shrub' && (color === '#544334' || (color === '#382f22' && y >= 48))) {
+              twigs.push({ debris: true, x, y, w, h, color });
+            }
+          },
+        };
+        return { key, getContext: () => ctx, refresh() {} };
+      },
+    },
+  };
+  const layer = createLandmarkLayer(scene, false);
+  assert.equal(twigs.length, 0, 'у целого куста каркас скрыт листвой');
+  twigs.length = 0;
+  leaves.length = 0;
+  layer.landmarks.impact({ kind: 'blast', x: 666, y: 502, radius: 20 });
+  assert.equal(layer.landmarks.capture().shrub, 1);
+  assert.ok(twigs.length > 20, 'голый куст собран из веток');
+  assert.ok(twigs.every(twig => !twig.debris), 'щепок у подошвы больше нет');
+  assert.ok(twigs.every(twig => twig.w === 1 && twig.h === 1), 'ветка рисуется пикселем');
+  const xs = twigs.map(twig => twig.x);
+  const ys = twigs.map(twig => twig.y);
+  assert.ok(Math.min(...xs) < 52 && Math.max(...xs) > 76, 'развилки расходятся в стороны');
+  assert.ok(Math.min(...ys) < 28 && Math.max(...ys) > 42, 'каркас стоит от кроны до земли');
+  assert.ok(leaves.length > 12, 'у подошвы остаётся немного листвы');
+  assert.ok(leaves.every(bit => bit.y >= 40), 'листва лежит у основания веток');
+  layer.destroy();
+});
+
 test('трава под напалмом, силуэт дерева над огнём, текстуры освобождаются', async () => {
   const { createLandmarkLayer } = await load('./src/gfx/landmarkLayer.ts');
   const { NapalmStrip } = await load('./src/abilities/napalm/NapalmStrip.ts');

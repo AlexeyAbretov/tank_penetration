@@ -1,4 +1,6 @@
 // Нижние ориентиры и их обломки. Основание каждого рисунка в точке (64, 48).
+import { drawBareBush } from './bareBush';
+
 type Canvas = CanvasRenderingContext2D;
 const dark = '#382f22';
 const bark = '#69492e';
@@ -99,22 +101,19 @@ export function drawBricks(ctx: Canvas, stage: number) {
 }
 
 export function drawShrub(ctx: Canvas, stage: number) {
-  // Крона круглая, поэтому тень сходит к краям. Обгоревшие ветки тени не держат.
-  if (!stage) {
-    ctx.fillStyle = shade;
-    const radius = 20;
-    for (let dy = -4; dy <= 4; dy += 2) {
-      const half = Math.round(radius * Math.sqrt(1 - (dy / 5) ** 2));
-      ctx.fillRect(66 - half, 47 + dy, half * 2, 2);
-    }
+  // Крона круглая, поэтому тень сходит к краям. Голые ветки тени не держат.
+  if (stage) {
+    drawBareBush(ctx, 40, 16, 48, 32);
+    return;
+  }
+  ctx.fillStyle = shade;
+  const radius = 20;
+  for (let dy = -4; dy <= 4; dy += 2) {
+    const half = Math.round(radius * Math.sqrt(1 - (dy / 5) ** 2));
+    ctx.fillRect(66 - half, 47 + dy, half * 2, 2);
   }
   for (const [x, dx, height] of [[58, -2, 5], [62, 0, 8], [66, 2, 6], [70, 3, 3]]) {
     for (let i = 0; i < height; i++) box(ctx, dark, x + dx * i, 45 - i * 3, 4, 4);
-  }
-  if (stage) {
-    box(ctx, '#544334', 52, 48, 8, 3);
-    box(ctx, dark, 72, 50, 6, 2);
-    return;
   }
   for (const [x, y] of [[44, 30], [62, 28], [54, 21], [50, 33], [68, 34]]) {
     box(ctx, '#354821', x + 3, y + 2, 14, 12);

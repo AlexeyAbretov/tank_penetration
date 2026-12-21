@@ -2,6 +2,7 @@
 import type Phaser from 'phaser';
 import { bricks, Landmarks, shrub, type LandmarkState } from '@/systems/combat/Landmarks';
 import { groundDepth } from './groundDepth';
+import { drawBareBush } from './bareBush';
 import { drawBricks, drawShrub, } from './lowerLandmarks';
 
 export function createLandmarkLayer(scene: Phaser.Scene, sandbox: boolean) {
@@ -252,11 +253,7 @@ function draw(ctx: CanvasRenderingContext2D, field: CanvasImageSource, state: La
     }
   }
   if (state.bush) {
-    box(shade, 930, 84, 44, 8);
-    for (const [x, dx, n] of [[940, -2, 5], [944, 0, 6], [948, 2, 5], [958, 2, 4]]) {
-      branch(x, 85, dx, -3, n, 4);
-      box(char, x + dx * n - 3, 85 - 3 * n, 9, 4);
-    }
+    drawBareBush(ctx, 926, 52, 48, 32);
   }
   if (state.rock) {
     for (const [x, y] of [[346, 92], [344, 96], [348, 100], [346, 104], [344, 108]]) {
