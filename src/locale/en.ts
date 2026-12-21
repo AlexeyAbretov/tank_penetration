@@ -88,7 +88,7 @@ export const en: Locale = {
       nightmare: 'NIGHTMARE',
       sandbox: 'SANDBOX',
     },
-    sandboxHint: 'All prices 1. Ends after the APC. Separate save.',
+    sandboxHint: 'All prices 1. Ends after wave 50. Separate save.',
   },
 
   tabs: {

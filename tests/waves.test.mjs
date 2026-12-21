@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from './load.mjs';
 
-const { planWave } = await load('./src/systems/waves/planWave.ts');
+const { planWave, SANDBOX_LAST_WAVE } = await load('./src/systems/waves/planWave.ts');
 const { boss } = (await load('./src/locale/index.ts')).t();
 const { EnemyFactory } = await load('./src/entities/enemies/EnemyFactory.ts');
 const { DebugEnemyFactory } = await load('./src/entities/enemies/DebugEnemyFactory.ts');
@@ -29,6 +29,9 @@ test('дебют на босс-волне входит в отряд со сле
   }
   assert.equal(regular(13).at(-1), 'truck');
   assert.equal(regular(501).length, 100);
+  assert.equal(SANDBOX_LAST_WAVE, 50);
+  assert.ok(regular(41).includes('heli'));
+  assert.deepEqual(regular(50), ['super']);
 });
 
 test('сдвиг дебюта на очередной шаг заменяет его, порядок круга зависит от дебюта', () => {

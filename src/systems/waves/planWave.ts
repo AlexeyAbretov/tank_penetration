@@ -20,6 +20,10 @@ const INTRO = { 10: 'super', 20: 'tank', 30: 'carrier', 40: 'btr' } as const;
 
 export const LAST_INTRO_WAVE = Math.max(...Object.keys(INTRO).map(Number));
 
+// Вертолёт впервые выходит на волне после последнего знакомства с боссом.
+// Песочница идёт до следующей босс-волны, чтобы эту машину было видно.
+export const SANDBOX_LAST_WAVE = LAST_INTRO_WAVE + 10;
+
 export function introBoss(wave: number) {
   return Object.hasOwn(INTRO, wave) ? INTRO[wave as keyof typeof INTRO] : null;
 }

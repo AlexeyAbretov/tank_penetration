@@ -28,7 +28,7 @@ import { debugFieldGear } from '@/debug/debugFieldGear';
 import { DebugShopController } from '@/shops/wave/DebugShopController';
 import { ProgressShopController } from '@/shops/progress/ProgressShopController';
 import { DebugWaveManager } from '@/systems/waves/DebugWaveManager';
-import { LAST_INTRO_WAVE } from '@/systems/waves/planWave';
+import { SANDBOX_LAST_WAVE } from '@/systems/waves/planWave';
 import { LAST_DEBUG_INTRO } from '@/systems/waves/planDebugWave';
 import { WaveManager } from '@/systems/waves/WaveManager';
 import { DebugCombatSystem } from '@/systems/combat/DebugCombatSystem';
@@ -55,7 +55,7 @@ export class GameSceneFactory {
       progressSave: debug ? new DebugProgressSave(sandbox) : new ProgressSave(sandbox),
     });
     const campaign = new Campaign(
-      slot(false), slot(true), debug ? LAST_DEBUG_INTRO : LAST_INTRO_WAVE, debug ? TankDebugBaseHp : undefined,
+      slot(false), slot(true), debug ? LAST_DEBUG_INTRO : SANDBOX_LAST_WAVE, debug ? TankDebugBaseHp : undefined,
     );
     const Hud = debug ? DebugGameHud : GameHud;
     const enemyWaves = debug ? DebugEnemyFactory : EnemyFactory;

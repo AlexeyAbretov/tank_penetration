@@ -13,7 +13,7 @@ export class Campaign {
   constructor(
     private readonly main: Slot,
     private readonly sandbox: Slot,
-    private readonly lastIntro: number,
+    private readonly lastWave: number,
     readonly baseHp: typeof TankBaseHp = TankBaseHp,
   ) {
     this.active = main;
@@ -28,7 +28,7 @@ export class Campaign {
   }
 
   get waveLimit(): number {
-    return this.active === this.sandbox ? this.lastIntro : Infinity;
+    return this.active === this.sandbox ? this.lastWave : Infinity;
   }
 
   isFinalWave(wave: number): boolean {

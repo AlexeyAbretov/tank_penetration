@@ -730,7 +730,7 @@ test('сложность раздельно меняет здоровье, ур�
   }
 });
 
-test('песочница сохраняется отдельно, на последнем БТР открывает победу вместо волны 41', async () => {
+test('песочница сохраняется отдельно, на 50-й волне открывает победу вместо волны 51', async () => {
   const data = new Map([[combatKey, oldRun], [difficultyKey, 'hard'], [progressKey, oldProgress]]);
   const { GameSceneFactory, difficultyPrice } = await loadGame(data);
   const [, , { campaign }, game] = GameSceneFactory.scenes();
@@ -756,12 +756,14 @@ test('песочница сохраняется отдельно, на посл�
     hud: { hideKeys() {} }, music: { stop() {} }, fx: { stop() {} },
     clock: { setMode() {} }, player: { isGameOver: false },
   };
-  waves.wave = 39;
+  waves.wave = 40;
   game.showWaveResult();
   assert.equal(shops, 1);
+  assert.equal(campaign.isFinalWave(40), false);
+  assert.equal(campaign.isFinalWave(50), true);
   waves.onWaveBegan = () => {};
   progressShop.panel = { show(view) { assert.equal(view.victory, true); } };
-  game.continueRun({ phase: 'shop', wave: 40 });
+  game.continueRun({ phase: 'shop', wave: 50 });
   assert.equal(shops, 1);
   assert.equal(progressShop.progress.score, 250);
   assert.equal(campaign.combatSave.load(), null);
@@ -775,6 +777,6 @@ test('песочница сохраняется отдельно, на посл�
   assert.equal(next.profile.progressShop.progress.score, 250);
   assert.equal(next.profile.progressShop.progress.victory, true);
   reloaded.campaign.startNewCampaign('rookie');
-  assert.equal(reloaded.campaign.isFinalWave(40), false);
+  assert.equal(reloaded.campaign.isFinalWave(50), false);
   assert.ok(reloaded.campaign.canResumeCampaign(true));
 });
