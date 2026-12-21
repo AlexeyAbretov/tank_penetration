@@ -165,6 +165,7 @@ export class CombatSystem implements CombatPort {
       napalm: new NapalmAbility(
         scene, purchases, bonuses, () => enemies.getChildren() as EnemyUnit[],
         unit => this.flameTarget(unit) && unit.hp > 0 && unit.takes('other'),
+        (unit, left, right) => this.hullOverlapsStrip(unit, left, right),
         (unit, damage) => this.hurtEnemy(unit, damage),
         (center, width) => this.callbacks.onFieldImpact?.({ kind: 'napalm', center, width }),
       ),
@@ -459,9 +460,7 @@ export class CombatSystem implements CombatPort {
   // 0 — вертикаль точки уже над силуэтом. Иначе расстояние до ближайшего края хитбокса.
   // Ширину берём из setSize и масштаба спрайта: body.width до первого шага физики ещё без масштаба.
   private hullGapX(unit: EnemyUnit, x: number): number {
-    const body = unit.body as Phaser.Physics.Arcade.Body;
-    const left = unit.x + unit.scaleX * (body.offset.x - unit.displayOriginX);
-    const right = left + body.sourceWidth * Math.abs(unit.scaleX);
+    const { left, right } = this.hullSpanX(unit);
     if (x < left) {
       return left - x;
     }
@@ -469,6 +468,18 @@ export class CombatSystem implements CombatPort {
       return x - right;
     }
     return 0;
+  }
+
+  // Полоса напалма берёт корпус: нос уже в огне, пока якорь спрайта ещё снаружи.
+  private hullOverlapsStrip(unit: EnemyUnit, left: number, right: number): boolean {
+    const hull = this.hullSpanX(unit);
+    return hull.right >= left && hull.left <= right;
+  }
+
+  private hullSpanX(unit: EnemyUnit): { left: number; right: number } {
+    const body = unit.body as Phaser.Physics.Arcade.Body;
+    const left = unit.x + unit.scaleX * (body.offset.x - unit.displayOriginX);
+    return { left, right: left + body.sourceWidth * Math.abs(unit.scaleX) };
   }
 
   captureMines(): { x: number; y: number }[] {

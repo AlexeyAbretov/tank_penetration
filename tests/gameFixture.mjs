@@ -82,6 +82,8 @@ export function soldier(slot) {
   return {
     slot, x: 500, y: 300, hp: 1, paceRank: 1, active: true, outOfCombat: false,
     displayWidth: 30, displayHeight: 40, originX: 0.5, originY: 1,
+    scaleX: 1, displayOriginX: 15,
+    body: { offset: { x: 0, y: 0 }, sourceWidth: 30 },
     coinReward: 1, scoreReward: 10,
     march() {},
     held: () => false,

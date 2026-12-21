@@ -95,7 +95,9 @@ test('ширина напалма определяет границы автоп
     const { abilities, units, combat } = battle(['napalm'], '', { napalmWidth });
     const impacts = [];
     combat.callbacks.onFieldImpact = hit => impacts.push(hit);
-    const outside = { ...soldier(1), hp: 100, x: 640 + half + 1 };
+    // Корпус солдата шириной 30. Якорь ещё может стоять у края, поэтому снаружи держим весь хитбокс.
+    const hullHalf = 15;
+    const outside = { ...soldier(1), hp: 100, x: 640 + half + hullHalf + 1 };
     units.push(outside);
     abilities.setAuto('napalm', true);
     abilities.tick(1000, true);
@@ -109,9 +111,38 @@ test('ширина напалма определяет границы автоп
   }
 });
 
+test('напалм поджигает машину, когда полосу задевает нос корпуса', () => {
+  const { abilities, units } = battle(['napalm']);
+  const nose = 90;
+  const hull = 180;
+  const vehicle = {
+    ...soldier(1), hp: 100, displayWidth: hull, originX: 0.5, displayOriginX: nose,
+    body: { offset: { x: 0, y: 0 }, sourceWidth: hull },
+    // Якорь правее полосы, нос уже внутри: 640 + 19 + 40 = 699, левый край 609.
+    x: 699,
+  };
+  const clear = {
+    ...soldier(2), hp: 100, displayWidth: hull, originX: 0.5, displayOriginX: nose,
+    body: { offset: { x: 0, y: 0 }, sourceWidth: hull },
+    x: 640 + 19 + nose + 1,
+  };
+  units.push(clear);
+  abilities.setAuto('napalm', true);
+  abilities.tick(1000, true);
+  assert.equal(abilities.status('napalm').remainingMs, 0);
+  assert.equal(clear.hp, 100);
+  units.push(vehicle);
+  abilities.tick(0, true);
+  assert.equal(abilities.status('napalm').remainingMs, 90000);
+  abilities.tick(500, true);
+  assert.equal(vehicle.hp, 95);
+  assert.equal(clear.hp, 100);
+});
+
 test('напалм ждёт наземную цель, бьёт раз в полсекунды и догорает после ухода', () => {
   const { abilities, units } = battle(['napalm'], '', { napalmWidth: 6 });
-  const ground = { ...soldier(1), hp: 100, x: 511 };
+  const hullHalf = 15;
+  const ground = { ...soldier(1), hp: 100, x: 512 - hullHalf - 1 };
   const air = { ...soldier(2), hp: 100, x: 640, takes: strike => strike !== 'other' };
   units.push(ground, air);
   abilities.setAuto('napalm', true);
@@ -124,7 +155,7 @@ test('напалм ждёт наземную цель, бьёт раз в пол
   assert.equal(ground.hp, 100);
   abilities.tick(1, true);
   assert.equal(ground.hp, 95);
-  ground.x = 769;
+  ground.x = 768 + hullHalf + 1;
   abilities.tick(1000, true);
   assert.equal(ground.hp, 90);
   ground.x = 768;

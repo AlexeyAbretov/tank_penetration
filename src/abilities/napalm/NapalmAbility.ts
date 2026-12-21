@@ -1,4 +1,4 @@
-// Пока цель в полосе, урон идёт от земли. За её границей остаётся только догорание.
+// Пока корпус цели в полосе, урон идёт от земли. За её границей остаётся только догорание.
 import Phaser from 'phaser';
 import type { EnemyUnit } from '@/entities/enemies/EnemyUnit';
 import { GAME } from '@/gameConfig';
@@ -29,6 +29,7 @@ export class NapalmAbility extends AutoAbility {
     private readonly bonuses: CombatBonuses,
     private readonly targets: () => readonly EnemyUnit[],
     private readonly vulnerable: (unit: EnemyUnit) => boolean,
+    private readonly overlaps: (unit: EnemyUnit, left: number, right: number) => boolean,
     private readonly hit: (unit: EnemyUnit, damage: number) => void,
     private readonly ignite?: (center: number, width: number) => void,
   ) {
@@ -43,7 +44,9 @@ export class NapalmAbility extends AutoAbility {
   }
 
   private inside(unit: EnemyUnit): boolean {
-    return Math.abs(unit.x - GAME.width / 2) <= rules.widthFor(GAME.width, this.bonuses.napalmWidthLevel) / 2
+    const half = rules.widthFor(GAME.width, this.bonuses.napalmWidthLevel) / 2;
+    const center = GAME.width / 2;
+    return this.overlaps(unit, center - half, center + half)
       && unit.y >= 0 && unit.y <= GAME.bannerY;
   }
 
