@@ -1,8 +1,8 @@
 // Повреждения закрывают только нужный участок фона. Все координаты в пикселях исходной поляны.
 import type Phaser from 'phaser';
-import { barrels, bricks, cart, Landmarks, sandbags, shrub, woodpile, type LandmarkState } from '@/systems/combat/Landmarks';
+import { bricks, Landmarks, shrub, type LandmarkState } from '@/systems/combat/Landmarks';
 import { groundDepth } from './groundDepth';
-import { drawBarrels, drawBricks, drawCart, drawSandbags, drawShrub, drawWoodpile } from './lowerLandmarks';
+import { drawBricks, drawShrub, } from './lowerLandmarks';
 
 export function createLandmarkLayer(scene: Phaser.Scene, sandbox: boolean) {
   const texture = scene.textures.createCanvas('field-landmarks', 1024, 152);
@@ -14,12 +14,12 @@ export function createLandmarkLayer(scene: Phaser.Scene, sandbox: boolean) {
   }
   const field = scene.textures.get('battlefield').getSourceImage() as CanvasImageSource;
   const lower = [
-    lowerObject(scene, woodpile, drawWoodpile),
-    lowerObject(scene, bricks, drawBricks),
-    lowerObject(scene, shrub, drawShrub),
-    lowerObject(scene, cart, drawCart),
-    lowerObject(scene, barrels, drawBarrels),
-    lowerObject(scene, sandbags, drawSandbags),
+    // lowerObject(scene, woodpile, drawWoodpile),
+    ...bricks.map((brick) => lowerObject(scene, brick, drawBricks)),
+    ...shrub.map((shrub) => lowerObject(scene, shrub, drawShrub)),
+    // lowerObject(scene, cart, drawCart),
+    // lowerObject(scene, barrels, drawBarrels),
+    // lowerObject(scene, sandbags, drawSandbags),
   ];
   // Трава закрывает прежнюю крону на фоне, но пропускает поверх себя следы и напалм.
   scene.add.image(220, 0, ground.key).setOrigin(0).setDepth(-0.4);

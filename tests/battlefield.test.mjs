@@ -156,6 +156,43 @@ test('нижние ориентиры и обломки остаются над 
   assert.equal(positions.size, 0);
 });
 
+test('тень куста овальная и пропадает вместе с кроной', async () => {
+  const { createLandmarkLayer } = await load('./src/gfx/landmarkLayer.ts');
+  const shade = '#241d1966';
+  const shadows = [];
+  const scene = {
+    add: { image() {
+      return { setOrigin() { return this; }, setDepth() {} };
+    } },
+    textures: {
+      get: () => ({ getSourceImage: () => ({}) }),
+      remove() {},
+      createCanvas(key) {
+        let color = '';
+        const ctx = {
+          translate() {}, clearRect() {}, save() {}, beginPath() {}, lineTo() {},
+          clip() {}, drawImage() {}, restore() {},
+          set fillStyle(value) { color = value; },
+          fillRect(x, y, w, h) {
+            if (key === 'landmark-shrub' && color === shade) shadows.push({ x, y, w, h });
+          },
+        };
+        return { key, getContext: () => ctx, refresh() {} };
+      },
+    },
+  };
+  const layer = createLandmarkLayer(scene, false);
+  assert.ok(shadows.length > 1, 'тень куста собрана из нескольких полос');
+  const widths = shadows.map(row => row.w);
+  assert.ok(Math.min(...widths) < Math.max(...widths), 'края тени уже середины');
+  assert.ok(shadows.every(row => row.h <= 2), 'тень не лежит одним прямоугольником');
+  shadows.length = 0;
+  layer.landmarks.impact({ kind: 'blast', x: 666, y: 502, radius: 20 });
+  assert.equal(layer.landmarks.capture().shrub, 1);
+  assert.equal(shadows.length, 0, 'после обгорания тени нет');
+  layer.destroy();
+});
+
 test('трава под напалмом, силуэт дерева над огнём, текстуры освобождаются', async () => {
   const { createLandmarkLayer } = await load('./src/gfx/landmarkLayer.ts');
   const { NapalmStrip } = await load('./src/abilities/napalm/NapalmStrip.ts');

@@ -99,7 +99,15 @@ export function drawBricks(ctx: Canvas, stage: number) {
 }
 
 export function drawShrub(ctx: Canvas, stage: number) {
-  box(ctx, shade, 46, 44, 42, 7);
+  // Крона круглая, поэтому тень сходит к краям. Обгоревшие ветки тени не держат.
+  if (!stage) {
+    ctx.fillStyle = shade;
+    const radius = 20;
+    for (let dy = -4; dy <= 4; dy += 2) {
+      const half = Math.round(radius * Math.sqrt(1 - (dy / 5) ** 2));
+      ctx.fillRect(66 - half, 47 + dy, half * 2, 2);
+    }
+  }
   for (const [x, dx, height] of [[58, -2, 5], [62, 0, 8], [66, 2, 6], [70, 3, 3]]) {
     for (let i = 0; i < height; i++) box(ctx, dark, x + dx * i, 45 - i * 3, 4, 4);
   }

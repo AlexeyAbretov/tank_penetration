@@ -2,14 +2,22 @@
 import { GAME } from '@/gameConfig';
 
 export const woodpile = { id: 'woodpile', x: 290, y: 482, radius: 36, wood: true, max: 1 } as const;
-export const bricks = { id: 'bricks', x: 620, y: 520, radius: 36, wood: false, max: 2 } as const;
-export const shrub = { id: 'shrub', x: 666, y: 502, radius: 18, wood: true, max: 1 } as const;
+export const bricks = [
+  { id: 'bricks', x: 620, y: 520, radius: 36, wood: false, max: 2 },
+  { id: 'bricks2', x: 1200, y: 570, radius: 36, wood: false, max: 2 }
+] as const;
+export const shrub = [
+  { id: 'shrub', x: 666, y: 502, radius: 18, wood: true, max: 1 },
+  { id: 'shrub2', x: 400, y: 542, radius: 18, wood: true, max: 1 },
+  { id: 'shrub3', x: 800, y: 480, radius: 18, wood: true, max: 1 },
+  { id: 'shrub4', x: 1000, y: 520, radius: 18, wood: true, max: 1 },
+] as const;
 export const cart = { id: 'cart', x: 1120, y: 450, radius: 46, wood: true, max: 2 } as const;
 export const barrels = { id: 'barrels', x: 850, y: 500, radius: 30, wood: true, max: 1 } as const;
 export const sandbags = { id: 'sandbags', x: 1010, y: 526, radius: 34, wood: false, max: 2 } as const;
 
 const sites = [
-  woodpile, bricks, shrub, cart, barrels, sandbags,
+  woodpile, ...bricks, ...shrub, cart, barrels, sandbags,
   { id: 'tree', x: 716, y: 132, radius: 22, wood: true, max: 2 },
   { id: 'bush', x: 950, y: 84, radius: 22, wood: true, max: 1 },
   { id: 'rock', x: 346, y: 104, radius: 16, wood: false, max: 1 },
@@ -38,7 +46,7 @@ export function readLandmarks(value: unknown): LandmarkState | undefined {
 export class Landmarks {
   private state: LandmarkState = {};
 
-  constructor(private readonly paint: (state: LandmarkState) => void) {}
+  constructor(private readonly paint: (state: LandmarkState) => void) { }
 
   capture(): LandmarkState { return { ...this.state }; }
 
