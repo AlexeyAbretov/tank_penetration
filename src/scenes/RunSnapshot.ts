@@ -15,6 +15,7 @@ type RunState = {
   player: PlayerController;
   shop: ShopController;
   combat: CombatPort;
+  base?: { capture(): number; restore(count: number): void };
   ground?: { capture(): number[]; restore(saved: number[]): void };
   waves: WaveManager;
   hud: GameHud;
@@ -34,6 +35,7 @@ export class RunSnapshot {
     player.restoreHealth(saved.hp);
     // Пределы откатов зависят от уже восстановленных покупок.
     shop.restore(saved.shop);
+    this.state.base?.restore(saved.baseCasings ?? 0);
     shop.syncTankStats();
     restoreAbilityCooldowns(combat.abilities, saved);
     combat.setFlameCooldown(saved.flameCooldownMs);
@@ -91,6 +93,7 @@ export class RunSnapshot {
       ...captureAbilityCooldowns(combat.abilities),
       flameCooldownMs: Math.round(combat.flameCooldown),
       flameWall: combat.captureFlameWall(),
+      baseCasings: this.state.base?.capture(),
       ground: this.state.ground?.capture(),
       plantedMines: combat.captureMines(),
       ...wave,

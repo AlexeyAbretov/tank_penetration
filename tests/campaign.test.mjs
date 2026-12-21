@@ -277,6 +277,35 @@ function abilityBattle({ GameSceneFactory, abilityCombat, combatBonuses, prepare
   return { game, abilities: combat.abilities, sounds, holds, keys };
 }
 
+test('старая партия без гильз, повторная запись, предел и отдельная песочница', async () => {
+  const data = new Map([[combatKey, oldRun]]);
+  const fixture = await loadGame(data);
+  function resume() {
+    const { game } = abilityBattle(fixture);
+    let count;
+    game.run.base = { capture: () => count, restore(n) { count = n; } };
+    fixture.prepareSnapshot(game, {});
+    game.continueRun(game.profile.campaign.combatSave.load());
+    return game;
+  }
+  const game = resume();
+  assert.equal(game.run.base.capture(), 0);
+  game.run.base.restore(5);
+  game.run.snapshot.write();
+  const next = resume();
+  assert.equal(next.run.base.capture(), 5);
+  next.run.snapshot.write();
+  const saved = JSON.parse(data.get(combatKey));
+  assert.equal(saved.baseCasings, 5);
+  data.set(combatKey, JSON.stringify({ ...saved, baseCasings: 999 }));
+  assert.equal(resume().run.base.capture(), 8);
+  next.profile.campaign.resume(true);
+  next.run.base = undefined;
+  fixture.prepareSnapshot(next, {});
+  next.run.snapshot.write();
+  assert.equal('baseCasings' in JSON.parse(data.get(combatKey + ':sandbox')), false);
+});
+
 test('старая партия получает чистую землю, три вида следов переживают повторную запись', async () => {
   const data = new Map([[combatKey, oldRun]]);
   const fixture = await loadGame(data);

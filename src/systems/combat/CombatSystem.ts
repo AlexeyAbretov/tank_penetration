@@ -262,6 +262,7 @@ export class CombatSystem implements CombatPort {
     if (shot) {
       this.fireShell(shot.x, shot.y, shot.angle);
       this.effects.tankShot.play();
+      this.callbacks.onTankShot?.();
     }
   }
 

@@ -1,0 +1,76 @@
+<!-- Три эскиза кампании в масштабе поля. Открываются через Vite без запуска Phaser. -->
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Развитие базы</title>
+<style>
+  body { background: #20241e; color: #ede8cd; font: 16px system-ui; margin: 24px auto; width: fit-content }
+  main { display: flex; gap: 16px }
+  figure { margin: 0 }
+  canvas { display: block; margin-top: 12px; background: url(/assets/field/battlefield.png) }
+  b { color: #eab860; margin-right: 8px }
+</style>
+<main>
+  <figure><b>01</b>Танк<canvas width="300" height="638"></canvas></figure>
+  <figure><b>02</b>Пулемёт и проволока<canvas width="300" height="638"></canvas></figure>
+  <figure><b>03</b>Вся техника<canvas width="300" height="638"></canvas></figure>
+</main>
+<p><label><input type="checkbox"> Сравнить с мешками у огнемёта на третьем эскизе</label></p>
+<script type="module">
+  import { paintBase, maxBaseCasings } from '../../src/gfx/baseDecor.ts';
+
+  const sprites = {};
+  for (const name of ['tank-hull', 'tank-gun', 'tank-turret', 'tank-mg', 'barbed-wire',
+    'rocket-salvo', 'laser-hull', 'laser-turret', 'flame-hull', 'flame-turret']) {
+    const image = new Image();
+    image.src = '/assets/' + (name.startsWith('tank-') ? 'tank/' : 'defenses/') + name + '.png';
+    sprites[name] = image;
+  }
+  await Promise.all(Object.values(sprites).map(image => image.decode()));
+  const bags = document.querySelector('input');
+  function draw() {
+    document.querySelectorAll('canvas').forEach((canvas, i) => {
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const full = i === 2;
+      paintBase(ctx, { machineGunOwned: i > 0, wireOwned: i > 0, flameOwned: full,
+        salvoOwned: full, laserOwned: full }, [0, 3, maxBaseCasings][i]);
+      function place(name, x, y, ox = sprites[name].width / 2, oy = sprites[name].height / 2) {
+        ctx.drawImage(sprites[name], Math.round(x - ox), Math.round(y - oy));
+      }
+      if (i) {
+        const wire = sprites['barbed-wire'];
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(170, 72, 62, 558);
+        ctx.clip();
+        for (const shift of [0, 34, -58]) ctx.drawImage(wire, 170, 72 + shift * 558 / wire.height, 62, 558);
+        ctx.restore();
+      }
+      if (full) {
+        if (bags.checked) {
+          for (const [x, y] of [[5, 303], [38, 303], [71, 303], [20, 291], [53, 291]]) {
+            ctx.fillStyle = '#453823';
+            ctx.fillRect(x, y, 33, 15);
+            ctx.fillStyle = '#a68b55';
+            ctx.fillRect(x + 2, y + 2, 29, 10);
+            ctx.fillStyle = '#d4bb7b';
+            ctx.fillRect(x + 5, y + 2, 23, 3);
+          }
+        }
+        place('laser-hull', 85.5, 532);
+        place('laser-turret', 84, 519, 43, 53);
+        place('flame-hull', 84, 271);
+        place('flame-turret', 100, 253, 67, 48);
+        place('rocket-salvo', 84, 135);
+      }
+      place('tank-hull', 84, 394);
+      place('tank-turret', 69, 374, 48, 30);
+      if (i) place('tank-mg', 95, 338, 27.5, 5.5);
+      place('tank-gun', 115, 367, 1, 6);
+    });
+  }
+  bags.onchange = draw;
+  draw();
+</script>
+</html>

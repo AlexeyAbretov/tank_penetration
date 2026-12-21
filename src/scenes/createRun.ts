@@ -11,6 +11,7 @@ import type { EnemyUnit } from '@/entities/enemies/EnemyUnit';
 import { Tank } from '@/entities/tank/Tank';
 import { ENEMY_HASTE, GAME, enemyHasteOf } from '@/gameConfig';
 import { isSandbox } from '@/difficulty';
+import { createBaseDecor } from '@/gfx/baseDecor';
 import { createBattlefield } from '@/gfx/battlefield';
 import { createGroundMarks } from '@/gfx/groundMarks';
 import { ensureGameTextures } from '@/gfx/ensureGameTextures';
@@ -93,7 +94,10 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const player = new Player(scene, hud, {
     enemyShots, enemies,
     stopCombat: actions.syncMode,
-    clearPlayerCombat: () => combat.clearProjectiles(),
+    clearPlayerCombat: () => {
+      combat.clearProjectiles();
+      base?.ruin();
+    },
   }, actions.openDefeatShop, fx.tankDeath);
   player.reset();
 
@@ -101,12 +105,16 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const save = (): void => snapshot.write();
   const requestSave = (): void => snapshot.request();
   const wallet = new RunWallet(hud, bonuses, requestSave, save);
-  const shop = new Shop(scene, hud, player.tank, wallet, bonuses, actions.nextWave, save, actions.syncMode, ShopView);
+  const shop = new Shop(scene, hud, player.tank, wallet, bonuses, actions.nextWave, () => {
+    base?.sync();
+    save();
+  }, actions.syncMode, ShopView);
+  const base = createBaseDecor(scene, isSandbox(), shop.purchases);
   const combat = new Combat(scene, player.tank, enemies, shop.purchases, bonuses, enemyShots,
     { onKill: wallet.reward, onBaseHit: actions.onBaseHit, baseHealthRatio: () => player.healthRatio,
-      markGround: ground?.mark }, fx);
+      onTankShot: base?.shot, markGround: ground?.mark }, fx);
   const snapshot = new RunSnapshot(campaign.combatSave, {
-    registry: scene.registry, wallet, player, shop, combat, waves, hud, ground,
+    registry: scene.registry, wallet, player, shop, combat, waves, hud, ground, base,
   });
   const settings = createSettings(scene, profile.SettingsView, music, fx, actions.closeSettings);
   const commands = new Commands({ scene, hud, combat, progress: progressShop, actions });
@@ -177,6 +185,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
     window.removeEventListener('beforeunload', snapshot.write);
     snapshot.stop();
     ground?.destroy();
+    base?.destroy();
     clock.shutdown();
     music.destroy();
     fx.destroy();
