@@ -4,6 +4,7 @@
 import Phaser from 'phaser';
 import { GAME } from '@/gameConfig';
 import { airBurstAt } from '@/gfx/airBurst';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import { playBoom } from '@/sounds/BoomSounds';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { AirShot } from './AirShot';
@@ -42,7 +43,7 @@ export class StrikeDrone extends AirShot {
     if (!scene.textures.exists(StrikeDrone.textureKey)) {
       return;
     }
-    scene.textures.get(StrikeDrone.textureKey).setFilter(Phaser.Textures.FilterMode.NEAREST);
+    setTextureFilter(scene.textures.get(StrikeDrone.textureKey), Phaser.Textures.FilterMode.NEAREST);
   }
 
   // sound: общий разрыв. Пачка дронов под ЭМИ играет его один раз, картинку — на каждом.

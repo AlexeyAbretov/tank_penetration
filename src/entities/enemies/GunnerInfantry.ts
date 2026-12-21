@@ -7,6 +7,7 @@ import { ejectCasing } from '@/gfx/casing';
 import { frameBits, imageBit, type GibCut } from '@/gfx/gibs';
 import { GUNNER_FLASH_FRAME, GUNNER_RIFLE_FRAME } from '@/gfx/looks';
 import { bake } from '@/gfx/bake';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import { weaponOffset } from '@/gfx/weaponOffset';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { RangedEnemy } from './RangedEnemy';
@@ -144,13 +145,13 @@ export class GunnerInfantry extends RangedEnemy {
     const frames = this.frameKeys.filter((key) => scene.textures.exists(key));
     for (const key of [...frames, this.aimKey, this.corpseKey]) {
       if (scene.textures.exists(key)) {
-        scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
       }
     }
     // Руки крутятся на любой угол. Ближний фильтр на повороте рвёт ствол, поэтому здесь сглаживание.
     for (const key of [this.rifleKey, 'gunner-flash']) {
       if (scene.textures.exists(key)) {
-        scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+        setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.LINEAR);
       }
     }
     // Анимация живёт в общем менеджере. Собираем заново: набор кадров мог смениться.

@@ -14,6 +14,7 @@ import { bisectImage } from '@/gfx/bisect';
 import { ejectCasing } from '@/gfx/casing';
 import { placeCampfires } from '@/gfx/flame';
 import { bake } from '@/gfx/bake';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
 import { wreckSmokeAt } from '@/gfx/wreckSmoke';
 import type { WorldPoint } from '@/types/WorldPoint';
@@ -172,13 +173,13 @@ export class Helicopter extends FlyingEnemy {
     }
     for (const key of [Helicopter.bodyKey, Helicopter.flameKey, Helicopter.shadowKey, Helicopter.corpseKey]) {
       if (scene.textures.exists(key)) {
-        scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
       }
     }
     // Ствол крутится на любой угол. Ближний фильтр на повороте рвёт металл.
     for (const key of [Helicopter.gunKey, Helicopter.flashKey]) {
       if (scene.textures.exists(key)) {
-        scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+        setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.LINEAR);
       }
     }
     if (scene.anims.exists('heli-hover')) {

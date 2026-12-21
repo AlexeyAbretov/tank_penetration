@@ -3,6 +3,7 @@
 // Строки путей буквальные: singlefile-сборка подменяет каждую на data: ровно один раз.
 
 import Phaser from 'phaser';
+import { setTextureFilter } from './textureFilter';
 
 export const craterImages = {
   'artillery-crater-0': 'assets/fx/artillery-crater-0.png',
@@ -42,7 +43,7 @@ export function preloadCraters(scene: Phaser.Scene): void {
 export function ensureCraters(scene: Phaser.Scene): void {
   for (const key of Object.keys(craterImages)) {
     if (scene.textures.exists(key)) {
-      scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+      setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.LINEAR);
     }
   }
 }

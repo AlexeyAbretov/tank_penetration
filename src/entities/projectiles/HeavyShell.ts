@@ -2,6 +2,7 @@
 // Лазер его не берёт: это не ракета. Стена и броня танка встречают его как чужой выстрел.
 
 import Phaser, { type Scene } from 'phaser';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import { EnemyShot } from './EnemyShot';
 
 export class HeavyShell extends EnemyShot {
@@ -30,7 +31,7 @@ export class HeavyShell extends EnemyShot {
 
   protected ensureTextures(scene: Scene): void {
     if (scene.textures.exists(HeavyShell.textureKey)) {
-      scene.textures.get(HeavyShell.textureKey).setFilter(Phaser.Textures.FilterMode.LINEAR);
+      setTextureFilter(scene.textures.get(HeavyShell.textureKey), Phaser.Textures.FilterMode.LINEAR);
     }
     HeavyShell.ensureBurst(scene);
   }
@@ -50,7 +51,7 @@ export class HeavyShell extends EnemyShot {
     if (!scene.textures.exists(this.burstKey)) {
       return;
     }
-    scene.textures.get(this.burstKey).setFilter(Phaser.Textures.FilterMode.LINEAR);
+    setTextureFilter(scene.textures.get(this.burstKey), Phaser.Textures.FilterMode.LINEAR);
     if (scene.anims.exists(this.burstAnim)) {
       return;
     }

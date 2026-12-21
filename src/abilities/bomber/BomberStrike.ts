@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { GAME } from '@/gameConfig';
 import { bombBoomAt } from '@/gfx/bombBoom';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import { craterReach, placeCrater } from '@/gfx/craters';
 import { playBoom } from '@/sounds/BoomSounds';
 import { cooldownFor, maxProgressCooldownLevel, maxShopCooldownLevel } from '../cooldown';
@@ -77,7 +78,7 @@ export class BomberStrike {
   static ensureTextures(scene: Phaser.Scene): void {
     for (const key of [BomberStrike.planeKey, BomberStrike.bombKey, BomberStrike.iconKey]) {
       if (scene.textures.exists(key)) {
-        scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
       }
     }
   }

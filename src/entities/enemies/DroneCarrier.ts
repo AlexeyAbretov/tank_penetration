@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { GAME } from '@/gameConfig';
 import { bake } from '@/gfx/bake';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
 import { wreckSmokeAt } from '@/gfx/wreckSmoke';
 import { syncDroneRotors } from '@/sounds/DroneCarrierSounds';
@@ -120,7 +121,7 @@ export class DroneCarrier extends FlyingEnemy {
     }
     for (const key of [DroneCarrier.bodyKey, DroneCarrier.shadowKey, DroneCarrier.corpseKey]) {
       if (scene.textures.exists(key)) {
-        scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
       }
     }
     StrikeDrone.ensureTextures(scene);

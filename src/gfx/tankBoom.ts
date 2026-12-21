@@ -3,6 +3,7 @@
 // Атомная бомба играет свой лист в nuke.ts.
 
 import Phaser from 'phaser';
+import { setTextureFilter } from './textureFilter';
 
 export const tankBoom = {
   // Высота и полуширина кадра при scale=1 (с учётом display).
@@ -41,7 +42,7 @@ export function ensureTankBoom(scene: Phaser.Scene): void {
   if (!scene.textures.exists(tankBoom.sheetKey)) {
     return;
   }
-  scene.textures.get(tankBoom.sheetKey).setFilter(Phaser.Textures.FilterMode.LINEAR);
+  setTextureFilter(scene.textures.get(tankBoom.sheetKey), Phaser.Textures.FilterMode.LINEAR);
   if (scene.anims.exists(tankBoom.animKey)) {
     scene.anims.remove(tankBoom.animKey);
   }

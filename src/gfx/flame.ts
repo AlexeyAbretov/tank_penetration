@@ -4,6 +4,7 @@
 // У пехоты они идут по задней части, у машины — по капоту. Над ними поднимается дым.
 
 import Phaser from 'phaser';
+import { setTextureFilter } from './textureFilter';
 import { smokePuffKey } from './smokePuff';
 
 type Point = { x: number; y: number };
@@ -61,7 +62,7 @@ function ensureFlameStream(scene: Phaser.Scene): void {
   if (!scene.textures.exists(flameStream.sheetKey)) {
     return;
   }
-  scene.textures.get(flameStream.sheetKey).setFilter(Phaser.Textures.FilterMode.NEAREST);
+  setTextureFilter(scene.textures.get(flameStream.sheetKey), Phaser.Textures.FilterMode.NEAREST);
   if (scene.anims.exists(flameStream.animKey)) {
     return;
   }
@@ -131,7 +132,7 @@ function ensureCampfire(scene: Phaser.Scene): void {
   if (!scene.textures.exists(campfire.sheetKey)) {
     return;
   }
-  scene.textures.get(campfire.sheetKey).setFilter(Phaser.Textures.FilterMode.NEAREST);
+  setTextureFilter(scene.textures.get(campfire.sheetKey), Phaser.Textures.FilterMode.NEAREST);
   if (scene.anims.exists(campfire.animKey)) {
     return;
   }
@@ -197,7 +198,7 @@ function ensureScorchedEarth(scene: Phaser.Scene): boolean {
   if (!scene.textures.exists(scorchedEarth.sheetKey)) {
     return false;
   }
-  scene.textures.get(scorchedEarth.sheetKey).setFilter(Phaser.Textures.FilterMode.LINEAR);
+  setTextureFilter(scene.textures.get(scorchedEarth.sheetKey), Phaser.Textures.FilterMode.LINEAR);
   return true;
 }
 
@@ -332,7 +333,7 @@ export function layScorchedPath(
   if (!texture) {
     return;
   }
-  texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+  setTextureFilter(texture, Phaser.Textures.FilterMode.LINEAR);
   const strip: ScorchStrip = {
     src: bakedCtx.getImageData(0, 0, width, height).data,
     frame: texture.context.createImageData(width, height),

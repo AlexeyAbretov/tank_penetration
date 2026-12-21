@@ -4,6 +4,7 @@
 
 import Phaser from 'phaser';
 import { GAME } from '@/gameConfig';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import { cooldownFor, maxProgressCooldownLevel, maxShopCooldownLevel } from '../cooldown';
 
 type Glint = {
@@ -92,7 +93,7 @@ export class EnergyWall {
 
   static ensureTextures(scene: Phaser.Scene): void {
     if (scene.textures.exists(EnergyWall.iconKey)) {
-      scene.textures.get(EnergyWall.iconKey).setFilter(Phaser.Textures.FilterMode.NEAREST);
+      setTextureFilter(scene.textures.get(EnergyWall.iconKey), Phaser.Textures.FilterMode.NEAREST);
     }
   }
 

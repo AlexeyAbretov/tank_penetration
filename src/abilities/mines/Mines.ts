@@ -7,6 +7,7 @@ import { GAME } from '@/gameConfig';
 import { boomAt } from '@/gfx/boom';
 import { placeCrater } from '@/gfx/craters';
 import { bake } from '@/gfx/bake';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import { playBoom } from '@/sounds/BoomSounds';
 import { cooldownFor, maxProgressCooldownLevel, maxShopCooldownLevel } from '../cooldown';
 
@@ -191,10 +192,10 @@ export class Mines {
 
   static ensureTextures(scene: Phaser.Scene): void {
     if (scene.textures.exists(Mines.iconKey)) {
-      scene.textures.get(Mines.iconKey).setFilter(Phaser.Textures.FilterMode.NEAREST);
+      setTextureFilter(scene.textures.get(Mines.iconKey), Phaser.Textures.FilterMode.NEAREST);
     }
     if (scene.textures.exists(Mines.bodyKey)) {
-      scene.textures.get(Mines.bodyKey).setFilter(Phaser.Textures.FilterMode.NEAREST);
+      setTextureFilter(scene.textures.get(Mines.bodyKey), Phaser.Textures.FilterMode.NEAREST);
     }
     if (!scene.textures.exists(Mines.clodKey)) {
       bake(scene, Mines.clodKey, 8, 8, (g) => {

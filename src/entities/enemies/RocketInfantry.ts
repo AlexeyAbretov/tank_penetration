@@ -7,6 +7,7 @@ import { GAME } from '@/gameConfig';
 import { frameBits, imageBit, type GibCut } from '@/gfx/gibs';
 import { LAUNCHER_FRAME, ROCKET_FLASH_FRAME } from '@/gfx/looks';
 import { bake } from '@/gfx/bake';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import { smokePuffKey } from '@/gfx/smokePuff';
 import { weaponOffset } from '@/gfx/weaponOffset';
 import type { WorldPoint } from '@/types/WorldPoint';
@@ -143,13 +144,13 @@ export class RocketInfantry extends RangedEnemy {
     const frames = this.frameKeys.filter((key) => scene.textures.exists(key));
     for (const key of [...frames, this.aimKey, this.corpseKey]) {
       if (scene.textures.exists(key)) {
-        scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
       }
     }
     // Руки крутятся на любой угол. Ближний фильтр на повороте рвёт трубу, поэтому здесь сглаживание.
     for (const key of [this.launcherKey, 'rocketman-flash']) {
       if (scene.textures.exists(key)) {
-        scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+        setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.LINEAR);
       }
     }
     if (scene.anims.exists('rocketman-walk')) {

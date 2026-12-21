@@ -2,6 +2,7 @@
 
 import Phaser from 'phaser';
 import { GAME } from '@/gameConfig';
+import { setTextureFilter } from '@/gfx/textureFilter';
 
 // Кадр листа 192×128, сорок штук в ряд. Низ кадра — земля, луч входит сверху.
 const FRAME = { w: 192, h: 128 };
@@ -45,7 +46,7 @@ export class EmpFlash {
     if (!scene.textures.exists(EmpFlash.sheetKey)) {
       return;
     }
-    scene.textures.get(EmpFlash.sheetKey).setFilter(Phaser.Textures.FilterMode.NEAREST);
+    setTextureFilter(scene.textures.get(EmpFlash.sheetKey), Phaser.Textures.FilterMode.NEAREST);
     const current = scene.anims.exists(EmpFlash.animKey) ? scene.anims.get(EmpFlash.animKey) : null;
     if (current && current.frames.length === FRAMES) {
       return;

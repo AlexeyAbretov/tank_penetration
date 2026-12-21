@@ -4,6 +4,7 @@
 
 import Phaser from 'phaser';
 import { bake } from './bake';
+import { setTextureFilter } from './textureFilter';
 import { sceneFlights, type Flight } from './sceneFlights';
 
 const casingKey = 'spent-casing';
@@ -107,5 +108,5 @@ function ensureCasing(scene: Phaser.Scene): void {
     g.fillRect(w - 2, 0, 2, h);
   });
   // Крутится на любой угол. Ближний фильтр на таком маленьком прямоугольнике рвёт латунь в точки.
-  scene.textures.get(casingKey).setFilter(Phaser.Textures.FilterMode.LINEAR);
+  setTextureFilter(scene.textures.get(casingKey), Phaser.Textures.FilterMode.LINEAR);
 }

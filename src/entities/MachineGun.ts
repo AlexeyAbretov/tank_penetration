@@ -10,6 +10,7 @@ import {
   type BulletPaint,
 } from '@/gfx/looks';
 import { bake } from '@/gfx/bake';
+import { setTextureFilter } from '@/gfx/textureFilter';
 
 export class MachineGun extends GameObjects.Container {
   static readonly textureKey = 'mg-bullet';
@@ -166,7 +167,7 @@ export class MachineGun extends GameObjects.Container {
       bake(scene, MachineGun.textureKey, BULLET_FRAME.w, BULLET_FRAME.h, (g) => this.renderBullet(g));
     }
     if (scene.textures.exists(MachineGun.barrelKey)) {
-      scene.textures.get(MachineGun.barrelKey).setFilter(Phaser.Textures.FilterMode.NEAREST);
+      setTextureFilter(scene.textures.get(MachineGun.barrelKey), Phaser.Textures.FilterMode.NEAREST);
     }
   }
 

@@ -7,6 +7,7 @@ import Phaser from 'phaser';
 import { contactBlast } from '@/gfx/contactBlast';
 import { frameBits, type GibCut } from '@/gfx/gibs';
 import { ASSAULT_LOOK } from '@/gfx/looks';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { EnemyUnit } from './EnemyUnit';
 
@@ -78,11 +79,11 @@ export class AssaultInfantry extends EnemyUnit {
     // Кадры шага — пиксели. Ближний фильтр не размывает их при увеличении.
     for (const key of frames) {
       if (scene.textures.exists(key)) {
-        scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
       }
     }
     if (scene.textures.exists(this.corpseKey)) {
-      scene.textures.get(this.corpseKey).setFilter(Phaser.Textures.FilterMode.NEAREST);
+      setTextureFilter(scene.textures.get(this.corpseKey), Phaser.Textures.FilterMode.NEAREST);
     }
     // Анимация живёт в общем менеджере. Собираем заново: порядок кадров мог смениться.
     if (scene.anims.exists('infantry-walk')) {

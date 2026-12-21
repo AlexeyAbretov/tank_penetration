@@ -3,6 +3,7 @@
 // Воронку кладёт вызывающий код. Ролик играет только бомбардировщик.
 
 import Phaser from 'phaser';
+import { setTextureFilter } from './textureFilter';
 
 const frames = 32;
 const frameMs = 100;
@@ -40,7 +41,7 @@ export function ensureBombBoom(scene: Phaser.Scene): void {
   if (!scene.textures.exists(bombBoom.sheetKey)) {
     return;
   }
-  scene.textures.get(bombBoom.sheetKey).setFilter(Phaser.Textures.FilterMode.NEAREST);
+  setTextureFilter(scene.textures.get(bombBoom.sheetKey), Phaser.Textures.FilterMode.NEAREST);
   if (scene.anims.exists(bombBoom.animKey)) {
     return;
   }

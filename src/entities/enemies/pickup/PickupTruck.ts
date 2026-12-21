@@ -6,6 +6,7 @@ import Phaser from 'phaser';
 import { PICKUP_FLASH_FRAME } from '@/gfx/looks';
 import { ejectCasing } from '@/gfx/casing';
 import { bake } from '@/gfx/bake';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import type { WreckCut } from '@/gfx/cutWreck';
 import { spawnWreckDebris } from '@/gfx/wreckDebris';
 import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
@@ -473,13 +474,13 @@ export class PickupTruck extends RangedEnemy {
     const frames = this.frameKeys.filter((key) => scene.textures.exists(key));
     for (const key of [...frames, this.aimKey, this.corpseKey]) {
       if (scene.textures.exists(key)) {
-        scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
       }
     }
     // Ствол крутится на любой угол. Ближний фильтр на повороте рвёт металл, поэтому здесь сглаживание.
     for (const key of [this.gunKey, this.flashKey]) {
       if (scene.textures.exists(key)) {
-        scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+        setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.LINEAR);
       }
     }
     if (scene.anims.exists('pickup-drive')) {

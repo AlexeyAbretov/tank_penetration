@@ -6,6 +6,7 @@ import Phaser from 'phaser';
 import { GAME } from '@/gameConfig';
 import { nuclearCraterKeys, placeCrater } from '@/gfx/craters';
 import { nuke, nukeAt } from '@/gfx/nuke';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import { playNuclearBoom } from '@/sounds/NuclearExplosion';
 import { cooldownFor, maxProgressCooldownLevel, maxShopCooldownLevel } from '../cooldown';
 
@@ -85,10 +86,10 @@ export class NuclearStrike {
 
   static ensureTextures(scene: Phaser.Scene): void {
     if (scene.textures.exists(NuclearStrike.iconKey)) {
-      scene.textures.get(NuclearStrike.iconKey).setFilter(Phaser.Textures.FilterMode.NEAREST);
+      setTextureFilter(scene.textures.get(NuclearStrike.iconKey), Phaser.Textures.FilterMode.NEAREST);
     }
     if (scene.textures.exists(NuclearStrike.bombKey)) {
-      scene.textures.get(NuclearStrike.bombKey).setFilter(Phaser.Textures.FilterMode.LINEAR);
+      setTextureFilter(scene.textures.get(NuclearStrike.bombKey), Phaser.Textures.FilterMode.LINEAR);
     }
   }
 

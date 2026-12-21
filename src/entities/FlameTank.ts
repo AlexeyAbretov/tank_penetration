@@ -3,6 +3,7 @@
 
 import Phaser, { GameObjects } from 'phaser';
 import { exhaustAt, idleShift } from '@/gfx/engine';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import { paintQuiet } from '@/gfx/looks';
 
 export class FlameTank extends GameObjects.Container {
@@ -90,7 +91,7 @@ export class FlameTank extends GameObjects.Container {
   static ensureTextures(scene: Phaser.Scene): void {
     for (const key of [FlameTank.hullKey, FlameTank.turretKey]) {
       if (scene.textures.exists(key)) {
-        scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
       }
     }
   }

@@ -3,6 +3,7 @@
 // Пехоту, которая идёт к базе, она не пускает и каждые несколько секунд ранит.
 
 import Phaser, { GameObjects, type Physics, type Scene } from 'phaser';
+import { setTextureFilter } from '@/gfx/textureFilter';
 
 type WireBlockTarget = {
   reachesBase: boolean;
@@ -63,7 +64,7 @@ export class BarbedWire extends GameObjects.Image {
   // В бою полоса — картинка из assets/, наложенная дважды.
   static ensureTextures(scene: Scene): void {
     if (scene.textures.exists(this.textureKey)) {
-      scene.textures.get(this.textureKey).setFilter(Phaser.Textures.FilterMode.LINEAR);
+      setTextureFilter(scene.textures.get(this.textureKey), Phaser.Textures.FilterMode.LINEAR);
       return;
     }
     if (!scene.textures.exists(this.sourceKey)) {
@@ -100,7 +101,7 @@ export class BarbedWire extends GameObjects.Image {
     ctx.drawImage(source, 0, shift - period, width, height);
     ctx.restore();
     canvas.refresh();
-    scene.textures.get(this.textureKey).setFilter(Phaser.Textures.FilterMode.LINEAR);
+    setTextureFilter(scene.textures.get(this.textureKey), Phaser.Textures.FilterMode.LINEAR);
   }
 
   // true, если этот юнит идёт к базе и его передний край уже на линии проволоки.

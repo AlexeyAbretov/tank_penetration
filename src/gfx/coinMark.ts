@@ -2,6 +2,7 @@
 // Счёт партии и магазин волны ставят его рядом с числом. Оба только вызывают.
 
 import Phaser from 'phaser';
+import { setTextureFilter } from './textureFilter';
 
 export const coinMarkKey = 'coin-mark';
 
@@ -18,5 +19,5 @@ export function ensureCoinMark(scene: Phaser.Scene): void {
   if (!scene.textures.exists(coinMarkKey)) {
     return;
   }
-  scene.textures.get(coinMarkKey).setFilter(Phaser.Textures.FilterMode.NEAREST);
+  setTextureFilter(scene.textures.get(coinMarkKey), Phaser.Textures.FilterMode.NEAREST);
 }

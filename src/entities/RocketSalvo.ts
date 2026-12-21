@@ -5,6 +5,7 @@ import { GAME } from '@/gameConfig';
 import { exhaustAt, idleShift, trailAt } from '@/gfx/engine';
 import { paintQuiet } from '@/gfx/looks';
 import { bake } from '@/gfx/bake';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import { playRocketLaunch } from '@/sounds/RocketSounds';
 
 export type SalvoFlight = {
@@ -116,7 +117,7 @@ export class RocketSalvo extends GameObjects.Container {
 
   static ensureTextures(scene: Phaser.Scene): void {
     if (scene.textures.exists(RocketSalvo.hullKey)) {
-      scene.textures.get(RocketSalvo.hullKey).setFilter(Phaser.Textures.FilterMode.NEAREST);
+      setTextureFilter(scene.textures.get(RocketSalvo.hullKey), Phaser.Textures.FilterMode.NEAREST);
     }
     if (!scene.textures.exists(RocketSalvo.rocketKey)) {
       bake(scene, RocketSalvo.rocketKey, 22, 8, (g) => RocketSalvo.renderRocket(g));

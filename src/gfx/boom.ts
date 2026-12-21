@@ -4,6 +4,7 @@
 // Кадры общие: их играет и снаряд, и мина.
 
 import Phaser from 'phaser';
+import { setTextureFilter } from './textureFilter';
 
 // Вспышка, огонь со столбом, тёмный дым, рассеивание.
 // Короткие первые кадры проскакивали: на экране оставался только дым.
@@ -44,7 +45,7 @@ export function ensureBoom(scene: Phaser.Scene): void {
   if (!scene.textures.exists(boom.sheetKey)) {
     return;
   }
-  scene.textures.get(boom.sheetKey).setFilter(Phaser.Textures.FilterMode.LINEAR);
+  setTextureFilter(scene.textures.get(boom.sheetKey), Phaser.Textures.FilterMode.LINEAR);
   // Несколько разрывов идут друг за другом. Повторное создание оборвало бы уже играющий кадр.
   if (scene.anims.exists(boom.animKey)) {
     return;

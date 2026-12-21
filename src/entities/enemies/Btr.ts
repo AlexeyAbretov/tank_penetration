@@ -7,6 +7,7 @@ import Phaser from 'phaser';
 import { enemyHasteOf, GAME } from '@/gameConfig';
 import { ejectCasing } from '@/gfx/casing';
 import { bake } from '@/gfx/bake';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
 import { wreckSmokeAt } from '@/gfx/wreckSmoke';
 import { syncBtrEngine } from '@/sounds/BtrSounds';
@@ -170,12 +171,12 @@ export class Btr extends RangedEnemy {
     }
     for (const key of [this.bodyKey, this.corpseKey]) {
       if (scene.textures.exists(key)) {
-        scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
       }
     }
     for (const key of [this.gunKey, this.flashKey]) {
       if (scene.textures.exists(key)) {
-        scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+        setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.LINEAR);
       }
     }
     this.ensureWheels(scene);
@@ -234,7 +235,7 @@ export class Btr extends RangedEnemy {
       if (!added) {
         return;
       }
-      added.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      setTextureFilter(added, Phaser.Textures.FilterMode.NEAREST);
     }
   }
 

@@ -10,6 +10,7 @@ import { GAME, enemyHasteOf } from '@/gameConfig';
 import { ejectCasing } from '@/gfx/casing';
 import { exhaustAt, idleShift } from '@/gfx/engine';
 import { bake } from '@/gfx/bake';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
 import { wreckSmokeAt } from '@/gfx/wreckSmoke';
 import { playArtilleryShot } from '@/sounds/BoomSounds';
@@ -193,7 +194,7 @@ export class HeavyTank extends RangedEnemy {
         key === this.textureKey || key === this.corpseKey
           ? Phaser.Textures.FilterMode.NEAREST
           : Phaser.Textures.FilterMode.LINEAR;
-      scene.textures.get(key).setFilter(filter);
+      setTextureFilter(scene.textures.get(key), filter);
     }
     this.ensureTrack(scene);
     this.ensureRollers(scene);
@@ -268,7 +269,7 @@ export class HeavyTank extends RangedEnemy {
       if (!added) {
         return;
       }
-      added.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      setTextureFilter(added, Phaser.Textures.FilterMode.NEAREST);
     }
   }
 

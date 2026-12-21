@@ -4,6 +4,7 @@
 // Лежат тот же срок, что труп.
 
 import Phaser from 'phaser';
+import { setTextureFilter } from './textureFilter';
 
 type Picture = Phaser.GameObjects.Image;
 
@@ -94,8 +95,8 @@ export function bisectImage(
   right.context.putImageData(rightData, 0, 0);
   left.refresh();
   right.refresh();
-  left.setFilter(Phaser.Textures.FilterMode.NEAREST);
-  right.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  setTextureFilter(left, Phaser.Textures.FilterMode.NEAREST);
+  setTextureFilter(right, Phaser.Textures.FilterMode.NEAREST);
 
   const depth = image.depth;
   const halfA = placeHalf(scene, left.key, image, depth);

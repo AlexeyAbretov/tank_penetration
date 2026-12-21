@@ -1,5 +1,6 @@
 // Общие детали ленты, плашек и экранов HUD.
 import Phaser from 'phaser';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import { fieldInk } from '../militaryDialog';
 
 export function covers(
@@ -13,7 +14,7 @@ export function nearest(scene: Phaser.Scene, key: string): void {
   if (!scene.textures.exists(key)) {
     return;
   }
-  scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+  setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
 }
 
 // Та же метка, что у окна клавиш. Зона шире глифа: на телефоне в 36 px трудно попасть.

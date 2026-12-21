@@ -2,6 +2,7 @@
 // Вспышка в центре кадра. Точка — место ракеты в момент сбития.
 
 import Phaser from 'phaser';
+import { setTextureFilter } from './textureFilter';
 
 export const airBurst = {
   frame: { w: 100, h: 88 },
@@ -35,7 +36,7 @@ export function ensureAirBurst(scene: Phaser.Scene): void {
   if (!scene.textures.exists(airBurst.sheetKey)) {
     return;
   }
-  scene.textures.get(airBurst.sheetKey).setFilter(Phaser.Textures.FilterMode.NEAREST);
+  setTextureFilter(scene.textures.get(airBurst.sheetKey), Phaser.Textures.FilterMode.NEAREST);
   if (scene.anims.exists(airBurst.animKey)) {
     return;
   }

@@ -7,6 +7,7 @@
 import Phaser from 'phaser';
 import { GAME } from '@/gameConfig';
 import { bake } from '@/gfx/bake';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import { cutWreck, type WreckCut } from '@/gfx/cutWreck';
 import { spawnWreckDebris } from '@/gfx/wreckDebris';
 import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
@@ -133,7 +134,7 @@ export class RocketBuggy extends RangedEnemy {
     }
     for (const key of [RocketBuggy.bodyKey, RocketBuggy.corpseKey, ...RocketBuggy.axles.map((axle) => axle.key), RocketBuggy.flameKey]) {
       if (scene.textures.exists(key)) {
-        scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
       }
     }
     if (scene.anims.exists('buggy-drive')) {
@@ -427,7 +428,7 @@ export class RocketBuggy extends RangedEnemy {
     if (!added) {
       return false;
     }
-    added.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    setTextureFilter(added, Phaser.Textures.FilterMode.NEAREST);
     return true;
   }
 

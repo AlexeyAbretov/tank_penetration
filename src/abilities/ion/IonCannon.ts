@@ -3,6 +3,7 @@
 
 import Phaser from 'phaser';
 import { GAME } from '@/gameConfig';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { cooldownFor, maxProgressCooldownLevel, maxShopCooldownLevel } from '../cooldown';
 
@@ -131,12 +132,12 @@ export class IonCannon {
 
   static ensureTextures(scene: Phaser.Scene): void {
     if (scene.textures.exists(IonCannon.iconKey)) {
-      scene.textures.get(IonCannon.iconKey).setFilter(Phaser.Textures.FilterMode.NEAREST);
+      setTextureFilter(scene.textures.get(IonCannon.iconKey), Phaser.Textures.FilterMode.NEAREST);
     }
     if (!scene.textures.exists(IonCannon.beamKey)) {
       return;
     }
-    scene.textures.get(IonCannon.beamKey).setFilter(Phaser.Textures.FilterMode.NEAREST);
+    setTextureFilter(scene.textures.get(IonCannon.beamKey), Phaser.Textures.FilterMode.NEAREST);
     IonCannon.ensureBeamAnim(scene, IonCannon.beamGrowKey, IonCannon.beamGrow, 0);
     IonCannon.ensureBeamAnim(scene, IonCannon.beamHoldKey, IonCannon.beamHold, -1);
     IonCannon.ensureBeamAnim(scene, IonCannon.beamFadeKey, IonCannon.beamFade, 0);

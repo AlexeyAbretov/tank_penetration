@@ -1,6 +1,7 @@
 // Разрез остова по шву и маскам съёмных деталей одной машины.
 
 import Phaser from 'phaser';
+import { setTextureFilter } from './textureFilter';
 
 type ApartPixel = { x: number; y: number };
 
@@ -192,7 +193,7 @@ function publish(scene: Phaser.Scene, key: string, canvas: HTMLCanvasElement): b
   if (!added) {
     return false;
   }
-  added.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  setTextureFilter(added, Phaser.Textures.FilterMode.NEAREST);
   return true;
 }
 

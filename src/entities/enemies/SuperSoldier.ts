@@ -10,6 +10,7 @@ import { ejectCasing } from '@/gfx/casing';
 import { frameBits, imageBit, type GibCut } from '@/gfx/gibs';
 import { GUNNER_FLASH_FRAME } from '@/gfx/looks';
 import { bake } from '@/gfx/bake';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import { weaponOffset } from '@/gfx/weaponOffset';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { EnemyShot } from '../projectiles/EnemyShot';
@@ -210,13 +211,13 @@ export class SuperSoldier extends EnemyUnit {
     const frames = this.frameKeys.filter((key) => scene.textures.exists(key));
     for (const key of [...frames, this.aimKey, this.corpseKey]) {
       if (scene.textures.exists(key)) {
-        scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
       }
     }
     // Ствол крутится на любой угол. Ближний фильтр на повороте рвёт металл, поэтому здесь сглаживание.
     for (const key of [this.gunKey, 'super-flash']) {
       if (scene.textures.exists(key)) {
-        scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+        setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.LINEAR);
       }
     }
     if (scene.anims.exists('super-walk')) {

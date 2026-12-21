@@ -3,6 +3,7 @@
 // Точка — земля под грибом. Воронку рисует NuclearStrike отдельно.
 
 import Phaser from 'phaser';
+import { setTextureFilter } from './textureFilter';
 
 export const nuke = {
   // Высота и полуширина кадра при scale=1.
@@ -40,7 +41,7 @@ export function ensureNuke(scene: Phaser.Scene): void {
   if (!scene.textures.exists(nuke.sheetKey)) {
     return;
   }
-  scene.textures.get(nuke.sheetKey).setFilter(Phaser.Textures.FilterMode.LINEAR);
+  setTextureFilter(scene.textures.get(nuke.sheetKey), Phaser.Textures.FilterMode.LINEAR);
   if (scene.anims.exists(nuke.animKey)) {
     scene.anims.remove(nuke.animKey);
   }

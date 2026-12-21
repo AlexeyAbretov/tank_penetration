@@ -16,6 +16,7 @@ import { ejectCasing } from '@/gfx/casing';
 import { exhaustAt, idleShift } from '@/gfx/engine';
 import { tankBoomAt } from '@/gfx/tankBoom';
 import { bake } from '@/gfx/bake';
+import { setTextureFilter } from '@/gfx/textureFilter';
 import { smokePuffKey } from '@/gfx/smokePuff';
 
 // Прямоугольник части в координатах её родителя, до поворота башни.
@@ -564,7 +565,7 @@ export class Tank extends GameObjects.Container {
     }
     for (const key of ['tank-hull', 'tank-turret', 'tank-gun', Tank.wreckKey]) {
       if (scene.textures.exists(key)) {
-        scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
       }
     }
   }
