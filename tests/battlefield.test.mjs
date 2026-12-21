@@ -390,9 +390,7 @@ test('трава под напалмом, силуэт дерева над ог�
   assert.ok(!roadside.has('1158,89') && roadside.has('1160,102'));
   strip.destroy();
   layer.destroy();
-  const next = createLandmarkLayer(scene, true);
-  assert.equal(next.landmarks, undefined);
-  next.destroy();
+  assert.equal(createLandmarkLayer(scene, true), undefined);
   assert.equal(keys.size, 0);
 });
 

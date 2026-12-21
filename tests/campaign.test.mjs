@@ -319,6 +319,12 @@ test('ориентиры старой партии целы, пень переж
   saved.landmarks = { tree: 2, wall: 2, bush: '1', unknown: 1 };
   data.set(combatKey, JSON.stringify(saved));
   assert.deepEqual(resume().run.landmarks.capture(), { tree: 2 });
+  restored.profile.campaign.resume(true);
+  restored.run.landmarks = undefined;
+  fixture.prepareSnapshot(restored, {});
+  restored.run.snapshot.write();
+  assert.equal('landmarks' in JSON.parse(data.get(combatKey + ':sandbox')), false);
+  assert.deepEqual(JSON.parse(data.get(combatKey)).landmarks, saved.landmarks);
 });
 
 test('старая партия без гильз, повторная запись, предел и отдельная песочница', async () => {

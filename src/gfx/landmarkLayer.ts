@@ -6,6 +6,8 @@ import { drawBareBush } from './bareBush';
 import { drawBricks, drawShrub, drawStones } from './lowerLandmarks';
 
 export function createLandmarkLayer(scene: Phaser.Scene, sandbox: boolean) {
+  // Песочница оставляет исходную поляну: указатель, ящики, камни и нижние стенки туда не кладут.
+  if (sandbox) return;
   const texture = scene.textures.createCanvas('field-landmarks', 1024, 152);
   if (!texture) return;
   const ground = scene.textures.createCanvas('landmark-ground', 768, 168);
@@ -43,7 +45,7 @@ export function createLandmarkLayer(scene: Phaser.Scene, sandbox: boolean) {
   };
   paint({});
   return {
-    landmarks: sandbox ? undefined : new Landmarks(paint),
+    landmarks: new Landmarks(paint),
     destroy() {
       for (const object of lower) object?.destroy();
       scene.textures.remove(ground.key);
