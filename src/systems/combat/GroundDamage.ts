@@ -6,17 +6,23 @@ const rows = Math.ceil(GAME.bannerY / cellSize);
 const maxColumns = 2048;
 const levels = 4;
 const shades = levels * levels;
+// Вытаптывание занимает старшие разряды. Без него код ячейки совпадает со старой записью.
+const wearStep = maxColumns * rows * shades;
 export const shellRadius = { x: 32, y: 14 };
 const fireRadius = { x: 25, y: 34 };
-type Paint = (x: number, y: number, dirt: number, ash: number) => void;
+type Paint = (x: number, y: number, dirt: number, ash: number, wear: number) => void;
+
+function cellIndex(n: number): number {
+  return Math.floor((n % wearStep) / shades);
+}
 
 // Старое широкое поле может выходить за правый край текущего окна.
 export function readGround(value: unknown): number[] | undefined {
   if (!Array.isArray(value)) return;
   const cells = new Map<number, number>();
   for (const n of value) {
-    if (Number.isInteger(n) && n > 0 && n < maxColumns * rows * shades && n % shades) {
-      cells.set(Math.floor(n / shades), n);
+    if (Number.isInteger(n) && n > 0 && n < levels * wearStep && (n >= wearStep || n % shades)) {
+      cells.set(cellIndex(n), n);
     }
   }
   return [...cells.values()];
@@ -32,14 +38,25 @@ export class GroundDamage {
   }
 
   restore(saved: readonly number[]): void {
-    for (const n of saved) this.set(Math.floor(n / shades), n % shades);
+    for (const n of saved) {
+      const index = cellIndex(n);
+      this.set(index, n - index * shades);
+    }
   }
 
   private set(index: number, shade: number): void {
     if (this.cells.get(index) === shade) return;
     this.cells.set(index, shade);
     this.paint(Math.floor(index / rows) * cellSize, (index % rows) * cellSize,
-      shade % levels, Math.floor(shade / levels));
+      shade % levels, Math.floor(shade / levels) % levels, Math.floor(shade / wearStep));
+  }
+
+  // Один проход по ячейке. Пройденный путь определяет владелец следа.
+  trample(x: number, y: number): void {
+    if (!(x >= 0 && x < Math.min(GAME.width, maxColumns * cellSize) && y >= 0 && y < GAME.bannerY)) return;
+    const index = Math.floor(x / cellSize) * rows + Math.floor(y / cellSize);
+    const old = this.cells.get(index) ?? 0;
+    if (Math.floor(old / wearStep) < levels - 1) this.set(index, old + wearStep);
   }
 
   stamp(kind: 'shell' | 'fire', x: number, y: number): boolean {

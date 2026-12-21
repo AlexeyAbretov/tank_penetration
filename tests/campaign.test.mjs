@@ -277,7 +277,7 @@ function abilityBattle({ GameSceneFactory, abilityCombat, combatBonuses, prepare
   return { game, abilities: combat.abilities, sounds, holds, keys };
 }
 
-test('старая партия получает чистую землю, оба следа переживают повторную запись', async () => {
+test('старая партия получает чистую землю, три вида следов переживают повторную запись', async () => {
   const data = new Map([[combatKey, oldRun]]);
   const fixture = await loadGame(data);
   const { GroundDamage } = fixture;
@@ -287,6 +287,7 @@ test('старая партия получает чистую землю, оба
   assert.deepEqual(ground.capture(), []);
   ground.stamp('shell', 900, 130);
   ground.stamp('fire', 360, 400);
+  ground.trample(800, 200);
   game.run.snapshot.write();
   const saved = JSON.parse(data.get(combatKey));
   assert.deepEqual(saved.ground, ground.capture());

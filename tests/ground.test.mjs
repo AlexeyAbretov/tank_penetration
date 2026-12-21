@@ -1,9 +1,53 @@
 // Следы партии проверяем отдельно от кадров взрыва и огня.
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import test from 'node:test';
 import { load } from './load.mjs';
 
 const { GAME, GroundDamage, readGround, createGroundMarks, CombatSystem } = await load('./tests/gameFixture.mjs');
+
+test('вытаптывание независимо от старого грунта и гари, все три уровня ограничены', () => {
+  const painted = [];
+  const ground = new GroundDamage((...args) => painted.push(args));
+  // В прежней записи столбец 1, строка 2, грунт 2 и гарь 1.
+  const legacy = 82 * 16 + 6;
+  ground.restore(readGround([legacy]));
+  assert.deepEqual(painted.pop(), [8, 16, 2, 1, 0]);
+  assert.deepEqual(ground.capture(), [legacy]);
+  ground.trample(-1, 20);
+  ground.trample(8, GAME.bannerY);
+  for (let i = 0; i < 10; i++) ground.trample(12, 20);
+  assert.deepEqual(painted, [1, 2, 3].map(wear => [8, 16, 2, 1, wear]));
+  for (let i = 0; i < 4; i++) {
+    ground.stamp('shell', 12, 20);
+    ground.stamp('fire', 12, 20);
+  }
+  const saved = ground.capture();
+  const restored = [];
+  new GroundDamage((...args) => restored.push(args)).restore(readGround([legacy, ...saved]));
+  assert.deepEqual(restored.filter(([x, y]) => x === 8 && y === 16), [[8, 16, 3, 3, 3]]);
+});
+
+test('узкая колея шириной 8 пикселей при всех смещениях относительно сетки', t => {
+  for (const size of [8, 16]) {
+    const widths = [];
+    const bytes = [];
+    for (let offset = 0; offset < 16; offset++) {
+      const top = 240 + offset;
+      const ground = new GroundDamage(() => {});
+      // Прототип берёт ячейки по центру, как при разрыве снаряда.
+      for (let y = size / 2; y < GAME.bannerY; y += size) {
+        if (y < top || y >= top + 8) continue;
+        for (let x = 256 + size / 2; x < 1280; x += size) ground.trample(x, y);
+      }
+      const saved = ground.capture();
+      widths.push(saved.length * size * size / 1024);
+      if (saved.length) bytes.push(Buffer.byteLength(JSON.stringify(saved)));
+    }
+    assert.deepEqual(widths, size === 8 ? Array(16).fill(8) : [0, ...Array(8).fill(16), ...Array(7).fill(0)]);
+    t.diagnostic(`Шаг ${size}, видимая колея в текущей кодировке: ${Math.max(...bytes)} байт`);
+  }
+});
 
 test('границы, насыщение и восстановление скрытого правого края', t => {
   const width = GAME.width;
@@ -60,15 +104,18 @@ test('новый костёр оставляет гарь один раз, во�
 });
 
 test('свежая чаша сменяется грунтом, повтор не копит изображения и текстуры', () => {
+  const events = new EventEmitter();
+  let refreshes = 0;
   const textures = new Set();
   const pending = new Map();
   const scene = {
+    events,
     textures: {
       createCanvas(key) {
         assert.ok(!textures.has(key));
         textures.add(key);
         const ctx = { clearRect() {}, fillRect() {} };
-        return { key, getContext: () => ctx, refresh() {} };
+        return { key, getContext: () => ctx, refresh() { refreshes++; } };
       },
       remove: key => textures.delete(key),
     },
@@ -81,7 +128,8 @@ test('свежая чаша сменяется грунтом, повтор не
       killTweensOf: image => pending.delete(image),
     },
   };
-  for (let run = 0; run < 2; run++) {
+  for (let run = 0; run < 5; run++) {
+    refreshes = 0;
     assert.equal(createGroundMarks(scene, true), undefined);
     const marks = createGroundMarks(scene, false);
     assert.deepEqual(marks.capture(), []);
@@ -89,10 +137,25 @@ test('свежая чаша сменяется грунтом, повтор не
     assert.equal(pending.size, 1);
     assert.equal(textures.size, 2);
     const saved = marks.capture();
+    assert.ok(saved.length > 0);
+    events.emit('postupdate');
+    assert.equal(refreshes, 2);
+    marks.mark('shell', 256, 200);
+    events.emit('postupdate');
+    assert.equal(refreshes, 2);
     for (const complete of pending.values()) complete();
     assert.equal(pending.size, 0);
     assert.deepEqual(marks.capture(), saved);
+    for (let i = 0; i < 30; i++) marks.mark('shell', 40 + i * 40, 300);
+    assert.equal(pending.size, 16);
+    events.emit('postupdate');
+    assert.equal(refreshes, 7);
+    marks.mark('fire', 320, 350);
     marks.destroy();
+    events.emit('postupdate');
+    assert.equal(refreshes, 7);
+    assert.equal(events.listenerCount('postupdate'), 0);
+    pending.clear(); // На остановке сцены Phaser снимает оставшиеся твины.
     assert.equal(textures.size, 0);
   }
 });

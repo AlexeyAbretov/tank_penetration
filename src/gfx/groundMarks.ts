@@ -1,5 +1,5 @@
 // Старые следы лежат на полосах под техникой. Камера скрывает их при сужении поля.
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import { GAME } from '@/gameConfig';
 import { cellSize, GroundDamage, shellRadius } from '@/systems/combat/GroundDamage';
 import { craterImages } from './craters';
@@ -13,7 +13,7 @@ export function createGroundMarks(scene: Phaser.Scene, sandbox: boolean) {
   const dirty = new Set<Phaser.Textures.CanvasTexture>();
   const fresh = new Set<Phaser.GameObjects.Image>();
 
-  function paint(x: number, y: number, dirt: number, ash: number): void {
+  function paint(x: number, y: number, dirt: number, ash: number, wear: number): void {
     const left = x - x % stripWidth;
     let strip = strips.get(left);
     if (!strip) {
@@ -23,7 +23,8 @@ export function createGroundMarks(scene: Phaser.Scene, sandbox: boolean) {
       scene.add.image(left, 0, strip.key).setOrigin(0).setDepth(-0.25);
     }
     const ctx = strip.getContext();
-    const level = Math.max(dirt, ash);
+    const level = Math.max(dirt, ash, wear);
+    ctx.fillStyle = wear > Math.max(dirt, ash) ? '#626036' : ash >= dirt ? '#282524' : '#81532e';
     ctx.clearRect(x - left, y, cellSize, cellSize);
     // Зерно привязано к месту и не расходует случайные числа боя.
     let seed = (x + 1) * 7919 + y;
@@ -32,7 +33,6 @@ export function createGroundMarks(scene: Phaser.Scene, sandbox: boolean) {
         seed = Math.imul(seed, 1664525) + 1013904223;
         const grain = (seed >>> 24) / 256;
         if (grain < 0.32 - level * 0.1) continue;
-        ctx.fillStyle = ash >= dirt ? '#282524' : '#81532e';
         ctx.globalAlpha = 0.12 + level * 0.12 + grain * 0.17;
         ctx.fillRect(x - left + i, y + j, 2, 2);
       }
@@ -52,9 +52,10 @@ export function createGroundMarks(scene: Phaser.Scene, sandbox: boolean) {
   }
 
   const ground = new GroundDamage(paint);
+  // Снимок видит каждый удар сразу. На видеокарту полоса уходит один раз за кадр.
+  scene.events.on(Phaser.Scenes.Events.POST_UPDATE, flush);
   function mark(kind: 'shell' | 'fire', x: number, y: number): void {
     if (!ground.stamp(kind, x, y)) return;
-    flush();
     if (kind !== 'shell') return;
     for (const image of fresh) {
       if (Math.abs(image.x - x) < shellRadius.x && Math.abs(image.y - y) < shellRadius.y) remove(image);
@@ -80,6 +81,8 @@ export function createGroundMarks(scene: Phaser.Scene, sandbox: boolean) {
       flush();
     },
     destroy() {
+      scene.events.off(Phaser.Scenes.Events.POST_UPDATE, flush);
+      dirty.clear();
       // Список изображений и твины при SHUTDOWN снимает Phaser, текстуры общие для сцен.
       for (const strip of strips.values()) scene.textures.remove(strip.key);
       strips.clear();
