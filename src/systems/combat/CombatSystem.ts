@@ -1479,7 +1479,8 @@ export class CombatSystem implements CombatPort {
     return this.reachAlong(step, center.x, center.y, radius);
   }
 
-  // Осколки достают ближайшую точку корпуса. У круга это по-прежнему центр фигуры.
+  // Осколки достают ближайшую точку той же фигуры, в которую входит снаряд:
+  // край круга попадания или грань прямоугольника корпуса.
   private blastReaches(unit: EnemyUnit, x: number, y: number, radius: number): boolean {
     const rect = unit.hitRect();
     if (rect) {
@@ -1488,7 +1489,7 @@ export class CombatSystem implements CombatPort {
       return Math.hypot(x - cx, y - cy) <= radius;
     }
     const torso = this.torsoPoint(unit);
-    return Phaser.Math.Distance.Between(x, y, torso.x, torso.y) <= radius;
+    return Phaser.Math.Distance.Between(x, y, torso.x, torso.y) <= radius + unit.shellRadius();
   }
 
   // Осколки круглой цели меряют ту же точку, что круг попадания.

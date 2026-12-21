@@ -83,10 +83,10 @@ test('границы, насыщение и восстановление скр�
 test('след снаряда шире при большем радиусе взрыва', () => {
   const near = [];
   const far = [];
-  new GroundDamage((...args) => near.push(args)).stamp('shell', 256, 200, 32);
-  new GroundDamage((...args) => far.push(args)).stamp('shell', 256, 200, 64);
-  assert.equal(near.some(([x, y]) => x === 296 && y === 200), false);
-  assert.equal(far.some(([x, y]) => x === 296 && y === 200), true);
+  new GroundDamage((...args) => near.push(args)).stamp('shell', 256, 200, 10);
+  new GroundDamage((...args) => far.push(args)).stamp('shell', 256, 200, 32);
+  assert.equal(near.some(([x, y]) => x === 272 && y === 200), false);
+  assert.equal(far.some(([x, y]) => x === 272 && y === 200), true);
 });
 
 test('новый костёр оставляет гарь один раз, восстановление стены её не усиливает', () => {

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from '../load.mjs';
 
-const { planWave, SANDBOX_LAST_WAVE } = await load('./src/systems/waves/planWave.ts');
-const { boss } = (await load('./src/locale/index.ts')).t();
+const { planWave, SANDBOX_LAST_WAVE, meatAssaultHp } = await load('./src/systems/waves/planWave.ts');
+const { boss, wave: waveCopy } = (await load('./src/locale/index.ts')).t();
 const { EnemyFactory } = await load('./src/entities/enemies/EnemyFactory.ts');
 const { DebugEnemyFactory } = await load('./src/entities/enemies/DebugEnemyFactory.ts');
 
@@ -54,6 +54,66 @@ test('после знакомства ведущий чередуется, вт�
   assert.deepEqual(bosses(170), ['super', 'tank', 'super', 'super', 'super', 'carrier', 'carrier', 'btr']);
   assert.equal(EnemyFactory.bossTitle(80), boss.join([boss.super, boss.heavy]));
   assert.equal(EnemyFactory.bossTitle(120), boss.join([boss.super, boss.heavy, boss.carrier, boss.btr]));
+});
+
+test('пятёрки выпускают мясорубку, соседние волны и боссы остаются прежними', () => {
+  const regular = wave => queue(EnemyFactory, wave);
+  assert.deepEqual(regular(4), regular(6));
+  assert.deepEqual(regular(5), Array(21).fill('assault'));
+  assert.equal(regular(15).length, 30);
+  assert.deepEqual(regular(15).slice(-2), ['gunner', 'gunner']);
+  assert.equal(regular(15).filter(kind => kind === 'assault').length, 28);
+  assert.equal(regular(25).filter(kind => kind === 'gunner').length, 3);
+  assert.equal(regular(35).filter(kind => kind === 'gunner').length, 4);
+  assert.equal(regular(45).length, 57);
+  assert.equal(regular(165).length, 100);
+  assert.deepEqual(regular(10), ['super']);
+  assert.equal(meatAssaultHp(5), 3);
+  assert.equal(meatAssaultHp(45), 23);
+  assert.equal(EnemyFactory.spawnGap(5), 114);
+  assert.equal(EnemyFactory.spawnGap(4), 256);
+  assert.equal(EnemyFactory.specialTitle(5), waveCopy.meatGrinder);
+  assert.equal(EnemyFactory.specialTitle(6), null);
+  assert.equal(EnemyFactory.shopBrief(4), null);
+  assert.equal(EnemyFactory.shopBrief(5), waveCopy.shopBrief(waveCopy.meatGrinder, [waveCopy.heads('assault', 21)]));
+  assert.equal(
+    EnemyFactory.shopBrief(15),
+    waveCopy.shopBrief(waveCopy.meatGrinder, [waveCopy.heads('assault', 28), waveCopy.heads('gunner', 2)]),
+  );
+  assert.equal(DebugEnemyFactory.specialTitle(5), null);
+  assert.equal(DebugEnemyFactory.count(5), DebugEnemyFactory.regularCountOf());
+});
+
+test('штурмовик мясорубки держит половинный запас и полный ранг шага после спавна и загрузки', () => {
+  const bar = () => {
+    const item = {
+      active: true,
+      setOrigin() { return item; },
+      setSize() {},
+      setPosition() {},
+      setDepth() { return item; },
+      setVisible() {},
+      setText() {},
+      destroy() {},
+    };
+    return item;
+  };
+  const scene = {
+    add: { existing() {}, rectangle: bar, text: bar },
+    physics: { add: { existing() {} } },
+    time: { delayedCall() {} },
+    tweens: { add() {} },
+  };
+  const spawned = EnemyFactory.create(0, { scene, wave: 5, x: 500, y: 300 });
+  assert.equal(spawned.maxHp, 3);
+  assert.equal(spawned.hp, 3);
+  assert.equal(spawned.paceRank, 5);
+  const restored = EnemyFactory.restore('assault', { scene, wave: 5, x: 500, y: 300 }, 2, 5);
+  assert.equal(restored.maxHp, 3);
+  assert.equal(restored.hp, 2);
+  const ordinary = EnemyFactory.create(0, { scene, wave: 4, x: 500, y: 300 });
+  assert.equal(ordinary.maxHp, 4);
+  assert.equal(ordinary.paceRank, 4);
 });
 
 test('дебаг повторяет смешанный отряд для добавок и считает награды по месту в очереди', () => {

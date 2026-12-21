@@ -286,7 +286,7 @@ function parseShop(value: unknown): ShopSave | null {
     return null;
   }
   // Здесь проверяем общий потолок. При восстановлении магазин учтёт бонусы этой партии.
-  // Старая запись могла хранить до 100 уровней: шаг стал +2, лишнее срезаем.
+  // Старая запись могла хранить уровни выше потолка: лишнее срезаем.
   const blast = requiredInt(value.blast, 0, Tank.maxBlastLevel);
   const damage = requiredInt(value.damage, 0, 500);
   const fireRate = requiredInt(value.fireRate, 0, Tank.maxFireRateLevel(0));

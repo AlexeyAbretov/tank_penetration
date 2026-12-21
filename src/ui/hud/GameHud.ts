@@ -438,7 +438,7 @@ export class GameHud {
     this.bannerTitle = title;
     this.bannerLive = true;
     this.paintWaveBanner(wave, boss, title);
-    this.waveBanner.setFontSize(boss && title ? 40 : 56);
+    this.waveBanner.setFontSize(title ? 40 : 56);
     this.waveBanner.setLineSpacing(6);
     this.waveBanner.setColor(boss ? '#ff5a48' : '#f3d56a');
     this.waveBanner.setAlpha(1);
@@ -460,7 +460,9 @@ export class GameHud {
 
   private paintWaveBanner(wave: number, boss: boolean, title: string | null): void {
     const copy = t().hud;
-    const name = boss ? (title ? copy.bossNamed(title) : copy.boss) : copy.bannerWave(wave);
+    const name = boss
+      ? (title ? copy.bossNamed(title) : copy.boss)
+      : (title ? copy.bannerNamed(wave, title) : copy.bannerWave(wave));
     this.waveBanner.setText(name);
   }
 

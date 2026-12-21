@@ -52,6 +52,8 @@ export class ShopController {
       shop: ShopDelegate,
       screen: { width: number; height: number },
     ) => ShopPanel = ShopPanel,
+    // Состав следующей особой волны. Обычная партия передаёт строку фабрики.
+    private readonly nextBrief: () => string | null = () => null,
   ) {
     this.panel = new Panel(scene, this, GAME);
   }
@@ -302,6 +304,7 @@ export class ShopController {
     return waveShopView(
       this.purchases, this.bonuses, this.economy.getCoins(),
       key => this.buyLevel(key), key => this.buyGear(key),
+      this.nextBrief(),
     );
   }
 }

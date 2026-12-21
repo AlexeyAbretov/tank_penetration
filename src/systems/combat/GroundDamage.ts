@@ -1,4 +1,5 @@
 // Память поля за партию. Высота постоянна, поэтому номера ячеек идут по столбцам.
+import { Tank } from '@/entities/tank/Tank';
 import { GAME } from '@/gameConfig';
 
 export const cellSize = 8;
@@ -8,13 +9,13 @@ const levels = 4;
 const shades = levels * levels;
 // Вытаптывание занимает старшие разряды. Без него код ячейки совпадает со старой записью.
 const wearStep = maxColumns * rows * shades;
-// След стартового разрыва. Ширина совпадает с базовым радиусом снаряда, высота держит ту же долю.
+// Форма следа снаряда. Высота к ширине как 14 к 32. Масштаб картинки воронки калиброван на ширину 32.
 export const shellRadius = { x: 32, y: 14 };
 const fireRadius = { x: 25, y: 34 };
 
 // Пятно грунта повторяет текущий радиус взрыва. Без радиуса остаётся стартовый след.
-export function shellCraterSize(radius = shellRadius.x): { x: number; y: number } {
-  const reach = radius > 0 ? radius : shellRadius.x;
+export function shellCraterSize(radius = Tank.baseBlastRadius): { x: number; y: number } {
+  const reach = radius > 0 ? radius : Tank.baseBlastRadius;
   return { x: reach, y: reach * (shellRadius.y / shellRadius.x) };
 }
 type Paint = (x: number, y: number, dirt: number, ash: number, wear: number) => void;

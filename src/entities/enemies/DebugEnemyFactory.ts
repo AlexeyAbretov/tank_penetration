@@ -51,6 +51,10 @@ export class DebugEnemyFactory extends EnemyFactory {
     return debugBoss(wave) !== null;
   }
 
+  protected static override meatGrinder(_wave: number): boolean {
+    return false;
+  }
+
   static override bossTitle(wave: number): string | null {
     return debugBoss(wave) === 'all' ? t().boss.all : super.bossTitle(wave);
   }

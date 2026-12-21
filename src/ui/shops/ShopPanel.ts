@@ -18,6 +18,8 @@ import { ShopTabs, type ShopTabView } from './ShopTabs';
 export type ShopView = {
   coins: number;
   tabs: ShopTabView[];
+  // Готовая строка про следующую особую волну. Пусто — обычная волна без подсказки.
+  nextHint: string | null;
 };
 
 // «Следующая волна». Сами покупки приходят в карточке: окно их список не знает.
@@ -47,6 +49,7 @@ const TITLE_Y = -302;
 const COINS_X = PANEL_W / 2 - SIDE;
 const RULE_Y = -276;
 const BUTTON_Y = 292;
+const HINT_Y = 248;
 
 export class ShopPanel {
   readonly container: Phaser.GameObjects.Container;
@@ -59,6 +62,7 @@ export class ShopPanel {
   private readonly tabs: ShopTabs;
   private readonly titleText: Phaser.GameObjects.Text;
   private readonly nextLabel: Phaser.GameObjects.Text;
+  private readonly nextHint: Phaser.GameObjects.Text;
 
   private paused = false;
   private cardsCovered = false;
@@ -72,7 +76,7 @@ export class ShopPanel {
     const panel = scene.add.graphics();
     paintFieldPlate(panel, PANEL_W, PANEL_H);
     const wellTop = CONTENT_TOP - 8;
-    const wellBottom = BUTTON_Y - 26 - 14;
+    const wellBottom = BUTTON_Y - 26 - 36;
     const well = scene.add.rectangle(
       CARD_X,
       (wellTop + wellBottom) / 2,
@@ -121,6 +125,15 @@ export class ShopPanel {
       .setOrigin(0.5);
     this.nextLabel = nextLabel;
 
+    const nextHint = scene.add
+      .text(0, HINT_Y, '', {
+        fontSize: '16px',
+        color: fieldInk,
+      })
+      .setOrigin(0.5)
+      .setVisible(false);
+    this.nextHint = nextHint;
+
     this.container = scene.add.container(this.screen.width / 2, this.screen.height / 2, [
       this.dim,
       panel,
@@ -129,6 +142,7 @@ export class ShopPanel {
       title,
       this.coinMark,
       this.coinsText,
+      nextHint,
       nextFace,
       next,
       nextLabel,
@@ -179,6 +193,8 @@ export class ShopPanel {
   refresh(view: ShopView): void {
     this.coinsText.setText(String(view.coins));
     this.placeCoinBalance();
+    this.nextHint.setText(view.nextHint ?? '');
+    this.nextHint.setVisible(Boolean(view.nextHint));
     this.tabs.refresh(view.tabs, TAB_H);
   }
 

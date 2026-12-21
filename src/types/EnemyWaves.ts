@@ -15,6 +15,10 @@ export type EnemyWaves = {
   isBossWave(wave: number): boolean;
   // Подпись под словом «БОСС». null — обычная волна, баннер пишет номер.
   bossTitle(wave: number): string | null;
+  // Имя особого сценария под номером волны. null — обычная волна или босс.
+  specialTitle(wave: number): string | null;
+  // Строка магазина перед особой волной. null — состав заранее не показывают.
+  shopBrief(wave: number): string | null;
   kindOf(unit: WaveUnit): EnemySaveKind | null;
   create(index: number, ctx: SpawnContext): WaveUnit;
   // Солдат из двери БТР. Тот же ранг, что у пехоты этой волны.

@@ -5,6 +5,10 @@ export const MAX_WAVE_SIZE = 100;
 const START_COUNT = 5;
 const STEP_EVERY = 5;
 const REINFORCEMENTS = ['truck', 'rocket', 'buggy', 'heli'] as const;
+// Пятёрки между боссами: 5, 15, 25 и дальше. Пока открыт один сценарий.
+const MEAT_FROM = 5;
+const MEAT_SIZE = 3;
+const MEAT_GUNNERS_FROM = 15;
 
 type Debut = { readonly debutWave: number };
 type Boss = { appearanceOn(wave: number): number };
@@ -30,6 +34,16 @@ export function introBoss(wave: number) {
 
 export function isBossWave(wave: number): boolean {
   return wave > 0 && wave % 10 === 0;
+}
+
+// Особая волна занимает пятёрку и не пересекается с боссом на десятке.
+export function isMeatGrinderWave(wave: number): boolean {
+  return wave >= MEAT_FROM && wave % 10 === 5;
+}
+
+// Половина номера волны, не ниже 1. Скорость шага при этом остаётся полной.
+export function meatAssaultHp(wave: number): number {
+  return Math.max(1, Math.round(wave / 2));
 }
 
 // После четырёх ознакомительных волн 50-я считается как 10-я и для состава, и для урона.
@@ -76,7 +90,14 @@ export function planWave(wave: number, kinds: WaveKinds): EnemySaveKind[] {
   if (isBossWave(wave)) {
     return planBosses(wave, kinds);
   }
+  if (isMeatGrinderWave(wave)) {
+    return planMeatGrinder(wave, kinds);
+  }
+  return planRegular(wave, kinds);
+}
 
+// Обычный отряд копится с первой волны, даже если пятёрка на поле вышла мясорубкой.
+function planRegular(wave: number, kinds: WaveKinds): EnemySaveKind[] {
   const gunner = kinds.gunner.debutWave;
   const units: EnemySaveKind[] = Array(START_COUNT).fill('assault');
   if (gunner <= 1) {
@@ -105,4 +126,14 @@ export function planWave(wave: number, kinds: WaveKinds): EnemySaveKind[] {
     }
   }
   return units;
+}
+
+// Толпа слабых штурмовиков. С 15-й сзади остаются стрелки: волна сохраняет огонь с рубежа.
+function planMeatGrinder(wave: number, kinds: WaveKinds): EnemySaveKind[] {
+  const total = Math.min(MAX_WAVE_SIZE, planRegular(wave, kinds).length * MEAT_SIZE);
+  const gunners = wave >= MEAT_GUNNERS_FROM && kinds.gunner.debutWave <= wave
+    ? Math.min(4, 2 + Math.floor((wave - MEAT_GUNNERS_FROM) / 10))
+    : 0;
+  const held = Math.min(gunners, Math.max(0, total - 1));
+  return [...Array(total - held).fill('assault' as const), ...Array(held).fill('gunner' as const)];
 }

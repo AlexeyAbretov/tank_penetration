@@ -37,6 +37,7 @@ export const en: Locale = {
     mainMenu: 'MAIN MENU',
     keys: 'KEYS',
     bannerWave: (wave) => `WAVE ${wave}`,
+    bannerNamed: (wave, title) => `WAVE ${wave}\n${title}`,
     boss: 'BOSS',
     bossNamed: (title) => `BOSS\n${title}`,
     stats: (row) => {
@@ -68,6 +69,23 @@ export const en: Locale = {
   shop: {
     title: 'SHOP',
     nextWave: 'NEXT WAVE',
+  },
+
+  wave: {
+    meatGrinder: 'MEAT GRINDER',
+    shopBrief: (title, parts) => `${title}: ${parts.join(', ')}`,
+    heads: (kind, count) => {
+      const words: Record<string, readonly [string, string]> = {
+        assault: ['assault', 'assaults'],
+        gunner: ['gunner', 'gunners'],
+        truck: ['pickup', 'pickups'],
+        rocket: ['rocketman', 'rocketmen'],
+        buggy: ['buggy', 'buggies'],
+        heli: ['helicopter', 'helicopters'],
+      };
+      const forms = words[kind] ?? [kind, kind];
+      return `${count} ${count === 1 ? forms[0] : forms[1]}`;
+    },
   },
 
   defeat: {

@@ -38,6 +38,7 @@ export const ru = {
     mainMenu: 'ГЛАВНОЕ МЕНЮ',
     keys: 'КЛАВИШИ',
     bannerWave: (wave: number): string => `ВОЛНА ${wave}`,
+    bannerNamed: (wave: number, title: string): string => `ВОЛНА ${wave}\n${title}`,
     boss: 'БОСС',
     bossNamed: (title: string): string => `БОСС\n${title}`,
     stats: (row: {
@@ -78,6 +79,28 @@ export const ru = {
   shop: {
     title: 'МАГАЗИН',
     nextWave: 'СЛЕДУЮЩАЯ ВОЛНА',
+  },
+
+  wave: {
+    meatGrinder: 'МЯСОРУБКА',
+    shopBrief: (title: string, parts: readonly string[]): string => `${title}: ${parts.join(', ')}`,
+    heads: (kind: string, count: number): string => {
+      const words: Record<string, readonly [string, string, string]> = {
+        assault: ['штурмовик', 'штурмовика', 'штурмовиков'],
+        gunner: ['стрелок', 'стрелка', 'стрелков'],
+        truck: ['пикап', 'пикапа', 'пикапов'],
+        rocket: ['ракетчик', 'ракетчика', 'ракетчиков'],
+        buggy: ['багги', 'багги', 'багги'],
+        heli: ['вертолёт', 'вертолёта', 'вертолётов'],
+      };
+      const forms = words[kind] ?? [kind, kind, kind];
+      const n10 = count % 10;
+      const n100 = count % 100;
+      const form = n10 === 1 && n100 !== 11 ? forms[0]
+        : n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14) ? forms[1]
+          : forms[2];
+      return `${count} ${form}`;
+    },
   },
 
   defeat: {

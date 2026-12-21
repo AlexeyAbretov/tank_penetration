@@ -1,6 +1,6 @@
 // Фабрика связывает очередь видов с классами врагов, их запасом и наградой.
 import { t } from '@/locale';
-import { introBoss, isBossWave, planWave, scaledBossWave } from '@/systems/waves/planWave';
+import { introBoss, isBossWave, isMeatGrinderWave, meatAssaultHp, planWave, scaledBossWave } from '@/systems/waves/planWave';
 import type { SpawnContext, TroopKind } from '@/types/SpawnContext';
 import { ENEMY_KINDS, type EnemySaveKind } from '@/types/EnemySave';
 import type { WaveUnit } from '@/types/WaveUnit';
@@ -45,6 +45,8 @@ export class EnemyFactory {
     spawnGap: 340,
     // Короче этого интервала враги не выходят.
     minGap: 150,
+    // Мясорубка выпускает толпу чаще обычной волны, но не чаще этого пола.
+    meatMinGap: 80,
     // Сколько висит «ВОЛНА» или «БОСС», прежде чем первый враг шагнёт на поле.
     announceMs: 1300,
     // Пауза после загрузки новой партии. Сохранённый бой этот таймер не ждёт.
@@ -85,13 +87,23 @@ export class EnemyFactory {
   }
 
   // 28 мс короче за каждую волну после первой, но не ниже minGap.
+  // Мясорубка берёт половину этой паузы, чтобы толпа шла плотнее.
   static spawnGap(wave: number): number {
     const steps = Math.max(0, wave - 1);
-    return Math.max(this.timing.minGap, this.timing.spawnGap - steps * 28);
+    const gap = Math.max(this.timing.minGap, this.timing.spawnGap - steps * 28);
+    if (!this.meatGrinder(wave)) {
+      return gap;
+    }
+    return Math.max(this.timing.meatMinGap, Math.round(gap / 2));
   }
 
   static isBossWave(wave: number): boolean {
     return isBossWave(wave);
+  }
+
+  // Дебаг этот календарь не читает: там свой круг волн.
+  protected static meatGrinder(wave: number): boolean {
+    return isMeatGrinderWave(wave);
   }
 
   protected static roster(wave: number): EnemySaveKind[] {
@@ -121,6 +133,25 @@ export class EnemyFactory {
     return boss.join(names);
   }
 
+  static specialTitle(wave: number): string | null {
+    return this.meatGrinder(wave) ? t().wave.meatGrinder : null;
+  }
+
+  // Имя сценария и число голов по видам. Обычная волна этой строки не показывает.
+  static shopBrief(wave: number): string | null {
+    const title = this.specialTitle(wave);
+    if (!title) {
+      return null;
+    }
+    const counts = new Map<EnemySaveKind, number>();
+    for (const kind of this.roster(wave)) {
+      counts.set(kind, (counts.get(kind) ?? 0) + 1);
+    }
+    const copy = t().wave;
+    const parts = [...counts.entries()].map(([kind, count]) => copy.heads(kind, count));
+    return copy.shopBrief(title, parts);
+  }
+
   static create(index: number, ctx: SpawnContext): EnemyUnit {
     const kind = this.kindAt(ctx.wave, index);
     return this.spawnUnit(this.kinds[kind], ctx, index);
@@ -136,7 +167,8 @@ export class EnemyFactory {
   }
 
   // Собирает уже вышедшего врага на сохранённом месте. Запас — как при обычном спавне,
-  // полоска ставится на оставшиеся hp. У пехоты запас равен рангу скорости.
+  // полоска ставится на оставшиеся hp. У стрелка и ракетчика запас равен рангу скорости.
+  // У штурмовика запас считает волна: на мясорубке он меньше ранга шага.
   // Пикап, багги и вертолёт берут свой запас у класса.
   // У суперсолдата ранг скорости всегда 1, запас считает номер появления на текущей волне.
   static restore(
@@ -194,6 +226,9 @@ export class EnemyFactory {
 
   // Пехота держит запас в ранге скорости. Техника прибавляет к номеру волны свой дебют.
   private static reserveHp(kind: EnemySaveKind, wave: number, pace: number): number {
+    if (kind === 'assault') {
+      return EnemyUnit.waveHp(this.assaultHp(wave));
+    }
     if (kind === 'truck') {
       return PickupTruck.hpForWave(wave);
     }
@@ -206,7 +241,7 @@ export class EnemyFactory {
     return EnemyUnit.waveHp(pace);
   }
 
-  // Здоровье и ранг скорости. Штурмовик растёт от номера волны.
+  // Здоровье и ранг скорости. Штурмовик растёт от номера волны, на мясорубке запас половинный.
   // Стрелок и ракетчик на своей первой волне получают ранг 1, дальше +1 за волну.
   // Пикап, багги и вертолёт скорость считают тем же рангом, запас — номер волны плюс дебют.
   // На 50-й волне у суперсолдата 100 здоровья и 2 урона. Каждые 10 волн здоровье растёт на 500, урон — на 1.
@@ -237,7 +272,7 @@ export class EnemyFactory {
 
     if (kind === AssaultInfantry) {
       const rank = this.assaultRank(wave);
-      const unit = new AssaultInfantry(scene, x, y, EnemyUnit.waveHp(rank));
+      const unit = new AssaultInfantry(scene, x, y, EnemyUnit.waveHp(this.assaultHp(wave)));
       return this.arm(unit, wave, rank);
     }
 
@@ -279,6 +314,11 @@ export class EnemyFactory {
 
   protected static assaultRank(wave: number): number {
     return wave;
+  }
+
+  // На мясорубке запас штурмовика режется, ранг скорости остаётся номером волны.
+  protected static assaultHp(wave: number): number {
+    return this.meatGrinder(wave) ? meatAssaultHp(wave) : this.assaultRank(wave);
   }
 
   protected static bossAppearance(wave: number): number {

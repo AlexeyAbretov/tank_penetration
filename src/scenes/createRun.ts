@@ -122,7 +122,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const shop = new Shop(scene, hud, player.tank, wallet, bonuses, actions.nextWave, () => {
     base?.sync();
     save();
-  }, actions.syncMode, ShopView);
+  }, actions.syncMode, ShopView, () => waves.nextShopBrief());
   const base = createBaseDecor(scene, isSandbox(), profile.fieldLook?.(shop.purchases) ?? shop.purchases);
   const combat = new Combat(scene, player.tank, enemies, shop.purchases, bonuses, enemyShots,
     { onKill: wallet.reward, onBaseHit: actions.onBaseHit, baseHealthRatio: () => player.healthRatio,

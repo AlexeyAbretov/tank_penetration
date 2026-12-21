@@ -69,9 +69,9 @@ test('загрузка ограничивает покупки остатком 
 });
 
 test('загрузка срезает уровни взрыва до остатка после прогресса', () => {
-  const { shop } = battle({ blast: 24 });
-  shop.restore({ ...shop.capture(), blast: 39 });
-  assert.equal(shop.capture().blast, 15);
+  const { shop } = battle({ blast: 16 });
+  shop.restore({ ...shop.capture(), blast: 27 });
+  assert.equal(shop.capture().blast, 11);
   shop.open();
   const card = shop.panel.view.tabs.find(tab => tab.id === 'tank').cards[1];
   assert.equal(card.canBuy, false);

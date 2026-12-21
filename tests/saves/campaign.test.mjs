@@ -34,8 +34,8 @@ test('старая запись взрыва срезается до новог�
   data.set(progressKey, JSON.stringify({ ...JSON.parse(oldProgress), blast: 50 }));
   const { GameSceneFactory } = await loadGame(data);
   const [, , { campaign }] = GameSceneFactory.scenes();
-  assert.equal(campaign.combatSave.load()?.shop.blast, 39);
-  assert.equal(campaign.progressSave.load().blast, 24);
+  assert.equal(campaign.combatSave.load()?.shop.blast, 27);
+  assert.equal(campaign.progressSave.load().blast, 16);
 });
 
 test('старые записи округляют очки в пределах своего счётчика', async () => {

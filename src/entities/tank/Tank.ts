@@ -98,11 +98,11 @@ export class Tank extends GameObjects.Container {
     return (Tank.shellCrossPx() * 1000) / Tank.flightMsFor(level, progressLevel);
   }
   // Радиус взрыва снаряда без покупок. Уровень магазина и прогресса прибавляет blastRadiusPerLevel.
-  static readonly baseBlastRadius = 32;
+  static readonly baseBlastRadius = 10;
   static readonly blastRadiusPerLevel = 2;
-  // Сумма уровней магазина и прогресса не выше 39: радиус тогда 110. Прогресс сам не выше 24.
-  static readonly maxBlastLevel = 39;
-  static readonly maxProgressBlastLevel = 24;
+  // Сумма уровней магазина и прогресса не выше 27: радиус тогда 64. Прогресс сам не выше 16.
+  static readonly maxBlastLevel = 27;
+  static readonly maxProgressBlastLevel = 16;
   // Вспышка того же диаметра, что круг урона. Текстура muzzle — квадрат 48.
   static readonly blastFlashGrow = 2.2;
 

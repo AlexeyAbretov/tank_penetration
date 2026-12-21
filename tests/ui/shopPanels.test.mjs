@@ -58,8 +58,11 @@ for (const Panel of [ShopPanel, ProgressShopPanel]) {
     });
     const first = { id: 'a', label: 'A', cards: Array.from('12345', card) };
     const second = { id: 'b', label: 'Б', cards: [card('Товар')] };
-    const view = { coins: 50, score: 50, tabs: [first, second] };
+    const view = { coins: 50, score: 50, tabs: [first, second], nextHint: wave ? 'МЯСОРУБКА: 21 штурмовик' : null };
     panel.show(view);
+    if (wave) {
+      assert.ok(list.some(node => node.visible && node.text === view.nextHint));
+    }
     const tabs = list.filter(node => node.width === 250);
     const cards = list.filter(node => node.height === 92);
     const icon = list.find(node => node.key && node.y > cards[0].y);

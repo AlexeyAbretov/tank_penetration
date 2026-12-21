@@ -12,6 +12,11 @@ import type { WorldPoint } from '@/types/WorldPoint';
 export class WaveManager<Waves extends EnemyWaves = EnemyWaves> {
   // Номер текущей волны. 0 — бой ещё не начался, сохранять такую партию нечего.
   wave = 0;
+
+  // Магазин открыт после зачистки: следующая волна ещё не объявлена.
+  nextShopBrief(): string | null {
+    return this.enemyWaves.shopBrief(this.wave + 1);
+  }
   // Сколько врагов из списка ещё не вышло. 0 значит, что спавн этой волны закончен.
   remainingToSpawn = 0;
   // true между волнами: отряд уже зачищен, магазин открыт или вот-вот откроется.
@@ -145,10 +150,7 @@ export class WaveManager<Waves extends EnemyWaves = EnemyWaves> {
     this.remainingToSpawn = total - already;
     if (already === 0) {
       // Волна записана, но никто ещё не вышел: снова объявляем и ждём announceMs.
-      this.onWaveBegan(wave, {
-        boss: this.enemyWaves.isBossWave(wave),
-        title: this.enemyWaves.bossTitle(wave),
-      });
+      this.onWaveBegan(wave, this.waveBanner(wave));
       this.callLater(this.enemyWaves.timing.announceMs, () => {
         if (this.isGameOver()) {
           return;
@@ -184,10 +186,7 @@ export class WaveManager<Waves extends EnemyWaves = EnemyWaves> {
     this.wave += 1;
     this.awaitingClear = false;
     this.remainingToSpawn = this.enemyWaves.count(this.wave);
-    this.onWaveBegan(this.wave, {
-      boss: this.enemyWaves.isBossWave(this.wave),
-      title: this.enemyWaves.bossTitle(this.wave),
-    });
+    this.onWaveBegan(this.wave, this.waveBanner(this.wave));
 
     // Запрашиваем запись до выхода врагов. Закрытие вкладки на баннере не откатит номер.
     this.onProgress();
@@ -291,8 +290,7 @@ export class WaveManager<Waves extends EnemyWaves = EnemyWaves> {
   // Полоса от верха поля до баннера. Дорожек нет: новый встаёт в середину
   // промежутка между уже идущими, то есть со сдвигом от их линий.
   // Пока живых не больше шести, зазор полный: 118 по вертикали и 200 по горизонтали.
-  // Дальше зазор сжимается. В толпе корпуса заходят друг на друга, и радиус взрыва достаёт соседа.
-  // Пол 36×32 не даёт двоим встать в один пиксель.
+  // Дальше зазор сжимается. Пол 36×32 не даёт двоим встать в один пиксель.
   private entryPoint(): { x: number; y: number } {
     const yMin = 168;
     const yMax = 544;
@@ -369,6 +367,15 @@ export class WaveManager<Waves extends EnemyWaves = EnemyWaves> {
     return {
       x: picked.x + Phaser.Math.Between(0, slack),
       y: Phaser.Math.Clamp(Math.round(picked.y) + Phaser.Math.Between(-jitter, jitter), yMin, yMax),
+    };
+  }
+
+  // Баннер босса несёт имена. Особая волна пишет сценарий под номером.
+  private waveBanner(wave: number): { boss: boolean; title: string | null } {
+    const boss = this.enemyWaves.isBossWave(wave);
+    return {
+      boss,
+      title: boss ? this.enemyWaves.bossTitle(wave) : this.enemyWaves.specialTitle(wave),
     };
   }
 

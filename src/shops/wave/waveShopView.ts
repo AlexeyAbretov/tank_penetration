@@ -16,6 +16,7 @@ export function waveShopView(
   coins: number,
   buyLevel: (key: WaveLevel) => void,
   buyGear: (key: Gear) => void,
+  nextHint: string | null = null,
 ): ShopView {
   const { tabs, card, phrase, rockets } = t();
   const stats = gearStats(bonus);
@@ -58,6 +59,7 @@ export function waveShopView(
 
   return {
     coins,
+    nextHint,
     tabs: [
       tab('tank', [
         level('damageLevel', card.damage),
