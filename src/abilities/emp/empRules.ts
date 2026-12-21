@@ -28,7 +28,7 @@ export const empRules: CooldownConfig & {
   progressStunAddMsMax: 500,
 
   shop: {
-    cost: 100,
+    cost: 600,
   },
 
   maxShopCooldownLevel(): number {
