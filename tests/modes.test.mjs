@@ -47,7 +47,7 @@ function battle(search = '', keyboard) {
       onHasteCycle() {}, onSettings() {}, setAutoFire() {},
       pauseScreen: { onNewGame() {}, onMainMenu() {} },
       abilityRow: {
-        setAbility() {}, setAutoApply() {}, onAbility() {}, onAutoApply() {},
+        setAbility() {}, setAutoApply() {}, setOwnedOrder() {}, onAbility() {}, onAutoApply() {},
         autoAim: { set() {}, onClick() {} }, autoShop: { set() {}, onClick() {} }, autoFire: { set() {}, onClick() {} },
       },
     },

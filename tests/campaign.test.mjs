@@ -456,6 +456,25 @@ test('старое сохранение без напалма принимает
   assert.equal(next.game.run.shop.purchases.napalmDamageLevel, 11);
 });
 
+test('старая запись без порядка способностей читает ABILITY_IDS, новая хранит порядок покупки', async () => {
+  const old = JSON.parse(oldRun);
+  Object.assign(old.shop, { artillery: true, napalm: true });
+  const data = new Map([[combatKey, JSON.stringify(old)]]);
+  const fixture = await loadGame(data);
+  const first = abilityBattle(fixture);
+  first.game.continueRun(first.game.profile.campaign.combatSave.load());
+  assert.deepEqual(first.abilities.ownedOrder(), ['artillery', 'napalm']);
+  first.game.run.shop.purchases.abilityOrder = ['napalm', 'artillery'];
+  first.game.run.snapshot.write();
+  const raw = JSON.parse(data.get(combatKey));
+  assert.deepEqual(raw.shop.abilityOrder, ['napalm', 'artillery']);
+  const next = abilityBattle(fixture);
+  next.game.continueRun(next.game.profile.campaign.combatSave.load());
+  assert.deepEqual(next.abilities.ownedOrder(), ['napalm', 'artillery']);
+  next.game.run.snapshot.write();
+  assert.deepEqual(JSON.parse(data.get(combatKey)).shop.abilityOrder, ['napalm', 'artillery']);
+});
+
 test('покупка импульса и откат проходят через снимок, старая запись не выдаёт покупку', async () => {
   const data = new Map([[combatKey, oldRun]]);
   const fixture = await loadGame(data);
@@ -497,7 +516,7 @@ test('двойное нажатие в дебаге записывает нул�
   t.mock.method(performance, 'now', () => now);
   for (const [time, remaining] of [[0, 5000], [401, 5000], [801, 0]]) {
     now = time;
-    keys.get(55).justDown = true;
+    keys.get(49).justDown = true;
     abilities.tick(0, true);
     assert.equal(abilities.status('emp').remainingMs, remaining);
   }

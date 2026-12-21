@@ -17,11 +17,11 @@ function battle(search = '') {
   return { ...fixture, shop: purchases, abilities: fixture.combat.abilities };
 }
 
-for (const input of ['иконка', 'клавиша 7', 'цифровой блок']) {
+for (const input of ['иконка', 'клавиша 1', 'цифровой блок']) {
   test(`ЭМИ, ${input} — один импульс по целям на момент окончания вспышки`, () => {
     const { abilities, keys, holds, sounds, units, shop } = battle();
     if (input === 'иконка') abilities.request('emp');
-    else keys.get(input === 'клавиша 7' ? 55 : 103).justDown = true;
+    else keys.get(input === 'клавиша 1' ? 49 : 97).justDown = true;
     abilities.tick(16, true);
     assert.deepEqual(abilities.status('emp'), { owned: true, remainingMs: 177000, durationMs: 177000 });
     abilities.tick(EmpFlash.playMs - 1, false);
@@ -61,7 +61,7 @@ test('покупка сокращает текущий откат, запрещ�
 test('в дебаге одновременные вводы дают одну команду, повтор сбрасывает только откат', () => {
   const { abilities, keys, holds, sounds } = battle('?debug');
   abilities.request('emp');
-  keys.get(55).justDown = keys.get(103).justDown = true;
+  keys.get(49).justDown = keys.get(97).justDown = true;
   abilities.tick(0, true);
   abilities.tick(10, true);
   assert.equal(abilities.status('emp').remainingMs, 176990);

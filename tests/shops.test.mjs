@@ -119,6 +119,18 @@ for (const id of fixture.ABILITY_IDS) {
   });
 }
 
+test('слот клавиши занимает порядок покупки способностей', () => {
+  const { wave } = shops();
+  const { card } = fixture.t();
+  wave.panel.card('napalm').buy();
+  wave.panel.byTitle('artillery', card.buy).buy();
+  wave.panel.card('emp').buy();
+  assert.deepEqual(wave.capture().abilityOrder, ['napalm', 'artillery', 'emp']);
+  const loaded = shops();
+  loaded.wave.restore(wave.capture());
+  assert.deepEqual(loaded.wave.capture().abilityOrder, ['napalm', 'artillery', 'emp']);
+});
+
 test('ширина напалма покупается за очки до семи клеток на стандартном поле', () => {
   const { points, progress } = shops();
   const width = () => points.panel.card('napalm', 3);
@@ -261,6 +273,10 @@ test('в режиме gift все карточки стоят единицу д�
   }
   assert.deepEqual([wallet.coins, progress.score], [1000000 - changes.length, 1000000 - saves.length]);
   for (const [key, value] of Object.entries(wave.capture())) {
+    if (key === 'abilityOrder') {
+      assert.equal(value.length, fixture.ABILITY_IDS.length);
+      continue;
+    }
     assert.equal(value, typeof value === 'boolean' ? true : 1, key);
   }
   for (const [key, value] of Object.entries(progress)) {

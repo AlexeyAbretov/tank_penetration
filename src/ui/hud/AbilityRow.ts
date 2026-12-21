@@ -1,6 +1,6 @@
 // Над лентой слева стоят купленные способности, справа — постоянные переключатели.
 import Phaser from 'phaser';
-import { ABILITY_DIGITS, AUTO_APPLY_IDS, type AbilityId, type AutoApplyId } from '@/abilities/abilityIds';
+import { abilitySlotDigit, AUTO_APPLY_IDS, type AbilityId, type AutoApplyId } from '@/abilities/abilityIds';
 import { t, type KeyLine } from '@/locale';
 import { preloadTextures } from '@/gfx/textures';
 import { cooldownLabel } from '../cooldownLabel';
@@ -12,6 +12,25 @@ import type { AbilityIcon, AutoApplyBadge, HudFrame } from './hudTypes';
 import { covers, nearest } from './hudControls';
 
 const AUTO_POWER_HIT = 16;
+// Выключатель автоприменения на ободе: справа и выше центра иконки.
+const AUTO_MARK = { x: 15, y: -22 };
+
+type IconCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
+// Угол цифры слота. По умолчанию по диагонали от знака автоприменения.
+export const ABILITY_KEY_CORNER: IconCorner = 'bottom-left';
+
+const CORNER_SIGN: Record<IconCorner, { x: -1 | 1; y: -1 | 1 }> = {
+  'top-left': { x: -1, y: -1 },
+  'top-right': { x: 1, y: -1 },
+  'bottom-left': { x: -1, y: 1 },
+  'bottom-right': { x: 1, y: 1 },
+};
+
+function cornerOffset(corner: IconCorner): { x: number; y: number } {
+  const sign = CORNER_SIGN[corner];
+  return { x: sign.x * Math.abs(AUTO_MARK.x), y: sign.y * Math.abs(AUTO_MARK.y) };
+}
 
 function setIconVisible(root: Phaser.GameObjects.Container, visible: boolean): void {
   root.setVisible(visible);
@@ -83,6 +102,8 @@ export class AbilityRow {
   readonly autoFire: RoundToggle;
   // Дебаг прячет весь ряд. Обычная партия оставляет его видимым.
   private rowShown = true;
+  // Порядок слотов с боя. Пока его нет, ряд собирается как купленные в порядке списка.
+  private ownedOrder: readonly AbilityId[] | undefined;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -122,12 +143,18 @@ export class AbilityRow {
     return this.frame.bannerY - 48;
   }
 
+  setOwnedOrder(order: readonly AbilityId[]): void {
+    this.ownedOrder = order;
+    this.layout();
+  }
+
   // Слева купленные удары идут от края вправо. Справа круги — от края влево. Дыр между ними нет.
   layout(): void {
     const y = this.skillY();
     let fromLeft = 0;
-    for (const icon of this.abilities) {
-      if (!icon.owned) {
+    for (const id of this.slotOrder()) {
+      const icon = this.ability(id);
+      if (!icon?.owned) {
         continue;
       }
       icon.root.setPosition(this.skillInset + fromLeft * this.skillStep, y);
@@ -141,6 +168,7 @@ export class AbilityRow {
       }
     }
     this.placeAutoApplies();
+    this.paintSlotKeys();
   }
 
   onAbility(id: AbilityId, request: () => void): void {
@@ -228,9 +256,19 @@ export class AbilityRow {
   // У выключателей нет отдельных клавиш. Цифры показываем только для купленных способностей.
   controlHints(): readonly KeyLine[] {
     const { ability } = t().keys;
-    return this.abilities
-      .filter(icon => icon.owned)
-      .map(({ id }) => ({ key: String(ABILITY_DIGITS[id]), action: ability[id] }));
+    return this.slotOrder()
+      .filter((id) => this.ability(id)?.owned)
+      .flatMap((id, slot) => {
+        const digit = abilitySlotDigit(slot);
+        return digit === undefined ? [] : [{ key: String(digit), action: ability[id] }];
+      });
+  }
+
+  private slotOrder(): readonly AbilityId[] {
+    if (this.ownedOrder) {
+      return this.ownedOrder;
+    }
+    return this.abilities.filter((icon) => icon.owned).map((icon) => icon.id);
   }
 
   // Ряд над баннером. Пока круг скрыт, место черновое: купленные соберёт layout.
@@ -247,8 +285,17 @@ export class AbilityRow {
         strokeThickness: 4,
       })
       .setOrigin(0.5);
+    const spot = cornerOffset(ABILITY_KEY_CORNER);
+    const key = scene.add
+      .text(spot.x, spot.y, '', {
+        fontSize: '16px',
+        color: '#f3d56a',
+        stroke: '#2a0a08',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5);
     const root = scene.add
-      .container(this.skillInset + index * this.skillStep, this.skillY(), [glyph, glow, sweep, time])
+      .container(this.skillInset + index * this.skillStep, this.skillY(), [glyph, glow, sweep, time, key])
       .setDepth(53)
       .setVisible(false);
     const icon: AbilityIcon = {
@@ -257,6 +304,7 @@ export class AbilityRow {
       glow,
       sweep,
       time,
+      key,
       lit: false,
       owned: false,
       cooldownMs: spec.cooldownMs,
@@ -287,7 +335,19 @@ export class AbilityRow {
       if (!ability) {
         continue;
       }
-      badge.root.setPosition(ability.root.x + 15, ability.root.y - 22);
+      badge.root.setPosition(ability.root.x + AUTO_MARK.x, ability.root.y + AUTO_MARK.y);
+    }
+  }
+
+  // Цифра слота видна, пока способность куплена. Пустой слот подпись не держит.
+  private paintSlotKeys(): void {
+    const order = this.slotOrder();
+    for (const icon of this.abilities) {
+      const digit = icon.owned ? abilitySlotDigit(order.indexOf(icon.id)) : undefined;
+      const label = digit === undefined ? '' : String(digit);
+      if (icon.key.text !== label) {
+        icon.key.setText(label);
+      }
     }
   }
 

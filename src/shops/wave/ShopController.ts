@@ -1,6 +1,7 @@
 // Магазин между волнами списывает монеты и меняет покупки, которые читает бой.
 
 import type Phaser from 'phaser';
+import { ABILITY_IDS, ownedAbilityOrder, type AbilityId } from '@/abilities/abilityIds';
 import { artilleryRules } from '@/abilities/artillery/artilleryRules';
 import { empRules } from '@/abilities/emp/empRules';
 import { BomberStrike } from '@/abilities/bomber/BomberStrike';
@@ -103,6 +104,7 @@ export class ShopController {
       napalmCooldown: purchases.napalmCooldownLevel,
       napalmDuration: purchases.napalmDurationLevel,
       napalmDamage: purchases.napalmDamageLevel,
+      abilityOrder: purchases.ownedAbilities(),
     };
   }
 
@@ -148,6 +150,7 @@ export class ShopController {
     purchases.napalmCooldownLevel = Math.min(saved.napalmCooldown, napalmRules.maxShopCooldownLevel());
     purchases.napalmDurationLevel = Math.min(saved.napalmDuration, napalmRules.maxShopDurationLevel);
     purchases.napalmDamageLevel = saved.napalmDamage;
+    purchases.abilityOrder = ownedAbilityOrder((id) => purchases[`${id}Owned`], saved.abilityOrder ?? []);
     if (saved.wire) installEquipment(this.scene, this.tank, purchases, 'wireOwned');
     if (saved.machineGun) installEquipment(this.scene, this.tank, purchases, 'machineGunOwned');
     if (saved.laser) installEquipment(this.scene, this.tank, purchases, 'laserOwned');
@@ -252,6 +255,10 @@ export class ShopController {
       return;
     }
     installEquipment(this.scene, this.tank, this.purchases, key);
+    const ability = abilityFromGear(key);
+    if (ability) {
+      this.purchases.rememberAbility(ability);
+    }
     this.refresh();
   }
 
@@ -297,4 +304,9 @@ export class ShopController {
       key => this.buyLevel(key), key => this.buyGear(key),
     );
   }
+}
+
+function abilityFromGear(key: Gear): AbilityId | undefined {
+  const id = key.slice(0, -'Owned'.length);
+  return (ABILITY_IDS as readonly string[]).includes(id) ? id as AbilityId : undefined;
 }

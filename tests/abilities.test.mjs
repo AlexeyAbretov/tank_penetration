@@ -70,6 +70,26 @@ test('один кадр и ряд иконок сохраняют порядок
   assert.deepEqual(accepted, order);
 });
 
+test('клавиши слотов вызывают способности в порядке покупки, а не по AbilityId', t => {
+  const { purchases, abilities, keys, combat } = battle(['napalm', 'artillery']);
+  purchases.abilityOrder = ['napalm', 'artillery'];
+  const accepted = [];
+  t.mock.method(combat, 'acceptAbilityRequest', id => {
+    accepted.push(id);
+    return false;
+  });
+  keys.get(49).justDown = true;
+  abilities.tick(16, true);
+  keys.get(50).justDown = true;
+  abilities.tick(16, true);
+  keys.get(57).justDown = keys.get(105).justDown = true;
+  abilities.tick(16, true);
+  keys.get(48).justDown = keys.get(96).justDown = true;
+  abilities.tick(16, true);
+  assert.deepEqual(accepted, ['napalm', 'artillery']);
+  assert.deepEqual(abilities.ownedOrder(), ['napalm', 'artillery']);
+});
+
 test('ширина напалма определяет границы автопуска и урона', () => {
   for (const [napalmWidth, half] of [[0, 19], [3, 73.5], [6, 128]]) {
     const { abilities, units, combat } = battle(['napalm'], '', { napalmWidth });
@@ -123,12 +143,12 @@ test('напалм учитывает оба магазина, длинный к
     purchases.napalmDurationLevel = max ? 8 : 0;
     purchases.napalmDamageLevel = max ? 1 : 0;
     units.push({ ...soldier(1), x: 640, hp: 300 });
-    keys.get(57).justDown = keys.get(105).justDown = true;
+    keys.get(49).justDown = keys.get(97).justDown = true;
     abilities.request('napalm');
     abilities.setAuto('napalm', true);
     abilities.tick(1000, true);
-    assert.equal(keys.get(57).justDown, false);
-    assert.equal(keys.get(105).justDown, false);
+    assert.equal(keys.get(49).justDown, false);
+    assert.equal(keys.get(97).justDown, false);
     abilities.tick(14000, true);
     assert.equal(units[0].hp, max ? 151 : 255);
   }
@@ -183,7 +203,7 @@ test('импульс проходит от ближних к дальним и �
   const g = { setDepth: () => g, clear() {}, fillStyle: () => g, fillRect() {}, destroy: () => ++destroyed };
   scene.add.graphics = () => g;
 
-  keys.get(104).justDown = true; // NumPad 8
+  keys.get(97).justDown = true; // NumPad 1: импульс куплен первым
   abilities.tick(0, true);
   abilities.tick(100, true);
   assert.ok(near.x > 150);

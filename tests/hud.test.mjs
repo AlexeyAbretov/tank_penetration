@@ -25,11 +25,15 @@ class Item extends EventEmitter {
 }
 for (const method of [
   'setDepth', 'setOrigin', 'setDisplaySize', 'setTileScale', 'setAlpha', 'setBlendMode',
-  'setInteractive', 'disableInteractive', 'add', 'clear', 'destroy', 'setText', 'fillStyle', 'fillRect',
+  'setInteractive', 'disableInteractive', 'add', 'clear', 'destroy', 'fillStyle', 'fillRect',
   'fillCircle', 'lineStyle', 'beginPath', 'arc', 'strokePath', 'moveTo', 'lineTo', 'closePath', 'fillPath', 'strokeCircle',
 ]) {
   Item.prototype[method] = function () { return this; };
 }
+Item.prototype.setText = function (text) {
+  this.text = String(text);
+  return this;
+};
 
 function makeHud(debug = false, sandbox = false) {
   window.location.search = debug ? '?debug' : '';
@@ -125,6 +129,33 @@ test('Обычная кампания меняет эскиз после бос�
     assert.equal(hud.controlHints().some(line => line.key === 'C'), false);
     profile.campaign.resume(false);
   }
+});
+
+test('ряд и справка ставят купленные способности в порядке покупки', () => {
+  const { row, frame, hud, covers } = makeHud();
+  const y = frame.bannerY - 48;
+  row.setAbility('napalm', true, 0);
+  row.setAbility('artillery', true, 0);
+  row.setOwnedOrder(['napalm', 'artillery']);
+  const napalm = row.abilities.find(icon => icon.id === 'napalm');
+  const artillery = row.abilities.find(icon => icon.id === 'artillery');
+  const napalmAuto = row.autoApplies.find(badge => badge.id === 'napalm');
+  assert.equal(napalm.key.text, '1');
+  assert.equal(artillery.key.text, '2');
+  assert.equal(napalm.key.x, napalm.root.x - napalmAuto.root.x);
+  assert.equal(napalm.key.y, napalm.root.y - napalmAuto.root.y);
+  assert.equal(covers(56, y), true);
+  assert.equal(covers(144, y), true);
+  const hints = hud.controlHints().filter(line => line.key === '1' || line.key === '2');
+  assert.deepEqual(hints.map(line => line.key), ['1', '2']);
+  row.setAbility('emp', true, 0);
+  row.setOwnedOrder(['napalm', 'artillery', 'emp']);
+  const emp = row.abilities.find(icon => icon.id === 'emp');
+  const ion = row.abilities.find(icon => icon.id === 'ion');
+  assert.equal(emp.key.text, '3');
+  assert.equal(ion.key.text, '');
+  assert.equal(covers(232, y), true);
+  assert.deepEqual(hud.controlHints().filter(line => ['1', '2', '3'].includes(line.key)).map(line => line.key), ['1', '2', '3']);
 });
 
 test('справка с полным набором покупок помещается на поле, выключатели не добавляют строк', () => {
@@ -237,6 +268,7 @@ test('команды иконок учитывают блокировку, кл�
       request: id => requests.push(id),
       setAuto: (id, on) => auto.set(id, on),
       status: () => ({ owned: true, remainingMs: 0, durationMs: 1000 }),
+      ownedOrder: () => ABILITY_IDS,
     },
   };
   const commands = new profile.Commands({

@@ -4,6 +4,7 @@
 // Стену огня пишем вместе с остатком срока: горение потом станет длиннее вкладки.
 // Дебаг-партия — отдельный наследник: другой ключ и другая пустая запись.
 
+import { ABILITY_IDS, type AbilityId } from '@/abilities/abilityIds';
 import { artilleryRules } from '@/abilities/artillery/artilleryRules';
 import { empRules } from '@/abilities/emp/empRules';
 import { pushRules } from '@/abilities/push/pushRules';
@@ -94,6 +95,8 @@ export type ShopSave = {
   napalmCooldown: number;
   napalmDuration: number;
   napalmDamage: number;
+  // Порядок покупки способностей. Старые сохранения без поля читают ABILITY_IDS среди купленных.
+  abilityOrder?: AbilityId[];
 };
 
 export type PlantedMineSave = {
@@ -390,7 +393,21 @@ function parseShop(value: unknown): ShopSave | null {
     napalmCooldown: requiredInt(value.napalmCooldown, 0, napalmRules.maxShopCooldownLevel()) ?? 0,
     napalmDuration: requiredInt(value.napalmDuration, 0, napalmRules.maxShopDurationLevel) ?? 0,
     napalmDamage: requiredInt(value.napalmDamage, 0, Number.MAX_SAFE_INTEGER) ?? 0,
+    abilityOrder: parseAbilityOrder(value.abilityOrder),
   };
+}
+
+function parseAbilityOrder(value: unknown): AbilityId[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const order: AbilityId[] = [];
+  for (const entry of value) {
+    if (typeof entry === 'string' && (ABILITY_IDS as readonly string[]).includes(entry) && !order.includes(entry as AbilityId)) {
+      order.push(entry as AbilityId);
+    }
+  }
+  return order;
 }
 
 function parseFlameWall(value: unknown): FlameWallSave | null {

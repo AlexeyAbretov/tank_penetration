@@ -8,13 +8,14 @@ export type HudFrame = {
     bannerY: number;
 };
 
-// Иконка покупки над баннером: картинка, затемнение перезарядки и цифра секунд.
+// Иконка покупки над баннером: картинка, затемнение перезарядки, цифра секунд и цифра слота.
 export type AbilityIcon = {
     id: AbilityId;
     root: Phaser.GameObjects.Container;
     glow: Phaser.GameObjects.Image;
     sweep: Phaser.GameObjects.Graphics;
     time: Phaser.GameObjects.Text;
+    key: Phaser.GameObjects.Text;
     lit: boolean;
     owned: boolean;
     cooldownMs: number;

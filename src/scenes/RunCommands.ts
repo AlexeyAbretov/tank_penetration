@@ -104,6 +104,7 @@ export class RunCommands {
   }
 
   paintAbilities(): void {
+    this.hud.abilityRow.setOwnedOrder(this.combat.abilities.ownedOrder());
     for (const id of ABILITY_IDS) {
       const { owned, remainingMs, durationMs } = this.combat.abilities.status(id);
       this.hud.abilityRow.setAbility(id, owned, remainingMs, durationMs);

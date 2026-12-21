@@ -15,4 +15,6 @@ export interface AbilityController {
   status(id: AbilityId): AbilityStatus;
   // Загрузка партии и сброс в дебаге меняют только таймер, без запуска эффекта.
   setCooldown(id: AbilityId, ms: number): void;
+  // Купленные способности в порядке слотов: первая покупка получает клавишу 1.
+  ownedOrder(): readonly AbilityId[];
 }

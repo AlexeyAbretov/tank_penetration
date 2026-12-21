@@ -168,7 +168,7 @@ export class CombatSystem implements CombatPort {
         (unit, damage) => this.hurtEnemy(unit, damage),
         (center, width) => this.callbacks.onFieldImpact?.({ kind: 'napalm', center, width }),
       ),
-    }, (id) => this.acceptAbilityRequest(id));
+    }, () => this.purchases.ownedAbilities(), (id) => this.acceptAbilityRequest(id));
     this.burns = new BurnSystem(scene);
     // Дебаг-наследник здесь включает рамки хитбоксов. В обычной партии метод пуст.
     this.afterConstruct();

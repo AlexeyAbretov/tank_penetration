@@ -1,5 +1,6 @@
 // Покупки одной партии. Магазин меняет их на месте, бой видит новые уровни и постройки сразу.
 
+import { ownedAbilityOrder, type AbilityId } from '@/abilities/abilityIds';
 import type { BarbedWire } from '@/entities/BarbedWire';
 import type { FlameTank } from '@/entities/FlameTank';
 import type { LaserDefense } from '@/entities/LaserDefense';
@@ -56,4 +57,16 @@ export class WavePurchases {
   napalmCooldownLevel = 0;
   napalmDurationLevel = 0;
   napalmDamageLevel = 0;
+  // Порядок первой покупки. Клавиши и ряд иконок читают его, а не ABILITY_IDS.
+  abilityOrder: AbilityId[] = [];
+
+  rememberAbility(id: AbilityId): void {
+    if (!this.abilityOrder.includes(id)) {
+      this.abilityOrder.push(id);
+    }
+  }
+
+  ownedAbilities(): AbilityId[] {
+    return ownedAbilityOrder((id) => this[`${id}Owned`], this.abilityOrder);
+  }
 }
