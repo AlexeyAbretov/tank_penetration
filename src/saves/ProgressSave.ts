@@ -294,6 +294,7 @@ function parseProgress(value: unknown): SavedProgress | null {
     coins: requiredInt(value.coins, 0, LEVEL_MAX) ?? 0,
     points: requiredInt(value.points, 0, LEVEL_MAX) ?? 0,
     damage: requiredInt(value.damage, 0, LEVEL_MAX) ?? 0,
+    // Старый прогресс взрыва мог быть выше 24: шаг стал +2, лишнее срезаем.
     blast: requiredInt(value.blast, 0, Tank.maxProgressBlastLevel) ?? 0,
     // Старые сохранения не писали отталкивание: снаряд врагов не толкал.
     knockback: requiredInt(value.knockback, 0, Tank.maxProgressKnockbackLevel) ?? 0,

@@ -25,6 +25,19 @@ async function loadGame(data, debug = false) {
   return load('./tests/gameFixture.mjs');
 }
 
+test('старая запись взрыва срезается до нового потолка уровней', async () => {
+  const data = new Map();
+  data.set(combatKey, JSON.stringify({
+    ...JSON.parse(oldRun),
+    shop: { ...JSON.parse(oldRun).shop, blast: 80 },
+  }));
+  data.set(progressKey, JSON.stringify({ ...JSON.parse(oldProgress), blast: 50 }));
+  const { GameSceneFactory } = await loadGame(data);
+  const [, , { campaign }] = GameSceneFactory.scenes();
+  assert.equal(campaign.combatSave.load()?.shop.blast, 39);
+  assert.equal(campaign.progressSave.load().blast, 24);
+});
+
 test('старые записи округляют очки в пределах своего счётчика', async () => {
   const data = new Map();
   const { GameSceneFactory } = await loadGame(data);

@@ -68,6 +68,15 @@ test('загрузка ограничивает покупки остатком 
   assert.equal(combat.abilities.status('nuclear').durationMs, 120000);
 });
 
+test('загрузка срезает уровни взрыва до остатка после прогресса', () => {
+  const { shop } = battle({ blast: 24 });
+  shop.restore({ ...shop.capture(), blast: 39 });
+  assert.equal(shop.capture().blast, 15);
+  shop.open();
+  const card = shop.panel.view.tabs.find(tab => tab.id === 'tank').cards[1];
+  assert.equal(card.canBuy, false);
+});
+
 test('магазин очков учитывает предел атомного взрыва именно завершённой партии', () => {
   const { profile, shop, progress, bonuses } = battle({ score: 10000 });
   shop.restore({ ...shop.capture(), nuclear: true, nuclearCooldown: 60 });

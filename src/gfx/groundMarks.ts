@@ -1,7 +1,7 @@
 // Старые следы лежат на полосах под техникой. Камера скрывает их при сужении поля.
 import Phaser from 'phaser';
 import { GAME } from '@/gameConfig';
-import { cellSize, GroundDamage, shellRadius } from '@/systems/combat/GroundDamage';
+import { cellSize, GroundDamage, shellCraterSize, shellRadius } from '@/systems/combat/GroundDamage';
 import { craterImages } from './craters';
 
 const stripWidth = 256;
@@ -107,18 +107,19 @@ export function createGroundMarks(scene: Phaser.Scene, sandbox: boolean) {
   const ground = new GroundDamage(paint);
   // Снимок видит каждый удар сразу. На видеокарту полоса уходит один раз за кадр.
   scene.events.on(Phaser.Scenes.Events.POST_UPDATE, flush);
-  function mark(kind: 'shell' | 'fire', x: number, y: number): void {
-    if (!ground.stamp(kind, x, y)) return;
+  function mark(kind: 'shell' | 'fire', x: number, y: number, radius?: number): void {
+    if (!ground.stamp(kind, x, y, radius)) return;
     if (kind !== 'shell') return;
+    const crater = shellCraterSize(radius);
     for (const image of fresh) {
-      if (Math.abs(image.x - x) < shellRadius.x && Math.abs(image.y - y) < shellRadius.y) remove(image);
+      if (Math.abs(image.x - x) < crater.x && Math.abs(image.y - y) < crater.y) remove(image);
     }
     if (fresh.size >= 16) {
       const oldest = fresh.values().next().value;
       if (oldest) remove(oldest);
     }
     const key = keys[Math.floor(x + y) % keys.length];
-    const image = scene.add.image(x, y, key).setDepth(-0.1).setScale(0.32);
+    const image = scene.add.image(x, y, key).setDepth(-0.1).setScale(0.32 * (crater.x / shellRadius.x));
     fresh.add(image);
     scene.tweens.add({
       targets: image, alpha: 0, duration: 3000,

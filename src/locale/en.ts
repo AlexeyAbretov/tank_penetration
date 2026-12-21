@@ -112,8 +112,8 @@ export const en: Locale = {
 
   card: {
     damage: '+1 damage',
-    blastArea: '+1 blast area',
-    blast: '+1 blast',
+    blastArea: '+2 blast area',
+    blast: '+2 blast',
     reload002: '−0.02 s reload',
     reload001: '−0.01 s reload',
     reload1: '−1 s reload',

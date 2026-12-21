@@ -744,7 +744,7 @@ export class CombatSystem implements CombatPort {
     const blastRadius = this.blastRadius();
     if (direct) {
       if (!(direct instanceof FlyingEnemy)) {
-        this.callbacks.markGround?.('shell', x, y);
+        this.callbacks.markGround?.('shell', x, y, blastRadius);
         this.callbacks.onFieldImpact?.({ kind: 'blast', x, y, radius: blastRadius });
       }
       this.shellHit(direct);
@@ -1594,13 +1594,17 @@ export class CombatSystem implements CombatPort {
 
   private playBlast(x: number, y: number): void {
     const radius = this.blastRadius();
+    const spark = Tank.blastSparkScale(radius);
+    // Скорость искр задаём до выброса: эмиттер один на все разрывы партии.
+    this.blast.speed = { min: 60 * spark, max: 280 * spark };
     this.blast.emitParticleAt(x, y, radius > 0 ? 16 : 8);
     const flash = this.scene.add.image(x, y, 'muzzle').setDepth(16).setBlendMode(Phaser.BlendModes.ADD);
-    flash.setScale(radius > 0 ? 1 : 0.55);
+    const flashScale = Tank.blastFlashScale(radius);
+    flash.setScale(flashScale);
     this.scene.tweens.add({
       targets: flash,
       alpha: 0,
-      scale: radius > 0 ? 2.2 : 1.1,
+      scale: flashScale * (radius > 0 ? Tank.blastFlashGrow : 2),
       duration: radius > 0 ? 160 : 90,
       onComplete: () => flash.destroy(),
     });

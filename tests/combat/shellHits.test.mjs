@@ -90,7 +90,7 @@ test('след остаётся только в точке наземного р
   }
   assert.deepEqual(marks, []);
   shoot({ units: [narrow], target: drone(140), pierce: true });
-  assert.deepEqual(marks, [['shell', 150, 0]]);
+  assert.deepEqual(marks, [['shell', 150, 0, 0]]);
   assert.deepEqual(impacts, [{ kind: 'blast', x: 150, y: 0, radius: 0 }]);
 });
 

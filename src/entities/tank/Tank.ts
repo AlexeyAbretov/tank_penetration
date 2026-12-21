@@ -7,6 +7,7 @@ import {
   SHELL_FRAME,
   SHELL_PAINT,
   TANK_GUN_FRAME,
+  MUZZLE_FRAME,
   TANK_HULL_FRAME,
   TANK_TURRET_FRAME,
   TANK_WRECK_FRAME,
@@ -97,11 +98,13 @@ export class Tank extends GameObjects.Container {
     return (Tank.shellCrossPx() * 1000) / Tank.flightMsFor(level, progressLevel);
   }
   // Радиус взрыва снаряда без покупок. Уровень магазина и прогресса прибавляет blastRadiusPerLevel.
-  static readonly baseBlastRadius = 10;
-  static readonly blastRadiusPerLevel = 1;
-  // Сумма уровней магазина и прогресса не выше 100. Прогресс сам не выше 50.
-  static readonly maxBlastLevel = 100;
-  static readonly maxProgressBlastLevel = 50;
+  static readonly baseBlastRadius = 32;
+  static readonly blastRadiusPerLevel = 2;
+  // Сумма уровней магазина и прогресса не выше 39: радиус тогда 110. Прогресс сам не выше 24.
+  static readonly maxBlastLevel = 39;
+  static readonly maxProgressBlastLevel = 24;
+  // Вспышка того же диаметра, что круг урона. Текстура muzzle — квадрат 48.
+  static readonly blastFlashGrow = 2.2;
 
   // Магазин между волнами добивает остаток до общего потолка.
   static maxShopBlastLevel(progressLevel: number): number {
@@ -111,6 +114,22 @@ export class Tank extends GameObjects.Container {
   static blastRadiusFor(level: number): number {
     const capped = Math.min(Math.max(0, Math.round(level)), Tank.maxBlastLevel);
     return Tank.baseBlastRadius + capped * Tank.blastRadiusPerLevel;
+  }
+
+  // Масштаб вспышки: диаметр круга урона на ширину текстуры. Нулевой радиус оставляет меньший хлопок.
+  static blastFlashScale(radius: number): number {
+    if (radius <= 0) {
+      return 0.55;
+    }
+    return (radius * 2) / MUZZLE_FRAME.w;
+  }
+
+  // Искры стартового радиуса летят с прежней скоростью. Дальше разлёт растёт вместе с кругом.
+  static blastSparkScale(radius: number): number {
+    if (radius <= 0) {
+      return 1;
+    }
+    return radius / Tank.baseBlastRadius;
   }
 
   // Снаряд без покупок врагов не толкает. Магазин волны даёт +3 px за уровень, прогресс — +1.

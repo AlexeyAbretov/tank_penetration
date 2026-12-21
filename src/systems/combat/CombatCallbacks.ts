@@ -5,7 +5,7 @@ import type { FieldImpact } from './Landmarks';
 export type CombatCallbacks = {
   onFieldImpact?: (impact: FieldImpact) => void;
   onTankShot?: () => void;
-  markGround?: (kind: 'shell' | 'fire', x: number, y: number) => void;
+  markGround?: (kind: 'shell' | 'fire', x: number, y: number, radius?: number) => void;
   onKill: (coinReward: number, scoreReward: number) => void;
   baseHealthRatio: () => number;
   onBaseHit: (amount: number) => void;

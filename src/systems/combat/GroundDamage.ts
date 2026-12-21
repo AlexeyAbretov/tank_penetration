@@ -8,8 +8,15 @@ const levels = 4;
 const shades = levels * levels;
 // Вытаптывание занимает старшие разряды. Без него код ячейки совпадает со старой записью.
 const wearStep = maxColumns * rows * shades;
+// След стартового разрыва. Ширина совпадает с базовым радиусом снаряда, высота держит ту же долю.
 export const shellRadius = { x: 32, y: 14 };
 const fireRadius = { x: 25, y: 34 };
+
+// Пятно грунта повторяет текущий радиус взрыва. Без радиуса остаётся стартовый след.
+export function shellCraterSize(radius = shellRadius.x): { x: number; y: number } {
+  const reach = radius > 0 ? radius : shellRadius.x;
+  return { x: reach, y: reach * (shellRadius.y / shellRadius.x) };
+}
 type Paint = (x: number, y: number, dirt: number, ash: number, wear: number) => void;
 
 function cellIndex(n: number): number {
@@ -59,10 +66,10 @@ export class GroundDamage {
     if (Math.floor(old / wearStep) < levels - 1) this.set(index, old + wearStep);
   }
 
-  stamp(kind: 'shell' | 'fire', x: number, y: number): boolean {
+  stamp(kind: 'shell' | 'fire', x: number, y: number, radius?: number): boolean {
     const width = Math.min(GAME.width, maxColumns * cellSize);
     if (!(x >= 0 && x < width && y >= 0 && y < GAME.bannerY)) return false;
-    const { x: rx, y: ry } = kind === 'shell' ? shellRadius : fireRadius;
+    const { x: rx, y: ry } = kind === 'shell' ? shellCraterSize(radius) : fireRadius;
     const left = Math.max(0, Math.floor((x - rx) / cellSize));
     const top = Math.max(0, Math.floor((y - ry) / cellSize));
     const right = Math.min(width, x + rx);
