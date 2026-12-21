@@ -23,6 +23,7 @@ import { SuperSoldier } from '@/entities/enemies/SuperSoldier';
 import { Tank } from '@/entities/tank/Tank';
 import { EmpFlash } from '@/abilities/emp/EmpFlash';
 import { preloadAirBurst } from '@/gfx/airBurst';
+import { preloadBattlefield } from '@/gfx/battlefield';
 import { preloadCampfire, preloadFlameStream, preloadScorchedEarth } from '@/gfx/flame';
 import { preloadBombBoom } from '@/gfx/bombBoom';
 import { preloadBoom } from '@/gfx/boom';
@@ -34,8 +35,7 @@ import { preloadTankBoom } from '@/gfx/tankBoom';
 
 // Картинки живут у сущностей и способностей. Здесь только собираем их в один вызов для GameScene.
 export const preloadImages = (scene: Phaser.Scene) => {
-  // Трава с той же фотографии, что и воронки. Строка буквальная: singlefile подменяет её на data:.
-  scene.load.image('battlefield', 'assets/field/battlefield.jpg');
+  preloadBattlefield(scene);
   scene.load.image('menuBackdrop', 'assets/field/menu-backdrop.png');
   
   Tank.preload(scene);

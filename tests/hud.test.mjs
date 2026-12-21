@@ -30,15 +30,17 @@ for (const method of [
   Item.prototype[method] = function () { return this; };
 }
 
-function makeHud(debug = false) {
+function makeHud(debug = false, sandbox = false) {
   window.location.search = debug ? '?debug' : '';
   const [, , , { profile }] = GameSceneFactory.scenes();
+  profile.campaign.resume(sandbox);
   const frame = { width: 1280, height: 720, bannerY: 638 };
   const scene = {
-    events: new EventEmitter(), input: {},
+    events: new EventEmitter(),
+    input: { keyboard: Object.assign(new EventEmitter(), { addKey: () => new EventEmitter() }) },
     textures: { exists: () => false, get: () => ({ get: () => ({ width: 1, height: 1 }) }) },
     add: {
-      image: (x, y) => new Item(scene, x, y),
+      image: (x, y, key, index) => Object.assign(new Item(scene, x, y), { key, index }),
       text: (x, y) => new Item(scene, x, y),
       graphics: () => new Item(scene, 0, 0),
       container: (x, y) => new Item(scene, x, y),
@@ -51,11 +53,68 @@ function makeHud(debug = false) {
   return { profile, scene, frame, hud, covers, row: hud.abilityRow };
 }
 
+test('Эскиз меняется после боссов, ручной выбор держится до C и не переживает партию', () => {
+  const { hud, scene, frame } = makeHud(true);
+  const keyboard = scene.input.keyboard;
+  const preview = hud.preview;
+  for (const [wave, stage] of [[1, 1], [8, 1], [9, 10], [10, 20], [11, 30], [12, 40],
+    [13, 50], [20, 50], [21, 60], [22, 70], [23, 80], [24, 90], [25, 100], [120, 100]]) {
+    hud.setWave(wave);
+    assert.equal(preview.previewWave, stage);
+  }
+  keyboard.emit('keydown', { code: 'KeyB', key: 'и', keyCode: 0 });
+  assert.equal(preview.previewWave, 1);
+  assert.equal(preview.images.length, 0);
+  keyboard.emit('keydown', { code: 'KeyB', shiftKey: true });
+  hud.setWave(10);
+  assert.equal(preview.previewWave, 100);
+  keyboard.emit('keydown', { code: 'KeyC' });
+  assert.equal(preview.previewWave, 20);
+  const before = preview.images.map(image => image.index);
+  frame.width = 1800;
+  hud.layout();
+  assert.deepEqual(preview.images.filter(image => image.index === 3).map(image => image.x), [1280, 1792]);
+  frame.width = 1280;
+  hud.layout();
+  assert.deepEqual(preview.images.map(image => image.index), before);
+  scene.events.emit('shutdown');
+  assert.equal(keyboard.listenerCount('keydown'), 0);
+  assert.equal(makeHud(true).hud.preview.pinned, false);
+});
+
+test('Щелчок по номеру поля не стреляет, удержание и системные сочетания не листают эскизы', () => {
+  const { hud, scene, covers } = makeHud(true);
+  const label = hud.debugLabel;
+  assert.equal(covers(label.x, label.y), true);
+  label.emit('pointerup');
+  assert.equal(hud.preview.previewWave, 10);
+  const keyboard = scene.input.keyboard;
+  keyboard.emit('keydown', { code: 'KeyB', repeat: true });
+  keyboard.emit('keydown', { code: 'KeyC', ctrlKey: true });
+  keyboard.emit('keydown', { code: 'KeyA' });
+  assert.equal(hud.preview.previewWave, 10);
+  keyboard.emit('keydown', { keyCode: 66 });
+  assert.equal(hud.preview.previewWave, 20);
+  keyboard.emit('keydown', { keyCode: 67 });
+  assert.equal(hud.preview.previewWave, 1);
+});
+
+test('Обычный профиль и отладочная песочница оставляют исходное поле', () => {
+  for (const [debug, sandbox] of [[false, false], [true, true]]) {
+    const { hud, scene, profile } = makeHud(debug, sandbox);
+    hud.setWave(11);
+    assert.equal(hud.preview, undefined);
+    assert.equal(scene.input.keyboard.listenerCount('keydown'), 0);
+    assert.equal(hud.controlHints().some(line => line.key === 'C'), false);
+    profile.campaign.resume(false);
+  }
+});
+
 test('справка с полным набором покупок помещается на поле, выключатели не добавляют строк', () => {
   for (const debug of [false, true]) {
     const { frame, hud, row } = makeHud(debug);
     hud.keys.setKeysOpen(true);
-    const baseRows = debug ? 10 : 3;
+    const baseRows = debug ? 12 : 3;
     assert.equal(hud.controlHints().length, baseRows);
     for (const id of ABILITY_IDS) row.setAbility(id, true, 0);
     const hints = hud.controlHints();

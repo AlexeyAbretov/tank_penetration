@@ -10,6 +10,7 @@ import type { EnemyShot } from '@/entities/projectiles/EnemyShot';
 import type { EnemyUnit } from '@/entities/enemies/EnemyUnit';
 import { Tank } from '@/entities/tank/Tank';
 import { ENEMY_HASTE, GAME, enemyHasteOf } from '@/gameConfig';
+import { createBattlefield } from '@/gfx/battlefield';
 import { ensureGameTextures } from '@/gfx/ensureGameTextures';
 import { createAmbientEmbers } from '@/gfx/particles';
 import { onLanguage } from '@/locale';
@@ -73,8 +74,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   // Полоска и игрок должны получить один и тот же запас уже с учётом прогресса.
   campaign.syncHp();
   const bonuses = combatBonuses(campaign.progressSave.load());
-  const field = scene.add.image(GAME.width / 2, GAME.height / 2, 'battlefield').setDepth(0);
-  field.setDisplaySize(GAME.width, GAME.height);
+  const field = createBattlefield(scene, GAME.width);
   createAmbientEmbers(scene);
   scene.input.mouse?.disableContextMenu();
   const enemyShots = scene.physics.add.group();
@@ -146,8 +146,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   function layout(): void {
     const previous = fieldWidth;
     fieldWidth = GAME.width;
-    field.setPosition(GAME.width / 2, GAME.height / 2);
-    field.setDisplaySize(GAME.width, GAME.height);
+    field.resize(fieldWidth);
     hud.layout();
     difficulty.layout();
     settings.layout();

@@ -2,6 +2,8 @@
 // Обычная партия этот класс не импортирует, и зазора под эти кнопки у неё нет.
 
 import Phaser from 'phaser';
+import { DebugBattlefield } from '@/debug/DebugBattlefield';
+import { isSandbox } from '@/difficulty';
 import { t, type KeyLine } from '@/locale';
 import { EnemyDamageDebugAbility } from '@/debug/EnemyDamageDebugAbility';
 import {
@@ -20,10 +22,10 @@ const debugMark = '#ff5a48';
 const debugBar = 0xff5a48;
 
 export class DebugGameHud extends GameHud {
-  // Картинка урона врагов. Общий список её не грузит: обычная партия этот класс не импортирует.
+  // Лист эскизов и иконка урона нужны только отладочному профилю.
   static override preload(scene: Phaser.Scene): void {
     super.preload(scene);
-
+    DebugBattlefield.preload(scene);
     EnemyDamageDebugAbilityIcon.preload(scene);
   }
 
@@ -46,6 +48,7 @@ export class DebugGameHud extends GameHud {
   private readonly loseFace: Phaser.GameObjects.Graphics;
   private readonly loseMark: Phaser.GameObjects.Text;
   private quietOn = false;
+  private readonly preview?: DebugBattlefield;
 
   // Дебаг-клавиши только в окне списка. Верхняя плашка остаётся статусом партии.
   protected override controlHints(): readonly KeyLine[] {
@@ -56,6 +59,7 @@ export class DebugGameHud extends GameHud {
       debug.space,
       debug.doubleTap,
       debug.addUnit,
+      ...(isSandbox() ? [] : [debug.fieldCycle, debug.fieldAuto]),
       debug.restart,
       debug.skip,
       debug.lose,
@@ -69,7 +73,9 @@ export class DebugGameHud extends GameHud {
 
   private paintDebugLabel(): void {
     const debug = t().debug;
-    this.debugLabel.setText(this.quietOn ? debug.quiet : debug.mark);
+    const label = this.quietOn ? debug.quiet : debug.mark;
+    const stage = this.preview ? debug.field(this.preview.previewWave, this.preview.pinned) : '';
+    this.debugLabel.setText(label + stage);
     this.placeDebugLabel();
   }
 
@@ -144,8 +150,24 @@ export class DebugGameHud extends GameHud {
     this.loseFace = lose.face;
     this.loseMark = this.addMark(scene, 'F');
 
+    if (!isSandbox()) {
+      this.preview = new DebugBattlefield(scene, () => this.paintDebugLabel());
+      this.preview.resize(frame.width);
+      this.debugLabel.setInteractive({ useHandCursor: true })
+        .on('pointerup', () => this.preview?.cycle());
+    }
     this.placeDebugRow();
-    this.placeDebugLabel();
+    this.paintDebugLabel();
+  }
+
+  override setWave(wave: number): void {
+    super.setWave(wave);
+    this.preview?.setWave(wave);
+  }
+
+  override coversPointer(pointer: Phaser.Input.Pointer): boolean {
+    return super.coversPointer(pointer)
+      || (!!this.preview && this.debugLabel.getBounds().contains(pointer.worldX, pointer.worldY));
   }
 
   override onHasteCycle(cycle: () => void): void {
@@ -197,6 +219,7 @@ export class DebugGameHud extends GameHud {
 
   override layout(): void {
     super.layout();
+    this.preview?.resize(this.frame.width);
 
     this.placeDebugRow();
     this.placeDebugLabel();

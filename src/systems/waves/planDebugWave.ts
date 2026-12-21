@@ -8,6 +8,13 @@ const CYCLE = REGULAR.length + 1 + BOSSES.length + 1;
 
 export const LAST_DEBUG_INTRO = CYCLE - 1;
 
+// Одиночные боссы и общая волна завершают каждый отладочный круг.
+export function debugBossesBefore(wave: number): number {
+  const previous = Math.max(0, wave - 1);
+  const full = Math.floor(previous / CYCLE);
+  return full * (BOSSES.length + 1) + Math.max(0, previous % CYCLE - REGULAR.length - 1);
+}
+
 export function debugAppearance(wave: number): number {
   return Math.max(1, Math.ceil(wave / CYCLE));
 }

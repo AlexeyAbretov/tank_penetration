@@ -59,6 +59,10 @@ export function selectSandbox(active: boolean): void {
   sandbox = active;
 }
 
+export function isSandbox(): boolean {
+  return sandbox;
+}
+
 function scaled(amount: number, scale: number): number {
   if (amount <= 0 || scale === 1) return amount;
   return Math.max(1, Math.round(amount * scale));
