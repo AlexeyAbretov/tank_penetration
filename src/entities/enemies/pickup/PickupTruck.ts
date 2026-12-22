@@ -75,13 +75,18 @@ export class PickupTruck extends RangedEnemy {
   private smoke?: Phaser.GameObjects.Particles.ParticleEmitter;
   // Столб снял спрайт, а дым остался на половине капота и гаснет вместе с ней.
   private smokeFollows = false;
-  // Зона попадания шире солдатской (46): снаряд задевает машину с большего расстояния.
-  // override: у родителя EnemyUnit это поле уже есть, здесь мы задаём своё значение.
-  override readonly hitRadius: number = 86;
+  override readonly hitRadius = 86;
+
+  // Корпус длинный и низкий: круг по ширине ловил бы выстрел над крышей и под днищем.
+  override hitRect(): { left: number; top: number; right: number; bottom: number } {
+    return this.rectFromFit(PickupTruck.frame, PickupTruck.placed);
+  }
 
   override ionSole(): number {
-    return this.shellRadius();
+    const rect = this.hitRect();
+    return (rect.right - rect.left) / 2;
   }
+
   protected readonly holdX = 640;
   protected readonly fireDelay = PickupTruck.shotInterval;
   protected override readonly burstCount = PickupTruck.burstCount;

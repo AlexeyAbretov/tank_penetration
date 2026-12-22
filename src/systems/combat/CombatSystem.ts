@@ -1605,7 +1605,7 @@ export class CombatSystem implements CombatPort {
     return { target: unit, ...unit.hitCenter(), radius: unit.shellRadius() };
   }
 
-  // Доля пути до фигуры попадания. У прямоугольного босса круг по ширине не используем.
+  // Доля пути до фигуры попадания. У прямоугольного корпуса круг по ширине не используем.
   private hitAlong(
     step: { x0: number; y0: number; x1: number; y1: number },
     unit: EnemyUnit,

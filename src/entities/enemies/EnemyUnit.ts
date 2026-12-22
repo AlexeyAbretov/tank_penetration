@@ -11,7 +11,7 @@ import type { WorldPoint } from '@/types/WorldPoint';
 
 export type Strike = 'shell' | 'mg' | 'ion' | 'nuclear' | 'ricochet' | 'other';
 
-// Прямоугольник попадания в пикселях поля. Его держат тяжёлый танк, дрономатка и БТР.
+// Прямоугольник попадания в пикселях поля. Его держат пикап, багги, вертолёт, тяжёлый танк, дрономатка и БТР.
 export type HitRect = { left: number; top: number; right: number; bottom: number };
 
 // Дополнение к полоске живёт вместе с ней. Восстановление здоровья не считается ударом.

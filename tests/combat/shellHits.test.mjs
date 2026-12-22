@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from '../load.mjs';
 
-const { CombatSystem, EnemyUnit, Helicopter, DroneCarrier, HeavyTank, Btr, Physics, StrikeDrone } = await load('./tests/gameFixture.mjs');
+const { CombatSystem, EnemyUnit, Helicopter, DroneCarrier, HeavyTank, Btr, PickupTruck, RocketBuggy, Physics, StrikeDrone } = await load('./tests/gameFixture.mjs');
 const { resolveShellHits, shellExit } = await load('./src/systems/combat/resolveShellHits.ts');
 
 const soldier = (x, radius = EnemyUnit.shellHitRadius, name = 'солдат', y = 0) => ({ name, x, y, radius });
@@ -220,7 +220,7 @@ check('при наклонном полёте осколки расходятс�
 
 function hullBoss(Unit, name, x, y) {
   const fit = Unit.hullFit ?? Unit.placed;
-  const scale = Unit.scale ?? fit.scale;
+  const scale = Unit.scale ?? Unit.placed?.scale ?? fit.scale;
   return {
     name, x, y, radius: 20, Unit,
     originX: fit.originX, originY: fit.originY,
@@ -264,6 +264,39 @@ test('снаряд в корпус БТР взрывается на ближне
   assert.ok(Math.abs(result.blasts[0][0] - rect.left) < 1e-6);
   assert.equal(result.blasts[0][1], 0);
 });
+
+for (const [Unit, name, y] of [
+  [PickupTruck, 'пикапа', 120],
+  [RocketBuggy, 'багги', 100],
+  [Helicopter, 'вертолёта', 90],
+]) {
+  test(`снаряд над крышей ${name} проходит мимо прямоугольника корпуса`, t => {
+    t.mock.method(StrikeDrone, 'burstAt', () => {});
+    const unit = hullBoss(Unit, name, 200, y);
+    const rect = Object.assign(Object.create(Unit.prototype), unit).hitRect();
+    assert.ok(rect.top > 20);
+    const result = fire({ units: [unit], steps: [280] });
+    assert.deepEqual(result, miss);
+  });
+}
+
+for (const [Unit, name, x, y] of [
+  [PickupTruck, 'пикап', 288.9, 40],
+  [RocketBuggy, 'багги', 244, 30],
+  [Helicopter, 'вертолёт', 276, 10],
+]) {
+  test(`снаряд в корпус ${name} взрывается на ближней грани прямоугольника`, t => {
+    t.mock.method(StrikeDrone, 'burstAt', () => {});
+    const unit = hullBoss(Unit, name, x, y);
+    const rect = Object.assign(Object.create(Unit.prototype), unit).hitRect();
+    assert.ok(rect.left > 100 && rect.left < 280);
+    assert.ok(rect.top <= 0 && rect.bottom >= 0);
+    const result = fire({ units: [unit], steps: [280] });
+    assert.equal(result.hits[0], name);
+    assert.ok(Math.abs(result.blasts[0][0] - rect.left) < 1e-6);
+    assert.equal(result.blasts[0][1], 0);
+  });
+}
 
 check('попадание на последнем шаге происходит до уборки снаряда за краем', {
   units: [narrow], steps: [1400],
@@ -356,6 +389,9 @@ test('выход снаряда из круга и прямоугольника 
 });
 
 for (const [Unit, name, fit, scale, frame] of [
+  [PickupTruck, 'пикап', PickupTruck.placed, PickupTruck.placed.scale, PickupTruck.frame],
+  [RocketBuggy, 'багги', RocketBuggy.placed, RocketBuggy.placed.scale, RocketBuggy.frame],
+  [Helicopter, 'вертолёт', Helicopter.hullFit, Helicopter.placed.scale, Helicopter.frame],
   [Btr, 'БТР', Btr.hullFit, Btr.scale, Btr.frame],
   [HeavyTank, 'тяжёлый танк', HeavyTank.placed, HeavyTank.placed.scale, HeavyTank.frame],
   [DroneCarrier, 'дрономатка', DroneCarrier.placed, DroneCarrier.placed.scale, DroneCarrier.frame],
@@ -378,3 +414,23 @@ for (const [Unit, name, fit, scale, frame] of [
     assert.ok(Math.abs(center.y - (rect.top + rect.bottom) / 2) < 1e-6);
   });
 }
+
+test('прямоугольник вертолёта закрывает винты, пулемёт и салазки', () => {
+  const fit = Helicopter.hullFit;
+  const unit = Object.assign(Object.create(Helicopter.prototype), {
+    x: 400, y: 300,
+    originX: fit.originX, originY: fit.originY,
+    scaleX: 1, scaleY: 1,
+  });
+  const rect = unit.hitRect();
+  const at = (fx, fy) => ({
+    x: unit.x + (fx - fit.originX * Helicopter.frame.w),
+    y: unit.y + (fy - fit.originY * Helicopter.frame.h),
+  });
+  // Верх несущего винта, край хвоста, дуло влево и низ салазок.
+  for (const [fx, fy] of [[96, 2], [191, 20], [-19, 80], [70, 93], [-19, 98]]) {
+    const point = at(fx, fy);
+    assert.ok(point.x >= rect.left && point.x <= rect.right);
+    assert.ok(point.y >= rect.top && point.y <= rect.bottom);
+  }
+});

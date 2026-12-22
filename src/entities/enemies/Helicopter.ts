@@ -45,6 +45,16 @@ export class Helicopter extends FlyingEnemy {
     bodyX: 22,
     bodyY: 36,
   };
+  // Попадание берёт винты, салазки и пулемёт в крайнем наклоне к танку.
+  // Физическое тело остаётся фюзеляжем: им вертолёт не упирается в проволоку.
+  static readonly hullFit = {
+    originX: Helicopter.placed.originX,
+    originY: Helicopter.placed.originY,
+    bodyW: 212,
+    bodyH: 97,
+    bodyX: -20,
+    bodyY: 2,
+  };
   // Шар под носом. Вокруг него крутится отдельный пулемёт.
   static readonly chin = { x: 28, y: 80 };
   static readonly gunFrame = { w: 64, h: 32 };
@@ -111,6 +121,11 @@ export class Helicopter extends FlyingEnemy {
   readonly contactDamage = 0;
   override readonly hitRadius = 78;
 
+  // Круг по ширине ловил бы воздух по углам. Прямоугольник закрывает винты, пулемёт и салазки.
+  override hitRect(): { left: number; top: number; right: number; bottom: number } {
+    return this.rectFromFit(Helicopter.frame, Helicopter.hullFit);
+  }
+
   private gun?: Phaser.GameObjects.Image;
   private shadow?: Phaser.GameObjects.Image;
   private wreckFlameSprite?: Phaser.GameObjects.Sprite;
@@ -142,13 +157,9 @@ export class Helicopter extends FlyingEnemy {
     return strike === 'shell' || strike === 'mg' || strike === 'ricochet' || strike === 'ion' || strike === 'nuclear';
   }
 
-  // Подошва столба берёт весь круг корпуса, не одну точку в середине.
   override ionSole(): number {
-    return this.shellRadius();
-  }
-
-  override hitCenter(): { x: number; y: number } {
-    return { x: this.x, y: this.y };
+    const rect = this.hitRect();
+    return (rect.right - rect.left) / 2;
   }
 
   static preload(scene: Phaser.Scene): void {

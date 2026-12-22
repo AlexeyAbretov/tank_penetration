@@ -92,8 +92,14 @@ export class RocketBuggy extends RangedEnemy {
   // Струя огнемёта сажает огонь на капот, а не на блок ракет.
   readonly flameSeat = 'hood' as const;
 
+  // Корпус длинный и низкий: круг по ширине ловил бы выстрел над крышей и под шинами.
+  override hitRect(): { left: number; top: number; right: number; bottom: number } {
+    return this.rectFromFit(RocketBuggy.frame, RocketBuggy.placed);
+  }
+
   override ionSole(): number {
-    return this.shellRadius();
+    const rect = this.hitRect();
+    return (rect.right - rect.left) / 2;
   }
 
   // Корма на несколько пикселей внутри текущего правого края. Нос смотрит влево, к танку.
