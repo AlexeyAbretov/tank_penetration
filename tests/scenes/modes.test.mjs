@@ -45,6 +45,7 @@ function battle(search = '', keyboard) {
     hud: {
       onPause() {}, onResume() {}, setPaused() {}, hideKeys() {},
       onHasteCycle() {}, onSettings() {}, setAutoFire() {},
+      onBuildCard() {}, buildCardOpen: () => false, closeBuildCard() {},
       pauseScreen: { onNewGame() {}, onMainMenu() {} },
       abilityRow: {
         setAbility() {}, setAutoApply() {}, setOwnedOrder() {}, onAbility() {}, onAutoApply() {},

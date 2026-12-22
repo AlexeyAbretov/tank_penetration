@@ -24,7 +24,7 @@ class Item extends EventEmitter {
   destroy() { this.removeAllListeners(); this.visible = false; }
 }
 for (const method of [
-  'setDepth', 'setOrigin', 'setStrokeStyle', 'setColor', 'setWordWrapWidth', 'setFillStyle',
+  'setDepth', 'setOrigin', 'setStrokeStyle', 'setColor', 'setWordWrapWidth', 'setFillStyle', 'setTexture',
   'setTint', 'clearTint', 'clear', 'fillStyle', 'fillRect', 'fillCircle', 'lineStyle',
   'beginPath', 'moveTo', 'lineTo', 'strokePath',
 ]) {
@@ -34,7 +34,7 @@ for (const method of [
 function makePanel(Panel) {
   const item = (x, y) => Object.assign(new Item(), { scene, x, y });
   const scene = {
-    textures: { get: () => ({ get: () => ({ width: 1, height: 1 }) }) },
+    textures: { exists: () => false, get: () => ({ get: () => ({ width: 1, height: 1 }) }) },
     add: {
       container: (x, y, list = []) => Object.assign(item(x, y), { list }),
       graphics: () => item(0, 0),
@@ -112,3 +112,42 @@ for (const Panel of [ShopPanel, ProgressShopPanel]) {
     assert.equal(icon.visible, true);
   });
 }
+
+test('магазин показывает ряд сборки и открывает ту же карточку', (context) => {
+  context.after(() => setLanguage('ru'));
+  let opened = 0;
+  const item = (x, y) => Object.assign(new Item(), { scene, x, y });
+  const scene = {
+    textures: { exists: () => false, get: () => ({ get: () => ({ width: 1, height: 1 }) }) },
+    add: {
+      container: (x, y, list = []) => Object.assign(item(x, y), { list }),
+      graphics: () => item(0, 0),
+      rectangle: (x, y, w, h) => item(x, y).setSize(w, h),
+      image: (x, y, key) => Object.assign(item(x, y), { key }),
+      text: (x, y, text) => item(x, y).setText(text).setSize(50, 18),
+    },
+  };
+  const panel = new ShopPanel(scene, { closeAndContinue() {}, openBuildCard() { opened += 1; } }, { width: 1280, height: 720 });
+  panel.show({
+    coins: 10,
+    tabs: [{ id: 'a', label: 'A', cards: [] }],
+    nextHint: null,
+    specializations: [{ id: 'he', rank: 2 }, { id: 'doubleShot', rank: 1 }],
+  });
+  const icons = panel.container.list.filter(node => node.key === 'spec-he' || node.key === 'spec-double-shot');
+  assert.equal(icons.length, 2);
+  assert.equal(icons.every(node => node.visible), true);
+  const tab = panel.container.list.find(node => node.width === 250);
+  assert.ok(icons.every(icon => icon.y + 16 <= tab.y - tab.height / 2));
+  const ranks = panel.container.list.filter(node => node.text === '2' || node.text === '1');
+  assert.ok(ranks.length >= 2);
+  panel.container.list.find(node => node.width === 32 && node.visible).emit('pointerup');
+  assert.equal(opened, 1);
+  panel.refresh({
+    coins: 10,
+    tabs: [{ id: 'a', label: 'A', cards: [] }],
+    nextHint: null,
+    specializations: [],
+  });
+  assert.equal(panel.container.list.filter(node => node.key === 'spec-he' && node.visible).length, 0);
+});

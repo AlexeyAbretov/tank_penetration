@@ -4,7 +4,10 @@
 
 import type Phaser from 'phaser';
 import { coinMarkKey } from '@/gfx/coinMark';
+import { specializationIconSize } from '@/gfx/specializationIcons';
 import { t } from '@/locale';
+import type { SpecializationIconSlot } from '../specializationIconRow';
+import { SpecializationIconRow } from '../specializationIconRow';
 import {
   fieldInk,
   fieldInkStroke,
@@ -20,11 +23,14 @@ export type ShopView = {
   tabs: ShopTabView[];
   // Готовая строка про следующую особую волну. Пусто — обычная волна без подсказки.
   nextHint: string | null;
+  // Готовый ряд сборки. Пустой список прячет иконки.
+  specializations?: SpecializationIconSlot[];
 };
 
 // «Следующая волна». Сами покупки приходят в карточке: окно их список не знает.
 export type ShopDelegate = {
   closeAndContinue(): void;
+  openBuildCard(): void;
 };
 
 const PANEL_W = 980;
@@ -63,6 +69,7 @@ export class ShopPanel {
   private readonly titleText: Phaser.GameObjects.Text;
   private readonly nextLabel: Phaser.GameObjects.Text;
   private readonly nextHint: Phaser.GameObjects.Text;
+  private readonly specializationRow: SpecializationIconRow;
 
   private paused = false;
   private cardsCovered = false;
@@ -147,6 +154,18 @@ export class ShopPanel {
       next,
       nextLabel,
     ]);
+    // Слева от заголовка, на той же строке: ниже ряд заходит на закладку «Танк».
+    this.specializationRow = new SpecializationIconRow(
+      scene,
+      { x: -PANEL_W / 2 + SIDE, y: TITLE_Y - specializationIconSize / 2 },
+      () => {
+        if (!this.blocked()) {
+          shop.openBuildCard();
+        }
+      },
+      71,
+      this.container,
+    );
     this.tabs = new ShopTabs(this.container, nextFace, {
       top: CONTENT_TOP,
       tabX: TAB_X, tabWidth: TAB_W, tabGap: TAB_GAP,
@@ -195,6 +214,7 @@ export class ShopPanel {
     this.placeCoinBalance();
     this.nextHint.setText(view.nextHint ?? '');
     this.nextHint.setVisible(Boolean(view.nextHint));
+    this.specializationRow.setSlots(view.specializations ?? []);
     this.tabs.refresh(view.tabs, TAB_H);
   }
 

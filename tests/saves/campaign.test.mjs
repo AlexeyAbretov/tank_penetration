@@ -965,7 +965,7 @@ test('песочница сохраняется отдельно, на 50-й в�
   game.run = {
     snapshot: { stop() {}, restore() {} }, wallet: { score: 250 },
     shop: { open: () => shops++, dismiss() {}, purchases: {} },
-    hud: { hideKeys() {} }, music: { stop() {} }, fx: { stop() {} },
+    hud: { hideKeys() {}, closeBuildCard() {} }, music: { stop() {} }, fx: { stop() {} },
     clock: { setMode() {} }, player: { isGameOver: false },
   };
   waves.wave = 40;

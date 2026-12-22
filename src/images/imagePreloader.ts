@@ -31,6 +31,7 @@ import { preloadCraters } from '@/gfx/craters';
 import { preloadNuke } from '@/gfx/nuke';
 import { preloadCoinMark } from '@/gfx/coinMark';
 import { preloadScoreMark } from '@/gfx/scoreMark';
+import { preloadSpecializationIcons } from '@/gfx/specializationIcons';
 import { preloadTankBoom } from '@/gfx/tankBoom';
 
 // Картинки живут у сущностей и способностей. Здесь только собираем их в один вызов для GameScene.
@@ -73,4 +74,5 @@ export const preloadImages = (scene: Phaser.Scene) => {
   preloadAirBurst(scene);
   preloadCoinMark(scene);
   preloadScoreMark(scene);
+  preloadSpecializationIcons(scene);
 };

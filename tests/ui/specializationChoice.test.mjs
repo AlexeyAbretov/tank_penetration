@@ -18,7 +18,7 @@ class Item extends EventEmitter {
   click() { if (this.input?.enabled !== false) this.emit('pointerup'); }
 }
 for (const method of [
-  'setDepth', 'setOrigin', 'setWordWrapWidth', 'clear', 'fillStyle', 'fillRect',
+  'setDepth', 'setOrigin', 'setWordWrapWidth', 'setDisplaySize', 'setTexture', 'clear', 'fillStyle', 'fillRect',
   'lineStyle', 'beginPath', 'moveTo', 'lineTo', 'strokePath',
 ]) {
   Item.prototype[method] = function () { return this; };
@@ -31,6 +31,7 @@ function makePanel() {
       container: (x, y, list = []) => Object.assign(item(x, y), { list, visible: true }),
       graphics: () => item(0, 0),
       rectangle: (x, y, w, h) => item(x, y).setSize(w, h),
+      image: (x, y, key) => Object.assign(item(x, y), { key }),
       text: (x, y, text) => item(x, y).setText(text),
     },
   };
@@ -49,6 +50,7 @@ test('окно выбора показывает три карточки, отк
   assert.equal(list.some(node => node.text === 'ОТКАЗАТЬСЯ'), true);
   const names = list.filter(node => node.text === 'ФУГАС' || node.text === 'КРИТИЧЕСКИЙ УДАР' || node.text === 'КАССЕТНЫЙ СНАРЯД');
   assert.equal(names.length, 3);
+  assert.equal(list.filter(node => node.key === 'spec-he' || node.key === 'spec-crit' || node.key === 'spec-cassette').length, 3);
   const hits = list.filter(node => node.width === 320 && node.height === 340);
   hits[1].click();
   assert.deepEqual(picks, ['crit']);
@@ -67,16 +69,16 @@ test('окно выбора показывает три карточки, отк
 test('карточка зажигательного называет урон горения и длительность', () => {
   const pick = specializationChoiceView({ kind: 'pick', ids: ['incendiary', 'he', 'crit'] });
   assert.deepEqual(pick.cards[0].lines.slice(0, 2), [
-    'горение 20% урона снаряда',
-    'длительность 2.0 с',
+    { label: 'Горение', now: '20%' },
+    { label: 'Длительность', now: '2.0 с' },
   ]);
   const upgrade = specializationChoiceView({
     kind: 'upgrade',
     cards: [{ id: 'incendiary', rank: 4, nextRank: 5 }],
   });
   assert.deepEqual(upgrade.cards[0].lines.slice(0, 2), [
-    'горение 20% → 25% урона',
-    'длительность 3.5 → 4.0 с',
+    { label: 'Горение', now: '20%', next: '25%' },
+    { label: 'Длительность', now: '3.5 с', next: '4.0 с' },
   ]);
 });
 
@@ -91,7 +93,7 @@ test('ранг на карточке стоит выше первой харак
   }), () => {}, () => {});
   const { list } = panel.container;
   const rank = list.find(node => node.text === 'ранг 2 → 3' && node.visible);
-  const first = list.find(node => node.text === 'второй снаряд 55% → 70%');
+  const first = list.find(node => node.text === '55%' && node.visible);
   const name = list.find(node => node.text === 'ДВОЙНОЙ ВЫСТРЕЛ');
   assert.ok(rank && first && name);
   assert.ok(name.y < rank.y);
@@ -99,7 +101,7 @@ test('ранг на карточке стоит выше первой харак
   assert.ok(rank.y - name.y >= 28);
   assert.ok(first.y - rank.y >= 28);
   const card = list.find(node => node.width === 320 && node.height === 340);
-  const last = list.find(node => node.text === 'перезарядка +80% → +80%' && node.visible);
+  const last = list.find(node => node.text === '→ +80%' && node.visible);
   assert.ok(card && last);
   assert.ok(last.y < card.y + 170);
 });

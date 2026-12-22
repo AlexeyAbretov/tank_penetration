@@ -5,7 +5,7 @@ import EventEmitter from 'eventemitter3';
 import { load } from '../load.mjs';
 
 globalThis.window = { location: { search: '' } };
-const { GameSceneFactory, ABILITY_IDS, AUTO_APPLY_IDS } = await load('./tests/gameFixture.mjs');
+const { GameSceneFactory, ABILITY_IDS, AUTO_APPLY_IDS, setLanguage } = await load('./tests/gameFixture.mjs');
 const { createFieldStages } = await load('./src/gfx/fieldStages.ts');
 
 // Храним только положение, видимость и подписки. Иконки в игре занимают 64 × 64.
@@ -24,7 +24,7 @@ class Item extends EventEmitter {
   }
 }
 for (const method of [
-  'setDepth', 'setOrigin', 'setDisplaySize', 'setTileScale', 'setAlpha', 'setBlendMode',
+  'setDepth', 'setOrigin', 'setTileScale', 'setAlpha', 'setBlendMode', 'setTexture',
   'setInteractive', 'disableInteractive', 'add', 'clear', 'destroy', 'fillStyle', 'fillRect',
   'fillCircle', 'lineStyle', 'beginPath', 'arc', 'strokePath', 'moveTo', 'lineTo', 'closePath', 'fillPath', 'strokeCircle',
 ]) {
@@ -32,6 +32,15 @@ for (const method of [
 }
 Item.prototype.setText = function (text) {
   this.text = String(text);
+  return this;
+};
+Item.prototype.setDisplaySize = function (width, height) {
+  this.displayWidth = width;
+  this.displayHeight = height;
+  return this;
+};
+Item.prototype.add = function (items) {
+  this.list.push(...(Array.isArray(items) ? items : [items]));
   return this;
 };
 
@@ -48,7 +57,7 @@ function makeHud(debug = false, sandbox = false) {
       image: (x, y, key, index) => Object.assign(new Item(scene, x, y), { key, index }),
       text: (x, y) => new Item(scene, x, y),
       graphics: () => new Item(scene, 0, 0),
-      container: (x, y) => new Item(scene, x, y),
+      container: (x, y, list = []) => Object.assign(new Item(scene, x, y), { list }),
       rectangle: (...args) => new Item(scene, ...args),
       tileSprite: (...args) => Object.assign(new Item(scene, ...args), { frame: { width: 256, height: 37 } }),
     },
@@ -303,4 +312,44 @@ test('команды иконок учитывают блокировку, кл�
   scene.events.emit('shutdown');
   scene.events.emit('debug-restart-wave');
   assert.equal(restarts, 1);
+});
+
+test('ряд сборки появляется после выбора, карточка открывается и меняет язык', (context) => {
+  context.after(() => setLanguage('ru'));
+  const { hud, covers } = makeHud();
+  const afterCoins = () => hud.coinsText.x + hud.coinsText.width + 32;
+  const first = () => ({ x: afterCoins() + 16, y: hud.statusY });
+  const second = () => ({ x: afterCoins() + 32 + 6 + 16, y: hud.statusY });
+  assert.equal(hud.specializationRow.visible, false);
+  assert.equal(covers(first().x, first().y), false);
+  assert.equal(covers(44, 94), false);
+  hud.setSpecializations([{ id: 'he', rank: 1 }, { id: 'crit', rank: 2 }], {
+    damage: 1, blastRadius: 10, pierceChance: 0, fireDelayMs: 1000,
+  });
+  assert.equal(hud.specializationRow.visible, true);
+  assert.equal(covers(first().x, first().y), true);
+  assert.equal(covers(second().x, second().y), true);
+  assert.equal(covers(44, 94), false);
+  const before = first().x;
+  hud.coinsText.width = 120;
+  hud.setCoins(10000);
+  assert.ok(first().x > before);
+  assert.equal(covers(first().x, first().y), true);
+  hud.toggleBuildCard();
+  assert.equal(hud.buildCardOpen(), true);
+  assert.equal(covers(500, 300), true);
+  const cardTexts = hud.specializationCard.overlay.list.map(node => node.text).filter(Boolean);
+  assert.ok(cardTexts.includes('СБОРКА'));
+  assert.ok(cardTexts.includes('ФУГАС'));
+  assert.ok(cardTexts.some(text => String(text).startsWith('Сейчас:')));
+  setLanguage('en');
+  hud.applyLanguage();
+  const english = hud.specializationCard.overlay.list.map(node => node.text).filter(Boolean);
+  assert.ok(english.includes('LOADOUT'));
+  assert.ok(english.includes('HIGH EXPLOSIVE'));
+  hud.closeBuildCard();
+  assert.equal(hud.buildCardOpen(), false);
+  hud.setSpecializations([]);
+  assert.equal(hud.specializationRow.visible, false);
+  assert.equal(covers(first().x, first().y), false);
 });

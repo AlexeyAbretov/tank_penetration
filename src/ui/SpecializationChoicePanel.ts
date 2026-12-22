@@ -1,5 +1,6 @@
 // Окно выбора специализации после босса. Карточки уже посчитаны, отказ закрывает окно без слота.
 import type Phaser from 'phaser';
+import { specializationIconKey, specializationIconSize } from '@/gfx/specializationIcons';
 import type { SpecializationId } from '@/specializations/specializationIds';
 import {
   fieldInk,
@@ -30,9 +31,12 @@ const LINE_GAP = 28;
 type CardNodes = {
   face: Phaser.GameObjects.Graphics;
   hit: Phaser.GameObjects.Rectangle;
+  icon: Phaser.GameObjects.Image;
   name: Phaser.GameObjects.Text;
   rank: Phaser.GameObjects.Text;
-  lines: Phaser.GameObjects.Text[];
+  labels: Phaser.GameObjects.Text[];
+  now: Phaser.GameObjects.Text[];
+  next: Phaser.GameObjects.Text[];
 };
 
 export class SpecializationChoicePanel {
@@ -70,12 +74,15 @@ export class SpecializationChoicePanel {
       const face = scene.add.graphics();
       paintOrderBar(face, CARD_W, CARD_H);
       const hit = scene.add.rectangle(0, 0, CARD_W, CARD_H, 0x000000, 0);
+      const icon = scene.add
+        .image(0, 0, specializationIconKey('he'))
+        .setDisplaySize(specializationIconSize, specializationIconSize);
       const name = scene.add
         .text(0, 0, '', {
-          fontSize: '22px',
+          fontSize: '20px',
           color: fieldInk,
           align: 'center',
-          wordWrap: { width: CARD_W - 36 },
+          wordWrap: { width: CARD_W - 72 },
         })
         .setOrigin(0.5);
       const rank = scene.add
@@ -84,22 +91,32 @@ export class SpecializationChoicePanel {
           color: fieldPaper,
         })
         .setOrigin(0.5);
-      const lines = Array.from({ length: 6 }, () => scene.add
+      const labels = Array.from({ length: 6 }, () => scene.add
         .text(0, 0, '', {
-          fontSize: '15px',
+          fontSize: '14px',
           color: fieldPaper,
-          align: 'center',
-          wordWrap: { width: CARD_W - 40 },
         })
-        .setOrigin(0.5));
+        .setOrigin(0, 0.5));
+      const now = Array.from({ length: 6 }, () => scene.add
+        .text(0, 0, '', {
+          fontSize: '14px',
+          color: fieldInk,
+        })
+        .setOrigin(1, 0.5));
+      const next = Array.from({ length: 6 }, () => scene.add
+        .text(0, 0, '', {
+          fontSize: '14px',
+          color: fieldInk,
+        })
+        .setOrigin(0, 0.5));
       hit.on('pointerup', () => {
         const card = this.view?.cards[index];
         if (card) {
           this.onPick?.(card.id);
         }
       });
-      nodes.push(face, hit, name, rank, ...lines);
-      return { face, hit, name, rank, lines };
+      nodes.push(face, hit, icon, name, rank, ...labels, ...now, ...next);
+      return { face, hit, icon, name, rank, labels, now, next };
     });
 
     this.declineFace = scene.add.graphics().setPosition(0, DECLINE_Y);
@@ -173,20 +190,31 @@ export class SpecializationChoicePanel {
       const x = firstX + index * (CARD_W + CARD_GAP);
       nodes.face.setPosition(x, CARD_Y).setVisible(visible);
       nodes.hit.setPosition(x, CARD_Y).setVisible(visible);
-      nodes.name.setPosition(x, CARD_Y - 132).setVisible(visible);
+      nodes.icon.setPosition(x - 118, CARD_Y - 132).setVisible(visible);
+      nodes.name.setPosition(x + 16, CARD_Y - 132).setVisible(visible);
       nodes.rank.setPosition(x, CARD_Y - 100).setVisible(visible);
-      if (visible) {
+      if (visible && card) {
         nodes.hit.setInteractive({ useHandCursor: true });
+        nodes.icon.setTexture(specializationIconKey(card.id));
         nodes.name.setText(card.name);
         nodes.rank.setText(card.rank);
       } else {
         nodes.hit.disableInteractive();
       }
-      nodes.lines.forEach((line, lineIndex) => {
-        const text = card?.lines[lineIndex];
-        line.setPosition(x, CARD_Y + LINE_TOP + lineIndex * LINE_GAP);
-        line.setVisible(visible && Boolean(text));
-        line.setText(text ?? '');
+      const upgrade = Boolean(card?.lines[0]?.next);
+      nodes.labels.forEach((label, lineIndex) => {
+        const line = card?.lines[lineIndex];
+        const y = CARD_Y + LINE_TOP + lineIndex * LINE_GAP;
+        const shown = visible && Boolean(line);
+        label.setPosition(x - CARD_W / 2 + 18, y).setVisible(shown).setText(line?.label ?? '');
+        nodes.now[lineIndex]!
+          .setPosition(upgrade ? x + 28 : x + CARD_W / 2 - 18, y)
+          .setVisible(shown)
+          .setText(line?.now ?? '');
+        nodes.next[lineIndex]!
+          .setPosition(x + 48, y)
+          .setVisible(shown && Boolean(line?.next))
+          .setText(line?.next ? `→ ${line.next}` : '');
       });
     });
   }

@@ -18,6 +18,7 @@ import { GAME } from '@/gameConfig';
 import type { ShopSave } from '@/saves/CombatSave';
 import type { SpecializationBuild } from '@/specializations/specializationBuild';
 import { shotBlastRadius, shotPierceChance, shotReloadMs, shotShellDamage } from '@/specializations/specializationShot';
+import type { TankShotBase } from '@/ui/specializationBuildView';
 import type { CombatBonuses } from '@/systems/combat/combatBonuses';
 import type { GameHud } from '@/ui/hud/GameHud';
 import { ShopPanel, type ShopDelegate, type ShopView } from '@/ui/shops/ShopPanel';
@@ -270,15 +271,33 @@ export class ShopController {
   // Строка характеристик над полем: урон и взрыв партии плюс постоянные уровни и сборка.
   syncTankStats(): void {
     const owned = this.specializations?.owned() ?? [];
+    const base = this.shotBase();
     this.hud.setTankStats(
-      shotShellDamage(EnemyUnit.shellDamage + this.purchases.damageLevel + this.bonuses.damage, owned),
-      shotBlastRadius(Tank.blastRadiusFor(this.purchases.blastLevel + this.bonuses.blast), owned),
-      shotPierceChance(Tank.pierceChanceFor(this.purchases.pierceLevel, this.bonuses.pierce), owned),
-      shotReloadMs(Tank.fireDelayFor(this.purchases.fireRateLevel, this.bonuses.speedLevel), owned),
+      shotShellDamage(base.damage, owned),
+      shotBlastRadius(base.blastRadius, owned),
+      shotPierceChance(base.pierceChance, owned),
+      shotReloadMs(base.fireDelayMs, owned),
       Tank.flightMsFor(this.purchases.flightLevel, this.bonuses.flightLevel),
       this.bonuses.coins,
       this.bonuses.points,
     );
+    this.hud.setSpecializations?.(owned, base);
+    if (this.shopOpen) {
+      this.panel.refresh(this.view());
+    }
+  }
+
+  openBuildCard(): void {
+    this.hud.toggleBuildCard();
+  }
+
+  private shotBase(): TankShotBase {
+    return {
+      damage: EnemyUnit.shellDamage + this.purchases.damageLevel + this.bonuses.damage,
+      blastRadius: Tank.blastRadiusFor(this.purchases.blastLevel + this.bonuses.blast),
+      pierceChance: Tank.pierceChanceFor(this.purchases.pierceLevel, this.bonuses.pierce),
+      fireDelayMs: Tank.fireDelayFor(this.purchases.fireRateLevel, this.bonuses.speedLevel),
+    };
   }
 
   // Окно уже открыто: подпись и серые кнопки читают новое число монет.
@@ -299,17 +318,18 @@ export class ShopController {
   // Заголовок окна и, если витрина открыта, карточки на новом языке.
   applyLanguage(): void {
     this.panel.applyLanguage();
-    if (this.shopOpen) {
-      this.panel.refresh(this.view());
-    }
+    this.syncTankStats();
   }
 
   private view(): ShopView {
-    return waveShopView(
-      this.purchases, this.bonuses, this.economy.getCoins(),
-      key => this.buyLevel(key), key => this.buyGear(key),
-      this.nextBrief(),
-    );
+    return {
+      ...waveShopView(
+        this.purchases, this.bonuses, this.economy.getCoins(),
+        key => this.buyLevel(key), key => this.buyGear(key),
+        this.nextBrief(),
+      ),
+      specializations: this.specializations?.owned() ?? [],
+    };
   }
 }
 

@@ -1,4 +1,4 @@
-// Карточки выбора после босса: окно получает уже готовые имя, ранг и строки ранга.
+// Карточки выбора после босса: окно получает уже готовые имя, ранг и столбцы чисел.
 import { t } from '@/locale';
 import type { SpecializationId, SpecializationRank } from '@/specializations/specializationIds';
 import {
@@ -6,11 +6,17 @@ import {
   type SpecializationOffer,
 } from '@/specializations/specializationRules';
 
+export type SpecializationChoiceLine = {
+  label: string;
+  now: string;
+  next?: string;
+};
+
 export type SpecializationChoiceCard = {
   id: SpecializationId;
   name: string;
   rank: string;
-  lines: string[];
+  lines: SpecializationChoiceLine[];
 };
 
 export type SpecializationChoiceView = {
@@ -45,64 +51,68 @@ export function specializationChoiceView(offer: SpecializationOffer): Specializa
   };
 }
 
-function rankLines(id: SpecializationId, rank: SpecializationRank): string[] {
+export function rankLines(id: SpecializationId, rank: SpecializationRank): SpecializationChoiceLine[] {
   const copy = t().specialization;
+  const stat = copy.stat;
   if (id === 'he') {
     const stats = rankStats('he', rank);
     return [
-      copy.radius(signedPct(stats.radiusMul)),
-      copy.directHit(signedPct(stats.directHitMul)),
+      { label: stat.radius, now: signedPct(stats.radiusMul) },
+      { label: stat.directHit, now: signedPct(stats.directHitMul) },
     ];
   }
   if (id === 'armorPiercing') {
     const stats = rankStats('armorPiercing', rank);
-    const lines = [copy.alwaysPierce, copy.radius(signedPct(stats.radiusMul))];
+    const lines: SpecializationChoiceLine[] = [
+      { label: stat.pierce, now: copy.always },
+      { label: stat.radius, now: signedPct(stats.radiusMul) },
+    ];
     if (stats.secondPierceChance > 0) {
-      lines.push(copy.secondPierce(pct(stats.secondPierceChance)));
+      lines.push({ label: stat.secondPierce, now: copy.share(pct(stats.secondPierceChance)) });
     }
     if (stats.vehicleDamageMul > 1) {
-      lines.push(copy.vehicleDamage(pct(stats.vehicleDamageMul - 1)));
+      lines.push({ label: stat.vehicleDamage, now: copy.pctPlus(pct(stats.vehicleDamageMul - 1)) });
     }
     return lines;
   }
   if (id === 'incendiary') {
     const stats = rankStats('incendiary', rank);
     return [
-      copy.fireShare(pct(stats.fireShare)),
-      copy.burn(seconds(stats.burnMs)),
-      copy.patch(pct(stats.patchRadiusMul)),
-      copy.reload(signedPct(stats.reloadMul)),
+      { label: stat.fireShare, now: copy.share(pct(stats.fireShare)) },
+      { label: stat.burn, now: copy.seconds(seconds(stats.burnMs)) },
+      { label: stat.patch, now: copy.share(pct(stats.patchRadiusMul)) },
+      { label: stat.reload, now: signedPct(stats.reloadMul) },
     ];
   }
   if (id === 'doubleShot') {
     const stats = rankStats('doubleShot', rank);
     return [
-      copy.secondChance(pct(stats.secondChance)),
-      copy.shellDamage(signedPct(stats.shellDamageMul)),
-      copy.spread(stats.spreadDeg),
-      copy.reload(signedPct(stats.reloadMul)),
+      { label: stat.secondChance, now: copy.share(pct(stats.secondChance)) },
+      { label: stat.shellDamage, now: signedPct(stats.shellDamageMul) },
+      { label: stat.spread, now: copy.spreadDeg(stats.spreadDeg) },
+      { label: stat.reload, now: signedPct(stats.reloadMul) },
     ];
   }
   if (id === 'crit') {
     const stats = rankStats('crit', rank);
-    const lines = [
-      copy.critChance(pct(stats.chance)),
-      copy.critMul(mul(stats.multiplier)),
-      copy.reload(signedPct(stats.reloadMul)),
+    const lines: SpecializationChoiceLine[] = [
+      { label: stat.critChance, now: copy.share(pct(stats.chance)) },
+      { label: stat.critMul, now: copy.times(mul(stats.multiplier)) },
+      { label: stat.reload, now: signedPct(stats.reloadMul) },
     ];
     if (stats.bossMultiplier !== stats.multiplier) {
-      lines.push(copy.bossCrit(mul(stats.bossMultiplier)));
+      lines.push({ label: stat.bossCrit, now: copy.times(mul(stats.bossMultiplier)) });
     }
     return lines;
   }
   const stats = rankStats('cassette', rank);
   return [
-    copy.splitChance(pct(stats.splitChance)),
-    copy.fragments(stats.fragmentCount),
-    copy.burstDamage(signedPct(stats.burstDamageMul)),
-    copy.fragmentDamage(pct(stats.fragmentDamageShare)),
-    copy.fragmentRadius(stats.fragmentRadius),
-    copy.reload(signedPct(stats.reloadMul)),
+    { label: stat.splitChance, now: copy.share(pct(stats.splitChance)) },
+    { label: stat.fragments, now: String(stats.fragmentCount) },
+    { label: stat.burstDamage, now: signedPct(stats.burstDamageMul) },
+    { label: stat.fragmentDamage, now: copy.share(pct(stats.fragmentDamageShare)) },
+    { label: stat.fragmentRadius, now: String(stats.fragmentRadius) },
+    { label: stat.reload, now: signedPct(stats.reloadMul) },
   ];
 }
 
@@ -110,90 +120,35 @@ function rankStepLines(
   id: SpecializationId,
   rank: SpecializationRank,
   next: SpecializationRank,
-): string[] {
-  const copy = t().specialization;
-  if (id === 'he') {
-    const now = rankStats('he', rank);
-    const later = rankStats('he', next);
-    return [
-      copy.radiusStep(signedPct(now.radiusMul), signedPct(later.radiusMul)),
-      copy.directHitStep(signedPct(now.directHitMul), signedPct(later.directHitMul)),
-    ];
-  }
-  if (id === 'armorPiercing') {
-    const now = rankStats('armorPiercing', rank);
-    const later = rankStats('armorPiercing', next);
-    const lines = [
-      copy.alwaysPierce,
-      copy.radiusStep(signedPct(now.radiusMul), signedPct(later.radiusMul)),
-      copy.secondPierceStep(pct(now.secondPierceChance), pct(later.secondPierceChance)),
-    ];
-    if (later.vehicleDamageMul > 1) {
-      lines.push(copy.vehicleDamage(pct(later.vehicleDamageMul - 1)));
-    }
-    return lines;
-  }
-  if (id === 'incendiary') {
-    const now = rankStats('incendiary', rank);
-    const later = rankStats('incendiary', next);
-    return [
-      later.fireShare === now.fireShare
-        ? copy.fireShare(pct(now.fireShare))
-        : copy.fireShareStep(pct(now.fireShare), pct(later.fireShare)),
-      copy.burnStep(seconds(now.burnMs), seconds(later.burnMs)),
-      copy.patchStep(pct(now.patchRadiusMul), pct(later.patchRadiusMul)),
-      copy.reloadStep(signedPct(now.reloadMul), signedPct(later.reloadMul)),
-    ];
-  }
-  if (id === 'doubleShot') {
-    const now = rankStats('doubleShot', rank);
-    const later = rankStats('doubleShot', next);
-    return [
-      copy.secondChanceStep(pct(now.secondChance), pct(later.secondChance)),
-      copy.shellDamageStep(signedPct(now.shellDamageMul), signedPct(later.shellDamageMul)),
-      copy.spreadStep(now.spreadDeg, later.spreadDeg),
-      copy.reloadStep(signedPct(now.reloadMul), signedPct(later.reloadMul)),
-    ];
-  }
-  if (id === 'crit') {
-    const now = rankStats('crit', rank);
-    const later = rankStats('crit', next);
-    const lines = [
-      copy.critChanceStep(pct(now.chance), pct(later.chance)),
-      copy.critMulStep(mul(now.multiplier), mul(later.multiplier)),
-      copy.reloadStep(signedPct(now.reloadMul), signedPct(later.reloadMul)),
-    ];
-    if (later.bossMultiplier !== later.multiplier) {
-      lines.push(copy.bossCrit(mul(later.bossMultiplier)));
-    }
-    return lines;
-  }
-  const now = rankStats('cassette', rank);
-  const later = rankStats('cassette', next);
-  return [
-    copy.splitChanceStep(pct(now.splitChance), pct(later.splitChance)),
-    copy.fragmentsStep(now.fragmentCount, later.fragmentCount),
-    copy.burstDamageStep(signedPct(now.burstDamageMul), signedPct(later.burstDamageMul)),
-    copy.fragmentDamageStep(pct(now.fragmentDamageShare), pct(later.fragmentDamageShare)),
-    copy.fragmentRadiusStep(now.fragmentRadius, later.fragmentRadius),
-    copy.reloadStep(signedPct(now.reloadMul), signedPct(later.reloadMul)),
-  ];
+): SpecializationChoiceLine[] {
+  const now = rankLines(id, rank);
+  const later = rankLines(id, next);
+  const labels = new Set([...now.map((line) => line.label), ...later.map((line) => line.label)]);
+  return [...labels].map((label) => {
+    const left = now.find((line) => line.label === label);
+    const right = later.find((line) => line.label === label);
+    return {
+      label,
+      now: left?.now ?? '—',
+      next: right?.now ?? '—',
+    };
+  });
 }
 
-function signedPct(multiplier: number): string {
+export function signedPct(multiplier: number): string {
   const copy = t().specialization;
   const delta = Math.round((multiplier - 1) * 100);
   return delta >= 0 ? copy.pctPlus(delta) : copy.pctMinus(-delta);
 }
 
-function pct(share: number): number {
+export function pct(share: number): number {
   return Math.round(share * 100);
 }
 
-function seconds(ms: number): string {
+export function seconds(ms: number): string {
   return (ms / 1000).toFixed(1);
 }
 
-function mul(value: number): string {
+export function mul(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }

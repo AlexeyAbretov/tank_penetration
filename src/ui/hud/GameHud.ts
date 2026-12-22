@@ -6,11 +6,16 @@ import { coinMarkKey } from '@/gfx/coinMark';
 import { scoreMarkKey } from '@/gfx/scoreMark';
 import { hpMarkColor } from '@/gfx/textures';
 import { gameVersion } from '@/gameVersion';
+import type { OwnedSpecialization } from '@/specializations/specializationRules';
+import { specializationIconSize } from '@/gfx/specializationIcons';
+import { specializationBuildView, type TankShotBase } from '../specializationBuildView';
+import { SpecializationIconRow } from '../specializationIconRow';
 import { AbilityRow } from './AbilityRow';
 import type { HudFrame } from './hudTypes';
 import { covers, drawMetalPlate, nearest } from './hudControls';
 import { KeyHelp } from './KeyHelp';
 import { PauseScreen } from './PauseScreen';
+import { SpecializationCard } from './SpecializationCard';
 
 export class GameHud {
   // Ключ текстуры ленты. Путь к файлу — только в preload, строка буквальная для singlefile.
@@ -58,6 +63,10 @@ export class GameHud {
   readonly abilityRow: AbilityRow;
   readonly pauseScreen: PauseScreen;
   private readonly keys: KeyHelp;
+  readonly specializationRow: SpecializationIconRow;
+  readonly specializationCard: SpecializationCard;
+  private ownedSpecializations: OwnedSpecialization[] = [];
+  private shotBase: TankShotBase = { damage: 1, blastRadius: 10, pierceChance: 0, fireDelayMs: 1000 };
   protected readonly plates: Phaser.GameObjects.Rectangle[];
   private readonly pausePlate: Phaser.GameObjects.Rectangle;
   private readonly pauseFace: Phaser.GameObjects.Graphics;
@@ -223,6 +232,14 @@ export class GameHud {
     this.plates = [this.pausePlate, this.settingsPlate];
     this.abilityRow = new AbilityRow(scene, frame, () => this.keys.refresh());
     this.keys = new KeyHelp(scene, frame, () => this.controlHints());
+    this.specializationCard = new SpecializationCard(scene, frame);
+    this.specializationRow = new SpecializationIconRow(
+      scene,
+      { x: 28, y: this.statusY },
+      () => this.toggleBuildCard(),
+      51,
+    );
+    this.placeSpecializationRow();
 
     this.hpFrame = scene.add.image(1128, 28, 'hp-frame').setDepth(51);
     this.hpTrack = scene.add.rectangle(1018, 28, 236, 10, 0x1a2214).setOrigin(0, 0.5).setDepth(51);
@@ -272,6 +289,8 @@ export class GameHud {
     this.settingsFace.setPosition(settingsX, y);
     this.settingsGear.setPosition(settingsX, y);
     this.abilityRow.layout();
+    this.placeSpecializationRow();
+    this.specializationCard.layout();
     this.pauseScreen.layout();
 
     this.hpFrame.setPosition(hpCenter, 28);
@@ -331,6 +350,18 @@ export class GameHud {
     this.coinMark.setDisplaySize(coinHeight * this.coinAspect, coinHeight);
     this.coinMark.setPosition(this.waveText.x + this.waveText.width + gap, this.statusY);
     this.coinsText.setPosition(this.coinMark.x + this.coinMark.displayWidth + markGap, this.statusY);
+    this.placeSpecializationRow();
+  }
+
+  // Знаки сборки стоят в той же строке, сразу после числа монет.
+  private placeSpecializationRow(): void {
+    if (!this.specializationRow) {
+      return;
+    }
+    const gap = 32;
+    const x = this.coinsText.x + this.coinsText.width + gap;
+    const y = this.statusY - specializationIconSize / 2;
+    this.specializationRow.layout(x, y);
   }
 
   setTankStats(
@@ -345,6 +376,43 @@ export class GameHud {
     this.tankStats = { damage, blastRadius, pierceChance, fireDelayMs, flightMs, coinBonus, pointBonus };
     this.tankStatsReady = true;
     this.paintTankStats();
+  }
+
+  // Ряд после монет. Пустая сборка ряд не рисует.
+  setSpecializations(owned: readonly OwnedSpecialization[], base?: TankShotBase): void {
+    this.ownedSpecializations = owned.map((slot) => ({ id: slot.id, rank: slot.rank }));
+    if (base) {
+      this.shotBase = base;
+    }
+    this.specializationRow.setSlots(this.ownedSpecializations);
+    this.paintBuildCard();
+    if (this.ownedSpecializations.length === 0) {
+      this.closeBuildCard();
+    }
+  }
+
+  onBuildCard(request: (open: boolean) => void): void {
+    this.specializationCard.onChange(request);
+  }
+
+  buildCardOpen(): boolean {
+    return this.specializationCard.isOpen();
+  }
+
+  closeBuildCard(): void {
+    this.specializationCard.setOpen(false);
+  }
+
+  toggleBuildCard(): void {
+    if (this.ownedSpecializations.length === 0) {
+      return;
+    }
+    this.hideKeys();
+    this.specializationCard.setOpen(!this.specializationCard.isOpen());
+  }
+
+  private paintBuildCard(): void {
+    this.specializationCard.setView(specializationBuildView(this.ownedSpecializations, this.shotBase));
   }
 
   setAutoFire(owned: boolean, enabled: boolean): void {
@@ -382,6 +450,7 @@ export class GameHud {
     }
     this.pauseScreen.applyLanguage();
     this.keys.applyLanguage();
+    this.specializationCard.applyLanguage(specializationBuildView(this.ownedSpecializations, this.shotBase));
     if (this.bannerLive && this.waveBanner.alpha > 0.05) {
       this.paintWaveBanner(this.bannerWave, this.bannerBoss, this.bannerTitle);
     }
@@ -405,6 +474,7 @@ export class GameHud {
     this.pauseScreen.setPaused(paused);
     if (paused) {
       this.hideKeys();
+      this.closeBuildCard();
     }
   }
 
@@ -419,6 +489,8 @@ export class GameHud {
   coversPointer(pointer: Phaser.Input.Pointer): boolean {
     return this.pauseScreen.visible
       || this.keys.coversPointer(pointer)
+      || this.specializationCard.coversPointer(pointer)
+      || this.specializationRow.covers(pointer)
       || this.plates.some(plate => covers(plate, pointer))
       || this.abilityRow.coversPointer(pointer);
   }

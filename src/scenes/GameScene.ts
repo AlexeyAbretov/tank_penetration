@@ -57,6 +57,7 @@ export class GameScene extends Phaser.Scene {
       restartWave: () => this.onDebugRestartWave(),
     });
 
+    this.run.hud.onBuildCard(() => this.syncMode());
     this.continueRun(this.profile.campaign.combatSave.load());
     if (!this.defeatShop) {
       this.run.snapshot.enable();
@@ -105,6 +106,14 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    // Карточка сборки держит бой. Esc сначала закрывает её, паузу тем же нажатием не ставит.
+    if (hud.buildCardOpen?.()) {
+      if (commands.pausePressed()) {
+        hud.closeBuildCard?.();
+      }
+      return;
+    }
+
     const held = pauses.blocking;
     pauses.tick(commands.pausePressed());
     if (held || pauses.blocking) {
@@ -149,6 +158,7 @@ export class GameScene extends Phaser.Scene {
       canPause: () =>
         !this.run.difficulty.isOpen() &&
         !this.settingsOpen &&
+        !this.run.hud.buildCardOpen?.() &&
         !this.run.player.isGameOver &&
         !this.defeatShop &&
         !this.run.shop.shopOpen &&
@@ -169,6 +179,8 @@ export class GameScene extends Phaser.Scene {
       this.run.clock.setMode('pause');
     } else if (this.settingsOpen) {
       this.run.clock.setMode('settings');
+    } else if (this.run.hud.buildCardOpen?.()) {
+      this.run.clock.setMode('build');
     } else if (this.run.choice.isOpen()) {
       this.run.clock.setMode('choice');
     } else {
@@ -204,6 +216,7 @@ export class GameScene extends Phaser.Scene {
       this.run.difficulty.isOpen() ||
       this.profile.pauses.blocking ||
       this.settingsOpen ||
+      this.run.hud.buildCardOpen?.() ||
       this.run.player.isGameOver ||
       this.defeatShop
     );
@@ -213,6 +226,7 @@ export class GameScene extends Phaser.Scene {
     if (this.blocksPlay()) {
       return;
     }
+    this.run.hud.closeBuildCard?.();
     this.settingsOpen = true;
     this.syncMode();
     this.run.shop.panel.coverForPause(true);
@@ -483,6 +497,7 @@ export class GameScene extends Phaser.Scene {
     this.cancelShopAutoBuy();
     this.defeatShop = true;
     this.run.hud.hideKeys();
+    this.run.hud.closeBuildCard?.();
     this.closeSettings();
     this.run.music.stop();
     // Остальные звуки боя здесь уже не нужны. Взрыв базы этот вызов не обрывает.
