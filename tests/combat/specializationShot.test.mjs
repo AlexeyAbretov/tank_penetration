@@ -5,7 +5,7 @@ import { load } from '../load.mjs';
 
 globalThis.window = { location: { search: '' } };
 
-const { CombatSystem, EnemyUnit, Physics, StrikeDrone, SpecializationBuild, Tank } = await load('./tests/gameFixture.mjs');
+const { ShellCombat, EnemyUnit, Physics, StrikeDrone, SpecializationBuild, Tank } = await load('./tests/gameFixture.mjs');
 const {
   pierceLeftForShot,
   shellHitRaw,
@@ -65,7 +65,7 @@ function fire({
     piercedAny: false,
     crit,
   };
-  const combat = Object.assign(Object.create(CombatSystem.prototype), {
+  const combat = Object.assign(Object.create(ShellCombat.prototype), {
     shells: { getChildren: () => [shell] },
     shellFlights: new Map([[shell, flight]]),
     enemies: { getChildren: () => soldiers },
@@ -88,8 +88,15 @@ function fire({
       setEmitterAngle() {},
       emitParticleAt(x, y) { sprays.push(['искры', x, y]); },
     },
-    tickMachineGun() {}, tickLaser() {}, flame: { tick() {} }, tickSalvo() {},
-    resolveMgHits() {}, cleanupMgShots() {}, resolveRicochetHits() {}, snareOnWire() {}, checkBaseReach() {},
+    hurt(unit, damage, wire, blastAt, strike = 'other', crit = false) {
+      if (unit.outOfCombat || !unit.takes(strike)) {
+        return;
+      }
+      if (unit.hit(damage, wire, crit)) {
+        unit.kill?.(blastAt);
+        this.callbacks.onKill?.(unit.coinReward, unit.scoreReward);
+      }
+    },
   });
   if (blastRadius === undefined) {
     delete combat.blastRadius;
@@ -319,7 +326,7 @@ test('вспышка крита красная, обычный разрыв ос
   const Phaser = (await load('./tests/phaserStub.mjs')).default;
   const sparkTints = [];
   const flashes = [];
-  const combat = Object.assign(Object.create(CombatSystem.prototype), {
+  const combat = Object.assign(Object.create(ShellCombat.prototype), {
     blastRadius: () => 10,
     blast: {
       speed: null,

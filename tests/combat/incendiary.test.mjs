@@ -6,7 +6,7 @@ import { load } from '../load.mjs';
 
 globalThis.window = { location: { search: '' } };
 
-const { CombatSystem, DroneCarrier, EnemyUnit, Helicopter, Physics, StrikeDrone, SpecializationBuild } = await load('./tests/gameFixture.mjs');
+const { ShellCombat, DroneCarrier, EnemyUnit, Helicopter, Physics, StrikeDrone, SpecializationBuild } = await load('./tests/gameFixture.mjs');
 const { IncendiaryPatches, firePoints } = await load('./src/systems/combat/IncendiaryPatches.ts');
 const { incendiaryPatchRadius } = await load('./src/specializations/specializationRules.ts');
 
@@ -91,7 +91,7 @@ function makeCombat({ owned = [{ id: 'incendiary', rank: 1 }], damage = 10, rand
     destroy() { this.active = false; },
   });
   scene.tweens = { add() {} };
-  const combat = Object.assign(Object.create(CombatSystem.prototype), {
+  const combat = Object.assign(Object.create(ShellCombat.prototype), {
     scene,
     tank: {
       isDead: false,
@@ -123,8 +123,15 @@ function makeCombat({ owned = [{ id: 'incendiary', rank: 1 }], damage = 10, rand
     blast: { speed: null, setParticleTint() {}, emitParticleAt() {} },
     incendiaryPatches: new IncendiaryPatches(scene),
     shellKnockback: () => 0,
-    tickMachineGun() {}, tickLaser() {}, flame: { tick() {} }, tickSalvo() {},
-    resolveMgHits() {}, cleanupMgShots() {}, resolveRicochetHits() {}, snareOnWire() {}, checkBaseReach() {},
+    hurt(unit, damage, wire, blastAt, strike = 'other', crit = false) {
+      if (unit.outOfCombat || !unit.takes(strike)) {
+        return;
+      }
+      if (unit.hit(damage, wire, crit)) {
+        unit.kill?.(blastAt);
+        this.callbacks.onKill?.(unit.coinReward, unit.scoreReward);
+      }
+    },
   });
   const previous = Math.random;
   Math.random = random;

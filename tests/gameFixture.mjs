@@ -37,6 +37,7 @@ export { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
 export { ABILITY_IDS, AUTO_APPLY_IDS } from '@/abilities/abilityIds';
 export { BattleClock } from '@/controllers/BattleClock';
 export { CombatSystem } from '@/systems/combat/CombatSystem';
+export { ShellCombat } from '@/systems/combat/ShellCombat';
 export { ProjectileSystem } from '@/systems/combat/ProjectileSystem';
 export { Rocket } from '@/entities/projectiles/Rocket';
 export { RocketInfantry } from '@/entities/enemies/RocketInfantry';

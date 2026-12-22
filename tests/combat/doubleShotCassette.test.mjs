@@ -5,7 +5,7 @@ import { load } from '../load.mjs';
 
 globalThis.window = { location: { search: '' } };
 
-const { CombatSystem, EnemyUnit, Physics, SpecializationBuild, Tank } = await load('./tests/gameFixture.mjs');
+const { ShellCombat, EnemyUnit, Physics, SpecializationBuild, Tank } = await load('./tests/gameFixture.mjs');
 const { shotReloadMs } = await load('./src/specializations/specializationShot.ts');
 
 function grant(build, owned) {
@@ -69,7 +69,7 @@ function makeCombat({ owned = [], random = () => 0.99, damage = 10 } = {}) {
     },
     currentMuzzle() { return { x: 100, y: 360, angle: 0 }; },
   };
-  const combat = Object.assign(Object.create(CombatSystem.prototype), {
+  const combat = Object.assign(Object.create(ShellCombat.prototype), {
     scene,
     tank,
     shells: {
@@ -101,8 +101,15 @@ function makeCombat({ owned = [], random = () => 0.99, damage = 10 } = {}) {
       emitParticleAt() {},
     },
     shellKnockback: () => 0,
-    tickMachineGun() {}, tickLaser() {}, flame: { tick() {} }, tickSalvo() {},
-    resolveMgHits() {}, cleanupMgShots() {}, resolveRicochetHits() {}, snareOnWire() {}, checkBaseReach() {},
+    hurt(unit, damage, wire, blastAt, strike = 'other', crit = false) {
+      if (unit.outOfCombat || !unit.takes(strike)) {
+        return;
+      }
+      if (unit.hit(damage, wire, crit)) {
+        unit.kill?.(blastAt);
+        this.callbacks.onKill?.(unit.coinReward, unit.scoreReward);
+      }
+    },
   });
   const previous = Math.random;
   Math.random = random;

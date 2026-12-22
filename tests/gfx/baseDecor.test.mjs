@@ -165,8 +165,15 @@ test('гильза остаётся только после выстрела т�
   let ready = false;
   const combat = Object.assign(Object.create(CombatSystem.prototype), {
     purchases: {}, bonuses: {}, tank: { tryFire: () => ready ? { x: 0, y: 0, angle: 0 } : null },
-    fireShell() {}, effects: { tankShot: { play() {} } }, callbacks: { onTankShot: base.shot },
+    effects: { tankShot: { play() {} } }, callbacks: { onTankShot: base.shot },
   });
+  combat.shell = {
+    shoot() {
+      if (combat.tank.tryFire()) {
+        combat.callbacks.onTankShot();
+      }
+    },
+  };
   combat.shoot();
   assert.equal(base.capture(), 0);
   ready = true;

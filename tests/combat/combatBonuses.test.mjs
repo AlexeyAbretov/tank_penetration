@@ -8,7 +8,7 @@ Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
   value: { getItem: () => null, setItem() {}, removeItem() {} },
 });
-const { GameSceneFactory, abilityCombat, combatBonuses } = await load('./tests/gameFixture.mjs');
+const { GameSceneFactory, Tank, abilityCombat, combatBonuses } = await load('./tests/gameFixture.mjs');
 
 class Panel {
   show(view) { this.view = view; }
@@ -55,7 +55,7 @@ test('покупка волны сразу меняет бой, сброс пр�
 });
 
 test('загрузка ограничивает покупки остатком до общего потолка с учётом прогресса', () => {
-  const { shop, combat } = battle({
+  const { shop, combat, bonuses } = battle({
     speed: 50, flight: 14, mgSpeed: 250, mgFlight: 14, knockback: 10, nuclearCooldown: 20,
   });
   shop.restore({
@@ -64,7 +64,7 @@ test('загрузка ограничивает покупки остатком 
   });
   const { fireRate, flight, mgFireRate, mgFlight, knockback, nuclearCooldown } = shop.capture();
   assert.deepEqual([fireRate, flight, mgFireRate, mgFlight, knockback, nuclearCooldown], [15, 2, 15, 2, 30, 40]);
-  assert.equal(combat.shellKnockback(), 100);
+  assert.equal(Tank.knockbackPxFor(knockback, bonuses.knockback), 100);
   assert.equal(combat.abilities.status('nuclear').durationMs, 120000);
 });
 

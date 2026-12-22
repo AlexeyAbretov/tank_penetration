@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from '../load.mjs';
 
-const { CombatSystem, EnemyUnit, Helicopter, DroneCarrier, HeavyTank, Btr, PickupTruck, RocketBuggy, Physics, StrikeDrone } = await load('./tests/gameFixture.mjs');
+const { ShellCombat, EnemyUnit, Helicopter, DroneCarrier, HeavyTank, Btr, PickupTruck, RocketBuggy, Physics, StrikeDrone } = await load('./tests/gameFixture.mjs');
 const { resolveShellHits, shellExit } = await load('./src/systems/combat/resolveShellHits.ts');
 
 const soldier = (x, radius = EnemyUnit.shellHitRadius, name = 'солдат', y = 0) => ({ name, x, y, radius });
@@ -29,7 +29,7 @@ function fire({ steps, units = [], target, pierce = false, blastRadius = 0, mark
     destroy() { this.active = false; },
   });
   const flight = { pierceLeft: pierce ? 1 : 0, passed: [], piercedAny: false, crit: false };
-  const combat = Object.assign(Object.create(CombatSystem.prototype), {
+  const combat = Object.assign(Object.create(ShellCombat.prototype), {
     shells: { getChildren: () => [shell] },
     shellFlights: new Map([[shell, flight]]),
     enemies: { getChildren: () => soldiers },
@@ -42,9 +42,15 @@ function fire({ steps, units = [], target, pierce = false, blastRadius = 0, mark
     shellRemainder: 0,
     directRemainder: 0,
     playBlast: (x, y) => blasts.push([x, y]),
-    // Из всего кадра оставляем только снаряд танка.
-    tickMachineGun() {}, tickLaser() {}, flame: { tick() {} }, tickSalvo() {},
-    resolveMgHits() {}, cleanupMgShots() {}, resolveRicochetHits() {}, snareOnWire() {}, checkBaseReach() {},
+    hurt(unit, damage, wire, blastAt, strike = 'other', crit = false) {
+      if (unit.outOfCombat || !unit.takes(strike)) {
+        return;
+      }
+      if (unit.hit(damage, wire, crit)) {
+        unit.kill?.(blastAt);
+        this.callbacks.onKill?.(unit.coinReward, unit.scoreReward);
+      }
+    },
   });
   for (const to of steps) {
     const { x, y, body } = shell;
