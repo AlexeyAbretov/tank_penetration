@@ -2,6 +2,7 @@
 
 import type Phaser from 'phaser';
 import { bake } from './bake';
+import { ensureBloodDrop } from './pierceExit';
 import { ensureArmorSpark } from './sparks';
 
 // Искра и рамка полоски здоровья. Фото травы грузит imagePreloader.
@@ -23,6 +24,7 @@ function createParticles(scene: Phaser.Scene): void {
     g.fillCircle(6, 6, 5);
   });
   ensureArmorSpark(scene);
+  ensureBloodDrop(scene);
   bake(scene, 'ember', 8, 8, (g) => {
     g.fillStyle(0xff6622);
     g.fillCircle(4, 4, 3);

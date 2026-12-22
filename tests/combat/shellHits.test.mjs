@@ -4,7 +4,7 @@ import test from 'node:test';
 import { load } from '../load.mjs';
 
 const { CombatSystem, EnemyUnit, Helicopter, DroneCarrier, HeavyTank, Btr, Physics, StrikeDrone } = await load('./tests/gameFixture.mjs');
-const { resolveShellHits } = await load('./src/systems/combat/resolveShellHits.ts');
+const { resolveShellHits, shellExit } = await load('./src/systems/combat/resolveShellHits.ts');
 
 const soldier = (x, radius = EnemyUnit.shellHitRadius, name = 'солдат', y = 0) => ({ name, x, y, radius });
 const drone = (x, y = 0) => ({ x, y });
@@ -325,6 +325,34 @@ test('снаряд впервые входит в прямоугольник и 
   assert.deepEqual(resolveShellHits({ x0: 20, y0: 10, x1: 20, y1: 10 }, [box]), [
     { target: 'бтр', along: 0 },
   ]);
+});
+
+test('выход снаряда из круга и прямоугольника лежит на дальней грани фигуры', () => {
+  const circle = shellExit(
+    { x0: 50, y0: 0, x1: 200, y1: 0 },
+    { target: 'круг', x: 110, y: 0, radius: 46 },
+    0,
+  );
+  assert.ok(circle);
+  assert.ok(Math.abs(circle.x - 156) < 1e-6);
+  assert.ok(Math.abs(circle.y) < 1e-6);
+
+  const inside = shellExit(
+    { x0: 100, y0: 0, x1: 200, y1: 0 },
+    { target: 'круг', x: 110, y: 0, radius: 46 },
+    0,
+  );
+  assert.ok(inside);
+  assert.ok(Math.abs(inside.x - 156) < 1e-6);
+
+  const rect = shellExit(
+    { x0: 50, y0: 0, x1: 250, y1: 0 },
+    { target: 'корпус', left: 100, top: -20, right: 180, bottom: 20 },
+    0,
+  );
+  assert.ok(rect);
+  assert.ok(Math.abs(rect.x - 180) < 1e-6);
+  assert.ok(Math.abs(rect.y) < 1e-6);
 });
 
 for (const [Unit, name, fit, scale, frame] of [

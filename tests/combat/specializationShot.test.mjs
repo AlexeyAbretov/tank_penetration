@@ -20,17 +20,21 @@ const soldier = (x, radius = EnemyUnit.shellHitRadius, name = 'солдат', y 
 });
 
 function fire({
-  steps, units = [], pierceLeft, blastRadius, owned = [], crit = false, damage = 1,
+  steps, units = [], pierceLeft, blastRadius, owned = [], crit = false, damage = 1, drone,
 }) {
   const hits = [];
   const damages = [];
   const crits = [];
   const blasts = [];
+  const sprays = [];
   const soldiers = units.map((unit) => {
     const { name, x, y, radius } = unit;
+    const spriteY = y + 42;
     return Object.assign(Object.create(EnemyUnit.prototype), unit, {
-      name, x, y: y + 42, displayHeight: unit.displayHeight ?? 100, hitRadius: radius,
+      name, x, y: spriteY, displayHeight: unit.displayHeight ?? 100, hitRadius: radius,
       active: true, outOfCombat: false,
+      // Зелёная рамка тела уже круга попадания: кровь должна выйти с неё, не с круга.
+      body: unit.body ?? { x: x - 8, y: -18, width: 16, height: 36 },
       hit(amount, _wire, critHit) {
         hits.push(name);
         damages.push(amount);
@@ -39,7 +43,12 @@ function fire({
       },
     });
   });
+  const drones = drone ? [Object.assign(Object.create(StrikeDrone.prototype), drone, {
+    active: true,
+    destroy() { this.active = false; hits.push('дрон'); },
+  })] : [];
   const shell = Object.assign(new Physics.Arcade.Image(null, 100, 0), {
+    rotation: 0,
     destroy() { this.active = false; },
   });
   const build = new SpecializationBuild();
@@ -59,7 +68,7 @@ function fire({
     shells: { getChildren: () => [shell] },
     shellFlights: new Map([[shell, flight]]),
     enemies: { getChildren: () => soldiers },
-    enemyShots: { getChildren: () => [] },
+    enemyShots: { getChildren: () => drones },
     callbacks: {},
     effects: { impacts: { play() {} } },
     purchases: { blastLevel: 0, damageLevel: damage - 1, pierceLevel: 0, knockbackLevel: 0 },
@@ -70,6 +79,14 @@ function fire({
     shellKnockback: () => 0,
     blastRadius: blastRadius === undefined ? undefined : () => blastRadius,
     playBlast: (x, y) => blasts.push([x, y]),
+    bloodSpray: {
+      setEmitterAngle() {},
+      emitParticleAt(x, y) { sprays.push(['кровь', x, y]); },
+    },
+    pierceSparks: {
+      setEmitterAngle() {},
+      emitParticleAt(x, y) { sprays.push(['искры', x, y]); },
+    },
     tickMachineGun() {}, tickLaser() {}, tickFlame() {}, tickSalvo() {},
     resolveMgHits() {}, cleanupMgShots() {}, resolveRicochetHits() {}, snareOnWire() {}, checkBaseReach() {},
   });
@@ -87,7 +104,7 @@ function fire({
     shell.y += body.position.y - body.prevFrame.y;
   }
   return {
-    hits, damages, crits, blasts, active: shell.active, pierceLeft: flight.pierceLeft,
+    hits, damages, crits, blasts, sprays, active: shell.active, pierceLeft: flight.pierceLeft,
     passed: flight.passed.map((unit) => unit.name),
     radius: combat.blastRadius(),
   };
@@ -161,6 +178,48 @@ test('бронебойный всегда прошивает первую цел
   assert.equal(pierced.radius, 7);
 });
 
+test('бронебойный в точке выхода из пехоты брызжет кровью, из техники — искрами', (t) => {
+  t.mock.method(StrikeDrone, 'burstAt', () => {});
+  const infantry = fire({
+    units: [soldier(170, 20), soldier(230, 20, 'второй')],
+    owned: [{ id: 'armorPiercing', rank: 1 }],
+    steps: [260],
+  });
+  assert.deepEqual(infantry.sprays, [['кровь', 178, 0]]);
+
+  const boss = fire({
+    units: [soldier(170, 20, 'суперсолдат'), soldier(230, 20, 'второй')],
+    owned: [{ id: 'armorPiercing', rank: 1 }],
+    steps: [260],
+  });
+  assert.deepEqual(boss.sprays, [['кровь', 178, 0]]);
+
+  const vehicle = fire({
+    units: [soldier(170, 20, 'пикап', 0, { mechanical() { return true; } }), soldier(230, 20, 'второй')],
+    owned: [{ id: 'armorPiercing', rank: 1 }],
+    steps: [260],
+  });
+  assert.deepEqual(vehicle.sprays, [['искры', 190, 0]]);
+
+  const drone = fire({
+    drone: { x: 170, y: 0 },
+    units: [soldier(230, 20, 'второй')],
+    owned: [{ id: 'armorPiercing', rank: 1 }],
+    steps: [260],
+  });
+  assert.deepEqual(drone.sprays, [['искры', 170 + StrikeDrone.reach, 0]]);
+});
+
+test('без бронебойного прошивка магазина кровь и искры не ставит', () => {
+  const pierced = fire({
+    units: [soldier(170, 20), soldier(230, 20, 'второй')],
+    pierceLeft: 1,
+    steps: [260],
+  });
+  assert.deepEqual(pierced.passed, ['солдат']);
+  assert.deepEqual(pierced.sprays, []);
+});
+
 test('купленный шанс пробивания с бронебойным прошивает вторую цель', () => {
   const result = fire({
     units: [soldier(150, 20, 'первый'), soldier(190, 20, 'второй'), soldier(230, 20, 'третий')],
@@ -170,6 +229,7 @@ test('купленный шанс пробивания с бронебойным
   });
   assert.deepEqual(result.hits, ['первый', 'второй', 'третий']);
   assert.deepEqual(result.passed, ['первый', 'второй']);
+  assert.deepEqual(result.sprays, [['кровь', 158, 0], ['кровь', 198, 0]]);
 });
 
 test('бронебойный после последней цели рвётся у края поля', () => {

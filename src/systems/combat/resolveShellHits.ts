@@ -8,6 +8,7 @@ export type ShellHitbox<T> =
   | { target: T; x: number; y: number; radius: number }
   | ({ target: T } & ShellRect);
 type ShellHit<T> = { target: T; along: number };
+export type ShellExit = { x: number; y: number; travel: number };
 
 function isRect<T>(box: ShellHitbox<T>): box is { target: T } & ShellRect {
   return 'left' in box;
@@ -77,6 +78,98 @@ export function rectAlong(step: Step, box: ShellRect): number | null {
     return null;
   }
   return t0;
+}
+
+// Дальний край круга вдоль луча. Старт внутри фигуры тоже даёт точку выхода.
+function circleExitPoint(
+  step: Step,
+  x: number,
+  y: number,
+  radius: number,
+): { x: number; y: number } | null {
+  const dx = step.x1 - step.x0;
+  const dy = step.y1 - step.y0;
+  const lengthSq = dx * dx + dy * dy;
+  if (lengthSq === 0) {
+    return null;
+  }
+  const fx = step.x0 - x;
+  const fy = step.y0 - y;
+  const b = 2 * (fx * dx + fy * dy);
+  const c = fx * fx + fy * fy - radius * radius;
+  const disc = b * b - 4 * lengthSq * c;
+  if (disc < 0) {
+    return null;
+  }
+  const along = (-b + Math.sqrt(disc)) / (2 * lengthSq);
+  if (along < 0) {
+    return null;
+  }
+  return { x: step.x0 + dx * along, y: step.y0 + dy * along };
+}
+
+// Дальняя грань прямоугольника вдоль луча. Луч не режется концом шага: выход может быть дальше кадра.
+function rectExitPoint(step: Step, box: ShellRect): { x: number; y: number } | null {
+  const dx = step.x1 - step.x0;
+  const dy = step.y1 - step.y0;
+  let t0 = -Infinity;
+  let t1 = Infinity;
+  const clip = (p: number, q: number): boolean => {
+    if (p === 0) {
+      return q >= 0;
+    }
+    const r = q / p;
+    if (p < 0) {
+      if (r > t1) {
+        return false;
+      }
+      if (r > t0) {
+        t0 = r;
+      }
+    } else {
+      if (r < t0) {
+        return false;
+      }
+      if (r < t1) {
+        t1 = r;
+      }
+    }
+    return true;
+  };
+  if (
+    !clip(-dx, step.x0 - box.left) ||
+    !clip(dx, box.right - step.x0) ||
+    !clip(-dy, step.y0 - box.top) ||
+    !clip(dy, box.bottom - step.y0)
+  ) {
+    return null;
+  }
+  if (t1 < 0) {
+    return null;
+  }
+  return { x: step.x0 + dx * t1, y: step.y0 + dy * t1 };
+}
+
+// Точка, где снаряд покидает фигуру. На кадре выстрела шаг нулевой — курс берётся из fallback.
+export function shellExit<T>(
+  step: Step,
+  box: ShellHitbox<T>,
+  travelFallback: number,
+): ShellExit | null {
+  let dx = step.x1 - step.x0;
+  let dy = step.y1 - step.y0;
+  let travel = travelFallback;
+  if (dx === 0 && dy === 0) {
+    dx = Math.cos(travelFallback);
+    dy = Math.sin(travelFallback);
+  } else {
+    travel = Math.atan2(dy, dx);
+  }
+  const ray = { x0: step.x0, y0: step.y0, x1: step.x0 + dx, y1: step.y0 + dy };
+  const point = isRect(box)
+    ? rectExitPoint(ray, box)
+    : circleExitPoint(ray, box.x, box.y, box.radius);
+  return point ? { ...point, travel } : null;
 }
 
 export function resolveShellHits<T>(step: Step, hitboxes: readonly ShellHitbox<T>[]): ShellHit<T>[] {

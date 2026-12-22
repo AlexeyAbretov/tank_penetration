@@ -41,6 +41,7 @@ const math = {
     Between: (x1, y1, x2, y2) => Math.atan2(y2 - y1, x2 - x1),
   },
   Clamp: (value, min, max) => Math.min(max, Math.max(min, value)),
+  RadToDeg: (radians) => (radians * 180) / Math.PI,
   Between: min => min,
   FloatBetween: (min, max) => (min + max) / 2,
   Distance: { Between: (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1) },

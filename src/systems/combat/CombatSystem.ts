@@ -37,6 +37,12 @@ import { airBurstAt } from '@/gfx/airBurst';
 import { craterHalfHeight, craterReach } from '@/gfx/craters';
 import { inPatch, inStream, patchHitsRect, PATCH_REACH, placeCampfires, streamHitsRect, syncFlameStream, syncScorchedEarth } from '@/gfx/flame';
 import { createShellBlast } from '@/gfx/particles';
+import {
+  createBloodSpray,
+  createPierceSparks,
+  emitBloodSpray,
+  emitPierceSparks,
+} from '@/gfx/pierceExit';
 import { playBoom } from '@/sounds/BoomSounds';
 import type { BattleEffects } from '@/sounds/BattleEffects';
 import type { WavePurchases } from '@/shops/wave/WavePurchases';
@@ -57,7 +63,7 @@ import type { CombatPort } from './CombatPort';
 import type { CombatBonuses } from './combatBonuses';
 import { BattleAbilities } from './BattleAbilities';
 import { BurnSystem } from './BurnSystem';
-import { rectAlong, resolveShellHits, type ShellHitbox } from './resolveShellHits';
+import { rectAlong, resolveShellHits, shellExit, type ShellHitbox } from './resolveShellHits';
 
 // pierceLeft — сколько целей на пути ещё получат урон без взрыва, снаряд полетит дальше.
 // passed — кого этот снаряд уже прошил. Повторно его не бьём и осколками того же разрыва не задеваем.
@@ -99,6 +105,8 @@ type FlamePatch = {
 
 export class CombatSystem implements CombatPort {
   private readonly blast: Phaser.GameObjects.Particles.ParticleEmitter;
+  private readonly bloodSpray: Phaser.GameObjects.Particles.ParticleEmitter;
+  private readonly pierceSparks: Phaser.GameObjects.Particles.ParticleEmitter;
   protected readonly shells: Phaser.Physics.Arcade.Group;
   private readonly shellFlights = new Map<Phaser.Physics.Arcade.Image, ShellFlight>();
   // Кого отскочивший выстрел уже ранил. Пока он летит сквозь фигуру, удар не повторяется.
@@ -139,6 +147,8 @@ export class CombatSystem implements CombatPort {
     private readonly specializations?: SpecializationBuild,
   ) {
     this.blast = createShellBlast(scene);
+    this.bloodSpray = createBloodSpray(scene);
+    this.pierceSparks = createPierceSparks(scene);
     this.shells = scene.physics.add.group();
     this.mgShots = scene.physics.add.group();
     this.wall = new EnergyWall(scene);
@@ -859,10 +869,16 @@ export class CombatSystem implements CombatPort {
           flight.pierceLeft -= 1;
           flight.piercedAny = true;
           if (target instanceof StrikeDrone) {
+            const box = { target, x: target.x, y: target.y, radius: StrikeDrone.reach };
             this.downDrone(target, true);
+            this.sprayPierceExit(step, box, true, shell.rotation);
           } else {
             flight.passed.push(target);
+            // Тело читаем до удара: гибель выключает физику, а кровь всё равно нужна на корпусе.
+            const sprayBox = this.pierceSprayBox(target);
+            const vehicle = target.mechanical();
             this.hurtShell(target, false, flight.crit);
+            this.sprayPierceExit(step, sprayBox, vehicle, shell.rotation);
           }
           continue;
         }
@@ -1486,6 +1502,65 @@ export class CombatSystem implements CombatPort {
       this.tank.containsPoint(nose, chest) ||
       this.tank.containsPoint(nose, unit.y)
     );
+  }
+
+  // Пехота и суперсолдат дают кровь с прямоугольника тела. Техника — искры с фигуры попадания.
+  private pierceSprayBox(unit: EnemyUnit): ShellHitbox<EnemyUnit> {
+    if (unit.mechanical()) {
+      return this.unitHitbox(unit);
+    }
+    const body = unit.body as Phaser.Physics.Arcade.Body | null;
+    if (!body || body.width <= 0 || body.height <= 0) {
+      return this.unitHitbox(unit);
+    }
+    return {
+      target: unit,
+      left: body.x,
+      top: body.y,
+      right: body.x + body.width,
+      bottom: body.y + body.height,
+    };
+  }
+
+  // Бронебойный в точке выхода из прошитой цели: у пехоты кровь, у техники искры.
+  private sprayPierceExit(
+    step: { x0: number; y0: number; x1: number; y1: number },
+    box: ShellHitbox<EnemyUnit | StrikeDrone>,
+    vehicle: boolean,
+    travelFallback: number,
+  ): void {
+    if (!this.shot().alwaysFirstPierce) {
+      return;
+    }
+    const exit = shellExit(step, box, travelFallback) ?? this.bodyRearExit(step, box, travelFallback);
+    if (!exit) {
+      return;
+    }
+    if (vehicle) {
+      emitPierceSparks(this.pierceSparks, exit.x, exit.y, exit.travel);
+    } else {
+      emitBloodSpray(this.bloodSpray, exit.x, exit.y, exit.travel);
+    }
+  }
+
+  // Снаряд мог задеть круг попадания и пройти мимо тела. Кровь тогда садится на дальнюю грань тела.
+  private bodyRearExit(
+    step: { x0: number; y0: number; x1: number; y1: number },
+    box: ShellHitbox<EnemyUnit | StrikeDrone>,
+    travelFallback: number,
+  ): { x: number; y: number; travel: number } | null {
+    if (!('left' in box)) {
+      return null;
+    }
+    const dx = step.x1 - step.x0;
+    const dy = step.y1 - step.y0;
+    const travel = dx === 0 && dy === 0 ? travelFallback : Math.atan2(dy, dx);
+    const y = Math.min(box.bottom, Math.max(box.top, step.y0));
+    return {
+      x: Math.cos(travel) >= 0 ? box.right : box.left,
+      y,
+      travel,
+    };
   }
 
   private unitHitbox(unit: EnemyUnit): ShellHitbox<EnemyUnit> {
