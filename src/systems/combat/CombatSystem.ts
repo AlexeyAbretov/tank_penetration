@@ -77,7 +77,18 @@ import type { CombatBonuses } from './combatBonuses';
 import { BattleAbilities } from './BattleAbilities';
 import { BurnSystem } from './BurnSystem';
 import { IncendiaryPatches } from './IncendiaryPatches';
-import { rectAlong, resolveShellHits, shellExit, type ShellHitbox } from './resolveShellHits';
+import { resolveShellHits, shellExit, type ShellHitbox } from './resolveShellHits';
+import {
+  blastReaches,
+  hitAlong,
+  hullGapX,
+  hullOverlapsStrip,
+  inBlast,
+  onScreen,
+  projectileStep,
+  reachAlong,
+  unitHitbox,
+} from './unitHit';
 
 // pierceLeft — сколько целей на пути ещё получат урон без взрыва, снаряд полетит дальше.
 // passed — кого этот снаряд уже прошил. Повторно его не бьём и осколками того же разрыва не задеваем.
@@ -205,7 +216,7 @@ export class CombatSystem implements CombatPort {
       scene, purchases, bonuses,
       (automatic) => {
         if (automatic && (this.nuclear.falling || emp.flashing)) return [];
-        return (enemies.getChildren() as EnemyUnit[]).filter(unit => this.onScreen(unit) && unit.hp > 0);
+        return (enemies.getChildren() as EnemyUnit[]).filter(unit => onScreen(unit) && unit.hp > 0);
       },
       () => effects.forceField.play(),
     );
@@ -230,7 +241,7 @@ export class CombatSystem implements CombatPort {
       napalm: new NapalmAbility(
         scene, purchases, bonuses, () => enemies.getChildren() as EnemyUnit[],
         unit => this.flameTarget(unit) && unit.hp > 0 && unit.takes('other'),
-        (unit, left, right) => this.hullOverlapsStrip(unit, left, right),
+        (unit, left, right) => hullOverlapsStrip(unit, left, right),
         (unit, damage) => this.hurtEnemy(unit, damage),
         (center, width) => this.callbacks.onFieldImpact?.({ kind: 'napalm', center, width }),
       ),
@@ -371,7 +382,7 @@ export class CombatSystem implements CombatPort {
       const unit = alive[Phaser.Math.Between(0, alive.length - 1)];
       return unit ? unit.hitCenter() : null;
     }
-    const visible = alive.filter((unit) => this.onScreen(unit) && unit.hp > 0);
+    const visible = alive.filter((unit) => onScreen(unit) && unit.hp > 0);
     const pool = visible.length > 0 ? visible : alive;
     let best = pool[0];
     let bestHits = -1;
@@ -412,7 +423,7 @@ export class CombatSystem implements CombatPort {
     const critical = this.callbacks.baseHealthRatio() < 0.3;
     let count = 0;
     for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
-      if (!this.onScreen(unit) || unit.hp <= 0) continue;
+      if (!onScreen(unit) || unit.hp <= 0) continue;
       count++;
       if (count >= 20 || (critical && (count >= 5 || unit.bossPhase !== undefined))) return true;
     }
@@ -425,7 +436,7 @@ export class CombatSystem implements CombatPort {
     if (this.nuclear.falling) return false;
     let count = 0;
     for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
-      if (!this.onScreen(unit) || unit.hp <= 0) continue;
+      if (!onScreen(unit) || unit.hp <= 0) continue;
       count++;
       if (count >= 10 || unit.bossPhase === 'attack') return true;
     }
@@ -528,7 +539,7 @@ export class CombatSystem implements CombatPort {
   }
 
   private livingOnScreen(): EnemyUnit[] {
-    return (this.enemies.getChildren() as EnemyUnit[]).filter((unit) => this.onScreen(unit) && unit.hp > 0);
+    return (this.enemies.getChildren() as EnemyUnit[]).filter((unit) => onScreen(unit) && unit.hp > 0);
   }
 
   private inArtilleryBand(unit: EnemyUnit): boolean {
@@ -649,7 +660,7 @@ export class CombatSystem implements CombatPort {
       if (!unit.active || unit.outOfCombat) {
         return false;
       }
-      const dx = this.hullGapX(unit, mine.x);
+      const dx = hullGapX(unit, mine.x);
       const dy = Math.abs(unit.y - mine.y);
       return dx <= pad && dy <= 22 + pad;
     });
@@ -661,45 +672,10 @@ export class CombatSystem implements CombatPort {
       if (!unit.active || unit.outOfCombat) {
         return;
       }
-      if (this.inBlast(unit, x, y, radius)) {
+      if (inBlast(unit, x, y, radius)) {
         this.hurtEnemy(unit, damage, false, { x, y });
       }
     });
-  }
-
-  // Круг до корпуса, не до одной точки торса. Нос пикапа впереди якоря и иначе выпадает из взрыва.
-  private inBlast(unit: EnemyUnit, x: number, y: number, radius: number): boolean {
-    if (unit.hitRect()) {
-      return this.blastReaches(unit, x, y, radius);
-    }
-    const gap = this.hullGapX(unit, x);
-    const torso = this.torsoPoint(unit);
-    return Math.hypot(gap, unit.y - y) <= radius || Math.hypot(gap, torso.y - y) <= radius;
-  }
-
-  // 0 — вертикаль точки уже над силуэтом. Иначе расстояние до ближайшего края хитбокса.
-  // Ширину берём из setSize и масштаба спрайта: body.width до первого шага физики ещё без масштаба.
-  private hullGapX(unit: EnemyUnit, x: number): number {
-    const { left, right } = this.hullSpanX(unit);
-    if (x < left) {
-      return left - x;
-    }
-    if (x > right) {
-      return x - right;
-    }
-    return 0;
-  }
-
-  // Полоса напалма берёт корпус: нос уже в огне, пока якорь спрайта ещё снаружи.
-  private hullOverlapsStrip(unit: EnemyUnit, left: number, right: number): boolean {
-    const hull = this.hullSpanX(unit);
-    return hull.right >= left && hull.left <= right;
-  }
-
-  private hullSpanX(unit: EnemyUnit): { left: number; right: number } {
-    const body = unit.body as Phaser.Physics.Arcade.Body;
-    const left = unit.x + unit.scaleX * (body.offset.x - unit.displayOriginX);
-    return { left, right: left + body.sourceWidth * Math.abs(unit.scaleX) };
   }
 
   captureMines(): { x: number; y: number }[] {
@@ -756,7 +732,7 @@ export class CombatSystem implements CombatPort {
   private detonateNuclear(): void {
     this.callbacks.onFieldImpact?.({ kind: 'nuclear' });
     (this.enemies.getChildren() as EnemyUnit[]).forEach((unit) => {
-      if (!this.onScreen(unit)) {
+      if (!onScreen(unit)) {
         return;
       }
       // Крик на каждого солдата забил бы взрыв. Монеты всё равно начисляются.
@@ -773,18 +749,6 @@ export class CombatSystem implements CombatPort {
         obj.destroy();
       }
     }
-  }
-
-  // Правее кадра враг ещё не вошёл: взрыв его не берёт. Труп уже не боец.
-  private onScreen(unit: EnemyUnit): boolean {
-    if (!unit.active || unit.outOfCombat) {
-      return false;
-    }
-    const left = unit.x - unit.displayWidth * unit.originX;
-    const right = left + unit.displayWidth;
-    const top = unit.y - unit.displayHeight * unit.originY;
-    const bottom = top + unit.displayHeight;
-    return right > 0 && left < GAME.width && bottom > 0 && top < GAME.bannerY;
   }
 
   tick(delta: number, allowFire: boolean, autoFire: boolean): void {
@@ -842,7 +806,7 @@ export class CombatSystem implements CombatPort {
         if (unit === direct || passed.includes(unit) || !unit.active || unit.outOfCombat) {
           return;
         }
-        if (this.blastReaches(unit, x, y, blastRadius)) {
+        if (blastReaches(unit, x, y, blastRadius)) {
           this.shellHit(unit, false, crit, fire);
         }
       });
@@ -904,12 +868,12 @@ export class CombatSystem implements CombatPort {
         continue;
       }
       const flight = this.shellFlights.get(shell);
-      const step = this.projectileStep(shell);
+      const step = projectileStep(shell);
       // Предыдущий снаряд мог сдвинуть или уничтожить цель. При равном входе юниты идут раньше дронов.
       const hitboxes: ShellHitbox<EnemyUnit | StrikeDrone>[] = [];
       for (const unit of units) {
         if (unit.active && !unit.outOfCombat && !flight?.passed.includes(unit)) {
-          hitboxes.push(this.unitHitbox(unit));
+          hitboxes.push(unitHitbox(unit));
         }
       }
       for (const shot of shots) {
@@ -1347,7 +1311,7 @@ export class CombatSystem implements CombatPort {
 
   // Пятно на земле воздух не берёт: вертолёт и дрономатка горят только от попадания снаряда.
   private incendiaryCovers(unit: EnemyUnit, patch: { x: number; y: number; radius: number }): boolean {
-    return !(unit instanceof FlyingEnemy) && this.blastReaches(unit, patch.x, patch.y, patch.radius);
+    return !(unit instanceof FlyingEnemy) && blastReaches(unit, patch.x, patch.y, patch.radius);
   }
 
   // Прямоугольный корпус засчитывается целиком: нос БТР уже в огне, пока середина ещё справа.
@@ -1457,14 +1421,14 @@ export class CombatSystem implements CombatPort {
       }
       // Картинка ещё в начале шага: тело физика уже сдвинула, и за длинный кадр шагов несколько.
       // Точка на спрайте такой отрезок не видит, и пуля проходит солдата между проверками.
-      const step = this.projectileStep(bullet);
+      const step = projectileStep(bullet);
       let struck: EnemyUnit | null = null;
       let along = Infinity;
       for (const unit of units) {
         if (!unit.active || unit.outOfCombat) {
           continue;
         }
-        const at = this.hitAlong(step, unit, unit.mgReach());
+        const at = hitAlong(step, unit, unit.mgReach());
         if (at === null || at >= along) {
           continue;
         }
@@ -1478,7 +1442,7 @@ export class CombatSystem implements CombatPort {
         if (!(obj instanceof StrikeDrone) || !obj.active) {
           continue;
         }
-        const at = this.reachAlong(step, obj.x, obj.y, StrikeDrone.reach);
+        const at = reachAlong(step, obj.x, obj.y, StrikeDrone.reach);
         if (at === null || at >= droneAlong) {
           continue;
         }
@@ -1500,36 +1464,6 @@ export class CombatSystem implements CombatPort {
     }
   }
 
-  // До postUpdate спрайт ещё в начале пути. Arcade прибавит к нему сдвиг тела за весь кадр.
-  // Разность координат не зависит от смещения тела относительно спрайта. У дула она равна нулю.
-  private projectileStep(bullet: Phaser.Physics.Arcade.Image): { x0: number; y0: number; x1: number; y1: number } {
-    const body = bullet.body as Phaser.Physics.Arcade.Body;
-    const dx = body.position.x - body.prevFrame.x;
-    const dy = body.position.y - body.prevFrame.y;
-    return { x0: bullet.x, y0: bullet.y, x1: bullet.x + dx, y1: bullet.y + dy };
-  }
-
-  // Доля пути от 0 до 1, где отрезок ближе всего к центру круга. null — круг не задет.
-  private reachAlong(
-    step: { x0: number; y0: number; x1: number; y1: number },
-    cx: number,
-    cy: number,
-    radius: number,
-  ): number | null {
-    const abx = step.x1 - step.x0;
-    const aby = step.y1 - step.y0;
-    const acx = cx - step.x0;
-    const acy = cy - step.y0;
-    const lenSq = abx * abx + aby * aby;
-    const t = lenSq === 0 ? 0 : Phaser.Math.Clamp((acx * abx + acy * aby) / lenSq, 0, 1);
-    const dx = cx - (step.x0 + abx * t);
-    const dy = cy - (step.y0 + aby * t);
-    if (dx * dx + dy * dy > radius * radius) {
-      return null;
-    }
-    return t;
-  }
-
   // Рикошет наносит исходный урон каждому врагу на пути ровно один раз, в том числе в воздухе.
   // Стрелявший ничем не выделен: фигура попадания та же, что у пули пулемёта.
   private resolveRicochetHits(): void {
@@ -1541,7 +1475,7 @@ export class CombatSystem implements CombatPort {
         continue;
       }
       live.add(shot);
-      const step = this.projectileStep(shot);
+      const step = projectileStep(shot);
       let struck = this.ricochetStruck.get(shot);
       if (!struck) {
         struck = new Set();
@@ -1552,7 +1486,7 @@ export class CombatSystem implements CombatPort {
         if (!unit.active || unit.outOfCombat || struck.has(unit)) {
           continue;
         }
-        if (this.hitAlong(step, unit, unit.shellRadius()) === null) {
+        if (hitAlong(step, unit, unit.shellRadius()) === null) {
           continue;
         }
         struck.add(unit);
@@ -1625,11 +1559,11 @@ export class CombatSystem implements CombatPort {
   // Пехота и суперсолдат дают кровь с прямоугольника тела. Техника — искры с фигуры попадания.
   private pierceSprayBox(unit: EnemyUnit): ShellHitbox<EnemyUnit> {
     if (unit.mechanical()) {
-      return this.unitHitbox(unit);
+      return unitHitbox(unit);
     }
     const body = unit.body as Phaser.Physics.Arcade.Body | null;
     if (!body || body.width <= 0 || body.height <= 0) {
-      return this.unitHitbox(unit);
+      return unitHitbox(unit);
     }
     return {
       target: unit,
@@ -1679,46 +1613,6 @@ export class CombatSystem implements CombatPort {
       y,
       travel,
     };
-  }
-
-  private unitHitbox(unit: EnemyUnit): ShellHitbox<EnemyUnit> {
-    const rect = unit.hitRect();
-    if (rect) {
-      return { target: unit, ...rect };
-    }
-    return { target: unit, ...unit.hitCenter(), radius: unit.shellRadius() };
-  }
-
-  // Доля пути до фигуры попадания. У прямоугольного корпуса круг по ширине не используем.
-  private hitAlong(
-    step: { x0: number; y0: number; x1: number; y1: number },
-    unit: EnemyUnit,
-    radius: number,
-  ): number | null {
-    const rect = unit.hitRect();
-    if (rect) {
-      return rectAlong(step, rect);
-    }
-    const center = unit.hitCenter();
-    return this.reachAlong(step, center.x, center.y, radius);
-  }
-
-  // Осколки достают ближайшую точку той же фигуры, в которую входит снаряд:
-  // край круга попадания или грань прямоугольника корпуса.
-  private blastReaches(unit: EnemyUnit, x: number, y: number, radius: number): boolean {
-    const rect = unit.hitRect();
-    if (rect) {
-      const cx = Math.min(rect.right, Math.max(rect.left, x));
-      const cy = Math.min(rect.bottom, Math.max(rect.top, y));
-      return Math.hypot(x - cx, y - cy) <= radius;
-    }
-    const torso = this.torsoPoint(unit);
-    return Phaser.Math.Distance.Between(x, y, torso.x, torso.y) <= radius + unit.shellRadius();
-  }
-
-  // Осколки круглой цели меряют ту же точку, что круг попадания.
-  private torsoPoint(unit: EnemyUnit): { x: number; y: number } {
-    return unit.hitCenter();
   }
 
   // Атомный удар и столкновение с базой звучат отдельно.
@@ -1992,7 +1886,7 @@ export class CombatSystem implements CombatPort {
     }
     const exit = shellExit(
       { x0: x, y0: y, x1: x + Math.cos(angle), y1: y + Math.sin(angle) },
-      this.unitHitbox(direct),
+      unitHitbox(direct),
       angle,
     );
     if (!exit) {
@@ -2023,7 +1917,7 @@ export class CombatSystem implements CombatPort {
       const hitboxes: ShellHitbox<EnemyUnit | StrikeDrone>[] = [];
       for (const unit of units) {
         if (unit.active && !unit.outOfCombat && unit !== shard.ignore) {
-          hitboxes.push(this.unitHitbox(unit));
+          hitboxes.push(unitHitbox(unit));
         }
       }
       for (const shot of shots) {
@@ -2064,7 +1958,7 @@ export class CombatSystem implements CombatPort {
       if (unit === direct || unit === shard.ignore || !unit.active || unit.outOfCombat) {
         return;
       }
-      if (this.blastReaches(unit, x, y, shard.radius)) {
+      if (blastReaches(unit, x, y, shard.radius)) {
         this.shardHit(unit, false, shard.crit);
       }
     });
