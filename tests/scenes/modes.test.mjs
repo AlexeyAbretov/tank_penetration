@@ -199,37 +199,6 @@ test('остановка сцены на паузе освобождает ча�
   assert.equal(game.anims.paused, false);
 });
 
-test('дебаг поднимает ранг специализаций и включает гарантированный крит только своими клавишами', () => {
-  for (const search of ['', '?debug']) {
-    const keys = new Map();
-    const { game } = battle(search, {
-      addCapture() {},
-      addKey(code) {
-        const key = { justDown: false };
-        keys.set(code, key);
-        return key;
-      },
-    });
-    for (const code of [72, 80, 75]) {
-      assert.equal(keys.has(code), false);
-    }
-    for (const code of [76, 74]) {
-      assert.equal(keys.has(code), !!search);
-    }
-    if (!search) {
-      assert.equal(game.run.commands.raiseSpecializationsPressed(), false);
-      continue;
-    }
-    keys.get(76).justDown = true;
-    assert.equal(game.run.commands.raiseSpecializationsPressed(), true);
-    keys.get(74).justDown = true;
-    assert.equal(game.run.commands.toggleGuaranteedCritPressed(), true);
-    assert.equal(game.run.commands.toggleGuaranteedCritPressed(), false);
-    keys.get(74).justDown = true;
-    game.run.commands.toggleGuaranteedCritPressed();
-  }
-});
-
 test('клавиша U сбрасывает специализации только в дебаге', () => {
   for (const search of ['', '?debug']) {
     const keys = new Map();
@@ -241,6 +210,9 @@ test('клавиша U сбрасывает специализации толь�
         return key;
       },
     });
+    for (const code of [76, 74, 75, 72]) {
+      assert.equal(keys.has(code), false);
+    }
     assert.equal(keys.has(85), !!search);
     if (keys.has(85)) keys.get(85).justDown = true;
     assert.equal(game.run.commands.resetSpecializationsPressed(), !!search);

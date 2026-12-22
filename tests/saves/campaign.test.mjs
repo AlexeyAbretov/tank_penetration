@@ -774,7 +774,9 @@ test('старая партия без специализаций, запись 
   const saved = JSON.parse(data.get(combatKey));
   assert.deepEqual(saved.specializations, [{ id: 'he', rank: 2 }, null]);
   assert.deepEqual(saved.specializationChoice, { kind: 'pick', ids: ['crit'] });
-  assert.deepEqual(saved.specializationPool, ['he', 'armorPiercing', 'crit']);
+  assert.deepEqual(saved.specializationPool, [
+    'he', 'armorPiercing', 'doubleShot', 'crit', 'cassette',
+  ]);
 
   const next = resume();
   assert.deepEqual(next.run.specializations.owned(), [{ id: 'he', rank: 2 }]);

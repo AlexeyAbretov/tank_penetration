@@ -48,12 +48,21 @@ import type { BattleEffects } from '@/sounds/BattleEffects';
 import type { WavePurchases } from '@/shops/wave/WavePurchases';
 import type { SpecializationBuild } from '@/specializations/specializationBuild';
 import {
+  CASSETTE_FLIGHT_MAX_PX,
+  CASSETTE_FLIGHT_MIN_PX,
+  DOUBLE_SHOT_GAP_MS,
+  cassetteFanAngles,
+  roundDamage,
+} from '@/specializations/specializationRules';
+import {
+  fragmentHitRaw,
   pierceLeftForShot,
   rollChance,
   shellHitRaw,
   shotBlastRadius,
   shotReloadMs,
   specializationShot,
+  spreadOffset,
   takeShellDamage,
   type SpecializationShot,
 } from '@/specializations/specializationShot';
@@ -74,6 +83,17 @@ type ShellFlight = {
   passed: EnemyUnit[];
   piercedAny: boolean;
   crit: boolean;
+};
+
+// Осколок кассеты проходит первую цель, летит свой короткий путь за ней, рвётся своим радиусом и больше не распадается.
+type CassetteShard = {
+  sprite: Phaser.GameObjects.Image;
+  angle: number;
+  leftPx: number;
+  speed: number;
+  radius: number;
+  crit: boolean;
+  ignore: EnemyUnit | null;
 };
 
 type FlamePoint = { x: number; y: number };
@@ -109,6 +129,9 @@ export class CombatSystem implements CombatPort {
   private readonly pierceSparks: Phaser.GameObjects.Particles.ParticleEmitter;
   protected readonly shells: Phaser.Physics.Arcade.Group;
   private readonly shellFlights = new Map<Phaser.Physics.Arcade.Image, ShellFlight>();
+  // Второй снаряд ждёт 0,08 с после первого. Магазин это ожидание снимает.
+  private pendingSecondShotMs = 0;
+  private readonly cassetteShards: CassetteShard[] = [];
   // Кого отскочивший выстрел уже ранил. Пока он летит сквозь фигуру, удар не повторяется.
   private readonly ricochetStruck = new Map<EnemyShot, Set<EnemyUnit>>();
   private readonly mgShots: Phaser.Physics.Arcade.Group;
@@ -278,6 +301,8 @@ export class CombatSystem implements CombatPort {
     }
     this.shells.clear(true, true);
     this.shellFlights.clear();
+    this.dropPendingShot();
+    this.clearCassetteShards();
     this.mgShots.clear(true, true);
     this.mgBurstLeft = 0;
     this.stopFlame();
@@ -310,6 +335,7 @@ export class CombatSystem implements CombatPort {
       this.fireShell(shot.x, shot.y, shot.angle);
       this.effects.tankShot.play();
       this.callbacks.onTankShot?.();
+      this.queueSecondShot();
     }
   }
 
@@ -692,6 +718,11 @@ export class CombatSystem implements CombatPort {
     this.scalePastEdge(this.enemyShots, scale, edge);
     this.scalePastEdge(this.shells, scale, edge);
     this.scalePastEdge(this.mgShots, scale, edge);
+    for (const shard of this.cassetteShards) {
+      if (shard.sprite.active && shard.sprite.x > edge) {
+        shard.sprite.x *= scale;
+      }
+    }
   }
 
   // Снаряд за новым краем уборка стирает, хотя на широком поле он ещё был в кадре.
@@ -750,7 +781,9 @@ export class CombatSystem implements CombatPort {
     if (allowFire) {
       this.handleFireInput(this.scene.input.activePointer, autoFire);
     }
+    this.tickPendingSecondShot(delta);
     this.tickShells();
+    this.tickCassetteShards(delta);
     this.tickMachineGun(delta);
     this.tickLaser(delta);
     this.tickFlame(delta);
@@ -770,6 +803,7 @@ export class CombatSystem implements CombatPort {
     const flight = this.shellFlights.get(shell);
     const passed = flight?.passed ?? [];
     const crit = flight?.crit === true;
+    const angle = shell.rotation;
     this.shellFlights.delete(shell);
     shell.destroy();
     this.playBlast(x, y, crit);
@@ -785,19 +819,19 @@ export class CombatSystem implements CombatPort {
       this.shellHit(direct, true, crit);
     }
 
-    if (blastRadius <= 0) {
-      return;
+    if (blastRadius > 0) {
+      (this.enemies.getChildren() as EnemyUnit[]).forEach((unit) => {
+        if (unit === direct || passed.includes(unit) || !unit.active || unit.outOfCombat) {
+          return;
+        }
+        if (this.blastReaches(unit, x, y, blastRadius)) {
+          this.shellHit(unit, false, crit);
+        }
+      });
+      this.blastDrones(x, y, blastRadius);
     }
 
-    (this.enemies.getChildren() as EnemyUnit[]).forEach((unit) => {
-      if (unit === direct || passed.includes(unit) || !unit.active || unit.outOfCombat) {
-        return;
-      }
-      if (this.blastReaches(unit, x, y, blastRadius)) {
-        this.shellHit(unit, false, crit);
-      }
-    });
-    this.blastDrones(x, y, blastRadius);
+    this.splitCassette(x, y, angle, crit, direct);
   }
 
   // Осколки сбивают ударный дрон, чей центр в радиусе. Разрыв снаряда уже звучит.
@@ -1732,17 +1766,26 @@ export class CombatSystem implements CombatPort {
     return (this.shellFlights.get(shell)?.pierceLeft ?? 0) > 0;
   }
 
-  // Дебаг включает гарантированный крит. Обычная партия всегда бросает шанс ранга.
-  protected rollCrit(): boolean {
+  // Один бросок крита на весь полёт снаряда.
+  private rollCrit(): boolean {
     return rollChance(this.shot().critChance);
   }
 
-  protected critReady(): boolean {
-    return this.shot().critChance > 0;
+  // Второй снаряд двойного выстрела. Шанс ранга, отдельно от перезарядки.
+  private rollSecondShot(): boolean {
+    return rollChance(this.shot().secondChance);
   }
 
-  private playBlast(x: number, y: number, crit = false): void {
-    const radius = this.blastRadius();
+  // Распад кассеты после основного разрыва. Осколок этот бросок не повторяет.
+  private rollCassetteSplit(): boolean {
+    return rollChance(this.shot().splitChance);
+  }
+
+  dropPendingShot(): void {
+    this.pendingSecondShotMs = 0;
+  }
+
+  private playBlast(x: number, y: number, crit = false, radius = this.blastRadius()): void {
     const spark = Tank.blastSparkScale(radius);
     // Скорость искр задаём до выброса: эмиттер один на все разрывы партии.
     this.blast.speed = { min: 60 * spark, max: 280 * spark };
@@ -1792,5 +1835,181 @@ export class CombatSystem implements CombatPort {
       duration: Tank.muzzleFlash.ms,
       onComplete: () => flash.destroy(),
     });
+  }
+
+  // Второй снаряд не сбивает перезарядку и не роняет вторую гильзу.
+  private queueSecondShot(): void {
+    if (!this.rollSecondShot()) {
+      return;
+    }
+    this.pendingSecondShotMs = DOUBLE_SHOT_GAP_MS;
+  }
+
+  private tickPendingSecondShot(delta: number): void {
+    if (!(this.pendingSecondShotMs > 0)) {
+      return;
+    }
+    this.pendingSecondShotMs = Math.max(0, this.pendingSecondShotMs - delta);
+    if (this.pendingSecondShotMs > 0 || this.tank.isDead) {
+      return;
+    }
+    const muzzle = this.tank.currentMuzzle();
+    const angle = muzzle.angle + spreadOffset(this.shot().spreadDeg);
+    this.fireShell(muzzle.x, muzzle.y, angle);
+    this.effects.tankShot.play();
+  }
+
+  // Распад только у основного разрыва. Осколок снова не делится и землю кампании не метит.
+  private splitCassette(
+    x: number,
+    y: number,
+    angle: number,
+    crit: boolean,
+    direct?: EnemyUnit,
+  ): void {
+    const shot = this.shot();
+    if (shot.fragmentCount <= 0 || !this.rollCassetteSplit()) {
+      return;
+    }
+    const speed = Tank.shellSpeedFor(this.purchases.flightLevel, this.bonuses.flightLevel);
+    for (const fan of cassetteFanAngles(shot.fragmentCount, angle)) {
+      const sprite = this.scene.add.image(x, y, 'shell');
+      sprite.setDepth(15);
+      sprite.setBlendMode(Phaser.BlendModes.ADD);
+      sprite.setRotation(fan);
+      sprite.setScale(0.55);
+      this.cassetteShards.push({
+        sprite,
+        angle: fan,
+        // Сначала выход из первой цели: иначе на длинном корпусе осколок рвётся внутри неё.
+        leftPx: this.cassetteClearPx(x, y, fan, direct)
+          + Phaser.Math.FloatBetween(CASSETTE_FLIGHT_MIN_PX, CASSETTE_FLIGHT_MAX_PX),
+        speed,
+        radius: shot.fragmentRadius,
+        crit,
+        ignore: direct ?? null,
+      });
+    }
+  }
+
+  // Первая цель уже получила основной разрыв. Осколок проходит её фигуру, свой короткий путь считает за ней.
+  private cassetteClearPx(x: number, y: number, angle: number, direct?: EnemyUnit): number {
+    if (!direct) {
+      return 0;
+    }
+    const exit = shellExit(
+      { x0: x, y0: y, x1: x + Math.cos(angle), y1: y + Math.sin(angle) },
+      this.unitHitbox(direct),
+      angle,
+    );
+    if (!exit) {
+      return 0;
+    }
+    return Math.hypot(exit.x - x, exit.y - y);
+  }
+
+  private tickCassetteShards(delta: number): void {
+    if (!this.cassetteShards?.length) {
+      return;
+    }
+    const units = this.enemies.getChildren() as EnemyUnit[];
+    const shots = this.enemyShots.getChildren();
+    for (const shard of [...this.cassetteShards]) {
+      if (!shard.sprite.active) {
+        this.removeCassetteShard(shard);
+        continue;
+      }
+      const stepPx = Math.min(shard.leftPx, shard.speed * (delta / 1000));
+      const x0 = shard.sprite.x;
+      const y0 = shard.sprite.y;
+      const x1 = x0 + Math.cos(shard.angle) * stepPx;
+      const y1 = y0 + Math.sin(shard.angle) * stepPx;
+      shard.sprite.setPosition(x1, y1);
+      shard.leftPx -= stepPx;
+
+      const hitboxes: ShellHitbox<EnemyUnit | StrikeDrone>[] = [];
+      for (const unit of units) {
+        if (unit.active && !unit.outOfCombat && unit !== shard.ignore) {
+          hitboxes.push(this.unitHitbox(unit));
+        }
+      }
+      for (const shot of shots) {
+        if (shot instanceof StrikeDrone && shot.active) {
+          hitboxes.push({ target: shot, x: shot.x, y: shot.y, radius: StrikeDrone.reach });
+        }
+      }
+      const hit = resolveShellHits({ x0, y0, x1, y1 }, hitboxes)[0];
+      if (hit) {
+        const hx = x0 + (x1 - x0) * hit.along;
+        const hy = y0 + (y1 - y0) * hit.along;
+        if (hit.target instanceof StrikeDrone) {
+          this.downDrone(hit.target, false);
+          this.detonateCassetteShard(shard, hit.target.x, hit.target.y);
+        } else {
+          this.detonateCassetteShard(shard, hx, hy, hit.target);
+        }
+        continue;
+      }
+
+      if (shard.leftPx <= 0 || x1 > GAME.width + 40 || x1 < 0 || y1 < 0 || y1 > GAME.bannerY) {
+        this.detonateCassetteShard(shard, x1, y1);
+      }
+    }
+  }
+
+  private detonateCassetteShard(
+    shard: CassetteShard,
+    x: number,
+    y: number,
+    direct?: EnemyUnit,
+  ): void {
+    this.playBlast(x, y, shard.crit, shard.radius);
+    if (direct) {
+      this.shardHit(direct, true, shard.crit);
+    }
+    (this.enemies.getChildren() as EnemyUnit[]).forEach((unit) => {
+      if (unit === direct || unit === shard.ignore || !unit.active || unit.outOfCombat) {
+        return;
+      }
+      if (this.blastReaches(unit, x, y, shard.radius)) {
+        this.shardHit(unit, false, shard.crit);
+      }
+    });
+    this.blastDrones(x, y, shard.radius);
+    this.removeCassetteShard(shard);
+  }
+
+  // Осколок не пробивает: прямое касание и свой маленький радиус бьют одной долей урона.
+  private shardHit(unit: EnemyUnit, _direct: boolean, crit: boolean): void {
+    if (!unit.active || unit.outOfCombat) {
+      return;
+    }
+    const push = this.shellKnockback();
+    if (push > 0) {
+      unit.knockBack(push);
+    }
+    const raw = fragmentHitRaw(this.shellDamage(), this.shot(), {
+      vehicle: unit.mechanical(),
+      boss: unit.bossPhase !== undefined,
+      crit,
+    });
+    const damage = roundDamage(raw);
+    this.hurtEnemy(unit, damage, false, undefined, 'shell', crit);
+  }
+
+  private removeCassetteShard(shard: CassetteShard): void {
+    const index = this.cassetteShards.indexOf(shard);
+    if (index >= 0) {
+      this.cassetteShards.splice(index, 1);
+    }
+    if (shard.sprite.active) {
+      shard.sprite.destroy();
+    }
+  }
+
+  private clearCassetteShards(): void {
+    for (const shard of [...this.cassetteShards]) {
+      this.removeCassetteShard(shard);
+    }
   }
 }

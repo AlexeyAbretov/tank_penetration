@@ -14,6 +14,8 @@ export type CombatPort = {
   shieldFace(): number | null;
   shieldGlint(y: number): void;
   clearProjectiles(): void;
+  // Магазин и выбор снимают ещё не вышедший второй снаряд: иначе он вылетит в начале следующей волны.
+  dropPendingShot(): void;
   // Гибель базы: купленные машины рвутся хлопками и оставляют обломки.
   wreckGear(): void;
   captureMines(): { x: number; y: number }[];

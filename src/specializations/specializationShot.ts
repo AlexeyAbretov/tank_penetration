@@ -11,6 +11,8 @@ export type SpecializationShot = {
   radiusMul: number;
   reloadMul: number;
   directHitMul: number;
+  shellDamageMul: number;
+  burstDamageMul: number;
   alwaysFirstPierce: boolean;
   secondPierceChance: number;
   vehicleDamageMul: number;
@@ -18,12 +20,20 @@ export type SpecializationShot = {
   critChance: number;
   critMul: number;
   bossCritMul: number;
+  secondChance: number;
+  spreadDeg: number;
+  splitChance: number;
+  fragmentCount: number;
+  fragmentDamageShare: number;
+  fragmentRadius: number;
 };
 
 const EMPTY_SHOT: SpecializationShot = {
   radiusMul: 1,
   reloadMul: 1,
   directHitMul: 1,
+  shellDamageMul: 1,
+  burstDamageMul: 1,
   alwaysFirstPierce: false,
   secondPierceChance: 0,
   vehicleDamageMul: 1,
@@ -31,9 +41,15 @@ const EMPTY_SHOT: SpecializationShot = {
   critChance: 0,
   critMul: 1,
   bossCritMul: 1,
+  secondChance: 0,
+  spreadDeg: 0,
+  splitChance: 0,
+  fragmentCount: 0,
+  fragmentDamageShare: 0,
+  fragmentRadius: 0,
 };
 
-// Пока в бою только фугас, бронебойный и крит. Остальные слоты множители выстрела не меняют.
+// Зажигательный выстрел пока не меняет: его слот множители не трогает.
 export function specializationShot(owned: readonly OwnedSpecialization[]): SpecializationShot {
   const shot = { ...EMPTY_SHOT };
   for (const slot of owned) {
@@ -54,6 +70,20 @@ export function specializationShot(owned: readonly OwnedSpecialization[]): Speci
       shot.critChance = stats.chance;
       shot.critMul = stats.multiplier;
       shot.bossCritMul = stats.bossMultiplier;
+    } else if (slot.id === 'doubleShot') {
+      const stats = rankStats('doubleShot', slot.rank);
+      shot.reloadMul *= stats.reloadMul;
+      shot.shellDamageMul *= stats.shellDamageMul;
+      shot.secondChance = stats.secondChance;
+      shot.spreadDeg = stats.spreadDeg;
+    } else if (slot.id === 'cassette') {
+      const stats = rankStats('cassette', slot.rank);
+      shot.reloadMul *= stats.reloadMul;
+      shot.burstDamageMul *= stats.burstDamageMul;
+      shot.splitChance = stats.splitChance;
+      shot.fragmentCount = stats.fragmentCount;
+      shot.fragmentDamageShare = stats.fragmentDamageShare;
+      shot.fragmentRadius = stats.fragmentRadius;
     }
   }
   return shot;
@@ -67,6 +97,12 @@ export function shotReloadMs(baseDelayMs: number, owned: readonly OwnedSpecializ
   return applyReloadMs(baseDelayMs, specializationShot(owned).reloadMul);
 }
 
+// Над полем урон уже со штрафом двойного выстрела и кассеты. Фугас режет только прямое попадание.
+export function shotShellDamage(baseDamage: number, owned: readonly OwnedSpecialization[]): number {
+  const shot = specializationShot(owned);
+  return baseDamage * shot.shellDamageMul * shot.burstDamageMul;
+}
+
 // Над полем пробивание бронебойного — первая цель всегда, иначе остаётся шанс магазина.
 export function shotPierceChance(baseChance: number, owned: readonly OwnedSpecialization[]): number {
   return specializationShot(owned).alwaysFirstPierce ? 100 : baseChance;
@@ -78,6 +114,11 @@ export function critMultiplier(shot: SpecializationShot, boss: boolean): number 
 
 export function rollChance(chance: number, random: () => number = Math.random): boolean {
   return chance > 0 && random() < chance;
+}
+
+// Отклонение второго снаряда равномерно внутри ±spreadDeg.
+export function spreadOffset(spreadDeg: number, random: () => number = Math.random): number {
+  return ((random() * 2) - 1) * spreadDeg * (Math.PI / 180);
 }
 
 // Сколько целей снаряд ещё прошьёт. Бронебойный всегда берёт первую, купленный шанс может взять вторую.
@@ -98,10 +139,26 @@ export function shellHitRaw(
   shot: SpecializationShot,
   hit: { direct: boolean; vehicle: boolean; boss: boolean; crit: boolean },
 ): number {
-  let raw = baseDamage;
+  let raw = baseDamage * shot.shellDamageMul * shot.burstDamageMul;
   if (hit.direct) {
     raw *= shot.directHitMul;
   }
+  if (hit.vehicle) {
+    raw *= shot.vehicleDamageMul;
+  }
+  if (hit.crit) {
+    raw *= critMultiplier(shot, hit.boss);
+  }
+  return raw;
+}
+
+// Осколок кассеты берёт долю урона снаряда. Штраф основного разрыва на него не действует.
+export function fragmentHitRaw(
+  baseDamage: number,
+  shot: SpecializationShot,
+  hit: { vehicle: boolean; boss: boolean; crit: boolean },
+): number {
+  let raw = baseDamage * shot.fragmentDamageShare;
   if (hit.vehicle) {
     raw *= shot.vehicleDamageMul;
   }

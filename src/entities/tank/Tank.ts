@@ -581,6 +581,11 @@ export class Tank extends GameObjects.Container {
     ejectCasing(this.scene, port.x, port.y, angle, this.depth, brass.scale, brass.heft);
   }
 
+  // Второй снаряд двойного выстрела выходит из текущего дула, без новой гильзы и отката.
+  currentMuzzle(): { x: number; y: number; angle: number } {
+    return this.getMuzzle();
+  }
+
   // Мировые координаты конца ствола.
   private getMuzzle(): { x: number; y: number; angle: number } {
     const angle = this.aim.rotation;

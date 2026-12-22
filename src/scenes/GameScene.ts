@@ -120,10 +120,6 @@ export class GameScene extends Phaser.Scene {
     if (commands.openSpecializationChoicePressed()) {
       this.openDebugSpecializationChoice();
     }
-    if (commands.raiseSpecializationsPressed()) {
-      this.raiseDebugSpecializations();
-    }
-    commands.toggleGuaranteedCritPressed();
 
     const fighting = clock.fighting;
     // В магазине доигрывают начатые эффекты, а перезарядка ждёт боя.
@@ -131,6 +127,7 @@ export class GameScene extends Phaser.Scene {
     combat.abilities.tick(delta, fighting);
     commands.paintAbilities();
     if (!fighting) {
+      combat.dropPendingShot();
       return;
     }
 
@@ -379,20 +376,6 @@ export class GameScene extends Phaser.Scene {
     this.waveShopTimer = undefined;
     this.run.shop.dismiss();
     this.openSpecializationPanel(offer);
-    this.syncMode();
-  }
-
-  // Дебаг поднимает ранг уже взятых специализаций этапа, пока не упрётся в 5.
-  private raiseDebugSpecializations(): void {
-    if (this.run.player.isGameOver || this.defeatShop) {
-      return;
-    }
-    if (!this.run.specializations.raiseOwned()) {
-      return;
-    }
-    this.run.choice.hide();
-    this.run.shop.syncTankStats();
-    this.run.snapshot.write();
     this.syncMode();
   }
 

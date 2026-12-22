@@ -301,3 +301,10 @@ export function nextRank(rank: SpecializationRank): SpecializationRank | null {
   }
   return (rank + 1) as SpecializationRank;
 }
+
+// Веер кассеты смотрит по полёту: середина вперёд, соседние лучи через 18°.
+export function cassetteFanAngles(count: number, flightAngle: number): number[] {
+  const step = (CASSETTE_FAN_DEG * Math.PI) / 180;
+  const start = -((count - 1) / 2) * step;
+  return Array.from({ length: count }, (_, index) => flightAngle + start + index * step);
+}

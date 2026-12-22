@@ -17,7 +17,7 @@ import { Tank } from '@/entities/tank/Tank';
 import { GAME } from '@/gameConfig';
 import type { ShopSave } from '@/saves/CombatSave';
 import type { SpecializationBuild } from '@/specializations/specializationBuild';
-import { shotBlastRadius, shotPierceChance, shotReloadMs } from '@/specializations/specializationShot';
+import { shotBlastRadius, shotPierceChance, shotReloadMs, shotShellDamage } from '@/specializations/specializationShot';
 import type { CombatBonuses } from '@/systems/combat/combatBonuses';
 import type { GameHud } from '@/ui/hud/GameHud';
 import { ShopPanel, type ShopDelegate, type ShopView } from '@/ui/shops/ShopPanel';
@@ -271,7 +271,7 @@ export class ShopController {
   syncTankStats(): void {
     const owned = this.specializations?.owned() ?? [];
     this.hud.setTankStats(
-      EnemyUnit.shellDamage + this.purchases.damageLevel + this.bonuses.damage,
+      shotShellDamage(EnemyUnit.shellDamage + this.purchases.damageLevel + this.bonuses.damage, owned),
       shotBlastRadius(Tank.blastRadiusFor(this.purchases.blastLevel + this.bonuses.blast), owned),
       shotPierceChance(Tank.pierceChanceFor(this.purchases.pierceLevel, this.bonuses.pierce), owned),
       shotReloadMs(Tank.fireDelayFor(this.purchases.fireRateLevel, this.bonuses.speedLevel), owned),

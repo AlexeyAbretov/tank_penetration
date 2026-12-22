@@ -15,7 +15,9 @@ export type SpecializationId = typeof SPECIALIZATION_IDS[number];
 export const OFFERED_SPECIALIZATION_IDS = [
   'he',
   'armorPiercing',
+  'doubleShot',
   'crit',
+  'cassette',
 ] as const satisfies readonly SpecializationId[];
 
 export const MIN_SPECIALIZATION_RANK = 1;

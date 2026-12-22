@@ -12,6 +12,7 @@ const {
   shotBlastRadius,
   shotPierceChance,
   shotReloadMs,
+  shotShellDamage,
   specializationShot,
 } = await load('./src/specializations/specializationShot.ts');
 
@@ -112,16 +113,19 @@ function fire({
 
 test('сборка фугаса, бронебойного и крита даёт множители ранга, остальные слоты выстрел не меняют', () => {
   assert.deepEqual(specializationShot([]), {
-    radiusMul: 1, reloadMul: 1, directHitMul: 1, alwaysFirstPierce: false,
-    secondPierceChance: 0, vehicleDamageMul: 1, explodeAtEdge: false,
-    critChance: 0, critMul: 1, bossCritMul: 1,
+    radiusMul: 1, reloadMul: 1, directHitMul: 1, shellDamageMul: 1, burstDamageMul: 1,
+    alwaysFirstPierce: false, secondPierceChance: 0, vehicleDamageMul: 1, explodeAtEdge: false,
+    critChance: 0, critMul: 1, bossCritMul: 1, secondChance: 0, spreadDeg: 0,
+    splitChance: 0, fragmentCount: 0, fragmentDamageShare: 0, fragmentRadius: 0,
   });
   assert.equal(shotBlastRadius(10, [{ id: 'he', rank: 1 }]), 15);
   assert.equal(shotBlastRadius(10, [{ id: 'armorPiercing', rank: 1 }]), 7);
   assert.equal(shotReloadMs(1000, [{ id: 'crit', rank: 1 }]), 1100);
   assert.equal(shotPierceChance(0, [{ id: 'armorPiercing', rank: 1 }]), 100);
   assert.equal(shotPierceChance(20, []), 20);
-  assert.equal(specializationShot([{ id: 'doubleShot', rank: 1 }]).reloadMul, 1);
+  assert.equal(specializationShot([{ id: 'doubleShot', rank: 1 }]).reloadMul, 1.8);
+  assert.equal(specializationShot([{ id: 'cassette', rank: 1 }]).reloadMul, 1.6);
+  assert.equal(specializationShot([{ id: 'incendiary', rank: 1 }]).reloadMul, 1);
   assert.equal(pierceLeftForShot(specializationShot([{ id: 'armorPiercing', rank: 1 }]), false), 1);
   assert.equal(pierceLeftForShot(specializationShot([{ id: 'armorPiercing', rank: 1 }]), true), 2);
   assert.equal(pierceLeftForShot(specializationShot([]), true), 1);
@@ -349,6 +353,15 @@ test('перезарядка крита на старте становится 1
   assert.equal(shotReloadMs(Tank.fireDelayFor(0, 0), [{ id: 'crit', rank: 1 }]), 1100);
 });
 
+test('перезарядка двойного выстрела и кассеты на рангах 1 и 5 одна', () => {
+  assert.equal(shotReloadMs(1000, [{ id: 'doubleShot', rank: 1 }]), 1800);
+  assert.equal(shotReloadMs(1000, [{ id: 'doubleShot', rank: 5 }]), 1800);
+  assert.equal(shotReloadMs(1000, [{ id: 'cassette', rank: 1 }]), 1600);
+  assert.equal(shotReloadMs(1000, [{ id: 'cassette', rank: 5 }]), 1600);
+  assert.equal(shotShellDamage(1, [{ id: 'doubleShot', rank: 1 }]), 0.75);
+  assert.equal(shotShellDamage(1, [{ id: 'cassette', rank: 1 }]), 0.8);
+});
+
 test('строка характеристик показывает радиус, пробивание и перезарядку уже со сборкой', async () => {
   const { ShopController } = await load('./src/shops/wave/ShopController.ts');
   const { combatBonuses, GameSceneFactory } = await load('./tests/gameFixture.mjs');
@@ -377,4 +390,12 @@ test('строка характеристик показывает радиус,
   build.grant('crit');
   shop.syncTankStats();
   assert.deepEqual(seen.at(-1).slice(0, 5), [1, 10, 0, 1100, 2000]);
+  build.reset();
+  build.grant('doubleShot');
+  shop.syncTankStats();
+  assert.deepEqual(seen.at(-1).slice(0, 5), [0.75, 10, 0, 1800, 2000]);
+  build.reset();
+  build.grant('cassette');
+  shop.syncTankStats();
+  assert.deepEqual(seen.at(-1).slice(0, 5), [0.8, 10, 0, 1600, 2000]);
 });

@@ -214,8 +214,6 @@ function debugChoiceFrame(fixture, { awaitingClear = false, wave = 3 } = {}) {
     pausePressed: () => false,
     hastePressed: () => false,
     resetSpecializationsPressed: () => false,
-    raiseSpecializationsPressed: () => false,
-    toggleGuaranteedCritPressed: () => false,
     openSpecializationChoicePressed() {
       const down = pressed;
       pressed = false;
@@ -232,7 +230,7 @@ function debugChoiceFrame(fixture, { awaitingClear = false, wave = 3 } = {}) {
       this.fighting = mode === 'combat';
     },
   };
-  game.run.combat = { abilities: { tick() {} }, tick() {}, aimPoint: () => null };
+  game.run.combat = { abilities: { tick() {} }, tick() {}, aimPoint: () => null, dropPendingShot() {} };
   game.run.hud.coversPointer = () => false;
   game.run.projectiles = { tick() {} };
   game.profile.waves.tick = () => {};

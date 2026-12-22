@@ -1,0 +1,274 @@
+// Двойной выстрел и кассета меняют сам выстрел: второй снаряд, штраф урона и распад.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { load } from '../load.mjs';
+
+globalThis.window = { location: { search: '' } };
+
+const { CombatSystem, EnemyUnit, Physics, SpecializationBuild, Tank } = await load('./tests/gameFixture.mjs');
+const { shotReloadMs } = await load('./src/specializations/specializationShot.ts');
+
+function grant(build, owned) {
+  for (const slot of owned) {
+    build.grant(slot.id);
+    for (let rank = 1; rank < slot.rank; rank++) {
+      build.raise(slot.id);
+    }
+  }
+}
+
+function sprite(x, y) {
+  return {
+    x, y, active: true, rotation: 0,
+    setDepth() { return this; },
+    setBlendMode() { return this; },
+    setRotation(angle) { this.rotation = angle; return this; },
+    setScale() { return this; },
+    setTint() { return this; },
+    setTintMode() { return this; },
+    setPosition(nx, ny) { this.x = nx; this.y = ny; return this; },
+    destroy() { this.active = false; },
+  };
+}
+
+function makeCombat({ owned = [], random = () => 0.99, damage = 10 } = {}) {
+  const shells = [];
+  const shots = [];
+  const hits = [];
+  const casings = [];
+  const grounds = [];
+  const build = new SpecializationBuild();
+  grant(build, owned);
+  const soldiers = [];
+  const scene = {
+    physics: {
+      add: {
+        image(x, y) {
+          const shell = Object.assign(new Physics.Arcade.Image(null, x, y), {
+            rotation: 0,
+            destroy() { this.active = false; },
+            setBlendMode() { return this; },
+          });
+          shell.body.prevFrame = { x: x - 27, y: y - 11 };
+          shell.body.position = { x: x - 27, y: y - 11 };
+          shells.push(shell);
+          return shell;
+        },
+      },
+    },
+    add: {
+      image(x, y) { return sprite(x, y); },
+    },
+    tweens: { add() {} },
+  };
+  const tank = {
+    isDead: false,
+    tryFire(_rate, _speed, delayMs) {
+      shots.push(delayMs);
+      return { x: 100, y: 360, angle: 0 };
+    },
+    currentMuzzle() { return { x: 100, y: 360, angle: 0 }; },
+  };
+  const combat = Object.assign(Object.create(CombatSystem.prototype), {
+    scene,
+    tank,
+    shells: {
+      add(shell) { return shell; },
+      getChildren: () => shells.filter((shell) => shell.active),
+      clear() { for (const shell of shells) shell.destroy(); },
+    },
+    shellFlights: new Map(),
+    pendingSecondShotMs: 0,
+    cassetteShards: [],
+    enemies: { getChildren: () => soldiers },
+    enemyShots: { getChildren: () => [] },
+    callbacks: {
+      onTankShot() { casings.push(1); },
+      markGround(kind, x, y) { grounds.push([kind, x, y]); },
+    },
+    effects: { tankShot: { play() {} }, impacts: { play() {} } },
+    purchases: {
+      blastLevel: 0, damageLevel: damage - 1, pierceLevel: 0, knockbackLevel: 0,
+      fireRateLevel: 0, flightLevel: 0,
+    },
+    bonuses: { blast: 0, damage: 0, pierce: 0, knockback: 0, speedLevel: 0, flightLevel: 0 },
+    specializations: build,
+    shellRemainder: 0,
+    directRemainder: 0,
+    blast: {
+      speed: null,
+      setParticleTint() {},
+      emitParticleAt() {},
+    },
+    shellKnockback: () => 0,
+    tickMachineGun() {}, tickLaser() {}, tickFlame() {}, tickSalvo() {},
+    resolveMgHits() {}, cleanupMgShots() {}, resolveRicochetHits() {}, snareOnWire() {}, checkBaseReach() {},
+  });
+  const previous = Math.random;
+  Math.random = random;
+  return {
+    combat, shells, shots, hits, casings, grounds, soldiers, build,
+    addSoldier(x, name = 'цель') {
+      soldiers.push(Object.assign(Object.create(EnemyUnit.prototype), {
+        name, x, y: 402, displayHeight: 100, hitRadius: 46,
+        active: true, outOfCombat: false,
+        hit(amount) { hits.push([name, amount]); return false; },
+      }));
+    },
+    addHull(left, right, name = 'корпус') {
+      soldiers.push(Object.assign(Object.create(EnemyUnit.prototype), {
+        name, x: (left + right) / 2, y: 402, displayHeight: 100,
+        active: true, outOfCombat: false,
+        hitRect: () => ({ left, top: 330, right, bottom: 400 }),
+        hit(amount) { hits.push([name, amount]); return false; },
+      }));
+    },
+    restore() { Math.random = previous; },
+  };
+}
+
+function fly(shell, to) {
+  const { x, y, body } = shell;
+  body.prevFrame = { x: x - 27, y: y - 11 };
+  body.position = { x: to - 27, y: y - 11 };
+}
+
+test('второй снаряд выходит через 0,08 с, гильза одна, перезарядка одна', () => {
+  const battle = makeCombat({
+    owned: [{ id: 'doubleShot', rank: 1 }],
+    random: () => 0,
+  });
+  try {
+    battle.combat.shoot();
+    assert.equal(battle.shells.length, 1);
+    assert.equal(battle.casings.length, 1);
+    assert.deepEqual(battle.shots, [1800]);
+    battle.combat.tick(79, false, false);
+    assert.equal(battle.shells.filter((shell) => shell.active).length, 1);
+    battle.combat.tick(1, false, false);
+    assert.equal(battle.shells.filter((shell) => shell.active).length, 2);
+    assert.equal(battle.casings.length, 1);
+    assert.equal(battle.shots.length, 1);
+  } finally {
+    battle.restore();
+  }
+});
+
+test('без шанса второго снаряда выстрел остаётся одиночным, штраф урона всё равно действует', () => {
+  const battle = makeCombat({
+    owned: [{ id: 'doubleShot', rank: 1 }],
+    random: () => 0.99,
+    damage: 10,
+  });
+  battle.addSoldier(200);
+  try {
+    battle.combat.shoot();
+    battle.combat.tick(80, false, false);
+    assert.equal(battle.shells.filter((shell) => shell.active).length, 1);
+    fly(battle.shells[0], 240);
+    battle.combat.tick(16, false, false);
+    assert.deepEqual(battle.hits, [['цель', 7]]);
+  } finally {
+    battle.restore();
+  }
+});
+
+test('шанс второго снаряда растёт с рангом, штраф перезарядки остаётся', () => {
+  assert.equal(shotReloadMs(Tank.fireDelayFor(0, 0), [{ id: 'doubleShot', rank: 1 }]), 1800);
+  assert.equal(shotReloadMs(Tank.fireDelayFor(0, 0), [{ id: 'doubleShot', rank: 5 }]), 1800);
+
+  const rank1 = makeCombat({
+    owned: [{ id: 'doubleShot', rank: 1 }],
+    random: () => 0.5,
+  });
+  try {
+    rank1.combat.shoot();
+    rank1.combat.tick(80, false, false);
+    assert.equal(rank1.shells.filter((shell) => shell.active).length, 1);
+  } finally {
+    rank1.restore();
+  }
+
+  const rank5 = makeCombat({
+    owned: [{ id: 'doubleShot', rank: 5 }],
+    random: () => 0.5,
+  });
+  try {
+    rank5.combat.shoot();
+    rank5.combat.tick(80, false, false);
+    assert.equal(rank5.shells.filter((shell) => shell.active).length, 2);
+  } finally {
+    rank5.restore();
+  }
+});
+
+test('кассета после разрыва выпускает осколки, осколок снова не распадается и землю не метит', () => {
+  const battle = makeCombat({
+    owned: [{ id: 'cassette', rank: 1 }],
+    random: () => 0,
+    damage: 10,
+  });
+  battle.addSoldier(200, 'передний');
+  battle.addSoldier(310, 'дальний');
+  try {
+    battle.combat.shoot();
+    assert.equal(battle.shells.length, 1);
+    fly(battle.shells[0], 240);
+    battle.combat.tick(16, false, false);
+    assert.equal(battle.grounds.length, 1);
+    assert.equal(battle.combat.cassetteShards.length, 3);
+    const before = battle.combat.cassetteShards.length;
+    for (let i = 0; i < 40 && battle.combat.cassetteShards.length > 0; i++) {
+      battle.combat.tick(16, false, false);
+    }
+    assert.equal(battle.combat.cassetteShards.length, 0);
+    assert.equal(battle.grounds.length, 1);
+    assert.ok(battle.hits.some(([name]) => name === 'передний'));
+    assert.ok(before === 3);
+  } finally {
+    battle.restore();
+  }
+});
+
+test('осколки кассеты выходят из длинного корпуса и бьют цель за ним', () => {
+  const battle = makeCombat({
+    owned: [{ id: 'cassette', rank: 1 }],
+    random: () => 0,
+    damage: 10,
+  });
+  // Корпус 188 px, как у тяжёлого танка. Полёт осколка 90–130 px с ближней грани его не покидает.
+  battle.addHull(180, 368, 'корпус');
+  battle.addSoldier(430, 'сзади');
+  try {
+    battle.combat.shoot();
+    fly(battle.shells[0], 240);
+    battle.combat.tick(16, false, false);
+    assert.equal(battle.combat.cassetteShards.length, 3);
+    for (let i = 0; i < 40 && battle.combat.cassetteShards.length > 0; i++) {
+      battle.combat.tick(16, false, false);
+    }
+    assert.equal(battle.combat.cassetteShards.length, 0);
+    assert.ok(battle.hits.some(([name]) => name === 'корпус'));
+    assert.ok(battle.hits.some(([name]) => name === 'сзади'));
+  } finally {
+    battle.restore();
+  }
+});
+
+test('без шанса распада кассета осколков не выпускает, штраф урона разрыва остаётся', () => {
+  const battle = makeCombat({
+    owned: [{ id: 'cassette', rank: 1 }],
+    random: () => 0.99,
+    damage: 10,
+  });
+  battle.addSoldier(200);
+  try {
+    battle.combat.shoot();
+    fly(battle.shells[0], 240);
+    battle.combat.tick(16, false, false);
+    assert.equal(battle.combat.cassetteShards.length, 0);
+    assert.deepEqual(battle.hits, [['цель', 8]]);
+  } finally {
+    battle.restore();
+  }
+});

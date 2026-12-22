@@ -147,7 +147,7 @@ export class SpecializationBuild {
     return true;
   }
 
-  // Дебаг поднимает ранг уже взятой специализации. Пятый ранг дальше не растёт.
+  // Поднимает ранг уже взятой специализации. Пятый ранг дальше не растёт.
   raise(id: SpecializationId): boolean {
     const index = this.slots.findIndex((slot) => slot?.id === id);
     const slot = index >= 0 ? this.slots[index] : null;
