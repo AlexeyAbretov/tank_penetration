@@ -38,6 +38,50 @@ export class SpecializationBuild {
     return this.slots.filter((slot): slot is OwnedSpecialization => slot !== null);
   }
 
+  pending(): SpecializationOffer | null {
+    return copyChoice(this.choice);
+  }
+
+  // Открытый выбор пишется сразу: перезагрузка должна вернуть те же карточки.
+  openChoice(offer: SpecializationOffer): void {
+    this.choice = copyChoice(offer);
+  }
+
+  clearChoice(): void {
+    this.choice = null;
+  }
+
+  // Клик по карточке занимает слот или поднимает ранг. Чужая карточка сборку не меняет.
+  choose(id: SpecializationId): boolean {
+    if (!this.choice) {
+      return false;
+    }
+    if (this.choice.kind === 'pick') {
+      if (!this.choice.ids.includes(id)) {
+        return false;
+      }
+      const empty = this.slots[0] === null ? 0 : this.slots[1] === null ? 1 : null;
+      if (empty === null) {
+        return false;
+      }
+      this.slots[empty] = { id, rank: MIN_SPECIALIZATION_RANK };
+      this.choice = null;
+      return true;
+    }
+    const card = this.choice.cards.find((entry) => entry.id === id);
+    if (!card) {
+      return false;
+    }
+    const index = this.slots.findIndex((slot) => slot?.id === id);
+    const slot = index >= 0 ? this.slots[index] : null;
+    if (!slot || slot.rank !== card.rank) {
+      return false;
+    }
+    this.slots[index] = { id, rank: card.nextRank };
+    this.choice = null;
+    return true;
+  }
+
   capture(): SpecializationSave {
     return {
       specializations: [copySlot(this.slots[0]), copySlot(this.slots[1])],

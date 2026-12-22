@@ -51,6 +51,8 @@ function battle(search = '', keyboard) {
         autoAim: { set() {}, onClick() {} }, autoShop: { set() {}, onClick() {} }, autoFire: { set() {}, onClick() {} },
       },
     },
+    choice: { isOpen: () => false, hide() {}, open() {}, applyLanguage() {} },
+    specializations: { reset() {}, pending: () => null },
   };
   game.run.clock = new BattleClock(game, game.run.music, game.run.fx);
   game.profile.progressShop.panel = { setPaused() {} };
@@ -104,6 +106,19 @@ test('настройки останавливают поле и оставляю
   check({ frozen: true });
   game.run.commands.pausePressed = () => true;
   game.updateFrame(16);
+  check({ fighting: true });
+});
+
+test('выбор специализации останавливает часы и оставляет музыку', () => {
+  const { game, check } = battle();
+  let open = false;
+  game.run.choice.isOpen = () => open;
+  check({ fighting: true });
+  open = true;
+  game.syncMode();
+  check({ frozen: true });
+  open = false;
+  game.syncMode();
   check({ fighting: true });
 });
 

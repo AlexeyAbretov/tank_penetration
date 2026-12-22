@@ -1,0 +1,304 @@
+// Поток выбора после босса: магазин ждёт карточку, автопокупка не закрывает окно.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { load } from '../load.mjs';
+
+const combatKey = 'tank-penetration-combat:v1';
+const difficultyKey = 'tank-penetration-difficulty:v1';
+
+async function loadGame(debug = false) {
+  const data = new Map([[difficultyKey, 'normal']]);
+  globalThis.window = { location: { search: debug ? '?debug' : '' } };
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key) => data.get(key) ?? null,
+      setItem: (key, value) => data.set(key, String(value)),
+      removeItem: (key) => data.delete(key),
+    },
+  });
+  return load('./tests/gameFixture.mjs');
+}
+
+function choiceBattle(fixture, { wave = 10, boss = true } = {}) {
+  const [, , , game] = fixture.GameSceneFactory.scenes();
+  const opened = [];
+  let pick;
+  let shops = 0;
+  const timers = [];
+  game.time = {
+    paused: false,
+    delayedCall(ms, fn) {
+      const timer = { ms, fn, remove() { this.removed = true; } };
+      timers.push(timer);
+      return timer;
+    },
+  };
+  game.profile.waves.wave = wave;
+  game.profile.waves.awaitingClear = true;
+  game.profile.waves.isBossWave = () => boss;
+  game.profile.waves.resumeShop = (next) => {
+    game.profile.waves.wave = next;
+    game.profile.waves.awaitingClear = true;
+  };
+  game.run = {
+    player: { isGameOver: false },
+    snapshot: { write() {}, stop() {}, restore() {} },
+    wallet: { score: 0 },
+    shop: {
+      shopOpen: false,
+      open() { this.shopOpen = true; shops += 1; },
+      dismiss() { this.shopOpen = false; },
+      spendTankThenGun() {},
+      closeAndContinue() { this.shopOpen = false; },
+      purchases: {},
+      panel: { coverForPause() {} },
+    },
+    hud: { hideKeys() {}, setPaused() {} },
+    music: { stop() {} },
+    fx: { stop() {} },
+    clock: { setMode() {}, fighting: false },
+    specializations: new fixture.SpecializationBuild(),
+    choice: {
+      visible: false,
+      isOpen() { return this.visible; },
+      open(view, onPick) { this.visible = true; opened.push(view); pick = onPick; },
+      hide() { this.visible = false; },
+      applyLanguage() {},
+    },
+    difficulty: { isOpen: () => false },
+    settings: { setOpen() {} },
+  };
+  game.defeatShop = false;
+  game.settingsOpen = false;
+  game.holdDepth = 0;
+  return {
+    game,
+    opened,
+    timers,
+    shops: () => shops,
+    pick: (id) => pick(id),
+  };
+}
+
+test('после 9-й волны магазин открывается сразу, после 10-й сначала выбор', async () => {
+  const fixture = await loadGame();
+  const ninth = choiceBattle(fixture, { wave: 9, boss: false });
+  ninth.game.showWaveResult();
+  assert.equal(ninth.shops(), 1);
+  assert.equal(ninth.opened.length, 0);
+
+  const tenth = choiceBattle(fixture, { wave: 10, boss: true });
+  tenth.game.showWaveResult();
+  assert.equal(tenth.shops(), 0);
+  assert.equal(tenth.game.run.choice.isOpen(), true);
+  assert.equal(tenth.opened[0].cards.length, 3);
+  assert.equal(tenth.game.run.specializations.pending().kind, 'pick');
+});
+
+test('автопокупка ждёт выбор и не закрывает окно сама', async () => {
+  const fixture = await loadGame();
+  const battle = choiceBattle(fixture, { wave: 10, boss: true });
+  battle.game.profile.progressShop.autoShopEnabled = () => true;
+  battle.game.showWaveResult();
+  battle.game.armShopAutoBuy();
+  assert.equal(battle.timers.length, 0);
+  assert.equal(battle.game.run.shop.shopOpen, false);
+
+  const id = battle.game.run.specializations.pending().ids[0];
+  battle.pick(id);
+  assert.equal(battle.game.run.choice.isOpen(), false);
+  assert.equal(battle.shops(), 1);
+  assert.equal(battle.game.run.specializations.owned()[0].id, id);
+  assert.equal(battle.timers.length, 1);
+  battle.timers[0].fn();
+  assert.equal(battle.game.run.shop.shopOpen, false);
+});
+
+test('загрузка с открытым выбором возвращает те же карточки, а не новый набор', async () => {
+  const fixture = await loadGame();
+  const first = choiceBattle(fixture, { wave: 10, boss: true });
+  first.game.run.specializations.openChoice({ kind: 'pick', ids: ['incendiary', 'doubleShot', 'crit'] });
+  first.game.continueRun({
+    phase: 'shop', wave: 10, spawned: 0, enemies: [],
+    specializations: [null, null],
+    specializationChoice: { kind: 'pick', ids: ['incendiary', 'doubleShot', 'crit'] },
+    shop: {},
+  });
+  assert.equal(first.shops(), 0);
+  assert.deepEqual(first.opened[0].cards.map(card => card.id), ['incendiary', 'doubleShot', 'crit']);
+});
+
+test('победа песочницы выбор не открывает, после 40-й волны выбор есть', async () => {
+  const fixture = await loadGame();
+  const fortieth = choiceBattle(fixture, { wave: 40, boss: true });
+  fortieth.game.profile.campaign.startNewCampaign('sandbox');
+  fortieth.game.showWaveResult();
+  assert.equal(fortieth.shops(), 0);
+  assert.equal(fortieth.game.run.choice.isOpen(), true);
+
+  const last = choiceBattle(fixture, { wave: 50, boss: true });
+  last.game.profile.campaign.startNewCampaign('sandbox');
+  last.game.profile.progressShop.bank = () => {};
+  last.game.profile.campaign.combatSave.clear = () => {};
+  last.game.profile.progressShop.open = () => {};
+  last.game.showWaveResult();
+  assert.equal(last.game.run.choice.isOpen(), false);
+  assert.equal(last.shops(), 0);
+  assert.equal(last.game.defeatShop, true);
+});
+
+test('в дебаге пропуск босса открывает выбор, обычная волна идёт дальше', async () => {
+  const fixture = await loadGame(true);
+  const { prepareCombat, soldier } = fixture;
+  const units = [soldier(0)];
+  const game = prepareCombat(units, {
+    blast: 0, damage: 0, fireRate: 0, wire: false, machineGun: false, artillery: false,
+  });
+  const waves = game.profile.waves;
+  let cleared = 0;
+  waves.onWaveCleared = () => { cleared += 1; };
+  waves.wave = 7;
+  waves.awaitingClear = false;
+  waves.remainingToSpawn = 0;
+  waves.skipToNext();
+  assert.equal(waves.wave, 8);
+  assert.equal(cleared, 0);
+
+  waves.awaitingClear = false;
+  waves.remainingToSpawn = 0;
+  waves.skipToNext();
+  assert.equal(waves.wave, 8);
+  assert.equal(waves.awaitingClear, true);
+  assert.equal(cleared, 1);
+});
+
+function debugChoiceFrame(fixture, { awaitingClear = false, wave = 3 } = {}) {
+  const battle = choiceBattle(fixture, { wave, boss: false });
+  const game = battle.game;
+  game.profile.waves.awaitingClear = awaitingClear;
+  game.profile.pauses = { blocking: false, tick() {} };
+  game.defeatShop = false;
+  game.settingsOpen = false;
+  let pressed = true;
+  game.run.commands = {
+    forfeitPressed: () => false,
+    pausePressed: () => false,
+    hastePressed: () => false,
+    resetSpecializationsPressed: () => false,
+    openSpecializationChoicePressed() {
+      const down = pressed;
+      pressed = false;
+      return down;
+    },
+    applyAuto() {},
+    paintAbilities() {},
+  };
+  game.run.clock = {
+    fighting: !awaitingClear,
+    mode: awaitingClear ? 'shop' : 'combat',
+    setMode(mode) {
+      this.mode = mode;
+      this.fighting = mode === 'combat';
+    },
+  };
+  game.run.combat = { abilities: { tick() {} }, tick() {}, aimPoint: () => null };
+  game.run.hud.coversPointer = () => false;
+  game.run.projectiles = { tick() {} };
+  game.profile.waves.tick = () => {};
+  game.run.snapshot.advance = () => {};
+  game.run.player.tick = () => {};
+  game.input = { activePointer: { worldX: 0, worldY: 0 } };
+  game.profile.progressShop.autoAimEnabled = () => false;
+  game.profile.progressShop.autoFireEnabled = () => false;
+  if (awaitingClear) {
+    game.run.shop.shopOpen = true;
+  }
+  return battle;
+}
+
+test('клавиша O в дебаге открывает выбор и посреди волны', async () => {
+  const fixture = await loadGame(true);
+  const battle = debugChoiceFrame(fixture);
+  battle.game.updateFrame(16);
+  assert.equal(battle.game.run.choice.isOpen(), true);
+  assert.equal(battle.game.run.shop.shopOpen, false);
+  assert.equal(battle.opened[0].cards.length, 3);
+
+  const id = battle.game.run.specializations.pending().ids[0];
+  battle.pick(id);
+  assert.equal(battle.game.run.choice.isOpen(), false);
+  assert.equal(battle.game.run.shop.shopOpen, false);
+  assert.equal(battle.game.run.specializations.owned()[0].id, id);
+  assert.equal(battle.game.run.clock.fighting, true);
+});
+
+test('клавиша O между волнами закрывает магазин и после выбора открывает его снова', async () => {
+  const fixture = await loadGame(true);
+  const battle = debugChoiceFrame(fixture, { awaitingClear: true, wave: 4 });
+  battle.game.updateFrame(16);
+  assert.equal(battle.game.run.choice.isOpen(), true);
+  assert.equal(battle.game.run.shop.shopOpen, false);
+
+  battle.pick(battle.game.run.specializations.pending().ids[0]);
+  assert.equal(battle.game.run.choice.isOpen(), false);
+  assert.equal(battle.shops(), 1);
+});
+
+test('загрузка боя с открытым выбором снова показывает те же карточки', async () => {
+  const fixture = await loadGame(true);
+  const battle = choiceBattle(fixture, { wave: 3, boss: false });
+  battle.game.run.specializations.openChoice({ kind: 'pick', ids: ['he', 'crit', 'cassette'] });
+  battle.game.profile.waves.resumeCombat = (wave) => {
+    battle.game.profile.waves.wave = wave;
+    battle.game.profile.waves.awaitingClear = false;
+  };
+  battle.game.continueRun({
+    phase: 'combat', wave: 3, spawned: 1, enemies: [],
+    specializations: [null, null],
+    specializationChoice: { kind: 'pick', ids: ['he', 'crit', 'cassette'] },
+    shop: {},
+  });
+  assert.equal(battle.shops(), 0);
+  assert.equal(battle.game.run.choice.isOpen(), true);
+  assert.deepEqual(battle.opened[0].cards.map(card => card.id), ['he', 'crit', 'cassette']);
+});
+
+test('клавиша O открывает выбор только в дебаге', async () => {
+  for (const search of ['', '?debug']) {
+    window.location.search = search;
+    const keys = new Map();
+    const { GameSceneFactory } = await load('./tests/gameFixture.mjs');
+    const [, , , game] = GameSceneFactory.scenes();
+    game.input = {
+      keyboard: {
+        addCapture() {},
+        addKey(code) {
+          const key = { justDown: false };
+          keys.set(code, key);
+          return key;
+        },
+      },
+    };
+    game.events = { on() {}, once() {} };
+    const hud = {
+      onSettings() {}, onHasteCycle() {}, setAutoFire() {},
+      pauseScreen: { onNewGame() {}, onMainMenu() {} },
+      abilityRow: {
+        onAbility() {}, onAutoApply() {},
+        autoAim: { set() {}, onClick() {} },
+        autoShop: { set() {}, onClick() {} },
+        autoFire: { set() {}, onClick() {} },
+      },
+    };
+    const commands = new game.profile.Commands({
+      scene: game, hud, combat: { abilities: { request() {}, setAuto() {} } },
+      progress: game.profile.progressShop,
+      actions: { forfeit() {}, restartWave() {}, blocksPlay: () => false },
+    });
+    assert.equal(keys.has(79), !!search);
+    if (keys.has(79)) keys.get(79).justDown = true;
+    assert.equal(commands.openSpecializationChoicePressed(), !!search);
+    assert.equal(commands.openSpecializationChoicePressed(), false);
+  }
+});

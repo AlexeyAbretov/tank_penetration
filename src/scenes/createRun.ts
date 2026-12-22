@@ -33,6 +33,7 @@ import { DifficultyPanel } from '@/ui/difficulty/DifficultyPanel';
 import type { GameHud } from '@/ui/hud/GameHud';
 import type { SettingsPanel } from '@/ui/settings/SettingsPanel';
 import type { ShopPanel } from '@/ui/shops/ShopPanel';
+import { SpecializationChoicePanel } from '@/ui/SpecializationChoicePanel';
 import type { CommandActions, RunCommands } from './RunCommands';
 import { RunSnapshot } from './RunSnapshot';
 import { RunWallet } from './RunWallet';
@@ -77,6 +78,7 @@ type RunActions = CommandActions & {
   openWaveShop(): void;
   nextWave(): void;
   onBaseHit(amount: number): void;
+  applyChoiceLanguage(): void;
 };
 
 export type GameRun = ReturnType<typeof createRun>;
@@ -100,6 +102,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const hud = new Hud(scene, GAME, Player.baseHp());
   hud.bindFieldStages(createFieldStages(scene, isSandbox()));
   const difficulty = new DifficultyPanel(scene, GAME);
+  const choice = new SpecializationChoicePanel(scene, GAME);
   progressShop.bind(scene, actions.continueAfterDefeat, actions.askDifficulty, () => commands.syncAutoFire());
   hud.setHaste?.(1);
 
@@ -178,6 +181,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
     field.resize(fieldWidth);
     hud.layout();
     difficulty.layout();
+    choice.layout();
     settings.layout();
     shop.panel.place();
     progressShop.layout();
@@ -191,6 +195,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
     settings.applyLanguage();
     shop.applyLanguage();
     progressShop.applyLanguage();
+    actions.applyChoiceLanguage();
   });
   scene.scale.on(Phaser.Scale.Events.RESIZE, layout);
   // Настройки держат кадр боя, а декор должен смениться сразу после скрытия покупок.
@@ -217,7 +222,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
 
   return {
     hud, player, combat, projectiles, shop, settings, difficulty, clock, music, fx,
-    commands, snapshot, wallet, cycleHaste, specializations,
+    commands, snapshot, wallet, cycleHaste, specializations, choice,
   };
 }
 

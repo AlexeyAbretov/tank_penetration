@@ -17,6 +17,11 @@ export class WaveManager<Waves extends EnemyWaves = EnemyWaves> {
   nextShopBrief(): string | null {
     return this.enemyWaves.shopBrief(this.wave + 1);
   }
+
+  // Сцена открывает выбор специализации после босса. В дебаге босс бывает раньше десятой волны.
+  isBossWave(wave = this.wave): boolean {
+    return wave > 0 && this.enemyWaves.isBossWave(wave);
+  }
   // Сколько врагов из списка ещё не вышло. 0 значит, что спавн этой волны закончен.
   remainingToSpawn = 0;
   // true между волнами: отряд уже зачищен, магазин открыт или вот-вот откроется.
@@ -34,10 +39,10 @@ export class WaveManager<Waves extends EnemyWaves = EnemyWaves> {
   private fireTarget!: WorldPoint;
   // Поражение обрывает отложенные выходы. Иначе враг появится уже на экране «БАЗА РАЗБИТА».
   protected isGameOver!: () => boolean;
-  // Сцена открывает магазин. Сам менеджер про покупки не знает.
-  private onWaveCleared!: () => void;
+  // Сцена открывает магазин или выбор. Сам менеджер про покупки не знает.
+  protected onWaveCleared!: () => void;
   // Старт и зачистка волны запрашивают снимок в конце кадра. Между ними работает автозапись сцены.
-  private onProgress!: () => void;
+  protected onProgress!: () => void;
   // Сцена обновляет номер волны, при необходимости баннер и включает музыку.
   // banner — показать объявление; без него номер обновляется тихо (магазин, середина боя).
   private onWaveBegan!: (wave: number, banner?: { boss: boolean; title: string | null }) => void;

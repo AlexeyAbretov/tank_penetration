@@ -76,7 +76,7 @@ export const Physics = { Arcade: { Sprite: ArcadeSprite, Image: ArcadeImage } };
 export const Textures = { FilterMode: { NEAREST: 0 } };
 const Input = {
   Keyboard: {
-    KeyCodes: { B: 66, C: 67, F: 70, U: 85, PLUS: 187, NUMPAD_ADD: 107, ZERO: 48, NUMPAD_ZERO: 96 },
+    KeyCodes: { B: 66, C: 67, F: 70, O: 79, U: 85, PLUS: 187, NUMPAD_ADD: 107, ZERO: 48, NUMPAD_ZERO: 96 },
     JustDown(key) {
       const down = key.justDown;
       key.justDown = false;

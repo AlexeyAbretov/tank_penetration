@@ -162,7 +162,7 @@ test('справка с полным набором покупок помеща�
   for (const debug of [false, true]) {
     const { frame, hud, row } = makeHud(debug);
     hud.keys.setKeysOpen(true);
-    const baseRows = debug ? 13 : 3;
+    const baseRows = debug ? 14 : 3;
     assert.equal(hud.controlHints().length, baseRows);
     for (const id of ABILITY_IDS) row.setAbility(id, true, 0);
     const hints = hud.controlHints();

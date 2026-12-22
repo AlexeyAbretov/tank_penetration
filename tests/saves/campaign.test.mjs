@@ -283,6 +283,8 @@ function abilityBattle({ GameSceneFactory, abilityCombat, combatBonuses, prepare
   const bonuses = combatBonuses(game.profile.campaign.progressSave.load());
   game.run.shop = new game.profile.Shop(game, game.run.hud, {}, {}, bonuses,
     () => {}, () => {}, () => {}, class {});
+  game.run.choice = { isOpen: () => false, hide() {}, open() {}, applyLanguage() {} };
+  game.run.clock = { setMode() {} };
   const { combat, sounds, holds, keys } = abilityCombat(game.profile, game.run.shop.purchases, bonuses);
   game.run.combat = combat;
   game.run.ground = ground;
@@ -907,14 +909,32 @@ test('песочница сохраняется отдельно, на 50-й в�
     clock: { setMode() {} }, player: { isGameOver: false },
   };
   waves.wave = 40;
+  waves.isBossWave = () => true;
+  waves.awaitingClear = true;
+  let choiceOpen = false;
+  game.run.specializations = {
+    pending: () => null,
+    owned: () => [],
+    openChoice() {},
+    choose: () => true,
+  };
+  game.run.choice = {
+    isOpen: () => choiceOpen,
+    open() { choiceOpen = true; },
+    hide() { choiceOpen = false; },
+    applyLanguage() {},
+  };
+  game.run.snapshot.write = () => {};
   game.showWaveResult();
-  assert.equal(shops, 1);
+  assert.equal(shops, 0);
+  assert.equal(choiceOpen, true);
   assert.equal(campaign.isFinalWave(40), false);
   assert.equal(campaign.isFinalWave(50), true);
   waves.onWaveBegan = () => {};
   progressShop.panel = { show(view) { assert.equal(view.victory, true); } };
   game.continueRun({ phase: 'shop', wave: 50 });
-  assert.equal(shops, 1);
+  assert.equal(shops, 0);
+  assert.equal(choiceOpen, false);
   assert.equal(progressShop.progress.score, 250);
   assert.equal(campaign.combatSave.load(), null);
   assert.equal(data.get(combatKey), oldRun);

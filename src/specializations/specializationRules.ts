@@ -228,6 +228,14 @@ export function specializationOffer(
   if (!isSpecializationChoiceWave(wave)) {
     return null;
   }
+  return offerForOwned(owned, random);
+}
+
+// Сцена и дебаг собирают карточки по текущей сборке, без повторной проверки номера волны.
+export function offerForOwned(
+  owned: readonly OwnedSpecialization[],
+  random: () => number,
+): SpecializationOffer | null {
   if (owned.length >= SPECIALIZATION_SLOT_COUNT) {
     return upgradeOffer(owned);
   }

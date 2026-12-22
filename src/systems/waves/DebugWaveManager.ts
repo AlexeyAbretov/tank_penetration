@@ -1,4 +1,5 @@
-// Дебаг-волны. N и кнопка на счёте убивают живых и сразу открывают следующую, без магазина.
+// Дебаг-волны. N и кнопка на счёте убивают живых. Обычная волна сразу открывает следующую, без магазина.
+// Пропуск босса открывает выбор специализации, затем магазин. Последняя волна песочницы открывает победу.
 // R и кнопка на счёте стирают поле и заново объявляют тот же номер, без монет и очков.
 // Очки и монеты приходят как за убийство: и тем, кто уже на поле, и тем, кто ещё не вышел.
 // A добавляет в текущую волну ещё одного юнита. У обычной волны это тот же вид.
@@ -146,7 +147,8 @@ export class DebugWaveManager extends WaveManager<DebugEnemyWaves> {
     }
   }
 
-  // Живые умирают, ещё не вышедшие не появляются. Магазин не открывается.
+  // Живые умирают, ещё не вышедшие не появляются. Обычная волна магазин не открывает.
+  // Босс после пропуска идёт тем же путём, что обычная зачистка: сначала выбор, затем магазин.
   // Волна 0 и уже открытый магазин не пропускаются — там нечего зачищать.
   private skipToNext(): void {
     if (this.isGameOver() || this.wave < 1 || this.awaitingClear) {
@@ -156,9 +158,11 @@ export class DebugWaveManager extends WaveManager<DebugEnemyWaves> {
     this.spawnStamp += 1;
     this.finishSkippedWave();
     this.clearShots();
-    if (this.isLastWave(this.wave)) {
+    if (this.isLastWave(this.wave) || this.isBossWave()) {
       this.remainingToSpawn = 0;
-      super.tick();
+      this.awaitingClear = true;
+      this.onWaveCleared();
+      this.onProgress();
       return;
     }
     this.beginNextWave();

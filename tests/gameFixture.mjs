@@ -6,13 +6,15 @@ import { GameSceneFactory } from '@/scenes/GameSceneFactory';
 import { SpecializationBuild } from '@/specializations/specializationBuild';
 import { combatBonuses } from '@/systems/combat/combatBonuses';
 
-export { GameSceneFactory, combatBonuses, RunWallet };
+export { GameSceneFactory, combatBonuses, RunWallet, SpecializationBuild };
 export { difficultyHealth, difficultyDamage, difficultyPrice } from '@/difficulty';
 export { GAME } from '@/gameConfig';
 export { GroundDamage, readGround } from '@/systems/combat/GroundDamage';
 export { createGroundMarks } from '@/gfx/groundMarks';
 export { setLanguage, t } from '@/locale';
 export { ShopPanel } from '@/ui/shops/ShopPanel';
+export { SpecializationChoicePanel } from '@/ui/SpecializationChoicePanel';
+export { specializationChoiceView } from '@/ui/specializationChoiceView';
 export { ProgressShopPanel } from '@/ui/shops/ProgressShopPanel';
 export { WavePurchases } from '@/shops/wave/WavePurchases';
 export { abilityList } from '@/ui/hud/abilityList';
@@ -138,6 +140,7 @@ export function prepareCombat(units, shop, progress = {}) {
   };
   // Ранний выход проверяет запись урона от таймера или физики до update.
   run.difficulty = { isOpen: () => false };
+  run.choice = { isOpen: () => false, hide() {}, open() {}, applyLanguage() {} };
   game.settingsOpen = true;
   game.time = { now: 0, delayedCall() {} };
   const enemies = { getChildren: () => units, add: unit => units.push(unit) };

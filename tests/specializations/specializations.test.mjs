@@ -12,6 +12,7 @@ const {
   compatible,
   remainingCompatible,
   specializationOffer,
+  offerForOwned,
   takeAccumulatedDamage,
   roundDamage,
   applyBlastRadius,
@@ -19,6 +20,7 @@ const {
   applyFlightMs,
   incendiaryTickDamage,
 } = await load('./src/specializations/specializationRules.ts');
+const { SpecializationBuild } = await load('./src/specializations/specializationBuild.ts');
 
 function sequence(values) {
   let index = 0;
@@ -142,6 +144,31 @@ test('выбор только после босса, обычная волна �
     { id: 'he', rank: 1 },
     { id: 'crit', rank: 1 },
   ], sequence([])), null);
+});
+
+test('клик занимает слот или поднимает ранг, чужая карточка сборку не меняет', () => {
+  const build = new SpecializationBuild();
+  const offer = offerForOwned([], sequence([0.999, 0.999, 0.999, 0.999, 0.999]));
+  assert.deepEqual(offer, { kind: 'pick', ids: ['he', 'armorPiercing', 'incendiary'] });
+  build.openChoice(offer);
+  assert.equal(build.choose('crit'), false);
+  assert.deepEqual(build.owned(), []);
+  assert.equal(build.choose('he'), true);
+  assert.deepEqual(build.owned(), [{ id: 'he', rank: 1 }]);
+  assert.equal(build.pending(), null);
+
+  build.restore({
+    specializations: [{ id: 'he', rank: 1 }, { id: 'crit', rank: 2 }],
+    specializationChoice: {
+      kind: 'upgrade',
+      cards: [
+        { id: 'he', rank: 1, nextRank: 2 },
+        { id: 'crit', rank: 2, nextRank: 3 },
+      ],
+    },
+  });
+  assert.equal(build.choose('crit'), true);
+  assert.deepEqual(build.owned(), [{ id: 'he', rank: 1 }, { id: 'crit', rank: 3 }]);
 });
 
 test('урон копит дробный остаток, радиус перезарядка и полёт держат пол', () => {
