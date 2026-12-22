@@ -6,6 +6,7 @@ import { ENEMY_HASTE, enemyHasteOf } from '@/gameConfig';
 import { captureAbilityCooldowns, restoreAbilityCooldowns } from '@/saves/abilityCooldowns';
 import type { CombatSave, SavedRun } from '@/saves/CombatSave';
 import type { WaveManager } from '@/systems/waves/WaveManager';
+import type { SpecializationBuild } from '@/specializations/specializationBuild';
 import type { CombatPort } from '@/systems/combat/CombatPort';
 import type { Landmarks } from '@/systems/combat/Landmarks';
 import type { GameHud } from '@/ui/hud/GameHud';
@@ -22,6 +23,7 @@ type RunState = {
   waves: WaveManager;
   hud: GameHud;
   wallet: RunWallet;
+  specializations: SpecializationBuild;
 };
 
 export class RunSnapshot {
@@ -37,6 +39,10 @@ export class RunSnapshot {
     player.restoreHealth(saved.hp);
     // Пределы откатов зависят от уже восстановленных покупок.
     shop.restore(saved.shop);
+    this.state.specializations.restore({
+      specializations: saved.specializations,
+      specializationChoice: saved.specializationChoice,
+    });
     this.state.base?.restore(saved.baseCasings ?? 0);
     shop.syncTankStats();
     restoreAbilityCooldowns(combat.abilities, saved);
@@ -102,6 +108,7 @@ export class RunSnapshot {
       plantedMines: combat.captureMines(),
       ...wave,
       shop: shop.capture(),
+      ...this.state.specializations.capture(),
     });
   };
 }

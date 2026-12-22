@@ -9,6 +9,7 @@ export class DebugRunCommands extends RunCommands {
   private readonly hasteKey?: Phaser.Input.Keyboard.Key;
   private readonly hasteNumpad?: Phaser.Input.Keyboard.Key;
   private readonly forfeitKey?: Phaser.Input.Keyboard.Key;
+  private readonly resetSpecializationsKey?: Phaser.Input.Keyboard.Key;
 
   constructor(bindings: CommandBindings) {
     super(bindings);
@@ -18,6 +19,7 @@ export class DebugRunCommands extends RunCommands {
     this.hasteNumpad = scene.input.keyboard?.addKey(codes.NUMPAD_ADD);
     bindings.hud.onHasteCycle?.(actions.cycleHaste);
     this.forfeitKey = scene.input.keyboard?.addKey(codes.F);
+    this.resetSpecializationsKey = scene.input.keyboard?.addKey(codes.U);
     scene.events.on(DEBUG_FORFEIT_EVENT, actions.forfeit);
     // До WaveManager.bind: на том же событии сначала закрываем магазин, затем объявляем волну.
     scene.events.on(DEBUG_RESTART_WAVE_EVENT, actions.restartWave);
@@ -34,6 +36,10 @@ export class DebugRunCommands extends RunCommands {
 
   override forfeitPressed(): boolean {
     return !!this.forfeitKey && Phaser.Input.Keyboard.JustDown(this.forfeitKey);
+  }
+
+  override resetSpecializationsPressed(): boolean {
+    return !!this.resetSpecializationsKey && Phaser.Input.Keyboard.JustDown(this.resetSpecializationsKey);
   }
 
   // Скрытый ряд не пускает автоприменение. Сохранённые выключатели не трогаем.

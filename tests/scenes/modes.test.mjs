@@ -184,6 +184,24 @@ test('остановка сцены на паузе освобождает ча�
   assert.equal(game.anims.paused, false);
 });
 
+test('клавиша U сбрасывает специализации только в дебаге', () => {
+  for (const search of ['', '?debug']) {
+    const keys = new Map();
+    const { game } = battle(search, {
+      addCapture() {},
+      addKey(code) {
+        const key = { justDown: false };
+        keys.set(code, key);
+        return key;
+      },
+    });
+    assert.equal(keys.has(85), !!search);
+    if (keys.has(85)) keys.get(85).justDown = true;
+    assert.equal(game.run.commands.resetSpecializationsPressed(), !!search);
+    assert.equal(game.run.commands.resetSpecializationsPressed(), false);
+  }
+});
+
 test('оба плюса меняют темп только в дебаге', () => {
   for (const search of ['', '?debug']) {
     const keys = new Map();

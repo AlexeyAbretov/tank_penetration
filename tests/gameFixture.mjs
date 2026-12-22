@@ -3,6 +3,7 @@ import EventEmitter from 'eventemitter3';
 import { RunSnapshot } from '@/scenes/RunSnapshot';
 import { RunWallet } from '@/scenes/RunWallet';
 import { GameSceneFactory } from '@/scenes/GameSceneFactory';
+import { SpecializationBuild } from '@/specializations/specializationBuild';
 import { combatBonuses } from '@/systems/combat/combatBonuses';
 
 export { GameSceneFactory, combatBonuses, RunWallet };
@@ -113,6 +114,8 @@ export function prepareSnapshot(game, bonuses) {
   const { campaign, waves } = game.profile;
   const run = game.run;
   run.wallet = new RunWallet(run.hud, bonuses, () => run.snapshot.request(), () => run.snapshot.write());
+  // Повторный снимок той же партии сохраняет уже восстановленную сборку.
+  run.specializations ??= new SpecializationBuild();
   run.snapshot = new RunSnapshot(campaign.combatSave, { ...run, registry: game.registry, waves });
   run.snapshot.enable();
 }

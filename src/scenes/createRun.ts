@@ -21,6 +21,7 @@ import { createAmbientEmbers } from '@/gfx/particles';
 import { onLanguage } from '@/locale';
 import type { Campaign } from '@/saves/campaignResume';
 import type { WavePurchases } from '@/shops/wave/WavePurchases';
+import { SpecializationBuild } from '@/specializations/specializationBuild';
 import type { BattleEffects } from '@/sounds/BattleEffects';
 import type { BattleMusic } from '@/sounds/BattleMusic';
 import { combatBonuses, type CombatBonuses } from '@/systems/combat/combatBonuses';
@@ -127,8 +128,10 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const combat = new Combat(scene, player.tank, enemies, shop.purchases, bonuses, enemyShots,
     { onKill: wallet.reward, onBaseHit: actions.onBaseHit, baseHealthRatio: () => player.healthRatio,
       onTankShot: base?.shot, markGround: ground?.mark, onFieldImpact: landmarks?.impact }, fx);
+  const specializations = new SpecializationBuild();
   const snapshot = new RunSnapshot(campaign.combatSave, {
     registry: scene.registry, wallet, player, shop, combat, waves, hud, ground, base, landmarks,
+    specializations,
   });
   const settings = createSettings(scene, profile.SettingsView, music, fx, actions.closeSettings);
   const commands = new Commands({ scene, hud, combat, progress: progressShop, actions });
@@ -214,7 +217,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
 
   return {
     hud, player, combat, projectiles, shop, settings, difficulty, clock, music, fx,
-    commands, snapshot, wallet, cycleHaste,
+    commands, snapshot, wallet, cycleHaste, specializations,
   };
 }
 

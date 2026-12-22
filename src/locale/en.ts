@@ -267,5 +267,6 @@ export const en: Locale = {
     restart: { key: 'R', action: 'restart wave' },
     skip: { key: 'N', action: 'skip wave' },
     lose: { key: 'F', action: 'lose' },
+    resetSpecializations: { key: 'U', action: 'reset specializations' },
   },
 };

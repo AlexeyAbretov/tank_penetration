@@ -19,6 +19,10 @@ import { Tank } from '@/entities/tank/Tank';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
 import { GAME } from '@/gameConfig';
 import { maxBaseCasings } from '@/gfx/baseDecor';
+import {
+  readSpecializationSave,
+  type SpecializationSave,
+} from '@/specializations/specializationBuild';
 import { readGround } from '@/systems/combat/GroundDamage';
 import { readLandmarks, type LandmarkState } from '@/systems/combat/Landmarks';
 import { MAX_WAVE_SIZE } from '@/systems/waves/planWave';
@@ -136,6 +140,10 @@ export type SavedRun = {
   enemies: EnemySave[];
   plantedMines: PlantedMineSave[];
   shop: ShopSave;
+  // Два слота сборки. Старая запись без поля — пустые слоты.
+  specializations: SpecializationSave['specializations'];
+  // Открытый выбор после босса. Старая запись без поля — выбора нет.
+  specializationChoice: SpecializationSave['specializationChoice'];
 };
 
 export class CombatSave {
@@ -278,6 +286,7 @@ function parseRun(value: unknown, hpMax: number, maxHaste: number): SavedRun | n
     enemies: enemies.filter((enemy) => enemy.hp > 0),
     plantedMines,
     shop,
+    ...readSpecializationSave(value.specializations, value.specializationChoice),
   };
 }
 

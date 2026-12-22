@@ -88,6 +88,10 @@ export class RunCommands {
     return false;
   }
 
+  resetSpecializationsPressed(): boolean {
+    return false;
+  }
+
   pausePressed(): boolean {
     return !!this.pauseKey && Phaser.Input.Keyboard.JustDown(this.pauseKey);
   }

@@ -749,6 +749,137 @@ test('сложность раздельно меняет здоровье, ур�
   }
 });
 
+test('старая партия без специализаций, запись слотов и открытого выбора переживают повторное чтение', async () => {
+  const data = new Map([[combatKey, oldRun]]);
+  const fixture = await loadGame(data);
+  function resume() {
+    const { game } = abilityBattle(fixture);
+    game.continueRun(game.profile.campaign.combatSave.load());
+    return game;
+  }
+  const first = resume();
+  assert.deepEqual(first.run.specializations.capture(), {
+    specializations: [null, null],
+    specializationChoice: null,
+  });
+  first.run.specializations.restore({
+    specializations: [{ id: 'he', rank: 2 }, null],
+    specializationChoice: { kind: 'pick', ids: ['incendiary', 'doubleShot', 'crit'] },
+  });
+  first.run.snapshot.write();
+  const saved = JSON.parse(data.get(combatKey));
+  assert.deepEqual(saved.specializations, [{ id: 'he', rank: 2 }, null]);
+  assert.deepEqual(saved.specializationChoice, { kind: 'pick', ids: ['incendiary', 'doubleShot', 'crit'] });
+
+  const next = resume();
+  assert.deepEqual(next.run.specializations.owned(), [{ id: 'he', rank: 2 }]);
+  assert.deepEqual(next.run.specializations.capture().specializationChoice, {
+    kind: 'pick', ids: ['incendiary', 'doubleShot', 'crit'],
+  });
+  next.run.snapshot.write();
+  assert.deepEqual(JSON.parse(data.get(combatKey)).specializationChoice, saved.specializationChoice);
+
+  next.run.specializations.restore({
+    specializations: [{ id: 'he', rank: 2 }, { id: 'crit', rank: 1 }],
+    specializationChoice: {
+      kind: 'upgrade',
+      cards: [
+        { id: 'he', rank: 2, nextRank: 3 },
+        { id: 'crit', rank: 1, nextRank: 2 },
+      ],
+    },
+  });
+  next.run.snapshot.write();
+  const upgraded = resume();
+  assert.deepEqual(upgraded.run.specializations.owned(), [
+    { id: 'he', rank: 2 },
+    { id: 'crit', rank: 1 },
+  ]);
+  assert.deepEqual(upgraded.run.specializations.capture().specializationChoice, {
+    kind: 'upgrade',
+    cards: [
+      { id: 'he', rank: 2, nextRank: 3 },
+      { id: 'crit', rank: 1, nextRank: 2 },
+    ],
+  });
+});
+
+test('битая сборка не стирает партию, поражение уносит слоты, «В бой» начинает пустым', async () => {
+  const data = new Map([[combatKey, JSON.stringify({
+    ...JSON.parse(oldRun),
+    specializations: [{ id: 'he', rank: 9 }, { id: 'armorPiercing', rank: 1 }],
+    specializationChoice: { kind: 'pick', ids: ['cassette', 'missing'] },
+  })]]);
+  const fixture = await loadGame(data);
+  const saved = fixture.GameSceneFactory.scenes()[3].profile.campaign.combatSave.load();
+  assert.equal(saved.wave, 4);
+  assert.deepEqual(saved.specializations, [null, { id: 'armorPiercing', rank: 1 }]);
+  assert.equal(saved.specializationChoice, null);
+
+  const run = await battle(1);
+  run.game.run.specializations.restore({
+    specializations: [{ id: 'crit', rank: 3 }, null],
+    specializationChoice: { kind: 'pick', ids: ['he', 'incendiary', 'cassette'] },
+  });
+  run.game.run.snapshot.write();
+  assert.deepEqual(JSON.parse(run.data.get(combatKey)).specializations, [{ id: 'crit', rank: 3 }, null]);
+  run.game.run.combat.hurtEnemy(run.units[0], 1);
+  run.game.onBaseHit(100);
+  run.game.update(0, 16);
+  run.game.run.snapshot.write();
+  assert.equal(run.data.has(combatKey), false);
+
+  const freshData = new Map();
+  const fresh = abilityBattle(await loadGame(freshData));
+  fresh.game.run.snapshot.write();
+  assert.deepEqual(fresh.game.run.specializations.capture(), {
+    specializations: [null, null],
+    specializationChoice: null,
+  });
+  assert.deepEqual(JSON.parse(freshData.get(combatKey)).specializations, [null, null]);
+  assert.equal(JSON.parse(freshData.get(combatKey)).specializationChoice, null);
+});
+
+test('в дебаге сброс слотов очищает сборку и запись, обычную партию не трогает', async () => {
+  const debugKey = 'tank-penetration-combat:debug';
+  const player = JSON.stringify({
+    ...JSON.parse(oldRun),
+    specializations: [{ id: 'he', rank: 1 }, null],
+  });
+  const data = new Map([
+    [combatKey, player],
+    [debugKey, JSON.stringify({
+      ...JSON.parse(oldRun),
+      specializations: [{ id: 'doubleShot', rank: 4 }, { id: 'crit', rank: 2 }],
+      specializationChoice: {
+        kind: 'upgrade',
+        cards: [
+          { id: 'doubleShot', rank: 4, nextRank: 5 },
+          { id: 'crit', rank: 2, nextRank: 3 },
+        ],
+      },
+    })],
+  ]);
+  const fixture = await loadGame(data, true);
+  const first = abilityBattle(fixture);
+  Object.assign(first.game.run.shop.purchases, { laser: {}, flame: {}, salvo: {} });
+  first.game.continueRun(first.game.profile.campaign.combatSave.load());
+  assert.deepEqual(first.game.run.specializations.owned(), [
+    { id: 'doubleShot', rank: 4 },
+    { id: 'crit', rank: 2 },
+  ]);
+  first.game.run.specializations.reset();
+  first.game.run.snapshot.write();
+  const next = abilityBattle(fixture);
+  Object.assign(next.game.run.shop.purchases, { laser: {}, flame: {}, salvo: {} });
+  next.game.continueRun(next.game.profile.campaign.combatSave.load());
+  assert.deepEqual(next.game.run.specializations.capture(), {
+    specializations: [null, null],
+    specializationChoice: null,
+  });
+  assert.equal(data.get(combatKey), player);
+});
+
 test('песочница сохраняется отдельно, на 50-й волне открывает победу вместо волны 51', async () => {
   const data = new Map([[combatKey, oldRun], [difficultyKey, 'hard'], [progressKey, oldProgress]]);
   const { GameSceneFactory, difficultyPrice } = await loadGame(data);

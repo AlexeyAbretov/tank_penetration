@@ -4,6 +4,7 @@
 
 import { ENEMY_HASTE } from '@/gameConfig';
 import { TankDebugBaseHp } from '@/entities/tank/TankDebugBaseHp';
+import { emptySpecializationSave } from '@/specializations/specializationBuild';
 import { CombatSave, type SavedRun } from './CombatSave';
 
 const DEBUG_KEY = 'tank-penetration-combat:debug';
@@ -106,6 +107,7 @@ export class DebugCombatSave extends CombatSave {
         napalmDuration: 0,
         napalmDamage: 0,
       },
+      ...emptySpecializationSave(),
     };
   }
 }

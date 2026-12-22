@@ -286,6 +286,7 @@ export const ru = {
     restart: { key: 'R', action: 'перезапуск волны' },
     skip: { key: 'N', action: 'пропуск волны' },
     lose: { key: 'F', action: 'проигрыш' },
+    resetSpecializations: { key: 'U', action: 'сброс специализаций' },
   },
 };
 

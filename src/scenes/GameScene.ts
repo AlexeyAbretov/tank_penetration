@@ -110,6 +110,10 @@ export class GameScene extends Phaser.Scene {
     if (commands.hastePressed()) {
       this.run.cycleHaste();
     }
+    if (commands.resetSpecializationsPressed()) {
+      this.run.specializations.reset();
+      this.run.snapshot.write();
+    }
 
     const fighting = clock.fighting;
     // В магазине доигрывают начатые эффекты, а перезарядка ждёт боя.

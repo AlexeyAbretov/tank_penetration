@@ -65,6 +65,7 @@ export class DebugGameHud extends GameHud {
       debug.restart,
       debug.skip,
       debug.lose,
+      debug.resetSpecializations,
     ];
   }
 
