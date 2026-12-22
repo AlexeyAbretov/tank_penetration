@@ -23,11 +23,13 @@ export type HeRankStats = {
 
 export type ArmorPiercingRankStats = {
   radiusMul: number;
+  firstPierceChance: number;
   secondPierceChance: number;
   vehicleDamageMul: number;
 };
 
 export type IncendiaryRankStats = {
+  fireChance: number;
   burnMs: number;
   patchRadiusMul: number;
   reloadMul: number;
@@ -96,36 +98,36 @@ const FORBIDDEN_PAIRS: ReadonlyArray<readonly [SpecializationId, SpecializationI
 ];
 
 const HE_RANKS: Record<SpecializationRank, HeRankStats> = {
-  1: { radiusMul: 1.50, directHitMul: 0.80 },
-  2: { radiusMul: 1.60, directHitMul: 0.84 },
-  3: { radiusMul: 1.70, directHitMul: 0.88 },
-  4: { radiusMul: 1.80, directHitMul: 0.92 },
-  5: { radiusMul: 1.90, directHitMul: 0.95 },
+  1: { radiusMul: 1.05, directHitMul: 0.80 },
+  2: { radiusMul: 1.11, directHitMul: 0.84 },
+  3: { radiusMul: 1.18, directHitMul: 0.88 },
+  4: { radiusMul: 1.24, directHitMul: 0.92 },
+  5: { radiusMul: 1.30, directHitMul: 0.95 },
 };
 
 const ARMOR_PIERCING_RANKS: Record<SpecializationRank, ArmorPiercingRankStats> = {
-  1: { radiusMul: 0.65, secondPierceChance: 0, vehicleDamageMul: 1 },
-  2: { radiusMul: 0.72, secondPierceChance: 0.15, vehicleDamageMul: 1 },
-  3: { radiusMul: 0.78, secondPierceChance: 0.25, vehicleDamageMul: 1 },
-  4: { radiusMul: 0.84, secondPierceChance: 0.35, vehicleDamageMul: 1 },
-  5: { radiusMul: 0.90, secondPierceChance: 0.50, vehicleDamageMul: 1.10 },
+  1: { radiusMul: 0.65, firstPierceChance: 0.20, secondPierceChance: 0, vehicleDamageMul: 1 },
+  2: { radiusMul: 0.72, firstPierceChance: 0.40, secondPierceChance: 0.15, vehicleDamageMul: 1 },
+  3: { radiusMul: 0.78, firstPierceChance: 0.60, secondPierceChance: 0.25, vehicleDamageMul: 1 },
+  4: { radiusMul: 0.84, firstPierceChance: 0.80, secondPierceChance: 0.35, vehicleDamageMul: 1 },
+  5: { radiusMul: 0.90, firstPierceChance: 1.00, secondPierceChance: 0.50, vehicleDamageMul: 1.10 },
 };
 
 const INCENDIARY_RANKS: Record<SpecializationRank, IncendiaryRankStats> = {
-  1: { burnMs: 2000, patchRadiusMul: 0.70, reloadMul: 1.15, fireShare: 0.20 },
-  2: { burnMs: 2500, patchRadiusMul: 0.80, reloadMul: 1.12, fireShare: 0.20 },
-  3: { burnMs: 3000, patchRadiusMul: 0.90, reloadMul: 1.09, fireShare: 0.20 },
-  4: { burnMs: 3500, patchRadiusMul: 1.00, reloadMul: 1.06, fireShare: 0.20 },
-  5: { burnMs: 4000, patchRadiusMul: 1.10, reloadMul: 1.03, fireShare: 0.25 },
+  1: { fireChance: 0.10, burnMs: 2000, patchRadiusMul: 0.70, reloadMul: 1.15, fireShare: 0.20 },
+  2: { fireChance: 0.18, burnMs: 2500, patchRadiusMul: 0.80, reloadMul: 1.12, fireShare: 0.20 },
+  3: { fireChance: 0.25, burnMs: 3000, patchRadiusMul: 0.90, reloadMul: 1.09, fireShare: 0.20 },
+  4: { fireChance: 0.33, burnMs: 3500, patchRadiusMul: 1.00, reloadMul: 1.06, fireShare: 0.20 },
+  5: { fireChance: 0.40, burnMs: 4000, patchRadiusMul: 1.10, reloadMul: 1.03, fireShare: 0.25 },
 };
 
 // Штраф перезарядки двойного выстрела ранги не снимают.
 const DOUBLE_SHOT_RANKS: Record<SpecializationRank, DoubleShotRankStats> = {
-  1: { secondChance: 0.40, shellDamageMul: 0.75, spreadDeg: 4, reloadMul: 1.80 },
-  2: { secondChance: 0.55, shellDamageMul: 0.80, spreadDeg: 3, reloadMul: 1.80 },
-  3: { secondChance: 0.70, shellDamageMul: 0.84, spreadDeg: 3, reloadMul: 1.80 },
-  4: { secondChance: 0.85, shellDamageMul: 0.88, spreadDeg: 2, reloadMul: 1.80 },
-  5: { secondChance: 1.00, shellDamageMul: 0.92, spreadDeg: 2, reloadMul: 1.80 },
+  1: { secondChance: 0.30, shellDamageMul: 0.75, spreadDeg: 4, reloadMul: 1.80 },
+  2: { secondChance: 0.40, shellDamageMul: 0.80, spreadDeg: 3, reloadMul: 1.80 },
+  3: { secondChance: 0.50, shellDamageMul: 0.84, spreadDeg: 3, reloadMul: 1.80 },
+  4: { secondChance: 0.60, shellDamageMul: 0.88, spreadDeg: 2, reloadMul: 1.80 },
+  5: { secondChance: 0.70, shellDamageMul: 0.92, spreadDeg: 2, reloadMul: 1.80 },
 };
 
 const CRIT_RANKS: Record<SpecializationRank, CritRankStats> = {
@@ -138,11 +140,11 @@ const CRIT_RANKS: Record<SpecializationRank, CritRankStats> = {
 
 // Штраф перезарядки кассеты ранги не снимают.
 const CASSETTE_RANKS: Record<SpecializationRank, CassetteRankStats> = {
-  1: { splitChance: 0.40, fragmentCount: 3, burstDamageMul: 0.80, fragmentDamageShare: 0.30, fragmentRadius: 6, reloadMul: 1.60 },
-  2: { splitChance: 0.52, fragmentCount: 3, burstDamageMul: 0.84, fragmentDamageShare: 0.34, fragmentRadius: 6, reloadMul: 1.60 },
-  3: { splitChance: 0.64, fragmentCount: 4, burstDamageMul: 0.88, fragmentDamageShare: 0.36, fragmentRadius: 7, reloadMul: 1.60 },
-  4: { splitChance: 0.76, fragmentCount: 4, burstDamageMul: 0.92, fragmentDamageShare: 0.40, fragmentRadius: 7, reloadMul: 1.60 },
-  5: { splitChance: 0.90, fragmentCount: 5, burstDamageMul: 0.95, fragmentDamageShare: 0.45, fragmentRadius: 8, reloadMul: 1.60 },
+  1: { splitChance: 0.10, fragmentCount: 3, burstDamageMul: 0.80, fragmentDamageShare: 0.30, fragmentRadius: 6, reloadMul: 1.60 },
+  2: { splitChance: 0.23, fragmentCount: 3, burstDamageMul: 0.84, fragmentDamageShare: 0.34, fragmentRadius: 6, reloadMul: 1.60 },
+  3: { splitChance: 0.35, fragmentCount: 4, burstDamageMul: 0.88, fragmentDamageShare: 0.36, fragmentRadius: 7, reloadMul: 1.60 },
+  4: { splitChance: 0.48, fragmentCount: 4, burstDamageMul: 0.92, fragmentDamageShare: 0.40, fragmentRadius: 7, reloadMul: 1.60 },
+  5: { splitChance: 0.60, fragmentCount: 5, burstDamageMul: 0.95, fragmentDamageShare: 0.45, fragmentRadius: 8, reloadMul: 1.60 },
 };
 
 const RANK_TABLE: { [K in SpecializationId]: Record<SpecializationRank, SpecializationRankStats[K]> } = {

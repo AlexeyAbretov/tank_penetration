@@ -64,7 +64,7 @@ export function rankLines(id: SpecializationId, rank: SpecializationRank): Speci
   if (id === 'armorPiercing') {
     const stats = rankStats('armorPiercing', rank);
     const lines: SpecializationChoiceLine[] = [
-      { label: stat.pierce, now: copy.always },
+      { label: stat.pierce, now: copy.share(pct(stats.firstPierceChance)) },
       { label: stat.radius, now: signedPct(stats.radiusMul) },
     ];
     if (stats.secondPierceChance > 0) {
@@ -78,6 +78,7 @@ export function rankLines(id: SpecializationId, rank: SpecializationRank): Speci
   if (id === 'incendiary') {
     const stats = rankStats('incendiary', rank);
     return [
+      { label: stat.fireChance, now: copy.share(pct(stats.fireChance)) },
       { label: stat.fireShare, now: copy.share(pct(stats.fireShare)) },
       { label: stat.burn, now: copy.seconds(seconds(stats.burnMs)) },
       { label: stat.patch, now: copy.share(pct(stats.patchRadiusMul)) },

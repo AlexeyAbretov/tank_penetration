@@ -60,7 +60,7 @@ function fire({
     }
   }
   const flight = {
-    pierceLeft: pierceLeft ?? pierceLeftForShot(specializationShot(build.owned()), false),
+    pierceLeft: pierceLeft ?? pierceLeftForShot(specializationShot(build.owned()), false, () => 0),
     passed: [],
     piercedAny: false,
     crit,
@@ -114,22 +114,28 @@ function fire({
 test('сборка фугаса, бронебойного и крита даёт множители ранга, остальные слоты выстрел не меняют', () => {
   assert.deepEqual(specializationShot([]), {
     radiusMul: 1, reloadMul: 1, directHitMul: 1, shellDamageMul: 1, burstDamageMul: 1,
-    alwaysFirstPierce: false, secondPierceChance: 0, vehicleDamageMul: 1, explodeAtEdge: false,
+    firstPierceChance: 0, secondPierceChance: 0, vehicleDamageMul: 1, explodeAtEdge: false,
     critChance: 0, critMul: 1, bossCritMul: 1, secondChance: 0, spreadDeg: 0,
-    splitChance: 0, fragmentCount: 0, fragmentDamageShare: 0, fragmentRadius: 0,
+    fireChance: 0, splitChance: 0, fragmentCount: 0, fragmentDamageShare: 0, fragmentRadius: 0,
   });
-  assert.equal(shotBlastRadius(10, [{ id: 'he', rank: 1 }]), 15);
+  assert.equal(shotBlastRadius(10, [{ id: 'he', rank: 1 }]), 11);
+  assert.equal(shotBlastRadius(10, [{ id: 'he', rank: 5 }]), 13);
   assert.equal(shotBlastRadius(10, [{ id: 'armorPiercing', rank: 1 }]), 7);
   assert.equal(shotReloadMs(1000, [{ id: 'crit', rank: 1 }]), 1100);
-  assert.equal(shotPierceChance(0, [{ id: 'armorPiercing', rank: 1 }]), 100);
+  assert.equal(shotPierceChance(0, [{ id: 'armorPiercing', rank: 1 }]), 20);
+  assert.equal(shotPierceChance(0, [{ id: 'armorPiercing', rank: 5 }]), 100);
   assert.equal(shotPierceChance(20, []), 20);
   assert.equal(specializationShot([{ id: 'doubleShot', rank: 1 }]).reloadMul, 1.8);
   assert.equal(specializationShot([{ id: 'cassette', rank: 1 }]).reloadMul, 1.6);
   assert.equal(specializationShot([{ id: 'incendiary', rank: 1 }]).reloadMul, 1.15);
+  assert.equal(specializationShot([{ id: 'incendiary', rank: 1 }]).fireChance, 0.10);
+  assert.equal(specializationShot([{ id: 'incendiary', rank: 5 }]).fireChance, 0.40);
   assert.equal(shotReloadMs(1000, [{ id: 'incendiary', rank: 1 }]), 1150);
   assert.equal(shotReloadMs(1000, [{ id: 'incendiary', rank: 5 }]), 1030);
-  assert.equal(pierceLeftForShot(specializationShot([{ id: 'armorPiercing', rank: 1 }]), false), 1);
-  assert.equal(pierceLeftForShot(specializationShot([{ id: 'armorPiercing', rank: 1 }]), true), 2);
+  assert.equal(pierceLeftForShot(specializationShot([{ id: 'armorPiercing', rank: 1 }]), false, () => 0), 1);
+  assert.equal(pierceLeftForShot(specializationShot([{ id: 'armorPiercing', rank: 1 }]), false, () => 0.20), 0);
+  assert.equal(pierceLeftForShot(specializationShot([{ id: 'armorPiercing', rank: 5 }]), false, () => 0.99), 1);
+  assert.equal(pierceLeftForShot(specializationShot([{ id: 'armorPiercing', rank: 1 }]), true, () => 0.99), 2);
   assert.equal(pierceLeftForShot(specializationShot([]), true), 1);
 });
 
@@ -144,7 +150,7 @@ test('фугас режет прямое попадание и оставляе�
   assert.equal(first.blasts.length, 1);
 });
 
-test('фугас ранга 1 расширяет стартовый радиус 10 до 15 и достаёт соседа сбоку', () => {
+test('фугас ранга 1 расширяет стартовый радиус 10 до 11 и достаёт соседа сбоку', () => {
   const plain = fire({
     units: [soldier(200, 46, 'передний'), soldier(200, 46, 'сбоку', 32)],
     steps: [240],
@@ -172,7 +178,7 @@ test('цель прямого попадания фугаса второй ра�
   assert.equal(result.damages[1], 10);
 });
 
-test('бронебойный всегда прошивает первую цель и режет радиус', () => {
+test('бронебойный прошивает первую цель по шансу ранга и режет радиус', () => {
   const pierced = fire({
     units: [soldier(170, 20), soldier(210, 20, 'второй')],
     owned: [{ id: 'armorPiercing', rank: 1 }],
@@ -182,6 +188,16 @@ test('бронебойный всегда прошивает первую цел
   assert.deepEqual(pierced.passed, ['солдат']);
   assert.equal(pierced.blasts.length, 1);
   assert.equal(pierced.radius, 7);
+
+  const missed = fire({
+    units: [soldier(170, 20), soldier(210, 20, 'второй')],
+    owned: [{ id: 'armorPiercing', rank: 1 }],
+    pierceLeft: 0,
+    steps: [240],
+  });
+  assert.deepEqual(missed.hits, ['солдат']);
+  assert.deepEqual(missed.passed, []);
+  assert.equal(missed.blasts.length, 1);
 });
 
 test('бронебойный в точке выхода из пехоты брызжет кровью, из техники — искрами', (t) => {
@@ -383,11 +399,11 @@ test('строка характеристик показывает радиус,
   assert.deepEqual(seen.at(-1).slice(0, 5), [1, 10, 0, 1000, 2000]);
   build.grant('he');
   shop.syncTankStats();
-  assert.deepEqual(seen.at(-1).slice(0, 5), [1, 15, 0, 1000, 2000]);
+  assert.deepEqual(seen.at(-1).slice(0, 5), [1, 11, 0, 1000, 2000]);
   build.reset();
   build.grant('armorPiercing');
   shop.syncTankStats();
-  assert.deepEqual(seen.at(-1).slice(0, 5), [1, 7, 100, 1000, 2000]);
+  assert.deepEqual(seen.at(-1).slice(0, 5), [1, 7, 20, 1000, 2000]);
   build.reset();
   build.grant('crit');
   shop.syncTankStats();

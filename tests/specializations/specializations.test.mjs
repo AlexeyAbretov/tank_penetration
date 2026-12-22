@@ -40,19 +40,26 @@ test('в пуле первой версии шесть специализаци�
     'he', 'armorPiercing', 'incendiary', 'doubleShot', 'crit', 'cassette',
   ]);
   assert.equal(MAX_SPECIALIZATION_RANK, 5);
-  assert.deepEqual(rankStats('he', 1), { radiusMul: 1.5, directHitMul: 0.8 });
-  assert.deepEqual(rankStats('he', 5), { radiusMul: 1.9, directHitMul: 0.95 });
+  assert.deepEqual(rankStats('he', 1), { radiusMul: 1.05, directHitMul: 0.8 });
+  assert.deepEqual(rankStats('he', 5), { radiusMul: 1.3, directHitMul: 0.95 });
+  assert.equal(rankStats('armorPiercing', 1).firstPierceChance, 0.20);
   assert.equal(rankStats('armorPiercing', 1).secondPierceChance, 0);
+  assert.equal(rankStats('armorPiercing', 5).firstPierceChance, 1);
   assert.equal(rankStats('armorPiercing', 5).vehicleDamageMul, 1.1);
   assert.equal(rankStats('incendiary', 1).burnMs, 2000);
+  assert.equal(rankStats('incendiary', 1).fireChance, 0.10);
+  assert.equal(rankStats('incendiary', 5).fireChance, 0.40);
   assert.equal(rankStats('incendiary', 5).fireShare, 0.25);
   assert.equal(rankStats('doubleShot', 1).reloadMul, 1.8);
+  assert.equal(rankStats('doubleShot', 1).secondChance, 0.30);
   assert.equal(rankStats('doubleShot', 5).reloadMul, 1.8);
-  assert.equal(rankStats('doubleShot', 5).secondChance, 1);
+  assert.equal(rankStats('doubleShot', 5).secondChance, 0.70);
   assert.equal(rankStats('crit', 1).multiplier, 2.5);
   assert.equal(rankStats('crit', 5).bossMultiplier, 3.3);
   assert.equal(rankStats('cassette', 1).reloadMul, 1.6);
+  assert.equal(rankStats('cassette', 1).splitChance, 0.10);
   assert.equal(rankStats('cassette', 5).reloadMul, 1.6);
+  assert.equal(rankStats('cassette', 5).splitChance, 0.60);
   assert.equal(rankStats('cassette', 5).fragmentCount, 5);
 });
 

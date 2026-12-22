@@ -1,4 +1,4 @@
-// Зажигательный оставляет огонь после наземного разрыва. Попадание по воздуху поджигает цель без пятна.
+// Зажигательный с шансом оставляет огонь после наземного разрыва. Попадание по воздуху поджигает цель без пятна.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import EventEmitter from 'eventemitter3';
@@ -57,7 +57,7 @@ function soldier(x, name = 'пехота', y = 360) {
   });
 }
 
-function makeCombat({ owned = [{ id: 'incendiary', rank: 1 }], damage = 10, random = () => 0.99 } = {}) {
+function makeCombat({ owned = [{ id: 'incendiary', rank: 1 }], damage = 10, random = () => 0 } = {}) {
   const scene = sceneWithFire();
   const shells = [];
   const soldiers = [];
@@ -324,12 +324,103 @@ test('фугас расширяет пятно уже увеличенным р�
     battle.combat.shoot();
     battle.fly(battle.shells[0], 240);
     battle.combat.tick(16, false, false);
-    assert.equal(battle.combat.incendiaryPatches.snapshot()[0].radius, incendiaryPatchRadius(15, 1));
+    assert.equal(battle.combat.incendiaryPatches.snapshot()[0].radius, incendiaryPatchRadius(11, 1));
     battle.combat.tick(1000, false, false);
     assert.ok(near.hits.includes(2));
     assert.equal(far.hits?.includes(2) ?? false, false);
   } finally {
     battle.restore();
+  }
+});
+
+test('без шанса огня пятно не появляется и воздух не горит, штраф перезарядки остаётся', () => {
+  const battle = makeCombat({ random: () => 0.99 });
+  const unit = battle.add(soldier(200));
+  try {
+    battle.combat.shoot();
+    battle.fly(battle.shells[0], 240);
+    battle.combat.tick(16, false, false);
+    assert.equal(battle.combat.incendiaryPatches.snapshot().length, 0);
+    assert.deepEqual(unit.hits, [10]);
+    battle.combat.tick(1000, false, false);
+    assert.deepEqual(unit.hits, [10]);
+  } finally {
+    battle.restore();
+  }
+
+  const air = makeCombat({ random: () => 0.99 });
+  const heli = air.add(Object.assign(Object.create(Helicopter.prototype), soldier(200, 'вертолёт'), {
+    hitRect: () => ({ left: 170, top: 300, right: 230, bottom: 360 }),
+    takes: Helicopter.prototype.takes,
+  }));
+  try {
+    air.combat.shoot();
+    air.fly(air.shells[0], 240);
+    air.combat.tick(16, false, false);
+    assert.equal(air.combat.incendiaryPatches.snapshot().length, 0);
+    assert.deepEqual(heli.hits, [10]);
+    air.combat.tick(1000, false, false);
+    assert.deepEqual(heli.hits, [10]);
+  } finally {
+    air.restore();
+  }
+});
+
+test('шанс огня растёт с рангом: на первом 10% проходит, на пятом 40% ещё может не сработать', () => {
+  const rank1 = makeCombat({
+    owned: [{ id: 'incendiary', rank: 1 }],
+    random: () => 0.09,
+  });
+  rank1.add(soldier(200));
+  try {
+    rank1.combat.shoot();
+    rank1.fly(rank1.shells[0], 240);
+    rank1.combat.tick(16, false, false);
+    assert.equal(rank1.combat.incendiaryPatches.snapshot().length, 1);
+  } finally {
+    rank1.restore();
+  }
+
+  const rank1Miss = makeCombat({
+    owned: [{ id: 'incendiary', rank: 1 }],
+    random: () => 0.10,
+  });
+  rank1Miss.add(soldier(200));
+  try {
+    rank1Miss.combat.shoot();
+    rank1Miss.fly(rank1Miss.shells[0], 240);
+    rank1Miss.combat.tick(16, false, false);
+    assert.equal(rank1Miss.combat.incendiaryPatches.snapshot().length, 0);
+  } finally {
+    rank1Miss.restore();
+  }
+
+  const rank5 = makeCombat({
+    owned: [{ id: 'incendiary', rank: 5 }],
+    random: () => 0.39,
+  });
+  rank5.add(soldier(200));
+  try {
+    rank5.combat.shoot();
+    rank5.fly(rank5.shells[0], 240);
+    rank5.combat.tick(16, false, false);
+    assert.equal(rank5.combat.incendiaryPatches.snapshot().length, 1);
+  } finally {
+    rank5.restore();
+  }
+
+  const rank5Miss = makeCombat({
+    owned: [{ id: 'incendiary', rank: 5 }],
+    random: () => 0.40,
+  });
+  rank5Miss.add(soldier(200));
+  try {
+    rank5Miss.combat.shoot();
+    rank5Miss.fly(rank5Miss.shells[0], 240);
+    rank5Miss.combat.tick(16, false, false);
+    assert.equal(rank5Miss.combat.incendiaryPatches.snapshot().length, 0);
+  } finally {
+    rank5Miss.restore();
   }
 });
 

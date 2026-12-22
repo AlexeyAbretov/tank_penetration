@@ -13,7 +13,7 @@ export type SpecializationShot = {
   directHitMul: number;
   shellDamageMul: number;
   burstDamageMul: number;
-  alwaysFirstPierce: boolean;
+  firstPierceChance: number;
   secondPierceChance: number;
   vehicleDamageMul: number;
   explodeAtEdge: boolean;
@@ -22,6 +22,7 @@ export type SpecializationShot = {
   bossCritMul: number;
   secondChance: number;
   spreadDeg: number;
+  fireChance: number;
   splitChance: number;
   fragmentCount: number;
   fragmentDamageShare: number;
@@ -34,7 +35,7 @@ const EMPTY_SHOT: SpecializationShot = {
   directHitMul: 1,
   shellDamageMul: 1,
   burstDamageMul: 1,
-  alwaysFirstPierce: false,
+  firstPierceChance: 0,
   secondPierceChance: 0,
   vehicleDamageMul: 1,
   explodeAtEdge: false,
@@ -43,6 +44,7 @@ const EMPTY_SHOT: SpecializationShot = {
   bossCritMul: 1,
   secondChance: 0,
   spreadDeg: 0,
+  fireChance: 0,
   splitChance: 0,
   fragmentCount: 0,
   fragmentDamageShare: 0,
@@ -57,11 +59,13 @@ export function specializationShot(owned: readonly OwnedSpecialization[]): Speci
       shot.radiusMul *= stats.radiusMul;
       shot.directHitMul *= stats.directHitMul;
     } else if (slot.id === 'incendiary') {
-      shot.reloadMul *= rankStats('incendiary', slot.rank).reloadMul;
+      const stats = rankStats('incendiary', slot.rank);
+      shot.reloadMul *= stats.reloadMul;
+      shot.fireChance = stats.fireChance;
     } else if (slot.id === 'armorPiercing') {
       const stats = rankStats('armorPiercing', slot.rank);
       shot.radiusMul *= stats.radiusMul;
-      shot.alwaysFirstPierce = true;
+      shot.firstPierceChance = stats.firstPierceChance;
       shot.secondPierceChance = stats.secondPierceChance;
       shot.vehicleDamageMul = stats.vehicleDamageMul;
       shot.explodeAtEdge = true;
@@ -104,9 +108,10 @@ export function shotShellDamage(baseDamage: number, owned: readonly OwnedSpecial
   return baseDamage * shot.shellDamageMul * shot.burstDamageMul;
 }
 
-// Над полем пробивание бронебойного — первая цель всегда, иначе остаётся шанс магазина.
+// Над полем пробивание бронебойного — шанс первой цели, иначе остаётся шанс магазина.
 export function shotPierceChance(baseChance: number, owned: readonly OwnedSpecialization[]): number {
-  return specializationShot(owned).alwaysFirstPierce ? 100 : baseChance;
+  const chance = specializationShot(owned).firstPierceChance;
+  return chance > 0 ? Math.round(chance * 100) : baseChance;
 }
 
 export function critMultiplier(shot: SpecializationShot, boss: boolean): number {
@@ -122,13 +127,17 @@ export function spreadOffset(spreadDeg: number, random: () => number = Math.rand
   return ((random() * 2) - 1) * spreadDeg * (Math.PI / 180);
 }
 
-// Сколько целей снаряд ещё прошьёт. Бронебойный всегда берёт первую, купленный шанс может взять вторую.
+// Сколько целей снаряд ещё прошьёт. Бронебойный берёт первую по шансу ранга, купленный шанс может взять вторую.
 export function pierceLeftForShot(
   shot: SpecializationShot,
   boughtPierce: boolean,
   random: () => number = Math.random,
 ): number {
-  if (shot.alwaysFirstPierce) {
+  if (shot.firstPierceChance > 0) {
+    const first = boughtPierce || rollChance(shot.firstPierceChance, random);
+    if (!first) {
+      return 0;
+    }
     const second = boughtPierce || rollChance(shot.secondPierceChance, random);
     return second ? 2 : 1;
   }

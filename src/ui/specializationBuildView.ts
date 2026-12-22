@@ -60,11 +60,12 @@ function nowLine(
     return copy.nowHe(blast, direct);
   }
   if (slot.id === 'armorPiercing') {
-    return copy.nowArmor(blast, 100);
+    return copy.nowArmor(blast, pct(rankStats('armorPiercing', slot.rank).firstPierceChance));
   }
   if (slot.id === 'incendiary') {
     const stats = rankStats('incendiary', slot.rank);
     return copy.nowIncendiary(
+      pct(stats.fireChance),
       seconds(stats.burnMs),
       incendiaryPatchRadius(blast, slot.rank),
       shownDamage(incendiaryTickDamage(shotShellDamage(base.damage, owned), slot.rank)),

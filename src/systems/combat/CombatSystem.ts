@@ -83,11 +83,13 @@ import { rectAlong, resolveShellHits, shellExit, type ShellHitbox } from './reso
 // passed — кого этот снаряд уже прошил. Повторно его не бьём и осколками того же разрыва не задеваем.
 // piercedAny — была хотя бы одна прошивка: бронебойный тогда рвётся у края, если дальше никого нет.
 // crit — один бросок на весь полёт: пробитие, прямое попадание и осколки.
+// fire — один бросок зажигательного на весь полёт: пятно и поджог воздуха.
 type ShellFlight = {
   pierceLeft: number;
   passed: EnemyUnit[];
   piercedAny: boolean;
   crit: boolean;
+  fire: boolean;
 };
 
 // Осколок кассеты проходит первую цель, летит свой короткий путь за ней, рвётся своим радиусом и больше не распадается.
@@ -818,6 +820,7 @@ export class CombatSystem implements CombatPort {
     const flight = this.shellFlights.get(shell);
     const passed = flight?.passed ?? [];
     const crit = flight?.crit === true;
+    const fire = flight?.fire === true;
     const angle = shell.rotation;
     this.shellFlights.delete(shell);
     shell.destroy();
@@ -831,7 +834,7 @@ export class CombatSystem implements CombatPort {
         this.callbacks.markGround?.('shell', x, y, blastRadius);
         this.callbacks.onFieldImpact?.({ kind: 'blast', x, y, radius: blastRadius });
       }
-      this.shellHit(direct, true, crit);
+      this.shellHit(direct, true, crit, fire);
     }
 
     if (blastRadius > 0) {
@@ -840,15 +843,15 @@ export class CombatSystem implements CombatPort {
           return;
         }
         if (this.blastReaches(unit, x, y, blastRadius)) {
-          this.shellHit(unit, false, crit);
+          this.shellHit(unit, false, crit, fire);
         }
       });
       this.blastDrones(x, y, blastRadius);
     }
 
     this.splitCassette(x, y, angle, crit, direct);
-    // Огонь остаётся только после наземного разрыва. Осколок кассеты землю не поджигает.
-    this.leaveIncendiary(x, y, ground && !(direct instanceof FlyingEnemy));
+    // Огонь остаётся только после удачного броска и наземного разрыва. Осколок кассеты землю не поджигает.
+    this.leaveIncendiary(x, y, fire && ground && !(direct instanceof FlyingEnemy));
   }
 
   // Осколки сбивают ударный дрон, чей центр в радиусе. Разрыв снаряда уже звучит.
@@ -877,7 +880,7 @@ export class CombatSystem implements CombatPort {
 
   // Урон снаряда и отталкивание из магазинов. Сдвиг до удара: добитый тоже уезжает,
   // и труп, таяние или обломки остаются уже справа. Дошедшего до базы не толкаем.
-  private shellHit(unit: EnemyUnit, direct: boolean, crit: boolean): void {
+  private shellHit(unit: EnemyUnit, direct: boolean, crit: boolean, fire: boolean): void {
     if (!unit.active || unit.outOfCombat) {
       return;
     }
@@ -885,7 +888,7 @@ export class CombatSystem implements CombatPort {
     if (push > 0) {
       unit.knockBack(push);
     }
-    this.hurtShell(unit, direct, crit);
+    this.hurtShell(unit, direct, crit, fire);
   }
 
   private tickShells(): void {
@@ -928,7 +931,7 @@ export class CombatSystem implements CombatPort {
             // Тело читаем до удара: гибель выключает физику, а кровь всё равно нужна на корпусе.
             const sprayBox = this.pierceSprayBox(target);
             const vehicle = target.mechanical();
-            this.hurtShell(target, false, flight.crit);
+            this.hurtShell(target, false, flight.crit, flight.fire);
             this.sprayPierceExit(step, sprayBox, vehicle, shell.rotation);
           }
           continue;
@@ -1283,7 +1286,7 @@ export class CombatSystem implements CombatPort {
     return unit.active && !unit.outOfCombat;
   }
 
-  // Зажигательный жжёт землю. Контакт поджигает, после выхода цель догорает.
+  // Зажигательный жжёт землю после удачного броска. Контакт поджигает, после выхода цель догорает.
   // Попадание по вертолёту и дрономатке поджигает их без пятна.
   private tickIncendiary(delta: number): void {
     if (!this.incendiaryPatches) {
@@ -1644,7 +1647,7 @@ export class CombatSystem implements CombatPort {
     vehicle: boolean,
     travelFallback: number,
   ): void {
-    if (!this.shot().alwaysFirstPierce) {
+    if (!(this.shot().firstPierceChance > 0)) {
       return;
     }
     const exit = shellExit(step, box, travelFallback) ?? this.bodyRearExit(step, box, travelFallback);
@@ -1772,7 +1775,7 @@ export class CombatSystem implements CombatPort {
   }
 
   // Прошивка, прямое попадание и осколки берут один крит полёта. Нулевой остаток удар не рисует.
-  private hurtShell(unit: EnemyUnit, direct: boolean, crit: boolean): void {
+  private hurtShell(unit: EnemyUnit, direct: boolean, crit: boolean, fire: boolean): void {
     const raw = shellHitRaw(this.shellDamage(), this.shot(), {
       direct,
       vehicle: unit.mechanical(),
@@ -1790,7 +1793,9 @@ export class CombatSystem implements CombatPort {
       return;
     }
     this.hurtEnemy(unit, taken.damage, false, undefined, 'shell', crit);
-    this.igniteAir(unit);
+    if (fire) {
+      this.igniteAir(unit);
+    }
   }
 
   private mgDamage(): number {
@@ -1863,6 +1868,11 @@ export class CombatSystem implements CombatPort {
     return rollChance(this.shot().splitChance);
   }
 
+  // Один бросок зажигательного на весь полёт снаряда.
+  private rollIncendiary(): boolean {
+    return rollChance(this.shot().fireChance);
+  }
+
   dropPendingShot(): void {
     this.pendingSecondShotMs = 0;
   }
@@ -1899,6 +1909,7 @@ export class CombatSystem implements CombatPort {
       passed: [],
       piercedAny: false,
       crit: this.rollCrit(),
+      fire: this.rollIncendiary(),
     });
     shell.setDepth(15);
     shell.setBlendMode(Phaser.BlendModes.ADD);

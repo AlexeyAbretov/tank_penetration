@@ -200,6 +200,18 @@ test('шанс второго снаряда растёт с рангом, шт�
   } finally {
     rank5.restore();
   }
+
+  const rank5Miss = makeCombat({
+    owned: [{ id: 'doubleShot', rank: 5 }],
+    random: () => 0.70,
+  });
+  try {
+    rank5Miss.combat.shoot();
+    rank5Miss.combat.tick(80, false, false);
+    assert.equal(rank5Miss.shells.filter((shell) => shell.active).length, 1);
+  } finally {
+    rank5Miss.restore();
+  }
 });
 
 test('кассета после разрыва выпускает осколки, осколок снова не распадается и землю не метит', () => {
@@ -270,5 +282,63 @@ test('без шанса распада кассета осколков не вы
     assert.deepEqual(battle.hits, [['цель', 8]]);
   } finally {
     battle.restore();
+  }
+});
+
+test('шанс распада на первом ранге 10%, на пятом 60%', () => {
+  const rank1 = makeCombat({
+    owned: [{ id: 'cassette', rank: 1 }],
+    random: () => 0.09,
+  });
+  rank1.addSoldier(200);
+  try {
+    rank1.combat.shoot();
+    fly(rank1.shells[0], 240);
+    rank1.combat.tick(16, false, false);
+    assert.equal(rank1.combat.cassetteShards.length, 3);
+  } finally {
+    rank1.restore();
+  }
+
+  const rank1Miss = makeCombat({
+    owned: [{ id: 'cassette', rank: 1 }],
+    random: () => 0.10,
+  });
+  rank1Miss.addSoldier(200);
+  try {
+    rank1Miss.combat.shoot();
+    fly(rank1Miss.shells[0], 240);
+    rank1Miss.combat.tick(16, false, false);
+    assert.equal(rank1Miss.combat.cassetteShards.length, 0);
+  } finally {
+    rank1Miss.restore();
+  }
+
+  const rank5 = makeCombat({
+    owned: [{ id: 'cassette', rank: 5 }],
+    random: () => 0.59,
+  });
+  rank5.addSoldier(200);
+  try {
+    rank5.combat.shoot();
+    fly(rank5.shells[0], 240);
+    rank5.combat.tick(16, false, false);
+    assert.equal(rank5.combat.cassetteShards.length, 5);
+  } finally {
+    rank5.restore();
+  }
+
+  const rank5Miss = makeCombat({
+    owned: [{ id: 'cassette', rank: 5 }],
+    random: () => 0.60,
+  });
+  rank5Miss.addSoldier(200);
+  try {
+    rank5Miss.combat.shoot();
+    fly(rank5Miss.shells[0], 240);
+    rank5Miss.combat.tick(16, false, false);
+    assert.equal(rank5Miss.combat.cassetteShards.length, 0);
+  } finally {
+    rank5Miss.restore();
   }
 });

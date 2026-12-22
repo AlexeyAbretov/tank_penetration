@@ -151,6 +151,8 @@ export const ru = {
     burnStep: (now: string, next: string): string => `длительность ${now} → ${next} с`,
     patch: (value: number): string => `пятно ${value}% радиуса`,
     patchStep: (now: number, next: number): string => `пятно ${now}% → ${next}%`,
+    fireChance: (value: number): string => `${value}% шанс огня`,
+    fireChanceStep: (now: number, next: number): string => `огонь ${now}% → ${next}%`,
     fireShare: (value: number): string => `горение ${value}% урона снаряда`,
     fireShareStep: (now: number, next: number): string => `горение ${now}% → ${next}% урона`,
     secondChance: (value: number): string => `${value}% шанс второго снаряда`,
@@ -189,8 +191,8 @@ export const ru = {
     now: (text: string): string => `Сейчас: ${text}`,
     nowHe: (blast: number, direct: string): string => `взрыв ${blast}, прямой урон ${direct}`,
     nowArmor: (blast: number, pierce: number): string => `взрыв ${blast}, пробивание ${pierce}%`,
-    nowIncendiary: (seconds: string, patch: number, fire: string): string =>
-      `огонь ${seconds} с, пятно ${patch}, горение ${fire}`,
+    nowIncendiary: (chance: number, seconds: string, patch: number, fire: string): string =>
+      `огонь ${chance}%, ${seconds} с, пятно ${patch}, горение ${fire}`,
     nowDouble: (damage: string, fire: string): string => `урон снаряда ${damage}, огонь ${fire} с`,
     nowCrit: (chance: number, mul: string, fire: string): string =>
       `крит ${chance}% ×${mul}, огонь ${fire} с`,
@@ -198,9 +200,10 @@ export const ru = {
     stat: {
       radius: 'Радиус взрыва',
       directHit: 'Прямое попадание',
-      pierce: 'Первая цель',
+      pierce: 'Шанс пробития',
       secondPierce: 'Вторая прошивка',
       vehicleDamage: 'Урон по технике',
+      fireChance: 'Шанс огня',
       burn: 'Длительность',
       patch: 'Радиус пятна',
       fireShare: 'Горение',

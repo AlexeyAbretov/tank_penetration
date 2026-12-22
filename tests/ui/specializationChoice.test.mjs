@@ -66,9 +66,20 @@ test('окно выбора показывает три карточки, отк
   assert.ok(list.some(node => node.text === 'DECLINE'));
 });
 
+test('карточка бронебойного называет шанс пробития', () => {
+  const pick = specializationChoiceView({ kind: 'pick', ids: ['armorPiercing', 'he', 'crit'] });
+  assert.deepEqual(pick.cards[0].lines[0], { label: 'Шанс пробития', now: '20%' });
+  const upgrade = specializationChoiceView({
+    kind: 'upgrade',
+    cards: [{ id: 'armorPiercing', rank: 4, nextRank: 5 }],
+  });
+  assert.deepEqual(upgrade.cards[0].lines[0], { label: 'Шанс пробития', now: '80%', next: '100%' });
+});
+
 test('карточка зажигательного называет урон горения и длительность', () => {
   const pick = specializationChoiceView({ kind: 'pick', ids: ['incendiary', 'he', 'crit'] });
-  assert.deepEqual(pick.cards[0].lines.slice(0, 2), [
+  assert.deepEqual(pick.cards[0].lines.slice(0, 3), [
+    { label: 'Шанс огня', now: '10%' },
     { label: 'Горение', now: '20%' },
     { label: 'Длительность', now: '2.0 с' },
   ]);
@@ -76,7 +87,8 @@ test('карточка зажигательного называет урон г
     kind: 'upgrade',
     cards: [{ id: 'incendiary', rank: 4, nextRank: 5 }],
   });
-  assert.deepEqual(upgrade.cards[0].lines.slice(0, 2), [
+  assert.deepEqual(upgrade.cards[0].lines.slice(0, 3), [
+    { label: 'Шанс огня', now: '33%', next: '40%' },
     { label: 'Горение', now: '20%', next: '25%' },
     { label: 'Длительность', now: '3.5 с', next: '4.0 с' },
   ]);
@@ -93,7 +105,7 @@ test('ранг на карточке стоит выше первой харак
   }), () => {}, () => {});
   const { list } = panel.container;
   const rank = list.find(node => node.text === 'ранг 2 → 3' && node.visible);
-  const first = list.find(node => node.text === '55%' && node.visible);
+  const first = list.find(node => node.text === '40%' && node.visible);
   const name = list.find(node => node.text === 'ДВОЙНОЙ ВЫСТРЕЛ');
   assert.ok(rank && first && name);
   assert.ok(name.y < rank.y);
