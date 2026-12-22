@@ -85,7 +85,7 @@ test('близкий удар меняет только задетые орие�
   assert.equal(frames.length, 6);
 });
 
-test('нижние ориентиры и обломки остаются над полным рядом с десятой кнопкой', async () => {
+test('нижние ориентиры и обломки остаются над рядом, кроме камней и второй стенки', async () => {
   const { createLandmarkLayer } = await load('./src/gfx/landmarkLayer.ts');
   const { EnemyUnit, Helicopter } = await load('./tests/gameFixture.mjs');
   function unitDepth(y, Unit = EnemyUnit, outOfCombat = false) {
@@ -114,9 +114,12 @@ test('нижние ориентиры и обломки остаются над 
             if (origin.y === 0) return;
             assert.ok(x >= 0 && y >= 0 && x + w <= width && y + h <= height);
             assert.ok(origin.x + x >= 240 && origin.x + x + w < 1280);
-            // Камни стоят на линии иконок. Остальные нижние ориентиры остаются выше ряда.
-            if (key.startsWith('landmark-stones')) assert.ok(origin.y + y + h < 638);
-            else assert.ok(origin.y + y + h < top);
+            // Камни и вторая стенка стоят на линии иконок. Остальные нижние ориентиры остаются выше ряда.
+            if (key.startsWith('landmark-stones') || key === 'landmark-bricks2') {
+              assert.ok(origin.y + y + h < 638);
+            } else {
+              assert.ok(origin.y + y + h < top);
+            }
           },
         };
         return { key, getContext: () => ctx, refresh() {
@@ -157,6 +160,9 @@ test('нижние ориентиры и обломки остаются над 
   assert.equal(layer.landmarks.capture().bricks, 1);
   layer.landmarks.impact(center);
   assert.equal(layer.landmarks.capture().bricks, 2);
+  layer.landmarks.impact({ kind: 'blast', x: 1200, y: 570, radius: 20 });
+  layer.landmarks.impact({ kind: 'blast', x: 1200, y: 570, radius: 20 });
+  assert.equal(layer.landmarks.capture().bricks2, 2);
   layer.landmarks.impact({ kind: 'blast', x: 666, y: 502, radius: 20 });
   for (const [key, { y, depth }] of positions) {
     if (y > 0 && lowerIds.some(id => key === 'landmark-' + id)
