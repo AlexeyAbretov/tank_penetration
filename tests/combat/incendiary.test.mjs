@@ -123,7 +123,7 @@ function makeCombat({ owned = [{ id: 'incendiary', rank: 1 }], damage = 10, rand
     blast: { speed: null, setParticleTint() {}, emitParticleAt() {} },
     incendiaryPatches: new IncendiaryPatches(scene),
     shellKnockback: () => 0,
-    tickMachineGun() {}, tickLaser() {}, tickFlame() {}, tickSalvo() {},
+    tickMachineGun() {}, tickLaser() {}, flame: { tick() {} }, tickSalvo() {},
     resolveMgHits() {}, cleanupMgShots() {}, resolveRicochetHits() {}, snareOnWire() {}, checkBaseReach() {},
   });
   const previous = Math.random;

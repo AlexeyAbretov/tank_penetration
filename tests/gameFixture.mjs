@@ -161,7 +161,7 @@ export function prepareCombat(units, shop, progress = {}) {
   run.combat = Object.assign(Object.create(profile.Combat.prototype), {
     scene: game, enemies, enemyShots, callbacks: { onKill },
     effects: { infantryDeath: { play() {} } },
-    abilities: { status: () => ({ remainingMs: 0 }) }, flameCooldownMs: 0,
+    abilities: { status: () => ({ remainingMs: 0 }) }, flame: { cooldown: 0 },
     ionDamage: () => 1,
     captureMines: () => [],
     captureFlameWall: () => null,

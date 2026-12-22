@@ -101,7 +101,7 @@ function makeCombat({ owned = [], random = () => 0.99, damage = 10 } = {}) {
       emitParticleAt() {},
     },
     shellKnockback: () => 0,
-    tickMachineGun() {}, tickLaser() {}, tickFlame() {}, tickSalvo() {},
+    tickMachineGun() {}, tickLaser() {}, flame: { tick() {} }, tickSalvo() {},
     resolveMgHits() {}, cleanupMgShots() {}, resolveRicochetHits() {}, snareOnWire() {}, checkBaseReach() {},
   });
   const previous = Math.random;

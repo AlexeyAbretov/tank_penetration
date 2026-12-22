@@ -88,7 +88,7 @@ function fire({
       setEmitterAngle() {},
       emitParticleAt(x, y) { sprays.push(['искры', x, y]); },
     },
-    tickMachineGun() {}, tickLaser() {}, tickFlame() {}, tickSalvo() {},
+    tickMachineGun() {}, tickLaser() {}, flame: { tick() {} }, tickSalvo() {},
     resolveMgHits() {}, cleanupMgShots() {}, resolveRicochetHits() {}, snareOnWire() {}, checkBaseReach() {},
   });
   if (blastRadius === undefined) {

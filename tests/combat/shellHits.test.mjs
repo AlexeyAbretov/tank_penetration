@@ -43,7 +43,7 @@ function fire({ steps, units = [], target, pierce = false, blastRadius = 0, mark
     directRemainder: 0,
     playBlast: (x, y) => blasts.push([x, y]),
     // Из всего кадра оставляем только снаряд танка.
-    tickMachineGun() {}, tickLaser() {}, tickFlame() {}, tickSalvo() {},
+    tickMachineGun() {}, tickLaser() {}, flame: { tick() {} }, tickSalvo() {},
     resolveMgHits() {}, cleanupMgShots() {}, resolveRicochetHits() {}, snareOnWire() {}, checkBaseReach() {},
   });
   for (const to of steps) {

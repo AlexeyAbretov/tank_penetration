@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from '../load.mjs';
 
-const { CombatSystem } = await load('./tests/gameFixture.mjs');
 const { FlameTank } = await load('./src/entities/FlameTank.ts');
+const { FlameCombat } = await load('./src/systems/combat/FlameCombat.ts');
 
 const muzzle = { x: 154, y: 236 };
 const reach = 1280 * FlameTank.shop.reach;
@@ -41,14 +41,16 @@ function btrAtGunLine() {
 }
 
 function flameCombat(unit, ignited) {
-  return Object.assign(Object.create(CombatSystem.prototype), {
-    enemies: { getChildren: () => [unit] },
-    purchases: { flameDamageLevel: 0 },
-    bonuses: { flameDamage: 0 },
-    burns: { ignite: (target) => ignited.push(target), isBurning: () => false },
-    callbacks: { onKill() {} },
-    effects: { vehicleExplosion: { play() {} }, infantryDeath: { play() {} } },
-  });
+  return new FlameCombat(
+    {},
+    { getChildren: () => [unit] },
+    { flameDamageLevel: 0 },
+    { flameDamage: 0 },
+    { ignite: (target) => ignited.push(target), isBurning: () => false },
+    {},
+    (target, damage) => target.hit(damage),
+    () => true,
+  );
 }
 
 test('струя снимает здоровье БТР на рубеже и поджигает корпус', () => {

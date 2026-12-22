@@ -4,7 +4,8 @@ import { EventEmitter } from 'node:events';
 import test from 'node:test';
 import { load } from '../load.mjs';
 
-const { GAME, GroundDamage, readGround, createGroundMarks, CombatSystem } = await load('./tests/gameFixture.mjs');
+const { GAME, GroundDamage, readGround, createGroundMarks } = await load('./tests/gameFixture.mjs');
+const { FlameCombat } = await load('./src/systems/combat/FlameCombat.ts');
 
 test('вытаптывание независимо от старого грунта и гари, все три уровня ограничены', () => {
   const painted = [];
@@ -96,20 +97,27 @@ test('новый костёр оставляет гарь один раз, во�
     setOrigin() { return this; }, setDepth() { return this; }, play() {}, destroy() {},
     setScale() {}, removeAll() {},
   };
-  const combat = Object.assign(Object.create(CombatSystem.prototype), {
-    callbacks: { markGround: (...args) => marks.push(args), onFieldImpact: hit => impacts.push(hit) },
-    scene: {
-      add: { sprite: () => sprite, container: () => sprite },
-      anims: { exists: () => true },
-      textures: { exists: key => key === 'flame-patch', get: () => ({ setFilter() {} }) },
-    },
-  });
+  const scene = {
+    add: { sprite: () => sprite, container: () => sprite },
+    anims: { exists: () => true },
+    textures: { exists: key => key === 'flame-patch', get: () => ({ setFilter() {} }) },
+  };
+  const flameWall = new FlameCombat(
+    scene,
+    { getChildren: () => [] },
+    { flameDamageLevel: 0 },
+    { flameDamage: 0 },
+    { ignite() {}, isBurning: () => false, tick: () => [] },
+    { markGround: (...args) => marks.push(args), onFieldImpact: hit => impacts.push(hit) },
+    () => {},
+    () => true,
+  );
   const flame = { setAim() {}, muzzle: () => ({ x: 120, y: 300 }) };
-  combat.dropFires(flame, { placed: 0, from: 0, to: 1 }, 0);
-  const saved = combat.captureFlameWall();
+  flameWall.dropFires(flame, { placed: 0, from: 0, to: 1 }, 0);
+  const saved = flameWall.capture();
   assert.deepEqual(marks, [['fire', 440, 300]]);
-  combat.restoreFlameWall(saved);
-  assert.deepEqual(combat.captureFlameWall(), saved);
+  flameWall.restore(saved);
+  assert.deepEqual(flameWall.capture(), saved);
   assert.equal(marks.length, 1);
   assert.deepEqual(impacts.map(hit => hit.kind), ['fire']);
 });

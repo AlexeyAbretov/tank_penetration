@@ -15,7 +15,6 @@ import { WallAbility } from '@/abilities/wall/WallAbility';
 import { BomberStrike } from '@/abilities/bomber/BomberStrike';
 import { BarbedWire } from '@/entities/BarbedWire';
 import { EnergyWall } from '@/abilities/wall/EnergyWall';
-import { FlameTank } from '@/entities/FlameTank';
 import { IonCannon } from '@/abilities/ion/IonCannon';
 import { LaserDefense } from '@/entities/LaserDefense';
 import { MachineGun } from '@/entities/MachineGun';
@@ -35,7 +34,6 @@ import { Tank } from '@/entities/tank/Tank';
 import { GAME } from '@/gameConfig';
 import { airBurstAt } from '@/gfx/airBurst';
 import { craterHalfHeight, craterReach } from '@/gfx/craters';
-import { inPatch, inStream, patchHitsRect, PATCH_REACH, placeCampfires, streamHitsRect, syncFlameStream, syncScorchedEarth } from '@/gfx/flame';
 import { createShellBlast } from '@/gfx/particles';
 import {
   createBloodSpray,
@@ -76,6 +74,7 @@ import type { CombatPort } from './CombatPort';
 import type { CombatBonuses } from './combatBonuses';
 import { BattleAbilities } from './BattleAbilities';
 import { BurnSystem } from './BurnSystem';
+import { FlameCombat } from './FlameCombat';
 import { IncendiaryPatches } from './IncendiaryPatches';
 import { resolveShellHits, shellExit, type ShellHitbox } from './resolveShellHits';
 import {
@@ -114,33 +113,6 @@ type CassetteShard = {
   ignore: EnemyUnit | null;
 };
 
-type FlamePoint = { x: number; y: number };
-
-type FlameSweep = {
-  elapsed: number;
-  from: number;
-  to: number;
-  // Сколько костров дуги уже поставлено. Следующий встаёт, когда струя доходит до его места.
-  placed: number;
-  jets: Phaser.GameObjects.Sprite[];
-  hit: Set<EnemyUnit>;
-};
-
-type FlameMark = {
-  point: FlamePoint;
-  fire: Phaser.GameObjects.Sprite;
-};
-
-type FlamePatch = {
-  marks: FlameMark[];
-  // Основания дуги. Остаются, когда костры уже сжались и гаснет только земля.
-  points: FlamePoint[];
-  hit: Set<EnemyUnit>;
-  earth: Phaser.GameObjects.Container;
-  // Общий остаток всей дуги. Пока струя идёт, поле пустое и костры не стареют.
-  left?: number;
-};
-
 export class CombatSystem implements CombatPort {
   private readonly blast: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly bloodSpray: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -160,11 +132,8 @@ export class CombatSystem implements CombatPort {
   // Сколько лучей ещё осталось в текущей очереди. 0 — очередь не начата.
   private laserBurstLeft = 0;
   private salvoCooldown = 0;
-  private flameCooldownMs = 0;
-  private flameAngle = 0;
-  private flameSweep?: FlameSweep;
-  private flamePatch?: FlamePatch;
   private readonly burns: BurnSystem;
+  private readonly flame: FlameCombat;
   private readonly incendiaryPatches: IncendiaryPatches;
   readonly abilities: BattleAbilities;
   private readonly mines: MinesAbility;
@@ -247,6 +216,11 @@ export class CombatSystem implements CombatPort {
       ),
     }, () => this.purchases.ownedAbilities(), (id) => this.acceptAbilityRequest(id));
     this.burns = new BurnSystem(scene);
+    this.flame = new FlameCombat(
+      scene, enemies, purchases, bonuses, this.burns, callbacks,
+      (unit, damage) => this.hurtEnemy(unit, damage),
+      () => this.weaponLive('flame'),
+    );
     this.incendiaryPatches = new IncendiaryPatches(scene);
     // Дебаг-наследник здесь включает рамки хитбоксов. В обычной партии метод пуст.
     this.afterConstruct();
@@ -259,11 +233,11 @@ export class CombatSystem implements CombatPort {
   }
 
   get flameCooldown(): number {
-    return this.flameCooldownMs;
+    return this.flame.cooldown;
   }
 
   setFlameCooldown(ms: number): void {
-    this.flameCooldownMs = Math.max(0, ms);
+    this.flame.setCooldown(ms);
   }
 
   // Правый край завесы. Пока её нет, чужой выстрел летит до танка.
@@ -325,7 +299,7 @@ export class CombatSystem implements CombatPort {
     this.clearCassetteShards();
     this.mgShots.clear(true, true);
     this.mgBurstLeft = 0;
-    this.stopFlame();
+    this.flame.stop();
     this.burns.clear();
     this.incendiaryPatches?.clear();
   }
@@ -761,7 +735,7 @@ export class CombatSystem implements CombatPort {
     this.tickIncendiary(delta);
     this.tickMachineGun(delta);
     this.tickLaser(delta);
-    this.tickFlame(delta);
+    this.flame.tick(delta);
     this.tickSalvo(delta);
     this.resolveMgHits();
     this.cleanupMgShots();
@@ -993,257 +967,12 @@ export class CombatSystem implements CombatPort {
     this.effects.rocketBurst.play();
   }
 
-  // Раз в 10 секунд башня ведёт струю сверху вниз на четверть длины поля.
-  // Струя бьёт один раз и поджигает. Костёр поджигает того, кто ещё не горит.
-  // Секунда горения снимает долю базового урона. Костры гаснут вместе, сжимаясь к основанию.
-  private tickFlame(delta: number): void {
-    this.hurtBurns(this.burns.tick(delta));
-    const flame = this.purchases.flame;
-    if (!flame) {
-      this.stopFlame();
-      return;
-    }
-    this.flameCooldownMs = Math.max(0, this.flameCooldownMs - delta);
-    if (this.flameSweep) {
-      this.advanceSweep(flame, delta);
-    } else {
-      this.easeAim(flame, delta);
-      if (this.flameCooldownMs <= 0 && this.weaponLive('flame')) {
-        this.flameCooldownMs = FlameTank.shop.fireIntervalMs;
-        this.beginSweep(flame);
-      }
-    }
-    this.tickPatch(delta);
+  captureFlameWall(): { points: { x: number; y: number }[]; left: number } | null {
+    return this.flame.capture();
   }
 
-  private beginSweep(flame: FlameTank): void {
-    const length = GAME.width * FlameTank.shop.reach;
-    const muzzle = flame.muzzle();
-    const from = this.aimAt(muzzle.y, length, 16);
-    const to = this.aimAt(muzzle.y, length, GAME.bannerY - 8);
-    this.clearPatch();
-    this.flameSweep = { elapsed: 0, from, to, placed: 0, jets: [], hit: new Set() };
-    this.advanceSweep(flame, 0);
-  }
-
-  private advanceSweep(flame: FlameTank, delta: number): void {
-    const sweep = this.flameSweep;
-    if (!sweep) {
-      return;
-    }
-    sweep.elapsed += delta;
-    const span = Math.max(1, FlameTank.shop.sweepMs);
-    const along = Math.min(1, sweep.elapsed / span);
-    this.dropFires(flame, sweep, along);
-    const angle = Phaser.Math.Linear(sweep.from, sweep.to, along);
-    this.flameAngle = angle;
-    flame.setAim(angle);
-    const from = flame.muzzle();
-    const to = this.flameTip(from, angle);
-    const length = GAME.width * FlameTank.shop.reach;
-    sweep.jets = syncFlameStream(this.scene, sweep.jets, from, angle, length);
-    this.scorchStream(from, to, sweep.hit);
-    if (along < 1) {
-      return;
-    }
-    sweep.jets.forEach((jet) => jet.destroy());
-    this.flameSweep = undefined;
-  }
-
-  // Костёр встаёт на конце струи в момент, когда она доходит до этой точки дуги.
-  private dropFires(flame: FlameTank, sweep: FlameSweep, along: number): void {
-    const steps = 12;
-    while (sweep.placed <= steps && along >= sweep.placed / steps) {
-      const angle = Phaser.Math.Linear(sweep.from, sweep.to, sweep.placed / steps);
-      flame.setAim(angle);
-      const tip = this.flameTip(flame.muzzle(), angle);
-      const [fire] = placeCampfires(this.scene, [tip], sweep.placed);
-      if (fire) {
-        if (!this.flamePatch) {
-          this.flamePatch = {
-            marks: [],
-            points: [],
-            hit: new Set(),
-            earth: this.scene.add.container(0, 0).setDepth(1),
-          };
-        }
-        this.flamePatch.marks.push({ point: tip, fire });
-        this.flamePatch.points.push(tip);
-        this.callbacks.markGround?.('fire', tip.x, tip.y);
-        this.callbacks.onFieldImpact?.({ kind: 'fire', x: tip.x, y: tip.y, radius: PATCH_REACH });
-        syncScorchedEarth(this.scene, this.flamePatch.earth, this.flamePatch.points);
-      }
-      sweep.placed += 1;
-    }
-  }
-
-  private tickPatch(delta: number): void {
-    const patch = this.flamePatch;
-    if (!patch) {
-      return;
-    }
-    if (this.flameSweep) {
-      this.scorchPatch(patch);
-      return;
-    }
-    const fade = FlameTank.shop.patchFadeMs;
-    const earthFade = FlameTank.shop.earthFadeMs;
-    if (patch.left === undefined) {
-      patch.left = FlameTank.shop.patchMs + fade + earthFade;
-    }
-    patch.left -= delta;
-    if (patch.left <= 0) {
-      this.clearPatch();
-      return;
-    }
-    if (patch.left > fade + earthFade) {
-      this.scorchPatch(patch);
-      return;
-    }
-    this.applyPatchLook();
-  }
-
-  // Сжатие костров и гашение земли по общему остатку. Восстановление из сохранения зовёт то же.
-  private applyPatchLook(): void {
-    const patch = this.flamePatch;
-    if (!patch || patch.left === undefined) {
-      return;
-    }
-    const fade = FlameTank.shop.patchFadeMs;
-    const earthFade = FlameTank.shop.earthFadeMs;
-    if (patch.left > earthFade) {
-      const scale = Math.min(1, (patch.left - earthFade) / fade);
-      for (const mark of patch.marks) {
-        mark.fire.setScale(scale);
-      }
-      return;
-    }
-    for (const mark of patch.marks) {
-      mark.fire.destroy();
-    }
-    patch.marks = [];
-    patch.earth.setAlpha(Math.max(0, patch.left) / earthFade);
-  }
-
-  // Точки дуги и остаток срока. Пока струя ещё идёт, срок ещё не начат — пишем полный.
-  captureFlameWall(): { points: FlamePoint[]; left: number } | null {
-    const patch = this.flamePatch;
-    if (!patch || patch.points.length === 0) {
-      return null;
-    }
-    const full = FlameTank.shop.patchMs + FlameTank.shop.patchFadeMs + FlameTank.shop.earthFadeMs;
-    const left = patch.left ?? full;
-    if (left <= 0) {
-      return null;
-    }
-    return {
-      points: patch.points.map((point) => ({ x: Math.round(point.x), y: Math.round(point.y) })),
-      left: Math.round(left),
-    };
-  }
-
-  restoreFlameWall(saved: { points: FlamePoint[]; left: number } | null): void {
-    this.clearPatch();
-    if (!saved || saved.points.length === 0 || saved.left <= 0) {
-      return;
-    }
-    const earth = this.scene.add.container(0, 0).setDepth(1);
-    const marks: FlameMark[] = [];
-    if (saved.left > FlameTank.shop.earthFadeMs) {
-      const fires = placeCampfires(this.scene, saved.points);
-      saved.points.forEach((point, index) => {
-        const fire = fires[index];
-        if (fire) {
-          marks.push({ point, fire });
-        }
-      });
-    }
-    this.flamePatch = {
-      marks,
-      points: saved.points.map((point) => ({ x: point.x, y: point.y })),
-      hit: new Set(),
-      earth,
-      left: saved.left,
-    };
-    syncScorchedEarth(this.scene, earth, this.flamePatch.points);
-    this.applyPatchLook();
-  }
-
-  private easeAim(flame: FlameTank, delta: number): void {
-    const step = (delta / 1000) * 2.4;
-    if (this.flameAngle > 0) {
-      this.flameAngle = Math.max(0, this.flameAngle - step);
-    } else if (this.flameAngle < 0) {
-      this.flameAngle = Math.min(0, this.flameAngle + step);
-    }
-    flame.setAim(this.flameAngle);
-  }
-
-  private scorchStream(
-    from: { x: number; y: number },
-    to: { x: number; y: number },
-    hit: Set<EnemyUnit>,
-  ): void {
-    for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
-      if (!this.flameTarget(unit) || hit.has(unit) || !unit.takes('other')) {
-        continue;
-      }
-      if (!this.flameInStream(unit, from, to)) {
-        continue;
-      }
-      hit.add(unit);
-      this.hurtEnemy(unit, this.flameHit(FlameTank.shop.streamDamage));
-      if (unit.active) {
-        this.burns.ignite(unit);
-      }
-    }
-  }
-
-  private scorchPatch(patch: FlamePatch): void {
-    for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
-      if (!this.flameTarget(unit) || patch.hit.has(unit) || !unit.takes('other')) {
-        continue;
-      }
-      if (!this.flameInPatch(unit, patch.points)) {
-        continue;
-      }
-      patch.hit.add(unit);
-      this.hurtEnemy(unit, this.flameHit(FlameTank.shop.patchDamage));
-    }
-    this.lightFromPatch(patch);
-  }
-
-  // Уже горящего костёр не продлевает: новое пламя только у того, кто погас.
-  private lightFromPatch(patch: FlamePatch): void {
-    for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
-      if (!this.flameTarget(unit) || !unit.takes('other') || this.burns.isBurning(unit)) {
-        continue;
-      }
-      if (!this.flameInPatch(unit, patch.points)) {
-        continue;
-      }
-      this.burns.ignite(unit);
-    }
-  }
-
-  // Струя и пятно. База у них одна, сверху уровень партии и магазин очков.
-  private flameHit(base: number): number {
-    return base + this.purchases.flameDamageLevel + this.bonuses.flameDamage;
-  }
-
-  // Доля базы струи, вверх до целого. Покупки урона струи и пятна сюда не входят.
-  private burnDamage(): number {
-    return Math.ceil(FlameTank.shop.streamDamage * FlameTank.shop.burnShare);
-  }
-
-  private hurtBurns(units: readonly EnemyUnit[]): void {
-    const damage = this.burnDamage();
-    for (const unit of units) {
-      if (!this.flameTarget(unit) || !unit.takes('other')) {
-        continue;
-      }
-      this.hurtEnemy(unit, damage);
-    }
+  restoreFlameWall(saved: { points: { x: number; y: number }[]; left: number } | null): void {
+    this.flame.restore(saved);
   }
 
   private flameTarget(unit: EnemyUnit): boolean {
@@ -1312,57 +1041,6 @@ export class CombatSystem implements CombatPort {
   // Пятно на земле воздух не берёт: вертолёт и дрономатка горят только от попадания снаряда.
   private incendiaryCovers(unit: EnemyUnit, patch: { x: number; y: number; radius: number }): boolean {
     return !(unit instanceof FlyingEnemy) && blastReaches(unit, patch.x, patch.y, patch.radius);
-  }
-
-  // Прямоугольный корпус засчитывается целиком: нос БТР уже в огне, пока середина ещё справа.
-  private flameInStream(
-    unit: EnemyUnit,
-    from: { x: number; y: number },
-    to: { x: number; y: number },
-  ): boolean {
-    const rect = unit.hitRect();
-    if (rect) {
-      return streamHitsRect(from, to, rect);
-    }
-    const center = unit.hitCenter();
-    return inStream(center.x, center.y, from, to);
-  }
-
-  private flameInPatch(unit: EnemyUnit, points: { x: number; y: number }[]): boolean {
-    const rect = unit.hitRect();
-    if (rect) {
-      return patchHitsRect(rect, points);
-    }
-    const center = unit.hitCenter();
-    return inPatch(center.x, center.y, points);
-  }
-
-  private flameTip(from: { x: number; y: number }, angle: number): { x: number; y: number } {
-    const length = GAME.width * FlameTank.shop.reach;
-    return {
-      x: from.x + Math.cos(angle) * length,
-      y: from.y + Math.sin(angle) * length,
-    };
-  }
-
-  private aimAt(muzzleY: number, length: number, y: number): number {
-    const dy = Phaser.Math.Clamp(y - muzzleY, -length, length);
-    const angle = Math.asin(dy / Math.max(length, 1));
-    return Phaser.Math.Clamp(angle, -FlameTank.aimLimit, FlameTank.aimLimit);
-  }
-
-  private clearPatch(): void {
-    this.flamePatch?.marks.forEach((mark) => mark.fire.destroy());
-    this.flamePatch?.earth.destroy();
-    this.flamePatch = undefined;
-  }
-
-  private stopFlame(): void {
-    this.flameSweep?.jets.forEach((jet) => jet.destroy());
-    this.flameSweep = undefined;
-    this.clearPatch();
-    this.flameAngle = 0;
-    this.purchases.flame?.setAim(0);
   }
 
   // Раз в fireIntervalMs три ракеты в случайные точки. Сейчас это 5 с. Дуга и огонь в шахтах — у установки.
