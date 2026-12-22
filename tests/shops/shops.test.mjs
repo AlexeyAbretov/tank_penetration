@@ -236,7 +236,7 @@ test('общий предел и отдельные цены лазера, по�
   laser.buy();
   laser.buy();
   assert.equal(progress.laserCooldown, 2);
-  const auto = points.panel.card('tank', 8);
+  const auto = points.panel.card('tank', 7);
   let paints = 0;
   points.onAutoFire = () => { paints += 1; };
   auto.buy();
@@ -259,7 +259,7 @@ test('в режиме gift все карточки стоят единицу д�
       }
     }
   }
-  assert.deepEqual([changes.length, mounts.length, saves.length], [44, 5, 54]);
+  assert.deepEqual([changes.length, mounts.length, saves.length], [43, 5, 53]);
   const restored = shops({ module });
   const snapshot = wave.capture();
   restored.wave.restore(snapshot);
@@ -288,17 +288,29 @@ test('в режиме gift все карточки стоят единицу д�
 
 test('покупка здоровья применяется сразу, сброс и старт сохраняют отдельное поле дебага', async () => {
   const normal = shops();
-  normal.points.panel.card('tank', 7).buy();
+  normal.points.panel.card('tank', 6).buy();
   assert.equal(normal.campaign.baseHp.currentOf(), 110);
   normal.campaign.startNewCampaign('normal');
   assert.equal(normal.campaign.baseHp.currentOf(), 100);
 
   const module = await load('./tests/gameFixture.mjs', 'debug');
   const debug = shops({ module });
-  debug.points.panel.card('tank', 7).buy();
+  debug.points.panel.card('tank', 6).buy();
   assert.equal(debug.campaign.baseHp.currentOf(), 110);
   debug.campaign.baseHp.set(765);
   debug.campaign.startNewCampaign('normal');
   debug.campaign.syncHp();
   assert.equal(debug.campaign.baseHp.currentOf(), 765);
+});
+
+test('оба магазина больше не продают процент пробивания', () => {
+  const { wave, points } = shops();
+  const { card } = fixture.t();
+  const waveTitles = wave.panel.view.tabs.find(tab => tab.id === 'tank').cards.map(item => item.title);
+  const pointTitles = points.panel.view.tabs.find(tab => tab.id === 'tank').cards.map(item => item.title);
+  assert.deepEqual(waveTitles, [card.damage, card.blastArea, card.reload002, card.flight01, card.knock3]);
+  assert.equal(pointTitles.includes(card.knock1), true);
+  assert.equal(pointTitles.includes(card.absorb), true);
+  assert.equal(pointTitles.some(title => title.includes('%') && title !== card.absorb), false);
+  assert.equal('pierce' in wave.capture(), false);
 });

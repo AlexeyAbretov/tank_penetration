@@ -507,15 +507,6 @@ export class ShellCombat {
     return Tank.knockbackPxFor(this.purchases.knockbackLevel, this.bonuses.knockback);
   }
 
-  // Шанс берётся один раз, в момент выстрела. Прошитый враг заряд тратит.
-  private rollPierce(): boolean {
-    const chance = Tank.pierceChanceFor(this.purchases.pierceLevel, this.bonuses.pierce);
-    if (chance <= 0) {
-      return false;
-    }
-    return Math.random() * 100 < chance;
-  }
-
   // Один бросок крита на весь полёт снаряда.
   private rollCrit(): boolean {
     return rollChance(this.shot().critChance);
@@ -564,7 +555,7 @@ export class ShellCombat {
     this.shells.add(shell);
     const shot = this.shot();
     this.shellFlights.set(shell, {
-      pierceLeft: pierceLeftForShot(shot, this.rollPierce()),
+      pierceLeft: pierceLeftForShot(shot),
       passed: [],
       piercedAny: false,
       crit: this.rollCrit(),

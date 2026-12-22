@@ -52,8 +52,6 @@ export function waveUpgrade(
       return upgrade(300, n => Tank.flightMsFor(n, bonus.flightLevel), Tank.maxShopFlightLevel(bonus.flightLevel));
     case 'knockbackLevel':
       return upgrade(100, n => Tank.knockbackPxFor(n, bonus.knockback), Tank.maxShopKnockbackLevel(bonus.knockback));
-    case 'pierceLevel':
-      return upgrade(100, n => Tank.pierceChanceFor(n, bonus.pierce), Tank.maxShopPierceLevel(bonus.pierce));
     case 'mgDamageLevel':
       return damage(shop.machineGunOwned, MachineGun.shop.damage + bonus.mgDamage);
     case 'mgFireRateLevel':

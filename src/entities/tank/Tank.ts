@@ -154,22 +154,6 @@ export class Tank extends GameObjects.Container {
     return Math.min(Tank.maxKnockbackPx, shop + progress);
   }
 
-  // Шанс прошивания в процентах. Без покупок снаряд всегда рвётся о первого врага.
-  // Уровень партии и прогресса дают по 1%. Вместе не выше 70. Прогресс сам не выше 50.
-  static readonly maxPierceChance = 70;
-  static readonly maxProgressPierceLevel = 50;
-
-  // Магазин между волнами добивает остаток до общего потолка.
-  static maxShopPierceLevel(progressLevel: number): number {
-    return Math.max(0, Tank.maxPierceChance - progressLevel);
-  }
-
-  static pierceChanceFor(shopLevel: number, progressLevel: number): number {
-    const shop = Math.max(0, Math.round(shopLevel));
-    const progress = Math.max(0, Math.round(progressLevel));
-    return Math.min(Tank.maxPierceChance, shop + progress);
-  }
-
   // Шанс поглотить чужой патрон или снаряд, в процентах. 0 — каждый наносит урон.
   // Один уровень — один процент, выше 30 прогресс не ставит.
   // Очередь не делит один бросок: шанс кидают на каждый выстрел отдельно.

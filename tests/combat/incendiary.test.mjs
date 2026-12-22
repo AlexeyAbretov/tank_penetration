@@ -113,10 +113,10 @@ function makeCombat({ owned = [{ id: 'incendiary', rank: 1 }], damage = 10, rand
     callbacks: { onFieldImpact() {}, markGround() {} },
     effects: { tankShot: { play() {} }, impacts: { play() {} } },
     purchases: {
-      blastLevel: 0, damageLevel: damage - 1, pierceLevel: 0, knockbackLevel: 0,
+      blastLevel: 0, damageLevel: damage - 1, knockbackLevel: 0,
       fireRateLevel: 0, flightLevel: 0,
     },
-    bonuses: { blast: 0, damage: 0, pierce: 0, knockback: 0, speedLevel: 0, flightLevel: 0 },
+    bonuses: { blast: 0, damage: 0, knockback: 0, speedLevel: 0, flightLevel: 0 },
     specializations: build,
     shellRemainder: 0,
     directRemainder: 0,

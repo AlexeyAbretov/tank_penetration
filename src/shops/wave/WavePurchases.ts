@@ -13,7 +13,6 @@ export class WavePurchases {
   fireRateLevel = 0;
   flightLevel = 0;
   knockbackLevel = 0;
-  pierceLevel = 0;
   get wireOwned(): boolean { return this.wire !== undefined; }
   wire: BarbedWire | undefined = undefined;
   get machineGunOwned(): boolean { return this.machineGun !== undefined; }

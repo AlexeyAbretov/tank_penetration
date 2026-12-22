@@ -89,8 +89,6 @@ export function progressUpgrade(
       return upgrade(500, n => Tank.flightMsFor(0, n), Tank.maxProgressFlightLevel);
     case 'knockback':
       return upgrade(300, n => Tank.knockbackPxFor(0, n), Tank.maxProgressKnockbackLevel);
-    case 'pierce':
-      return upgrade(300, n => Tank.pierceChanceFor(0, n), Tank.maxProgressPierceLevel);
     case 'absorb':
       return upgrade(1000, Tank.absorbChanceFor, Tank.maxAbsorbChance);
     case 'hp':

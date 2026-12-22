@@ -60,7 +60,7 @@ function fire({
     }
   }
   const flight = {
-    pierceLeft: pierceLeft ?? pierceLeftForShot(specializationShot(build.owned()), false, () => 0),
+    pierceLeft: pierceLeft ?? pierceLeftForShot(specializationShot(build.owned()), () => 0),
     passed: [],
     piercedAny: false,
     crit,
@@ -72,8 +72,8 @@ function fire({
     enemyShots: { getChildren: () => drones },
     callbacks: {},
     effects: { impacts: { play() {} } },
-    purchases: { blastLevel: 0, damageLevel: damage - 1, pierceLevel: 0, knockbackLevel: 0 },
-    bonuses: { blast: 0, damage: 0, pierce: 0, knockback: 0 },
+    purchases: { blastLevel: 0, damageLevel: damage - 1, knockbackLevel: 0 },
+    bonuses: { blast: 0, damage: 0, knockback: 0 },
     specializations: build,
     shellRemainder: 0,
     directRemainder: 0,
@@ -129,9 +129,9 @@ test('сборка фугаса, бронебойного и крита даёт
   assert.equal(shotBlastRadius(10, [{ id: 'he', rank: 5 }]), 13);
   assert.equal(shotBlastRadius(10, [{ id: 'armorPiercing', rank: 1 }]), 7);
   assert.equal(shotReloadMs(1000, [{ id: 'crit', rank: 1 }]), 1100);
-  assert.equal(shotPierceChance(0, [{ id: 'armorPiercing', rank: 1 }]), 20);
-  assert.equal(shotPierceChance(0, [{ id: 'armorPiercing', rank: 5 }]), 100);
-  assert.equal(shotPierceChance(20, []), 20);
+  assert.equal(shotPierceChance([{ id: 'armorPiercing', rank: 1 }]), 20);
+  assert.equal(shotPierceChance([{ id: 'armorPiercing', rank: 5 }]), 100);
+  assert.equal(shotPierceChance([]), 0);
   assert.equal(specializationShot([{ id: 'doubleShot', rank: 1 }]).reloadMul, 1.8);
   assert.equal(specializationShot([{ id: 'cassette', rank: 1 }]).reloadMul, 1.6);
   assert.equal(specializationShot([{ id: 'incendiary', rank: 1 }]).reloadMul, 1.15);
@@ -139,11 +139,11 @@ test('сборка фугаса, бронебойного и крита даёт
   assert.equal(specializationShot([{ id: 'incendiary', rank: 5 }]).fireChance, 0.40);
   assert.equal(shotReloadMs(1000, [{ id: 'incendiary', rank: 1 }]), 1150);
   assert.equal(shotReloadMs(1000, [{ id: 'incendiary', rank: 5 }]), 1030);
-  assert.equal(pierceLeftForShot(specializationShot([{ id: 'armorPiercing', rank: 1 }]), false, () => 0), 1);
-  assert.equal(pierceLeftForShot(specializationShot([{ id: 'armorPiercing', rank: 1 }]), false, () => 0.20), 0);
-  assert.equal(pierceLeftForShot(specializationShot([{ id: 'armorPiercing', rank: 5 }]), false, () => 0.99), 1);
-  assert.equal(pierceLeftForShot(specializationShot([{ id: 'armorPiercing', rank: 1 }]), true, () => 0.99), 2);
-  assert.equal(pierceLeftForShot(specializationShot([]), true), 1);
+  assert.equal(pierceLeftForShot(specializationShot([{ id: 'armorPiercing', rank: 1 }]), () => 0), 1);
+  assert.equal(pierceLeftForShot(specializationShot([{ id: 'armorPiercing', rank: 1 }]), () => 0.20), 0);
+  assert.equal(pierceLeftForShot(specializationShot([{ id: 'armorPiercing', rank: 5 }]), () => 0.99), 1);
+  assert.equal(pierceLeftForShot(specializationShot([{ id: 'armorPiercing', rank: 2 }]), () => 0), 2);
+  assert.equal(pierceLeftForShot(specializationShot([]), () => 0), 0);
 });
 
 test('фугас режет прямое попадание и оставляет полный урон осколкам', () => {
@@ -239,20 +239,20 @@ test('бронебойный в точке выхода из пехоты бры
   assert.deepEqual(drone.sprays, [['искры', 170 + StrikeDrone.reach, 0]]);
 });
 
-test('без бронебойного прошивка магазина кровь и искры не ставит', () => {
-  const pierced = fire({
+test('без бронебойного снаряд первую цель не прошивает', () => {
+  const plain = fire({
     units: [soldier(170, 20), soldier(230, 20, 'второй')],
-    pierceLeft: 1,
     steps: [260],
   });
-  assert.deepEqual(pierced.passed, ['солдат']);
-  assert.deepEqual(pierced.sprays, []);
+  assert.deepEqual(plain.hits, ['солдат']);
+  assert.deepEqual(plain.passed, []);
+  assert.deepEqual(plain.sprays, []);
 });
 
-test('купленный шанс пробивания с бронебойным прошивает вторую цель', () => {
+test('бронебойный со второго ранга может прошить вторую цель', () => {
   const result = fire({
     units: [soldier(150, 20, 'первый'), soldier(190, 20, 'второй'), soldier(230, 20, 'третий')],
-    owned: [{ id: 'armorPiercing', rank: 1 }],
+    owned: [{ id: 'armorPiercing', rank: 2 }],
     pierceLeft: 2,
     steps: [260],
   });

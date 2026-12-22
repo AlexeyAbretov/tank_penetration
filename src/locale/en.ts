@@ -233,7 +233,6 @@ export const en: Locale = {
     flight01: '−0.10 s flight',
     knock3: '+3 knockback',
     knock1: '+1 knockback',
-    pierce1: '+1% pierce',
     absorb: '+1% absorb',
     hp: '+10 health',
     bullet: '+1 bullet',

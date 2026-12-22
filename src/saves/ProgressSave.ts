@@ -35,8 +35,6 @@ export type SavedProgress = {
   blast: number;
   // Пиксели отталкивания снарядом танка. 0 — снаряд не толкает.
   knockback: number;
-  // Проценты шанса прошивания снарядом. 0 — снаряд всегда рвётся о первого.
-  pierce: number;
   // Проценты шанса поглотить чужой патрон или снаряд. 0 — каждый наносит урон.
   absorb: number;
   // Сколько раз докуплено здоровье танка. 0 — базовый запас. Шаг и потолок считает TankBaseHp.
@@ -191,7 +189,6 @@ export class ProgressSave {
       damage: 0,
       blast: 0,
       knockback: 0,
-      pierce: 0,
       absorb: 0,
       hp: 0,
       speed: 0,
@@ -298,8 +295,7 @@ function parseProgress(value: unknown): SavedProgress | null {
     blast: requiredInt(value.blast, 0, Tank.maxProgressBlastLevel) ?? 0,
     // Старые сохранения не писали отталкивание: снаряд врагов не толкал.
     knockback: requiredInt(value.knockback, 0, Tank.maxProgressKnockbackLevel) ?? 0,
-    // Старые сохранения не писали пробивание: снаряд всегда рвался о первого.
-    pierce: requiredInt(value.pierce, 0, Tank.maxProgressPierceLevel) ?? 0,
+    // Старые записи пробивания читаются и больше не действуют: шанс даёт только бронебойный.
     // Старые сохранения не писали поглощение: каждый патрон бил по броне.
     absorb: requiredInt(value.absorb, 0, Tank.maxAbsorbChance) ?? 0,
     // Старые сохранения не писали здоровье: запас оставался базовым.

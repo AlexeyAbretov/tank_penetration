@@ -38,6 +38,25 @@ test('старая запись взрыва срезается до новог�
   assert.equal(campaign.progressSave.load().blast, 16);
 });
 
+test('старая запись пробивания читается и больше не действует', async () => {
+  const data = new Map();
+  data.set(combatKey, JSON.stringify({
+    ...JSON.parse(oldRun),
+    shop: { ...JSON.parse(oldRun).shop, pierce: 40 },
+  }));
+  data.set(progressKey, JSON.stringify({ ...JSON.parse(oldProgress), pierce: 25 }));
+  const { GameSceneFactory } = await loadGame(data);
+  const [, , { campaign }] = GameSceneFactory.scenes();
+  const saved = campaign.combatSave.load();
+  assert.equal(saved?.shop.blast, 0);
+  assert.equal('pierce' in (saved?.shop ?? {}), false);
+  assert.equal('pierce' in campaign.progressSave.load(), false);
+  campaign.combatSave.save(saved);
+  campaign.progressSave.save(campaign.progressSave.load());
+  assert.equal('pierce' in JSON.parse(data.get(combatKey)).shop, false);
+  assert.equal('pierce' in JSON.parse(data.get(progressKey)), false);
+});
+
 test('старые записи округляют очки в пределах своего счётчика', async () => {
   const data = new Map();
   const { GameSceneFactory } = await loadGame(data);

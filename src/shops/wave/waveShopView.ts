@@ -67,7 +67,6 @@ export function waveShopView(
         level('fireRateLevel', card.reload002, 'seconds'),
         level('flightLevel', card.flight01, 'seconds'),
         level('knockbackLevel', card.knock3),
-        level('pierceLevel', card.pierce1, 'percent'),
       ]),
       tab('gun', [
         gear('machineGunOwned', card.install, phrase.alongAim, phrase.queue(seconds(current('mgFireRateLevel')))),

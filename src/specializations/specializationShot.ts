@@ -108,10 +108,9 @@ export function shotShellDamage(baseDamage: number, owned: readonly OwnedSpecial
   return baseDamage * shot.shellDamageMul * shot.burstDamageMul;
 }
 
-// Над полем пробивание бронебойного — шанс первой цели, иначе остаётся шанс магазина.
-export function shotPierceChance(baseChance: number, owned: readonly OwnedSpecialization[]): number {
-  const chance = specializationShot(owned).firstPierceChance;
-  return chance > 0 ? Math.round(chance * 100) : baseChance;
+// Над полем пробивание — шанс первой цели бронебойного. Без него снаряд рвётся о первого врага.
+export function shotPierceChance(owned: readonly OwnedSpecialization[]): number {
+  return Math.round(specializationShot(owned).firstPierceChance * 100);
 }
 
 export function critMultiplier(shot: SpecializationShot, boss: boolean): number {
@@ -127,21 +126,15 @@ export function spreadOffset(spreadDeg: number, random: () => number = Math.rand
   return ((random() * 2) - 1) * spreadDeg * (Math.PI / 180);
 }
 
-// Сколько целей снаряд ещё прошьёт. Бронебойный берёт первую по шансу ранга, купленный шанс может взять вторую.
+// Сколько целей снаряд ещё прошьёт. Без бронебойного снаряд всегда рвётся о первого врага.
 export function pierceLeftForShot(
   shot: SpecializationShot,
-  boughtPierce: boolean,
   random: () => number = Math.random,
 ): number {
-  if (shot.firstPierceChance > 0) {
-    const first = boughtPierce || rollChance(shot.firstPierceChance, random);
-    if (!first) {
-      return 0;
-    }
-    const second = boughtPierce || rollChance(shot.secondPierceChance, random);
-    return second ? 2 : 1;
+  if (shot.firstPierceChance <= 0 || !rollChance(shot.firstPierceChance, random)) {
+    return 0;
   }
-  return boughtPierce ? 1 : 0;
+  return rollChance(shot.secondPierceChance, random) ? 2 : 1;
 }
 
 export function shellHitRaw(

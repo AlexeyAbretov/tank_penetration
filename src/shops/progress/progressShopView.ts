@@ -53,7 +53,6 @@ export function progressShopView(
         level('speed', card.reload001, 'seconds'),
         level('flight', card.flight01, 'seconds'),
         level('knockback', card.knock1),
-        level('pierce', card.pierce1, 'percent'),
         level('absorb', card.absorb, 'percent'),
         level('hp', card.hp),
         mode('autoFire', auto.fire, auto.fireInfo),

@@ -71,7 +71,6 @@ export class ShopController {
       fireRate: purchases.fireRateLevel,
       flight: purchases.flightLevel,
       knockback: purchases.knockbackLevel,
-      pierce: purchases.pierceLevel,
       wire: purchases.wireOwned,
       machineGun: purchases.machineGunOwned,
       laser: purchases.laserOwned,
@@ -122,7 +121,6 @@ export class ShopController {
     purchases.fireRateLevel = Math.min(saved.fireRate, Tank.maxFireRateLevel(bonuses.speedLevel));
     purchases.flightLevel = Math.min(saved.flight, Tank.maxShopFlightLevel(bonuses.flightLevel));
     purchases.knockbackLevel = Math.min(saved.knockback, Tank.maxShopKnockbackLevel(bonuses.knockback));
-    purchases.pierceLevel = Math.min(saved.pierce, Tank.maxShopPierceLevel(bonuses.pierce));
     purchases.artilleryOwned = saved.artillery;
     purchases.artilleryCooldownLevel = Math.min(saved.artilleryCooldown, artilleryRules.maxShopCooldownLevel());
     purchases.ionOwned = saved.ion;
@@ -194,7 +192,7 @@ export class ShopController {
       return;
     }
     const tank: WaveLevel[] = [
-      'damageLevel', 'fireRateLevel', 'blastLevel', 'flightLevel', 'knockbackLevel', 'pierceLevel',
+      'damageLevel', 'fireRateLevel', 'blastLevel', 'flightLevel', 'knockbackLevel',
     ];
     const gun: WaveLevel[] = ['mgDamageLevel', 'mgFireRateLevel', 'mgFlightLevel'];
     const buyFirst = (keys: WaveLevel[]) => keys.some(key => this.tryUpgrade(key));
@@ -275,7 +273,7 @@ export class ShopController {
     this.hud.setTankStats(
       shotShellDamage(base.damage, owned),
       shotBlastRadius(base.blastRadius, owned),
-      shotPierceChance(base.pierceChance, owned),
+      shotPierceChance(owned),
       shotReloadMs(base.fireDelayMs, owned),
       Tank.flightMsFor(this.purchases.flightLevel, this.bonuses.flightLevel),
       this.bonuses.coins,
@@ -295,7 +293,7 @@ export class ShopController {
     return {
       damage: EnemyUnit.shellDamage + this.purchases.damageLevel + this.bonuses.damage,
       blastRadius: Tank.blastRadiusFor(this.purchases.blastLevel + this.bonuses.blast),
-      pierceChance: Tank.pierceChanceFor(this.purchases.pierceLevel, this.bonuses.pierce),
+      pierceChance: shotPierceChance(this.specializations?.owned() ?? []),
       fireDelayMs: Tank.fireDelayFor(this.purchases.fireRateLevel, this.bonuses.speedLevel),
     };
   }

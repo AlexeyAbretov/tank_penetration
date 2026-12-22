@@ -17,7 +17,6 @@ export function combatBonuses(progress: Readonly<SavedProgress>) {
     damage: progress.damage,
     blast: progress.blast,
     knockback: progress.knockback,
-    pierce: progress.pierce,
     absorbChance: Tank.absorbChanceFor(progress.absorb),
     speedLevel: progress.speed,
     flightLevel: progress.flight,
