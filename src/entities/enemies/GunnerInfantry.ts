@@ -268,9 +268,9 @@ export class GunnerInfantry extends RangedEnemy {
     }
   }
 
-  override hit(damage?: number): boolean {
-    const dead = damage === undefined ? super.hit() : super.hit(damage);
-    this.rifle.setTint(0xffccaa);
+  override hit(damage?: number, wire?: boolean, crit = false): boolean {
+    const dead = damage === undefined ? super.hit() : super.hit(damage, wire, crit);
+    this.flashSprite(this.rifle);
     this.scene.time.delayedCall(70, () => {
       if (this.rifle.active) {
         this.rifle.clearTint();

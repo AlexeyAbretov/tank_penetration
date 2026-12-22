@@ -112,6 +112,7 @@ export const en: Locale = {
   specialization: {
     title: 'SPECIALIZATION',
     upgradeTitle: 'UPGRADE',
+    decline: 'DECLINE',
     names: {
       he: 'HIGH EXPLOSIVE',
       armorPiercing: 'ARMOR PIERCING',
@@ -322,5 +323,7 @@ export const en: Locale = {
     lose: { key: 'F', action: 'lose' },
     resetSpecializations: { key: 'U', action: 'reset specializations' },
     openSpecializationChoice: { key: 'O', action: 'specialization choice' },
+    raiseSpecializations: { key: 'L', action: 'specialization rank +1' },
+    guaranteedCrit: { key: 'J', action: 'guaranteed crit' },
   },
 };

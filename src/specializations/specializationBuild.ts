@@ -3,6 +3,7 @@ import {
   MAX_SPECIALIZATION_RANK,
   MIN_SPECIALIZATION_RANK,
   SPECIALIZATION_SLOT_COUNT,
+  isOfferedSpecializationId,
   isSpecializationId,
   isSpecializationRank,
   type SpecializationId,
@@ -10,8 +11,10 @@ import {
 } from './specializationIds';
 import {
   compatible,
+  currentOfferPool,
   nextRank,
-  remainingCompatible,
+  offeredCompatible,
+  sameOfferPool,
   type OwnedSpecialization,
   type SpecializationOffer,
 } from './specializationRules';
@@ -21,18 +24,25 @@ export type SpecializationSlotSave = OwnedSpecialization | null;
 export type SpecializationSave = {
   specializations: [SpecializationSlotSave, SpecializationSlotSave];
   specializationChoice: SpecializationOffer | null;
+  // Пул, из которого собрали открытый выбор. Старая запись без поля читается по самим карточкам.
+  specializationPool: SpecializationId[] | null;
+  // Волна, на которой выбор уже взят или пропущен. Старая запись без поля ещё не отвечала.
+  specializationAnsweredWave: number | null;
 };
 
 export function emptySpecializationSave(): SpecializationSave {
   return {
     specializations: [null, null],
     specializationChoice: null,
+    specializationPool: null,
+    specializationAnsweredWave: null,
   };
 }
 
 export class SpecializationBuild {
   private slots: [SpecializationSlotSave, SpecializationSlotSave] = [null, null];
   private choice: SpecializationOffer | null = null;
+  private answeredOnWave: number | null = null;
 
   owned(): OwnedSpecialization[] {
     return this.slots.filter((slot): slot is OwnedSpecialization => slot !== null);
@@ -42,12 +52,22 @@ export class SpecializationBuild {
     return copyChoice(this.choice);
   }
 
-  // Открытый выбор пишется сразу: перезагрузка должна вернуть те же карточки.
+  // Открытый выбор пишется сразу: перезагрузка должна вернуть те же карточки, пока пул не сменился.
   openChoice(offer: SpecializationOffer): void {
     this.choice = copyChoice(offer);
   }
 
   clearChoice(): void {
+    this.choice = null;
+  }
+
+  answeredWave(): number | null {
+    return this.answeredOnWave;
+  }
+
+  // Волна уже ответила: слот взят или игрок отказался. Повторно на ней окно не открывается.
+  markAnswered(wave: number): void {
+    this.answeredOnWave = wave;
     this.choice = null;
   }
 
@@ -86,32 +106,96 @@ export class SpecializationBuild {
     return {
       specializations: [copySlot(this.slots[0]), copySlot(this.slots[1])],
       specializationChoice: copyChoice(this.choice),
+      specializationPool: this.choice?.kind === 'pick' ? currentOfferPool() : null,
+      specializationAnsweredWave: this.answeredOnWave,
     };
   }
 
   restore(saved: SpecializationSave): void {
-    const parsed = readSpecializationSave(saved.specializations, saved.specializationChoice);
+    const parsed = readSpecializationSave(
+      saved.specializations,
+      saved.specializationChoice,
+      saved.specializationPool,
+      saved.specializationAnsweredWave,
+    );
     this.slots = parsed.specializations;
     this.choice = parsed.specializationChoice;
+    this.answeredOnWave = parsed.specializationAnsweredWave;
   }
 
   // Сброс обоих слотов. Открытый выбор без сборки больше не к чему привязать.
   reset(): void {
     this.slots = [null, null];
     this.choice = null;
+    this.answeredOnWave = null;
+  }
+
+  // Кладёт специализацию в свободный слот без карточки. Занятый слот и запретная пара отказ.
+  grant(id: SpecializationId): boolean {
+    if (this.owned().some((slot) => slot.id === id)) {
+      return false;
+    }
+    if (!this.owned().every((slot) => compatible(slot.id, id))) {
+      return false;
+    }
+    const empty = this.slots[0] === null ? 0 : this.slots[1] === null ? 1 : null;
+    if (empty === null) {
+      return false;
+    }
+    this.slots[empty] = { id, rank: MIN_SPECIALIZATION_RANK };
+    this.choice = null;
+    return true;
+  }
+
+  // Дебаг поднимает ранг уже взятой специализации. Пятый ранг дальше не растёт.
+  raise(id: SpecializationId): boolean {
+    const index = this.slots.findIndex((slot) => slot?.id === id);
+    const slot = index >= 0 ? this.slots[index] : null;
+    if (!slot) {
+      return false;
+    }
+    const rank = nextRank(slot.rank);
+    if (rank === null) {
+      return false;
+    }
+    this.slots[index] = { id, rank };
+    this.choice = null;
+    return true;
+  }
+
+  raiseOwned(): boolean {
+    let raised = false;
+    for (const slot of this.owned()) {
+      if (this.raise(slot.id)) {
+        raised = true;
+      }
+    }
+    return raised;
   }
 }
 
-// Старая запись без полей — пустая сборка. Битый слот или чужой выбор отбрасываем, партию не стираем.
+// Старая запись без полей — пустая сборка. Битый слот, чужой выбор или смена пула отбрасываем, партию не стираем.
 export function readSpecializationSave(
   slotsValue: unknown,
   choiceValue: unknown,
+  poolValue?: unknown,
+  answeredWaveValue?: unknown,
 ): SpecializationSave {
   const specializations = readSlots(slotsValue);
+  const specializationChoice = readChoice(choiceValue, ownedOf(specializations), poolValue);
   return {
     specializations,
-    specializationChoice: readChoice(choiceValue, ownedOf(specializations)),
+    specializationChoice,
+    specializationPool: specializationChoice?.kind === 'pick' ? currentOfferPool() : null,
+    specializationAnsweredWave: readAnsweredWave(answeredWaveValue),
   };
+}
+
+function readAnsweredWave(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 10_000) {
+    return null;
+  }
+  return value;
 }
 
 function readSlots(value: unknown): [SpecializationSlotSave, SpecializationSlotSave] {
@@ -150,11 +234,19 @@ function readRank(value: unknown): SpecializationRank | null {
   return rank;
 }
 
-function readChoice(value: unknown, owned: readonly OwnedSpecialization[]): SpecializationOffer | null {
+function readChoice(
+  value: unknown,
+  owned: readonly OwnedSpecialization[],
+  poolValue: unknown,
+): SpecializationOffer | null {
   if (!isRecord(value) || typeof value.kind !== 'string') {
     return null;
   }
   if (value.kind === 'pick') {
+    // Пул сменился: старые карточки больше не тот набор, который собрала бы текущая игра.
+    if (!sameOfferPool(poolValue)) {
+      return null;
+    }
     return readPick(value.ids, owned);
   }
   if (value.kind === 'upgrade') {
@@ -170,10 +262,16 @@ function readPick(value: unknown, owned: readonly OwnedSpecialization[]): Specia
   if (owned.length >= SPECIALIZATION_SLOT_COUNT) {
     return null;
   }
-  const allowed = new Set(remainingCompatible(owned));
+  const allowed = new Set(offeredCompatible(owned));
   const ids: SpecializationId[] = [];
   for (const entry of value) {
-    if (typeof entry !== 'string' || !isSpecializationId(entry) || ids.includes(entry) || !allowed.has(entry)) {
+    if (
+      typeof entry !== 'string'
+      || !isSpecializationId(entry)
+      || !isOfferedSpecializationId(entry)
+      || ids.includes(entry)
+      || !allowed.has(entry)
+    ) {
       return null;
     }
     ids.push(entry);

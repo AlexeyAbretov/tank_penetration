@@ -127,6 +127,7 @@ export const ru = {
   specialization: {
     title: 'СПЕЦИАЛИЗАЦИЯ',
     upgradeTitle: 'ПРОКАЧКА',
+    decline: 'ОТКАЗАТЬСЯ',
     names: {
       he: 'ФУГАС',
       armorPiercing: 'БРОНЕБОЙНЫЙ',
@@ -344,6 +345,8 @@ export const ru = {
     lose: { key: 'F', action: 'проигрыш' },
     resetSpecializations: { key: 'U', action: 'сброс специализаций' },
     openSpecializationChoice: { key: 'O', action: 'выбор специализации' },
+    raiseSpecializations: { key: 'L', action: 'ранг специализаций +1' },
+    guaranteedCrit: { key: 'J', action: 'гарантированный крит' },
   },
 };
 

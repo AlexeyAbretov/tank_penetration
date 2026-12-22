@@ -1,4 +1,4 @@
-// Окно выбора рисует готовые карточки и не даёт отказаться.
+// Окно выбора рисует готовые карточки и кнопку отказа.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import EventEmitter from 'eventemitter3';
@@ -37,24 +37,31 @@ function makePanel() {
   return new SpecializationChoicePanel(scene, { width: 1280, height: 720 });
 }
 
-test('окно выбора показывает три карточки, отказ недоступен, клик берёт специализацию', (context) => {
+test('окно выбора показывает три карточки, отказ закрывает окно, клик берёт специализацию', (context) => {
   context.after(() => setLanguage('ru'));
   const panel = makePanel();
   const view = specializationChoiceView({ kind: 'pick', ids: ['he', 'crit', 'cassette'] });
   const picks = [];
-  panel.open(view, (id) => picks.push(id));
+  let declined = 0;
+  panel.open(view, (id) => picks.push(id), () => { declined += 1; });
   assert.equal(panel.isOpen(), true);
   const { list } = panel.container;
-  assert.equal(list.some(node => node.text === '×'), false);
+  assert.equal(list.some(node => node.text === 'ОТКАЗАТЬСЯ'), true);
   const names = list.filter(node => node.text === 'ФУГАС' || node.text === 'КРИТИЧЕСКИЙ УДАР' || node.text === 'КАССЕТНЫЙ СНАРЯД');
   assert.equal(names.length, 3);
   const hits = list.filter(node => node.width === 320 && node.height === 340);
   hits[1].click();
   assert.deepEqual(picks, ['crit']);
+  const decline = list.find(node => node.width === 280 && node.height === 52);
+  decline.click();
+  assert.equal(declined, 1);
+  panel.dim.click();
+  assert.equal(declined, 1);
 
   setLanguage('en');
   panel.applyLanguage(specializationChoiceView({ kind: 'pick', ids: ['he', 'crit', 'cassette'] }));
   assert.ok(list.some(node => node.text === 'HIGH EXPLOSIVE'));
+  assert.ok(list.some(node => node.text === 'DECLINE'));
 });
 
 test('ранг на карточке стоит выше первой характеристики и не пересекается с ней', () => {
@@ -65,7 +72,7 @@ test('ранг на карточке стоит выше первой харак
       { id: 'doubleShot', rank: 2, nextRank: 3 },
       { id: 'crit', rank: 2, nextRank: 3 },
     ],
-  }), () => {});
+  }), () => {}, () => {});
   const { list } = panel.container;
   const rank = list.find(node => node.text === 'ранг 2 → 3' && node.visible);
   const first = list.find(node => node.text === 'второй снаряд 55% → 70%');

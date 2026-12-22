@@ -116,6 +116,9 @@ export class Tank extends GameObjects.Container {
     return Tank.baseBlastRadius + capped * Tank.blastRadiusPerLevel;
   }
 
+  // Красный хлопок крита. Обычный разрыв оставляет белую вспышку muzzle.
+  static readonly critBlastTint = 0xff2418;
+
   // Масштаб вспышки: диаметр круга урона на ширину текстуры. Нулевой радиус оставляет меньший хлопок.
   static blastFlashScale(radius: number): number {
     if (radius <= 0) {
@@ -513,12 +516,17 @@ export class Tank extends GameObjects.Container {
   }
 
   // Пытается выстрелить. null — ещё рано. Иначе координаты дула и угол ствола для снаряда.
-  tryFire(fireRateLevel: number, progressSpeed: number): { x: number; y: number; angle: number } | null {
+  // delayMs уже с множителем специализации: танк сам сборку не читает.
+  tryFire(
+    fireRateLevel: number,
+    progressSpeed: number,
+    delayMs = Tank.fireDelayFor(fireRateLevel, progressSpeed),
+  ): { x: number; y: number; angle: number } | null {
     if (this.cooldown > 0) {
       return null;
     }
     // Сразу занимаем кулдаун, чтобы зажатая кнопка мыши не выпускала снаряд каждый кадр.
-    this.cooldown = Tank.fireDelayFor(fireRateLevel, progressSpeed);
+    this.cooldown = delayMs;
     const shot = this.getMuzzle();
     // Откат в координатах башни: минус X — назад вдоль ствола, угол башни уже учтён.
     const layout = Tank.layout;

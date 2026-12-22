@@ -5,12 +5,14 @@ import { load } from '../load.mjs';
 
 const {
   SPECIALIZATION_IDS,
+  OFFERED_SPECIALIZATION_IDS,
   MAX_SPECIALIZATION_RANK,
 } = await load('./src/specializations/specializationIds.ts');
 const {
   rankStats,
   compatible,
   remainingCompatible,
+  offeredCompatible,
   specializationOffer,
   offerForOwned,
   takeAccumulatedDamage,
@@ -84,29 +86,36 @@ test('после взятой специализации из пула уход�
   ]);
 });
 
-test('после 10-й волны три случайные карточки из полного пула', () => {
-  const offer = specializationOffer(10, [], sequence([0, 0, 0, 0, 0]));
+test('в выбор входят только специализации, которые уже меняют выстрел', () => {
+  assert.deepEqual([...OFFERED_SPECIALIZATION_IDS], ['he', 'armorPiercing', 'crit']);
+  assert.deepEqual(offeredCompatible([]), ['he', 'armorPiercing', 'crit']);
+  assert.deepEqual(offeredCompatible([{ id: 'he', rank: 1 }]), ['crit']);
+});
+
+test('после 10-й волны карточки из текущего пула выстрела', () => {
+  const offer = specializationOffer(10, [], sequence([0, 0, 0]));
   assert.equal(offer.kind, 'pick');
   assert.equal(offer.ids.length, 3);
   assert.equal(new Set(offer.ids).size, 3);
   for (const id of offer.ids) {
-    assert.ok(SPECIALIZATION_IDS.includes(id));
+    assert.ok(OFFERED_SPECIALIZATION_IDS.includes(id));
   }
 
-  const ordered = specializationOffer(10, [], sequence([0.999, 0.999, 0.999, 0.999, 0.999]));
-  assert.deepEqual(ordered.ids, ['he', 'armorPiercing', 'incendiary']);
+  const ordered = specializationOffer(10, [], sequence([0.999, 0.999, 0.999]));
+  assert.deepEqual(ordered.ids, ['he', 'armorPiercing', 'crit']);
 });
 
-test('после 20-й волны три карточки из оставшихся совместимых', () => {
+test('после 20-й волны карточки из оставшихся совместимых текущего пула', () => {
   const offer = specializationOffer(
     20,
-    [{ id: 'doubleShot', rank: 1 }],
-    sequence([0.999, 0.999, 0.999, 0.999]),
+    [{ id: 'he', rank: 1 }],
+    sequence([0.999]),
   );
   assert.equal(offer.kind, 'pick');
-  assert.deepEqual(offer.ids, ['he', 'armorPiercing', 'incendiary']);
-  assert.equal(offer.ids.includes('doubleShot'), false);
-  assert.equal(offer.ids.includes('cassette'), false);
+  assert.deepEqual(offer.ids, ['crit']);
+  assert.equal(offer.ids.includes('he'), false);
+  assert.equal(offer.ids.includes('armorPiercing'), false);
+  assert.equal(offer.ids.includes('incendiary'), false);
 });
 
 test('после 30-й волны две карточки прокачки, потолок закрывает выбор', () => {
@@ -149,9 +158,9 @@ test('выбор только после босса, обычная волна �
 test('клик занимает слот или поднимает ранг, чужая карточка сборку не меняет', () => {
   const build = new SpecializationBuild();
   const offer = offerForOwned([], sequence([0.999, 0.999, 0.999, 0.999, 0.999]));
-  assert.deepEqual(offer, { kind: 'pick', ids: ['he', 'armorPiercing', 'incendiary'] });
+  assert.deepEqual(offer, { kind: 'pick', ids: ['he', 'armorPiercing', 'crit'] });
   build.openChoice(offer);
-  assert.equal(build.choose('crit'), false);
+  assert.equal(build.choose('incendiary'), false);
   assert.deepEqual(build.owned(), []);
   assert.equal(build.choose('he'), true);
   assert.deepEqual(build.owned(), [{ id: 'he', rank: 1 }]);
@@ -169,6 +178,46 @@ test('клик занимает слот или поднимает ранг, ч�
   });
   assert.equal(build.choose('crit'), true);
   assert.deepEqual(build.owned(), [{ id: 'he', rank: 1 }, { id: 'crit', rank: 3 }]);
+});
+
+test('ответ на волну снимает выбор, битый номер читается как пустой', () => {
+  const build = new SpecializationBuild();
+  build.openChoice({ kind: 'pick', ids: ['he', 'armorPiercing', 'crit'] });
+  build.markAnswered(10);
+  assert.equal(build.pending(), null);
+  assert.equal(build.answeredWave(), 10);
+  assert.deepEqual(build.owned(), []);
+  build.restore({
+    specializations: [null, null],
+    specializationChoice: null,
+    specializationPool: null,
+    specializationAnsweredWave: 0,
+  });
+  assert.equal(build.answeredWave(), null);
+  build.restore({
+    specializations: [null, null],
+    specializationChoice: null,
+  });
+  assert.equal(build.answeredWave(), null);
+});
+
+test('специализация кладётся в свободный слот, ранг поднимается до 5', () => {
+  const build = new SpecializationBuild();
+  assert.equal(build.grant('he'), true);
+  assert.deepEqual(build.owned(), [{ id: 'he', rank: 1 }]);
+  assert.equal(build.grant('he'), false);
+  assert.equal(build.grant('armorPiercing'), false);
+  assert.equal(build.grant('crit'), true);
+  assert.deepEqual(build.owned(), [{ id: 'he', rank: 1 }, { id: 'crit', rank: 1 }]);
+  assert.equal(build.grant('cassette'), false);
+  assert.equal(build.raise('he'), true);
+  assert.equal(build.raiseOwned(), true);
+  assert.deepEqual(build.owned(), [{ id: 'he', rank: 3 }, { id: 'crit', rank: 2 }]);
+  for (let i = 0; i < 4; i++) {
+    build.raiseOwned();
+  }
+  assert.deepEqual(build.owned(), [{ id: 'he', rank: 5 }, { id: 'crit', rank: 5 }]);
+  assert.equal(build.raiseOwned(), false);
 });
 
 test('урон копит дробный остаток, радиус перезарядка и полёт держат пол', () => {

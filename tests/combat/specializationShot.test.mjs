@@ -1,0 +1,320 @@
+// Фугас, бронебойный и крит меняют уже существующий выстрел: радиус, пробитие, урон и край поля.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { load } from '../load.mjs';
+
+globalThis.window = { location: { search: '' } };
+
+const { CombatSystem, EnemyUnit, Physics, StrikeDrone, SpecializationBuild, Tank } = await load('./tests/gameFixture.mjs');
+const {
+  pierceLeftForShot,
+  shellHitRaw,
+  shotBlastRadius,
+  shotPierceChance,
+  shotReloadMs,
+  specializationShot,
+} = await load('./src/specializations/specializationShot.ts');
+
+const soldier = (x, radius = EnemyUnit.shellHitRadius, name = 'солдат', y = 0, extra = {}) => ({
+  name, x, y, radius, ...extra,
+});
+
+function fire({
+  steps, units = [], pierceLeft, blastRadius, owned = [], crit = false, damage = 1,
+}) {
+  const hits = [];
+  const damages = [];
+  const crits = [];
+  const blasts = [];
+  const soldiers = units.map((unit) => {
+    const { name, x, y, radius } = unit;
+    return Object.assign(Object.create(EnemyUnit.prototype), unit, {
+      name, x, y: y + 42, displayHeight: unit.displayHeight ?? 100, hitRadius: radius,
+      active: true, outOfCombat: false,
+      hit(amount, _wire, critHit) {
+        hits.push(name);
+        damages.push(amount);
+        crits.push(critHit === true);
+        return false;
+      },
+    });
+  });
+  const shell = Object.assign(new Physics.Arcade.Image(null, 100, 0), {
+    destroy() { this.active = false; },
+  });
+  const build = new SpecializationBuild();
+  for (const slot of owned) {
+    build.grant(slot.id);
+    for (let rank = 1; rank < slot.rank; rank++) {
+      build.raise(slot.id);
+    }
+  }
+  const flight = {
+    pierceLeft: pierceLeft ?? pierceLeftForShot(specializationShot(build.owned()), false),
+    passed: [],
+    piercedAny: false,
+    crit,
+  };
+  const combat = Object.assign(Object.create(CombatSystem.prototype), {
+    shells: { getChildren: () => [shell] },
+    shellFlights: new Map([[shell, flight]]),
+    enemies: { getChildren: () => soldiers },
+    enemyShots: { getChildren: () => [] },
+    callbacks: {},
+    effects: { impacts: { play() {} } },
+    purchases: { blastLevel: 0, damageLevel: damage - 1, pierceLevel: 0, knockbackLevel: 0 },
+    bonuses: { blast: 0, damage: 0, pierce: 0, knockback: 0 },
+    specializations: build,
+    shellRemainder: 0,
+    directRemainder: 0,
+    shellKnockback: () => 0,
+    blastRadius: blastRadius === undefined ? undefined : () => blastRadius,
+    playBlast: (x, y) => blasts.push([x, y]),
+    tickMachineGun() {}, tickLaser() {}, tickFlame() {}, tickSalvo() {},
+    resolveMgHits() {}, cleanupMgShots() {}, resolveRicochetHits() {}, snareOnWire() {}, checkBaseReach() {},
+  });
+  if (blastRadius === undefined) {
+    delete combat.blastRadius;
+  }
+  for (const to of steps) {
+    const { x, y, body } = shell;
+    const end = typeof to === 'number' ? { x: to, y: 0 } : to;
+    body.prevFrame = { x: x - 27, y: y - 11 };
+    body.position = { x: end.x - 27, y: end.y - 11 };
+    combat.tick(16, false, false);
+    if (!shell.active) break;
+    shell.x += body.position.x - body.prevFrame.x;
+    shell.y += body.position.y - body.prevFrame.y;
+  }
+  return {
+    hits, damages, crits, blasts, active: shell.active, pierceLeft: flight.pierceLeft,
+    passed: flight.passed.map((unit) => unit.name),
+    radius: combat.blastRadius(),
+  };
+}
+
+test('сборка фугаса, бронебойного и крита даёт множители ранга, остальные слоты выстрел не меняют', () => {
+  assert.deepEqual(specializationShot([]), {
+    radiusMul: 1, reloadMul: 1, directHitMul: 1, alwaysFirstPierce: false,
+    secondPierceChance: 0, vehicleDamageMul: 1, explodeAtEdge: false,
+    critChance: 0, critMul: 1, bossCritMul: 1,
+  });
+  assert.equal(shotBlastRadius(10, [{ id: 'he', rank: 1 }]), 15);
+  assert.equal(shotBlastRadius(10, [{ id: 'armorPiercing', rank: 1 }]), 7);
+  assert.equal(shotReloadMs(1000, [{ id: 'crit', rank: 1 }]), 1100);
+  assert.equal(shotPierceChance(0, [{ id: 'armorPiercing', rank: 1 }]), 100);
+  assert.equal(shotPierceChance(20, []), 20);
+  assert.equal(specializationShot([{ id: 'doubleShot', rank: 1 }]).reloadMul, 1);
+  assert.equal(pierceLeftForShot(specializationShot([{ id: 'armorPiercing', rank: 1 }]), false), 1);
+  assert.equal(pierceLeftForShot(specializationShot([{ id: 'armorPiercing', rank: 1 }]), true), 2);
+  assert.equal(pierceLeftForShot(specializationShot([]), true), 1);
+});
+
+test('фугас режет прямое попадание и оставляет полный урон осколкам', () => {
+  const first = fire({
+    units: [soldier(200, 46, 'передний'), soldier(200, 46, 'сбоку', 32)],
+    owned: [{ id: 'he', rank: 1 }],
+    steps: [240],
+  });
+  assert.deepEqual(first.hits, ['сбоку']);
+  assert.deepEqual(first.damages, [1]);
+  assert.equal(first.blasts.length, 1);
+});
+
+test('фугас ранга 1 расширяет стартовый радиус 10 до 15 и достаёт соседа сбоку', () => {
+  const plain = fire({
+    units: [soldier(200, 46, 'передний'), soldier(200, 46, 'сбоку', 32)],
+    steps: [240],
+  });
+  assert.deepEqual(plain.hits, ['передний']);
+
+  const he = fire({
+    units: [soldier(200, 46, 'передний'), soldier(200, 46, 'сбоку', 32)],
+    owned: [{ id: 'he', rank: 1 }],
+    damage: 10,
+    steps: [240],
+  });
+  assert.deepEqual(he.hits, ['передний', 'сбоку']);
+});
+
+test('цель прямого попадания фугаса второй раз от осколков не страдает', () => {
+  const result = fire({
+    units: [soldier(200, 46, 'передний'), soldier(200, 46, 'сбоку', 32)],
+    owned: [{ id: 'he', rank: 1 }],
+    damage: 10,
+    steps: [240],
+  });
+  assert.deepEqual(result.hits, ['передний', 'сбоку']);
+  assert.equal(result.damages[0], 8);
+  assert.equal(result.damages[1], 10);
+});
+
+test('бронебойный всегда прошивает первую цель и режет радиус', () => {
+  const pierced = fire({
+    units: [soldier(170, 20), soldier(210, 20, 'второй')],
+    owned: [{ id: 'armorPiercing', rank: 1 }],
+    steps: [240],
+  });
+  assert.deepEqual(pierced.hits, ['солдат', 'второй']);
+  assert.deepEqual(pierced.passed, ['солдат']);
+  assert.equal(pierced.blasts.length, 1);
+  assert.equal(pierced.radius, 7);
+});
+
+test('купленный шанс пробивания с бронебойным прошивает вторую цель', () => {
+  const result = fire({
+    units: [soldier(150, 20, 'первый'), soldier(190, 20, 'второй'), soldier(230, 20, 'третий')],
+    owned: [{ id: 'armorPiercing', rank: 1 }],
+    pierceLeft: 2,
+    steps: [260],
+  });
+  assert.deepEqual(result.hits, ['первый', 'второй', 'третий']);
+  assert.deepEqual(result.passed, ['первый', 'второй']);
+});
+
+test('бронебойный после последней цели рвётся у края поля', () => {
+  const result = fire({
+    units: [soldier(170, 20)],
+    owned: [{ id: 'armorPiercing', rank: 1 }],
+    steps: [1400],
+  });
+  assert.equal(result.active, false);
+  assert.deepEqual(result.hits, ['солдат']);
+  assert.equal(result.blasts.length, 1);
+  assert.ok(result.blasts[0][0] > 1280);
+});
+
+test('без бронебойного снаряд за краем исчезает без взрыва', () => {
+  const result = fire({
+    steps: [1400],
+  });
+  assert.equal(result.active, false);
+  assert.deepEqual(result.hits, []);
+  assert.deepEqual(result.blasts, []);
+});
+
+test('крит множит пробитие и разрыв одним броском', () => {
+  const pierced = fire({
+    units: [soldier(150, 20, 'первый'), soldier(190, 20, 'второй')],
+    owned: [{ id: 'crit', rank: 1 }],
+    pierceLeft: 1,
+    crit: true,
+    steps: [220],
+  });
+  assert.deepEqual(pierced.hits, ['первый', 'второй']);
+  assert.deepEqual(pierced.damages, [2, 3]);
+
+  const burst = fire({
+    units: [soldier(200, 46, 'передний'), soldier(200, 46, 'сбоку', 32)],
+    owned: [{ id: 'crit', rank: 1 }],
+    blastRadius: 50,
+    crit: true,
+    steps: [240],
+  });
+  assert.deepEqual(burst.hits, ['передний', 'сбоку']);
+  assert.deepEqual(burst.damages, [2, 3]);
+  assert.deepEqual(pierced.crits, [true, true]);
+  assert.deepEqual(burst.crits, [true, true]);
+});
+
+test('крит передаёт врагу признак удара, обычный выстрел его не ставит', () => {
+  const plain = fire({
+    units: [soldier(200, 46, 'цель')],
+    steps: [240],
+  });
+  assert.deepEqual(plain.crits, [false]);
+
+  const crit = fire({
+    units: [soldier(200, 46, 'цель')],
+    owned: [{ id: 'crit', rank: 1 }],
+    crit: true,
+    steps: [240],
+  });
+  assert.deepEqual(crit.crits, [true]);
+});
+
+test('вспышка крита красная, обычный разрыв остаётся белым', async () => {
+  const Phaser = (await load('./tests/phaserStub.mjs')).default;
+  const sparkTints = [];
+  const flashes = [];
+  const combat = Object.assign(Object.create(CombatSystem.prototype), {
+    blastRadius: () => 10,
+    blast: {
+      speed: null,
+      setParticleTint(color) { sparkTints.push(color); },
+      emitParticleAt() {},
+    },
+    scene: {
+      add: {
+        image() {
+          const flash = {
+            tint: 0xffffff,
+            tintMode: Phaser.TintModes.MULTIPLY,
+            setDepth() { return this; },
+            setBlendMode() { return this; },
+            setScale() { return this; },
+            setTint(color) { this.tint = color; return this; },
+            setTintMode(mode) { this.tintMode = mode; return this; },
+          };
+          flashes.push(flash);
+          return flash;
+        },
+      },
+      tweens: { add() {} },
+    },
+  });
+  combat.playBlast(40, 80, false);
+  combat.playBlast(40, 80, true);
+  assert.deepEqual(sparkTints, [0xffffff, Tank.critBlastTint]);
+  assert.equal(flashes[0].tint, 0xffffff);
+  assert.equal(flashes[0].tintMode, Phaser.TintModes.MULTIPLY);
+  assert.equal(flashes[1].tint, Tank.critBlastTint);
+  assert.equal(flashes[1].tintMode, Phaser.TintModes.FILL);
+});
+
+test('крит пятого ранга по боссу сильнее обычного множителя', () => {
+  const shot = specializationShot([{ id: 'crit', rank: 5 }]);
+  assert.equal(shellHitRaw(10, shot, { direct: false, vehicle: false, boss: false, crit: true }), 30);
+  assert.equal(shellHitRaw(10, shot, { direct: false, vehicle: false, boss: true, crit: true }), 33);
+});
+
+test('бронебойный пятого ранга даёт технике лишние десять процентов', () => {
+  const shot = specializationShot([{ id: 'armorPiercing', rank: 5 }]);
+  assert.equal(shellHitRaw(10, shot, { direct: false, vehicle: true, boss: false, crit: false }), 11);
+  assert.equal(shellHitRaw(10, shot, { direct: false, vehicle: false, boss: false, crit: false }), 10);
+});
+
+test('перезарядка крита на старте становится 1,10 с', () => {
+  assert.equal(Tank.fireDelayFor(0, 0), 1000);
+  assert.equal(shotReloadMs(Tank.fireDelayFor(0, 0), [{ id: 'crit', rank: 1 }]), 1100);
+});
+
+test('строка характеристик показывает радиус, пробивание и перезарядку уже со сборкой', async () => {
+  const { ShopController } = await load('./src/shops/wave/ShopController.ts');
+  const { combatBonuses, GameSceneFactory } = await load('./tests/gameFixture.mjs');
+  const seen = [];
+  const hud = { setCoins() {}, setTankStats: (...row) => seen.push(row) };
+  const build = new SpecializationBuild();
+  const [, , , game] = GameSceneFactory.scenes();
+  const shop = new ShopController(
+    { add: { existing() {} }, input: {}, events: { on() {}, once() {} } },
+    hud, {}, { getCoins: () => 0, spendCoins: () => false, addCoins() {} },
+    combatBonuses(game.profile.campaign.progressSave.load()), () => {}, () => {}, () => {},
+    class { show() {} refresh() {} hide() {} setPaused() {} },
+    () => null,
+    build,
+  );
+  shop.syncTankStats();
+  assert.deepEqual(seen.at(-1).slice(0, 5), [1, 10, 0, 1000, 2000]);
+  build.grant('he');
+  shop.syncTankStats();
+  assert.deepEqual(seen.at(-1).slice(0, 5), [1, 15, 0, 1000, 2000]);
+  build.reset();
+  build.grant('armorPiercing');
+  shop.syncTankStats();
+  assert.deepEqual(seen.at(-1).slice(0, 5), [1, 7, 100, 1000, 2000]);
+  build.reset();
+  build.grant('crit');
+  shop.syncTankStats();
+  assert.deepEqual(seen.at(-1).slice(0, 5), [1, 10, 0, 1100, 2000]);
+});

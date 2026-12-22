@@ -266,9 +266,9 @@ export class RocketInfantry extends RangedEnemy {
     }
   }
 
-  override hit(damage?: number): boolean {
-    const dead = damage === undefined ? super.hit() : super.hit(damage);
-    this.launcher.setTint(0xffccaa);
+  override hit(damage?: number, wire?: boolean, crit = false): boolean {
+    const dead = damage === undefined ? super.hit() : super.hit(damage, wire, crit);
+    this.flashSprite(this.launcher);
     this.scene.time.delayedCall(70, () => {
       if (this.launcher.active) {
         this.launcher.clearTint();

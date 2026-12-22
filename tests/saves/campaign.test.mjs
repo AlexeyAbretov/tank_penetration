@@ -763,20 +763,23 @@ test('старая партия без специализаций, запись 
   assert.deepEqual(first.run.specializations.capture(), {
     specializations: [null, null],
     specializationChoice: null,
+    specializationPool: null,
+    specializationAnsweredWave: null,
   });
   first.run.specializations.restore({
     specializations: [{ id: 'he', rank: 2 }, null],
-    specializationChoice: { kind: 'pick', ids: ['incendiary', 'doubleShot', 'crit'] },
+    specializationChoice: { kind: 'pick', ids: ['crit'] },
   });
   first.run.snapshot.write();
   const saved = JSON.parse(data.get(combatKey));
   assert.deepEqual(saved.specializations, [{ id: 'he', rank: 2 }, null]);
-  assert.deepEqual(saved.specializationChoice, { kind: 'pick', ids: ['incendiary', 'doubleShot', 'crit'] });
+  assert.deepEqual(saved.specializationChoice, { kind: 'pick', ids: ['crit'] });
+  assert.deepEqual(saved.specializationPool, ['he', 'armorPiercing', 'crit']);
 
   const next = resume();
   assert.deepEqual(next.run.specializations.owned(), [{ id: 'he', rank: 2 }]);
   assert.deepEqual(next.run.specializations.capture().specializationChoice, {
-    kind: 'pick', ids: ['incendiary', 'doubleShot', 'crit'],
+    kind: 'pick', ids: ['crit'],
   });
   next.run.snapshot.write();
   assert.deepEqual(JSON.parse(data.get(combatKey)).specializationChoice, saved.specializationChoice);
@@ -806,6 +809,57 @@ test('старая партия без специализаций, запись 
   });
 });
 
+test('устаревший открытый выбор не возвращает карточки вне текущего пула', async () => {
+  const data = new Map([[combatKey, JSON.stringify({
+    ...JSON.parse(oldRun),
+    specializations: [null, null],
+    specializationChoice: { kind: 'pick', ids: ['incendiary', 'doubleShot', 'cassette'] },
+  })]]);
+  const fixture = await loadGame(data);
+  const stale = fixture.GameSceneFactory.scenes()[3].profile.campaign.combatSave.load();
+  assert.equal(stale.specializationChoice, null);
+
+  data.set(combatKey, JSON.stringify({
+    ...JSON.parse(oldRun),
+    specializations: [null, null],
+    specializationChoice: { kind: 'pick', ids: ['he', 'armorPiercing', 'crit'] },
+    specializationPool: ['he', 'armorPiercing'],
+  }));
+  const shifted = fixture.GameSceneFactory.scenes()[3].profile.campaign.combatSave.load();
+  assert.equal(shifted.specializationChoice, null);
+
+  data.set(combatKey, JSON.stringify({
+    ...JSON.parse(oldRun),
+    specializations: [null, null],
+    specializationChoice: { kind: 'pick', ids: ['he', 'armorPiercing', 'crit'] },
+  }));
+  const kept = fixture.GameSceneFactory.scenes()[3].profile.campaign.combatSave.load();
+  assert.deepEqual(kept.specializationChoice, { kind: 'pick', ids: ['he', 'armorPiercing', 'crit'] });
+
+  const { game } = abilityBattle(fixture);
+  game.continueRun(kept);
+  assert.deepEqual(game.run.specializations.pending(), {
+    kind: 'pick', ids: ['he', 'armorPiercing', 'crit'],
+  });
+});
+
+test('отказ от выбора переживает повторное чтение, старая запись без поля ещё не отвечала', async () => {
+  const data = new Map([[combatKey, oldRun]]);
+  const fixture = await loadGame(data);
+  const first = abilityBattle(fixture);
+  first.game.continueRun(first.game.profile.campaign.combatSave.load());
+  assert.equal(first.game.run.specializations.answeredWave(), null);
+  first.game.run.specializations.markAnswered(10);
+  first.game.run.snapshot.write();
+  assert.equal(JSON.parse(data.get(combatKey)).specializationAnsweredWave, 10);
+
+  const next = abilityBattle(fixture);
+  next.game.continueRun(next.game.profile.campaign.combatSave.load());
+  assert.equal(next.game.run.specializations.answeredWave(), 10);
+  assert.equal(next.game.run.specializations.pending(), null);
+  assert.deepEqual(next.game.run.specializations.owned(), []);
+});
+
 test('битая сборка не стирает партию, поражение уносит слоты, «В бой» начинает пустым', async () => {
   const data = new Map([[combatKey, JSON.stringify({
     ...JSON.parse(oldRun),
@@ -821,7 +875,7 @@ test('битая сборка не стирает партию, поражени
   const run = await battle(1);
   run.game.run.specializations.restore({
     specializations: [{ id: 'crit', rank: 3 }, null],
-    specializationChoice: { kind: 'pick', ids: ['he', 'incendiary', 'cassette'] },
+    specializationChoice: { kind: 'pick', ids: ['he', 'armorPiercing'] },
   });
   run.game.run.snapshot.write();
   assert.deepEqual(JSON.parse(run.data.get(combatKey)).specializations, [{ id: 'crit', rank: 3 }, null]);
@@ -837,6 +891,8 @@ test('битая сборка не стирает партию, поражени
   assert.deepEqual(fresh.game.run.specializations.capture(), {
     specializations: [null, null],
     specializationChoice: null,
+    specializationPool: null,
+    specializationAnsweredWave: null,
   });
   assert.deepEqual(JSON.parse(freshData.get(combatKey)).specializations, [null, null]);
   assert.equal(JSON.parse(freshData.get(combatKey)).specializationChoice, null);
@@ -878,6 +934,8 @@ test('в дебаге сброс слотов очищает сборку и з�
   assert.deepEqual(next.game.run.specializations.capture(), {
     specializations: [null, null],
     specializationChoice: null,
+    specializationPool: null,
+    specializationAnsweredWave: null,
   });
   assert.equal(data.get(combatKey), player);
 });
@@ -915,8 +973,10 @@ test('песочница сохраняется отдельно, на 50-й в�
   game.run.specializations = {
     pending: () => null,
     owned: () => [],
+    answeredWave: () => null,
     openChoice() {},
     choose: () => true,
+    markAnswered() {},
   };
   game.run.choice = {
     isOpen: () => choiceOpen,

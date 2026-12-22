@@ -277,9 +277,9 @@ export class PickupTruck extends RangedEnemy {
     this.spawnApart(cut);
   }
 
-  override hit(damage?: number): boolean {
-    const dead = damage === undefined ? super.hit() : super.hit(damage);
-    this.gun.setTint(0xffccaa);
+  override hit(damage?: number, wire?: boolean, crit = false): boolean {
+    const dead = damage === undefined ? super.hit() : super.hit(damage, wire, crit);
+    this.flashSprite(this.gun);
     this.scene.time.delayedCall(70, () => {
       if (this.gun.active) {
         this.gun.clearTint();

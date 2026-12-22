@@ -1,6 +1,7 @@
 // Дебаг принимает проигрыш и перезапуск волны даже над витриной.
 import Phaser from 'phaser';
 import { AUTO_APPLY_IDS } from '@/abilities/abilityIds';
+import { GuaranteedCrit } from '@/debug/GuaranteedCrit';
 import { ShowHudIcons } from '@/debug/ShowHudIcons';
 import { DEBUG_FORFEIT_EVENT, DEBUG_RESTART_WAVE_EVENT } from '@/gameConfig';
 import { RunCommands, type CommandBindings } from './RunCommands';
@@ -11,6 +12,8 @@ export class DebugRunCommands extends RunCommands {
   private readonly forfeitKey?: Phaser.Input.Keyboard.Key;
   private readonly resetSpecializationsKey?: Phaser.Input.Keyboard.Key;
   private readonly openSpecializationChoiceKey?: Phaser.Input.Keyboard.Key;
+  private readonly raiseSpecializationsKey?: Phaser.Input.Keyboard.Key;
+  private readonly guaranteedCritKey?: Phaser.Input.Keyboard.Key;
 
   constructor(bindings: CommandBindings) {
     super(bindings);
@@ -22,6 +25,8 @@ export class DebugRunCommands extends RunCommands {
     this.forfeitKey = scene.input.keyboard?.addKey(codes.F);
     this.resetSpecializationsKey = scene.input.keyboard?.addKey(codes.U);
     this.openSpecializationChoiceKey = scene.input.keyboard?.addKey(codes.O);
+    this.raiseSpecializationsKey = scene.input.keyboard?.addKey(codes.L);
+    this.guaranteedCritKey = scene.input.keyboard?.addKey(codes.J);
     scene.events.on(DEBUG_FORFEIT_EVENT, actions.forfeit);
     // До WaveManager.bind: на том же событии сначала закрываем магазин, затем объявляем волну.
     scene.events.on(DEBUG_RESTART_WAVE_EVENT, actions.restartWave);
@@ -47,6 +52,18 @@ export class DebugRunCommands extends RunCommands {
   override openSpecializationChoicePressed(): boolean {
     return !!this.openSpecializationChoiceKey
       && Phaser.Input.Keyboard.JustDown(this.openSpecializationChoiceKey);
+  }
+
+  override raiseSpecializationsPressed(): boolean {
+    return !!this.raiseSpecializationsKey && Phaser.Input.Keyboard.JustDown(this.raiseSpecializationsKey);
+  }
+
+  override toggleGuaranteedCritPressed(): boolean {
+    if (!this.guaranteedCritKey || !Phaser.Input.Keyboard.JustDown(this.guaranteedCritKey)) {
+      return false;
+    }
+    GuaranteedCrit.toggle();
+    return true;
   }
 
   // Скрытый ряд не пускает автоприменение. Сохранённые выключатели не трогаем.

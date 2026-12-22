@@ -2,6 +2,7 @@
 import {
   FIRST_SPECIALIZATION_WAVE,
   MAX_SPECIALIZATION_RANK,
+  OFFERED_SPECIALIZATION_IDS,
   SPECIALIZATION_CHOICE_EVERY,
   SPECIALIZATION_IDS,
   SPECIALIZATION_SLOT_COUNT,
@@ -220,6 +221,27 @@ export function remainingCompatible(owned: readonly OwnedSpecialization[]): Spec
   });
 }
 
+// Карточки берутся из специализаций, которые уже меняют выстрел, а не из всего списка идентификаторов.
+export function offeredCompatible(owned: readonly OwnedSpecialization[]): SpecializationId[] {
+  const offered = new Set<SpecializationId>(OFFERED_SPECIALIZATION_IDS);
+  return remainingCompatible(owned).filter((id) => offered.has(id));
+}
+
+export function currentOfferPool(): SpecializationId[] {
+  return [...OFFERED_SPECIALIZATION_IDS];
+}
+
+export function sameOfferPool(saved: unknown): boolean {
+  // Старая запись пула не писала: набор тогда сверяем только по самим карточкам.
+  if (saved === undefined || saved === null) {
+    return true;
+  }
+  if (!Array.isArray(saved) || saved.length !== OFFERED_SPECIALIZATION_IDS.length) {
+    return false;
+  }
+  return OFFERED_SPECIALIZATION_IDS.every((id, index) => saved[index] === id);
+}
+
 export function specializationOffer(
   wave: number,
   owned: readonly OwnedSpecialization[],
@@ -239,7 +261,7 @@ export function offerForOwned(
   if (owned.length >= SPECIALIZATION_SLOT_COUNT) {
     return upgradeOffer(owned);
   }
-  const pool = owned.length === 0 ? [...SPECIALIZATION_IDS] : remainingCompatible(owned);
+  const pool = offeredCompatible(owned);
   if (pool.length === 0) {
     return null;
   }

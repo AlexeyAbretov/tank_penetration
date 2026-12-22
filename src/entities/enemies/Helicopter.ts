@@ -241,13 +241,13 @@ export class Helicopter extends FlyingEnemy {
     });
   }
 
-  override hit(damage?: number, wire?: boolean): boolean {
-    const dead = damage === undefined ? super.hit() : super.hit(damage, wire);
+  override hit(damage?: number, wire?: boolean, crit = false): boolean {
+    const dead = damage === undefined ? super.hit() : super.hit(damage, wire, crit);
     const gun = this.gun;
     if (!gun?.active) {
       return dead;
     }
-    gun.setTint(0xffccaa);
+    this.flashSprite(gun);
     this.scene.time.delayedCall(70, () => {
       if (gun.active) {
         gun.clearTint();

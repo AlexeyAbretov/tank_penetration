@@ -4,7 +4,7 @@ import { difficultyChosen, setDifficulty, type DifficultyId } from '@/difficulty
 import { boom } from '@/gfx/boom';
 import type { SavedRun } from '@/saves/CombatSave';
 import type { SpecializationId } from '@/specializations/specializationIds';
-import { offerForOwned } from '@/specializations/specializationRules';
+import { offerForOwned, type SpecializationOffer } from '@/specializations/specializationRules';
 import { specializationChoiceView } from '@/ui/specializationChoiceView';
 import { createRun, type GameProfile, type GameRun } from './createRun';
 import { GAME_SCENE, MENU_SCENE } from './sceneKeys';
@@ -120,6 +120,10 @@ export class GameScene extends Phaser.Scene {
     if (commands.openSpecializationChoicePressed()) {
       this.openDebugSpecializationChoice();
     }
+    if (commands.raiseSpecializationsPressed()) {
+      this.raiseDebugSpecializations();
+    }
+    commands.toggleGuaranteedCritPressed();
 
     const fighting = clock.fighting;
     // В магазине доигрывают начатые эффекты, а перезарядка ждёт боя.
@@ -260,7 +264,7 @@ export class GameScene extends Phaser.Scene {
       this.openDefeatShop();
       return;
     }
-    // После босса сначала выбор. Пока карточка не взята, магазин и следующая волна ждут.
+    // После босса сначала выбор. Пока окно открыто, магазин и следующая волна ждут.
     if (this.presentSpecializationChoice()) {
       return;
     }
@@ -270,7 +274,12 @@ export class GameScene extends Phaser.Scene {
   private presentSpecializationChoice(): boolean {
     const wave = this.profile.waves.wave;
     let offer = this.run.specializations.pending();
-    if (!offer && this.profile.waves.isBossWave(wave)) {
+    // Уже взятый или пропущенный выбор этой волны после перезагрузки снова не открывается.
+    if (
+      !offer &&
+      this.profile.waves.isBossWave(wave) &&
+      this.run.specializations.answeredWave() !== wave
+    ) {
       offer = offerForOwned(this.run.specializations.owned(), Math.random);
       if (offer) {
         this.run.specializations.openChoice(offer);
@@ -281,17 +290,39 @@ export class GameScene extends Phaser.Scene {
       return false;
     }
     this.cancelShopAutoBuy();
-    this.run.choice.open(specializationChoiceView(offer), (id) => this.pickSpecialization(id));
+    this.openSpecializationPanel(offer);
     this.syncMode();
     return true;
+  }
+
+  private openSpecializationPanel(offer: SpecializationOffer): void {
+    this.run.choice.open(
+      specializationChoiceView(offer),
+      (id) => this.pickSpecialization(id),
+      () => this.declineSpecialization(),
+    );
   }
 
   private pickSpecialization(id: SpecializationId): void {
     if (!this.run.specializations.choose(id)) {
       return;
     }
+    this.run.specializations.markAnswered(this.profile.waves.wave);
+    this.run.choice.hide();
+    this.run.shop.syncTankStats();
+    this.run.snapshot.write();
+    this.finishSpecializationChoice();
+  }
+
+  // Отказ слот не занимает. Следующий босс снова предложит выбор, потому что ответ записан только на эту волну.
+  private declineSpecialization(): void {
+    this.run.specializations.markAnswered(this.profile.waves.wave);
     this.run.choice.hide();
     this.run.snapshot.write();
+    this.finishSpecializationChoice();
+  }
+
+  private finishSpecializationChoice(): void {
     if (this.profile.waves.awaitingClear) {
       this.openShopAfterChoice();
       return;
@@ -314,6 +345,7 @@ export class GameScene extends Phaser.Scene {
   private resetSpecializations(): void {
     this.run.specializations.reset();
     this.run.choice.hide();
+    this.run.shop.syncTankStats();
     this.run.snapshot.write();
     if (this.profile.waves.awaitingClear && !this.run.shop.shopOpen && !this.run.player.isGameOver) {
       this.openShopAfterChoice();
@@ -323,7 +355,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   // Дебаг открывает выбор по текущей сборке, без прохождения десятка волн.
-  // Посреди волны окно держит часы, после карточки бой продолжается с того же места.
+  // Посреди волны окно держит часы, после карточки или отказа бой продолжается с того же места.
   private openDebugSpecializationChoice(): void {
     if (
       this.run.player.isGameOver ||
@@ -346,7 +378,21 @@ export class GameScene extends Phaser.Scene {
     this.waveShopTimer?.remove(false);
     this.waveShopTimer = undefined;
     this.run.shop.dismiss();
-    this.run.choice.open(specializationChoiceView(offer), (id) => this.pickSpecialization(id));
+    this.openSpecializationPanel(offer);
+    this.syncMode();
+  }
+
+  // Дебаг поднимает ранг уже взятых специализаций этапа, пока не упрётся в 5.
+  private raiseDebugSpecializations(): void {
+    if (this.run.player.isGameOver || this.defeatShop) {
+      return;
+    }
+    if (!this.run.specializations.raiseOwned()) {
+      return;
+    }
+    this.run.choice.hide();
+    this.run.shop.syncTankStats();
+    this.run.snapshot.write();
     this.syncMode();
   }
 
@@ -496,7 +542,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.profile.waves.resumeCombat(saved.wave, saved.spawned, saved.enemies);
-    // Дебаг мог открыть выбор посреди волны. После загрузки снова те же карточки.
+    // Дебаг мог открыть выбор посреди волны. После загрузки снова те же карточки, если они ещё в текущем пуле.
     if (this.run.specializations.pending()) {
       this.presentSpecializationChoice();
     }

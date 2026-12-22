@@ -96,6 +96,14 @@ export class RunCommands {
     return false;
   }
 
+  raiseSpecializationsPressed(): boolean {
+    return false;
+  }
+
+  toggleGuaranteedCritPressed(): boolean {
+    return false;
+  }
+
   pausePressed(): boolean {
     return !!this.pauseKey && Phaser.Input.Keyboard.JustDown(this.pauseKey);
   }

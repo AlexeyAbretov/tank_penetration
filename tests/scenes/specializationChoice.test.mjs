@@ -24,6 +24,7 @@ function choiceBattle(fixture, { wave = 10, boss = true } = {}) {
   const [, , , game] = fixture.GameSceneFactory.scenes();
   const opened = [];
   let pick;
+  let decline;
   let shops = 0;
   const timers = [];
   game.time = {
@@ -49,6 +50,7 @@ function choiceBattle(fixture, { wave = 10, boss = true } = {}) {
       shopOpen: false,
       open() { this.shopOpen = true; shops += 1; },
       dismiss() { this.shopOpen = false; },
+      syncTankStats() {},
       spendTankThenGun() {},
       closeAndContinue() { this.shopOpen = false; },
       purchases: {},
@@ -62,7 +64,12 @@ function choiceBattle(fixture, { wave = 10, boss = true } = {}) {
     choice: {
       visible: false,
       isOpen() { return this.visible; },
-      open(view, onPick) { this.visible = true; opened.push(view); pick = onPick; },
+      open(view, onPick, onDecline) {
+        this.visible = true;
+        opened.push(view);
+        pick = onPick;
+        decline = onDecline;
+      },
       hide() { this.visible = false; },
       applyLanguage() {},
     },
@@ -78,6 +85,7 @@ function choiceBattle(fixture, { wave = 10, boss = true } = {}) {
     timers,
     shops: () => shops,
     pick: (id) => pick(id),
+    decline: () => decline(),
   };
 }
 
@@ -96,6 +104,25 @@ test('после 9-й волны магазин открывается сраз�
   assert.equal(tenth.game.run.specializations.pending().kind, 'pick');
 });
 
+test('отказ после 10-й волны открывает магазин и слот не занимает', async () => {
+  const fixture = await loadGame();
+  const battle = choiceBattle(fixture, { wave: 10, boss: true });
+  battle.game.profile.progressShop.autoShopEnabled = () => true;
+  battle.game.showWaveResult();
+  assert.equal(battle.game.run.choice.isOpen(), true);
+  battle.decline();
+  assert.equal(battle.game.run.choice.isOpen(), false);
+  assert.equal(battle.shops(), 1);
+  assert.deepEqual(battle.game.run.specializations.owned(), []);
+  assert.equal(battle.game.run.specializations.pending(), null);
+  assert.equal(battle.game.run.specializations.answeredWave(), 10);
+  assert.equal(battle.timers.length, 1);
+
+  battle.game.showWaveResult();
+  assert.equal(battle.game.run.choice.isOpen(), false);
+  assert.equal(battle.shops(), 2);
+});
+
 test('автопокупка ждёт выбор и не закрывает окно сама', async () => {
   const fixture = await loadGame();
   const battle = choiceBattle(fixture, { wave: 10, boss: true });
@@ -110,6 +137,7 @@ test('автопокупка ждёт выбор и не закрывает ок
   assert.equal(battle.game.run.choice.isOpen(), false);
   assert.equal(battle.shops(), 1);
   assert.equal(battle.game.run.specializations.owned()[0].id, id);
+  assert.equal(battle.game.run.specializations.answeredWave(), 10);
   assert.equal(battle.timers.length, 1);
   battle.timers[0].fn();
   assert.equal(battle.game.run.shop.shopOpen, false);
@@ -118,15 +146,15 @@ test('автопокупка ждёт выбор и не закрывает ок
 test('загрузка с открытым выбором возвращает те же карточки, а не новый набор', async () => {
   const fixture = await loadGame();
   const first = choiceBattle(fixture, { wave: 10, boss: true });
-  first.game.run.specializations.openChoice({ kind: 'pick', ids: ['incendiary', 'doubleShot', 'crit'] });
+  first.game.run.specializations.openChoice({ kind: 'pick', ids: ['he', 'armorPiercing', 'crit'] });
   first.game.continueRun({
     phase: 'shop', wave: 10, spawned: 0, enemies: [],
     specializations: [null, null],
-    specializationChoice: { kind: 'pick', ids: ['incendiary', 'doubleShot', 'crit'] },
+    specializationChoice: { kind: 'pick', ids: ['he', 'armorPiercing', 'crit'] },
     shop: {},
   });
   assert.equal(first.shops(), 0);
-  assert.deepEqual(first.opened[0].cards.map(card => card.id), ['incendiary', 'doubleShot', 'crit']);
+  assert.deepEqual(first.opened[0].cards.map(card => card.id), ['he', 'armorPiercing', 'crit']);
 });
 
 test('победа песочницы выбор не открывает, после 40-й волны выбор есть', async () => {
@@ -186,6 +214,8 @@ function debugChoiceFrame(fixture, { awaitingClear = false, wave = 3 } = {}) {
     pausePressed: () => false,
     hastePressed: () => false,
     resetSpecializationsPressed: () => false,
+    raiseSpecializationsPressed: () => false,
+    toggleGuaranteedCritPressed: () => false,
     openSpecializationChoicePressed() {
       const down = pressed;
       pressed = false;
@@ -233,6 +263,19 @@ test('клавиша O в дебаге открывает выбор и поср
   assert.equal(battle.game.run.clock.fighting, true);
 });
 
+test('отказ посреди волны в дебаге возвращает бой и слот не занимает', async () => {
+  const fixture = await loadGame(true);
+  const battle = debugChoiceFrame(fixture);
+  battle.game.updateFrame(16);
+  assert.equal(battle.game.run.choice.isOpen(), true);
+  battle.decline();
+  assert.equal(battle.game.run.choice.isOpen(), false);
+  assert.equal(battle.game.run.shop.shopOpen, false);
+  assert.deepEqual(battle.game.run.specializations.owned(), []);
+  assert.equal(battle.game.run.specializations.pending(), null);
+  assert.equal(battle.game.run.clock.fighting, true);
+});
+
 test('клавиша O между волнами закрывает магазин и после выбора открывает его снова', async () => {
   const fixture = await loadGame(true);
   const battle = debugChoiceFrame(fixture, { awaitingClear: true, wave: 4 });
@@ -248,7 +291,7 @@ test('клавиша O между волнами закрывает магази
 test('загрузка боя с открытым выбором снова показывает те же карточки', async () => {
   const fixture = await loadGame(true);
   const battle = choiceBattle(fixture, { wave: 3, boss: false });
-  battle.game.run.specializations.openChoice({ kind: 'pick', ids: ['he', 'crit', 'cassette'] });
+  battle.game.run.specializations.openChoice({ kind: 'pick', ids: ['he', 'armorPiercing', 'crit'] });
   battle.game.profile.waves.resumeCombat = (wave) => {
     battle.game.profile.waves.wave = wave;
     battle.game.profile.waves.awaitingClear = false;
@@ -256,12 +299,12 @@ test('загрузка боя с открытым выбором снова по
   battle.game.continueRun({
     phase: 'combat', wave: 3, spawned: 1, enemies: [],
     specializations: [null, null],
-    specializationChoice: { kind: 'pick', ids: ['he', 'crit', 'cassette'] },
+    specializationChoice: { kind: 'pick', ids: ['he', 'armorPiercing', 'crit'] },
     shop: {},
   });
   assert.equal(battle.shops(), 0);
   assert.equal(battle.game.run.choice.isOpen(), true);
-  assert.deepEqual(battle.opened[0].cards.map(card => card.id), ['he', 'crit', 'cassette']);
+  assert.deepEqual(battle.opened[0].cards.map(card => card.id), ['he', 'armorPiercing', 'crit']);
 });
 
 test('клавиша O открывает выбор только в дебаге', async () => {

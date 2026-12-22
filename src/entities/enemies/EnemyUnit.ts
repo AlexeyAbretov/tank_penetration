@@ -17,7 +17,7 @@ export type HitRect = { left: number; top: number; right: number; bottom: number
 // Дополнение к полоске живёт вместе с ней. Восстановление здоровья не считается ударом.
 export interface HealthOverlay {
   sync(barY: number): void;
-  hit(amount: number, lost: number): void;
+  hit(amount: number, lost: number, crit?: boolean): void;
   hide(): void;
   destroy(): void;
 }
@@ -27,6 +27,8 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
   static readonly shellHitRadius = 46;
   static readonly shellDamage = 1;
   static readonly hpPerWave = 1;
+  // Бледная вспышка попадания по картинке врага. Красный хлопок крита рисует разрыв снаряда.
+  static readonly hitFlash = 0xffccaa;
   // Запасная линия удара, если юнит прошёл выше или ниже танка и хитбокс не задел.
   // В корпус, башню и ствол он взрывается раньше: это проверяет бой, не эта координата.
   static readonly baseReachX = 115;
@@ -535,20 +537,26 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
     return true;
   }
 
+  // Короткий бледный оттенок картинки: попадание видно и по оружию, не только по корпусу.
+  protected flashSprite(sprite: { setTint(tint: number): void }): void {
+    sprite.setTint(EnemyUnit.hitFlash);
+  }
+
   // Наносит урон. Возвращает true, если после удара здоровья не осталось — сцена тогда вызовет kill.
   // wire: удар колючки. У него своя красная вспышка, не бледный оттенок снаряда.
-  hit(damage: number = EnemyUnit.shellDamage, wire = false): boolean {
+  // crit: снаряд танка сорвал критический удар. Картинка мигает тем же бледным оттенком.
+  hit(damage: number = EnemyUnit.shellDamage, wire = false, crit = false): boolean {
     const before = this.hp;
     // Ниже нуля здоровье не опускаем.
     this.hp = Math.max(0, this.hp - damage);
     if (before > this.hp) {
-      this.healthOverlay?.hit(damage, before - this.hp);
+      this.healthOverlay?.hit(damage, before - this.hp, crit);
     }
     if (wire && this.hp > 0) {
       this.blinkWire();
     } else if (!wire) {
-      // Короткий красно-белый оттенок всей картинки: визуальный «попадание».
-      this.setTint(0xffccaa);
+      // Короткий оттенок всей картинки: визуальный «попадание».
+      this.flashSprite(this);
       // Через 70 мс оттенок снимаем. Если юнит уже уничтожен, clearTint не вызываем.
       this.scene.time.delayedCall(70, () => {
         if (this.active) {

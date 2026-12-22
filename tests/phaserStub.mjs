@@ -29,6 +29,7 @@ class ArcadeSprite extends ArcadeImage {
   setTexture(key) { this.texture.key = key; }
   play() {}
   setTint() {}
+  setTintFill() {}
   clearTint() {}
 }
 
@@ -76,7 +77,10 @@ export const Physics = { Arcade: { Sprite: ArcadeSprite, Image: ArcadeImage } };
 export const Textures = { FilterMode: { NEAREST: 0 } };
 const Input = {
   Keyboard: {
-    KeyCodes: { B: 66, C: 67, F: 70, O: 79, U: 85, PLUS: 187, NUMPAD_ADD: 107, ZERO: 48, NUMPAD_ZERO: 96 },
+    KeyCodes: {
+      B: 66, C: 67, F: 70, H: 72, J: 74, K: 75, L: 76, O: 79, P: 80, U: 85,
+      PLUS: 187, NUMPAD_ADD: 107, ZERO: 48, NUMPAD_ZERO: 96,
+    },
     JustDown(key) {
       const down = key.justDown;
       key.justDown = false;
@@ -86,6 +90,7 @@ const Input = {
 };
 const Animations = { Events: { ANIMATION_COMPLETE: 'animationcomplete' } };
 const BlendModes = { ADD: 1 };
+const TintModes = { MULTIPLY: 0, FILL: 1 };
 const Geom = { Rectangle: class {}, Circle: class {} };
 const Core = { Events: { BLUR: 'blur', FOCUS: 'focus', HIDDEN: 'hidden', VISIBLE: 'visible' } };
-export default { Scene, GameObjects, Physics, Scale, Scenes, Core, Textures, Input, Animations, BlendModes, Geom, Math: math };
+export default { Scene, GameObjects, Physics, Scale, Scenes, Core, Textures, Input, Animations, BlendModes, TintModes, Geom, Math: math };

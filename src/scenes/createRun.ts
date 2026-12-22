@@ -53,6 +53,7 @@ export type GameProfile = {
     enemyShots: Phaser.Physics.Arcade.Group,
     callbacks: CombatCallbacks,
     effects: BattleEffects,
+    specializations?: SpecializationBuild,
   ) => CombatPort;
   pauses: PauseStack;
   SettingsView: typeof SettingsPanel;
@@ -123,15 +124,16 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const save = (): void => snapshot.write();
   const requestSave = (): void => snapshot.request();
   const wallet = new RunWallet(hud, bonuses, requestSave, save);
+  const specializations = new SpecializationBuild();
   const shop = new Shop(scene, hud, player.tank, wallet, bonuses, actions.nextWave, () => {
     base?.sync();
     save();
-  }, actions.syncMode, ShopView, () => waves.nextShopBrief());
+  }, actions.syncMode, ShopView, () => waves.nextShopBrief(), specializations);
   const base = createBaseDecor(scene, isSandbox(), profile.fieldLook?.(shop.purchases) ?? shop.purchases);
   const combat = new Combat(scene, player.tank, enemies, shop.purchases, bonuses, enemyShots,
     { onKill: wallet.reward, onBaseHit: actions.onBaseHit, baseHealthRatio: () => player.healthRatio,
-      onTankShot: base?.shot, markGround: ground?.mark, onFieldImpact: landmarks?.impact }, fx);
-  const specializations = new SpecializationBuild();
+      onTankShot: base?.shot, markGround: ground?.mark, onFieldImpact: landmarks?.impact }, fx,
+    specializations);
   const snapshot = new RunSnapshot(campaign.combatSave, {
     registry: scene.registry, wallet, player, shop, combat, waves, hud, ground, base, landmarks,
     specializations,

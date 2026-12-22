@@ -7,6 +7,7 @@
 import Phaser from 'phaser';
 import type { AbilityId } from '@/abilities/abilityIds';
 import { FieldRulerOverlay } from '@/debug/FieldRulerOverlay';
+import { GuaranteedCrit } from '@/debug/GuaranteedCrit';
 import { HitboxOverlay } from '@/debug/HitboxOverlay';
 import { PierceMarkOverlay } from '@/debug/PierceMarkOverlay';
 import { ShowGear } from '@/debug/ShowGear';
@@ -103,6 +104,14 @@ export class DebugCombatSystem extends CombatSystem {
 
   protected override weaponLive(kind: WeaponTap): boolean {
     return !WeaponQuiet.isQuiet(kind);
+  }
+
+  // Пока крит не взят, флаг ничего не меняет: иначе проверка без специализации била бы иначе.
+  protected override rollCrit(): boolean {
+    if (GuaranteedCrit.on && this.critReady()) {
+      return true;
+    }
+    return super.rollCrit();
   }
 
   private paintHiddenPurchases(): void {

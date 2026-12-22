@@ -15,6 +15,7 @@ export type SpecializationChoiceCard = {
 
 export type SpecializationChoiceView = {
   title: string;
+  decline: string;
   cards: SpecializationChoiceCard[];
 };
 
@@ -23,6 +24,7 @@ export function specializationChoiceView(offer: SpecializationOffer): Specializa
   if (offer.kind === 'pick') {
     return {
       title: copy.title,
+      decline: copy.decline,
       cards: offer.ids.map((id) => ({
         id,
         name: copy.names[id],
@@ -33,6 +35,7 @@ export function specializationChoiceView(offer: SpecializationOffer): Specializa
   }
   return {
     title: copy.upgradeTitle,
+    decline: copy.decline,
     cards: offer.cards.map((card) => ({
       id: card.id,
       name: copy.names[card.id],

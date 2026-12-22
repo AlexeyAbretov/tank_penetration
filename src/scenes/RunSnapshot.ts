@@ -42,6 +42,8 @@ export class RunSnapshot {
     this.state.specializations.restore({
       specializations: saved.specializations,
       specializationChoice: saved.specializationChoice,
+      specializationPool: saved.specializationPool,
+      specializationAnsweredWave: saved.specializationAnsweredWave,
     });
     this.state.base?.restore(saved.baseCasings ?? 0);
     shop.syncTankStats();

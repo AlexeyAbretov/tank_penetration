@@ -144,6 +144,10 @@ export type SavedRun = {
   specializations: SpecializationSave['specializations'];
   // Открытый выбор после босса. Старая запись без поля — выбора нет.
   specializationChoice: SpecializationSave['specializationChoice'];
+  // Пул открытого выбора. Старая запись без поля сверяет только карточки.
+  specializationPool: SpecializationSave['specializationPool'];
+  // Волна, на которой выбор уже взят или пропущен. Старая запись без поля ещё не отвечала.
+  specializationAnsweredWave: SpecializationSave['specializationAnsweredWave'];
 };
 
 export class CombatSave {
@@ -286,7 +290,12 @@ function parseRun(value: unknown, hpMax: number, maxHaste: number): SavedRun | n
     enemies: enemies.filter((enemy) => enemy.hp > 0),
     plantedMines,
     shop,
-    ...readSpecializationSave(value.specializations, value.specializationChoice),
+    ...readSpecializationSave(
+      value.specializations,
+      value.specializationChoice,
+      value.specializationPool,
+      value.specializationAnsweredWave,
+    ),
   };
 }
 

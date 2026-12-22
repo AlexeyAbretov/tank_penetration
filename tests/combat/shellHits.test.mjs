@@ -28,7 +28,7 @@ function fire({ steps, units = [], target, pierce = false, blastRadius = 0, mark
   const shell = Object.assign(new Physics.Arcade.Image(null, 100, 0), {
     destroy() { this.active = false; },
   });
-  const flight = { pierce, passed: null };
+  const flight = { pierceLeft: pierce ? 1 : 0, passed: [], piercedAny: false, crit: false };
   const combat = Object.assign(Object.create(CombatSystem.prototype), {
     shells: { getChildren: () => [shell] },
     shellFlights: new Map([[shell, flight]]),
@@ -39,6 +39,8 @@ function fire({ steps, units = [], target, pierce = false, blastRadius = 0, mark
     shellDamage: () => 1,
     shellKnockback: () => 0,
     blastRadius: () => blastRadius,
+    shellRemainder: 0,
+    directRemainder: 0,
     playBlast: (x, y) => blasts.push([x, y]),
     // Из всего кадра оставляем только снаряд танка.
     tickMachineGun() {}, tickLaser() {}, tickFlame() {}, tickSalvo() {},
@@ -59,7 +61,10 @@ function fire({ steps, units = [], target, pierce = false, blastRadius = 0, mark
     shell.y += body.position.y - body.prevFrame.y;
   }
   assert.equal(combat.shellFlights.has(shell), shell.active);
-  return { hits, blasts, active: shell.active, pierce: flight.pierce, passed: flight.passed?.name };
+  return {
+    hits, blasts, active: shell.active, pierce: flight.pierceLeft > 0,
+    passed: flight.passed.at(-1)?.name,
+  };
 }
 
 const miss = { hits: [], blasts: [], active: true, pierce: false, passed: undefined };

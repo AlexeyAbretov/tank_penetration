@@ -1,4 +1,4 @@
-// Окно выбора специализации после босса. Карточки уже посчитаны, отказ недоступен.
+// Окно выбора специализации после босса. Карточки уже посчитаны, отказ закрывает окно без слота.
 import type Phaser from 'phaser';
 import type { SpecializationId } from '@/specializations/specializationIds';
 import {
@@ -19,6 +19,10 @@ const CARD_GAP = 24;
 const TITLE_Y = -236;
 const RULE_Y = -200;
 const CARD_Y = 24;
+// Кнопка отказа стоит под карточками: низ карточки около 194, низ плашки 280.
+const DECLINE_Y = 230;
+const DECLINE_W = 280;
+const DECLINE_H = 52;
 // Первая характеристика ниже ранга: иначе «ранг 2 → 3» ложится на строку чисел.
 const LINE_TOP = -64;
 const LINE_GAP = 28;
@@ -36,7 +40,11 @@ export class SpecializationChoicePanel {
   private readonly dim: Phaser.GameObjects.Rectangle;
   private readonly title: Phaser.GameObjects.Text;
   private readonly cards: CardNodes[];
+  private readonly declineFace: Phaser.GameObjects.Graphics;
+  private readonly declineHit: Phaser.GameObjects.Rectangle;
+  private readonly declineLabel: Phaser.GameObjects.Text;
   private onPick?: (id: SpecializationId) => void;
+  private onDecline?: () => void;
   private view?: SpecializationChoiceView;
 
   constructor(
@@ -94,6 +102,19 @@ export class SpecializationChoicePanel {
       return { face, hit, name, rank, lines };
     });
 
+    this.declineFace = scene.add.graphics().setPosition(0, DECLINE_Y);
+    paintOrderBar(this.declineFace, DECLINE_W, DECLINE_H);
+    this.declineHit = scene.add.rectangle(0, DECLINE_Y, DECLINE_W, DECLINE_H, 0x000000, 0);
+    this.declineHit.setInteractive({ useHandCursor: true });
+    this.declineHit.on('pointerup', () => this.onDecline?.());
+    this.declineLabel = scene.add
+      .text(0, DECLINE_Y, '', {
+        fontSize: '18px',
+        color: fieldInk,
+      })
+      .setOrigin(0.5);
+    nodes.push(this.declineFace, this.declineHit, this.declineLabel);
+
     this.container = scene.add
       .container(frame.width / 2, frame.height / 2, nodes)
       .setDepth(72)
@@ -109,15 +130,21 @@ export class SpecializationChoicePanel {
     return this.container.visible;
   }
 
-  open(view: SpecializationChoiceView, onPick: (id: SpecializationId) => void): void {
+  open(
+    view: SpecializationChoiceView,
+    onPick: (id: SpecializationId) => void,
+    onDecline: () => void,
+  ): void {
     this.view = view;
     this.onPick = onPick;
+    this.onDecline = onDecline;
     this.paint();
     this.container.setVisible(true);
   }
 
   hide(): void {
     this.onPick = undefined;
+    this.onDecline = undefined;
     this.view = undefined;
     this.container.setVisible(false);
   }
@@ -136,6 +163,7 @@ export class SpecializationChoicePanel {
       return;
     }
     this.title.setText(view.title);
+    this.declineLabel.setText(view.decline);
     const count = view.cards.length;
     const span = count * CARD_W + Math.max(0, count - 1) * CARD_GAP;
     const firstX = -span / 2 + CARD_W / 2;

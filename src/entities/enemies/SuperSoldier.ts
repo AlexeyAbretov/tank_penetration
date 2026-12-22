@@ -337,10 +337,10 @@ export class SuperSoldier extends EnemyUnit {
     this.walk();
   }
 
-  override hit(damage?: number): boolean {
-    const dead = damage === undefined ? super.hit() : super.hit(damage);
+  override hit(damage?: number, wire?: boolean, crit = false): boolean {
+    const dead = damage === undefined ? super.hit() : super.hit(damage, wire, crit);
     // Короткий светлый тинт ствола: попадание видно и по пулемёту, не только по полоске HP.
-    this.gun.setTint(0xffccaa);
+    this.flashSprite(this.gun);
     this.scene.time.delayedCall(70, () => {
       if (this.gun.active) {
         this.gun.clearTint();

@@ -11,6 +11,13 @@ export const SPECIALIZATION_IDS = [
 
 export type SpecializationId = typeof SPECIALIZATION_IDS[number];
 
+// В выбор входят только специализации, которые уже меняют выстрел.
+export const OFFERED_SPECIALIZATION_IDS = [
+  'he',
+  'armorPiercing',
+  'crit',
+] as const satisfies readonly SpecializationId[];
+
 export const MIN_SPECIALIZATION_RANK = 1;
 export const MAX_SPECIALIZATION_RANK = 5;
 export type SpecializationRank = 1 | 2 | 3 | 4 | 5;
@@ -23,6 +30,10 @@ export const FIRST_SPECIALIZATION_WAVE = 10;
 
 export function isSpecializationId(value: string): value is SpecializationId {
   return (SPECIALIZATION_IDS as readonly string[]).includes(value);
+}
+
+export function isOfferedSpecializationId(value: string): value is SpecializationId {
+  return (OFFERED_SPECIALIZATION_IDS as readonly string[]).includes(value);
 }
 
 export function isSpecializationRank(value: number): value is SpecializationRank {

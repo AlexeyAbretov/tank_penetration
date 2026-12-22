@@ -16,6 +16,8 @@ import { napalmRules } from '@/abilities/napalm/napalmRules';
 import { Tank } from '@/entities/tank/Tank';
 import { GAME } from '@/gameConfig';
 import type { ShopSave } from '@/saves/CombatSave';
+import type { SpecializationBuild } from '@/specializations/specializationBuild';
+import { shotBlastRadius, shotPierceChance, shotReloadMs } from '@/specializations/specializationShot';
 import type { CombatBonuses } from '@/systems/combat/combatBonuses';
 import type { GameHud } from '@/ui/hud/GameHud';
 import { ShopPanel, type ShopDelegate, type ShopView } from '@/ui/shops/ShopPanel';
@@ -54,6 +56,7 @@ export class ShopController {
     ) => ShopPanel = ShopPanel,
     // Состав следующей особой волны. Обычная партия передаёт строку фабрики.
     private readonly nextBrief: () => string | null = () => null,
+    private readonly specializations?: SpecializationBuild,
   ) {
     this.panel = new Panel(scene, this, GAME);
   }
@@ -264,13 +267,14 @@ export class ShopController {
     this.refresh();
   }
 
-  // Строка характеристик над полем: урон и взрыв партии плюс постоянные уровни.
+  // Строка характеристик над полем: урон и взрыв партии плюс постоянные уровни и сборка.
   syncTankStats(): void {
+    const owned = this.specializations?.owned() ?? [];
     this.hud.setTankStats(
       EnemyUnit.shellDamage + this.purchases.damageLevel + this.bonuses.damage,
-      Tank.blastRadiusFor(this.purchases.blastLevel + this.bonuses.blast),
-      Tank.pierceChanceFor(this.purchases.pierceLevel, this.bonuses.pierce),
-      Tank.fireDelayFor(this.purchases.fireRateLevel, this.bonuses.speedLevel),
+      shotBlastRadius(Tank.blastRadiusFor(this.purchases.blastLevel + this.bonuses.blast), owned),
+      shotPierceChance(Tank.pierceChanceFor(this.purchases.pierceLevel, this.bonuses.pierce), owned),
+      shotReloadMs(Tank.fireDelayFor(this.purchases.fireRateLevel, this.bonuses.speedLevel), owned),
       Tank.flightMsFor(this.purchases.flightLevel, this.bonuses.flightLevel),
       this.bonuses.coins,
       this.bonuses.points,

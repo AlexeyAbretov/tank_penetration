@@ -40,6 +40,17 @@ import { createShellBlast } from '@/gfx/particles';
 import { playBoom } from '@/sounds/BoomSounds';
 import type { BattleEffects } from '@/sounds/BattleEffects';
 import type { WavePurchases } from '@/shops/wave/WavePurchases';
+import type { SpecializationBuild } from '@/specializations/specializationBuild';
+import {
+  pierceLeftForShot,
+  rollChance,
+  shellHitRaw,
+  shotBlastRadius,
+  shotReloadMs,
+  specializationShot,
+  takeShellDamage,
+  type SpecializationShot,
+} from '@/specializations/specializationShot';
 import type { WorldPoint } from '@/types/WorldPoint';
 import type { CombatCallbacks } from './CombatCallbacks';
 import type { CombatPort } from './CombatPort';
@@ -48,11 +59,15 @@ import { BattleAbilities } from './BattleAbilities';
 import { BurnSystem } from './BurnSystem';
 import { rectAlong, resolveShellHits, type ShellHitbox } from './resolveShellHits';
 
-// pierce — первая цель на пути получит урон без взрыва снаряда, он полетит дальше.
+// pierceLeft — сколько целей на пути ещё получат урон без взрыва, снаряд полетит дальше.
 // passed — кого этот снаряд уже прошил. Повторно его не бьём и осколками того же разрыва не задеваем.
+// piercedAny — была хотя бы одна прошивка: бронебойный тогда рвётся у края, если дальше никого нет.
+// crit — один бросок на весь полёт: пробитие, прямое попадание и осколки.
 type ShellFlight = {
-  pierce: boolean;
-  passed: EnemyUnit | null;
+  pierceLeft: number;
+  passed: EnemyUnit[];
+  piercedAny: boolean;
+  crit: boolean;
 };
 
 type FlamePoint = { x: number; y: number };
@@ -108,6 +123,9 @@ export class CombatSystem implements CombatPort {
   private readonly wall: EnergyWall;
   // Кого башня держит при автонаведении. Ближний новичок не перебивает, пока этот жив.
   private aimLock: EnemyUnit | null = null;
+  // Дробный остаток урона снаряда. Прямое попадание фугаса копится отдельно от осколков и прошивки.
+  private shellRemainder = 0;
+  private directRemainder = 0;
 
   constructor(
     protected readonly scene: Phaser.Scene,
@@ -118,6 +136,7 @@ export class CombatSystem implements CombatPort {
     private readonly enemyShots: Phaser.Physics.Arcade.Group,
     private readonly callbacks: CombatCallbacks,
     private readonly effects: BattleEffects,
+    private readonly specializations?: SpecializationBuild,
   ) {
     this.blast = createShellBlast(scene);
     this.shells = scene.physics.add.group();
@@ -272,7 +291,11 @@ export class CombatSystem implements CombatPort {
     if (!this.weaponLive('tank')) {
       return;
     }
-    const shot = this.tank.tryFire(this.purchases.fireRateLevel, this.bonuses.speedLevel);
+    const delay = shotReloadMs(
+      Tank.fireDelayFor(this.purchases.fireRateLevel, this.bonuses.speedLevel),
+      this.ownedSpecializations(),
+    );
+    const shot = this.tank.tryFire(this.purchases.fireRateLevel, this.bonuses.speedLevel, delay);
     if (shot) {
       this.fireShell(shot.x, shot.y, shot.angle);
       this.effects.tankShot.play();
@@ -734,10 +757,12 @@ export class CombatSystem implements CombatPort {
       return;
     }
 
-    const passed = this.shellFlights.get(shell)?.passed ?? null;
+    const flight = this.shellFlights.get(shell);
+    const passed = flight?.passed ?? [];
+    const crit = flight?.crit === true;
     this.shellFlights.delete(shell);
     shell.destroy();
-    this.playBlast(x, y);
+    this.playBlast(x, y, crit);
     // Один удар на снаряд. Осколки взрыва второй раз не звенят.
     this.effects.impacts.play();
 
@@ -747,7 +772,7 @@ export class CombatSystem implements CombatPort {
         this.callbacks.markGround?.('shell', x, y, blastRadius);
         this.callbacks.onFieldImpact?.({ kind: 'blast', x, y, radius: blastRadius });
       }
-      this.shellHit(direct);
+      this.shellHit(direct, true, crit);
     }
 
     if (blastRadius <= 0) {
@@ -755,11 +780,11 @@ export class CombatSystem implements CombatPort {
     }
 
     (this.enemies.getChildren() as EnemyUnit[]).forEach((unit) => {
-      if (unit === direct || unit === passed || !unit.active || unit.outOfCombat) {
+      if (unit === direct || passed.includes(unit) || !unit.active || unit.outOfCombat) {
         return;
       }
       if (this.blastReaches(unit, x, y, blastRadius)) {
-        this.shellHit(unit);
+        this.shellHit(unit, false, crit);
       }
     });
     this.blastDrones(x, y, blastRadius);
@@ -791,7 +816,7 @@ export class CombatSystem implements CombatPort {
 
   // Урон снаряда и отталкивание из магазинов. Сдвиг до удара: добитый тоже уезжает,
   // и труп, таяние или обломки остаются уже справа. Дошедшего до базы не толкаем.
-  private shellHit(unit: EnemyUnit): void {
+  private shellHit(unit: EnemyUnit, direct: boolean, crit: boolean): void {
     if (!unit.active || unit.outOfCombat) {
       return;
     }
@@ -799,7 +824,7 @@ export class CombatSystem implements CombatPort {
     if (push > 0) {
       unit.knockBack(push);
     }
-    this.hurtEnemy(unit, this.shellDamage(), false, undefined, 'shell');
+    this.hurtShell(unit, direct, crit);
   }
 
   private tickShells(): void {
@@ -819,7 +844,7 @@ export class CombatSystem implements CombatPort {
       // Предыдущий снаряд мог сдвинуть или уничтожить цель. При равном входе юниты идут раньше дронов.
       const hitboxes: ShellHitbox<EnemyUnit | StrikeDrone>[] = [];
       for (const unit of units) {
-        if (unit.active && !unit.outOfCombat && unit !== flight?.passed) {
+        if (unit.active && !unit.outOfCombat && !flight?.passed.includes(unit)) {
           hitboxes.push(this.unitHitbox(unit));
         }
       }
@@ -830,13 +855,14 @@ export class CombatSystem implements CombatPort {
       }
 
       for (const { target, along } of resolveShellHits(step, hitboxes)) {
-        if (flight?.pierce) {
-          flight.pierce = false;
+        if (flight && flight.pierceLeft > 0) {
+          flight.pierceLeft -= 1;
+          flight.piercedAny = true;
           if (target instanceof StrikeDrone) {
             this.downDrone(target, true);
           } else {
-            flight.passed = target;
-            this.hurtEnemy(target, this.shellDamage(), false, undefined, 'shell');
+            flight.passed.push(target);
+            this.hurtShell(target, false, flight.crit);
           }
           continue;
         }
@@ -857,8 +883,13 @@ export class CombatSystem implements CombatPort {
       // Даже на последнем шаге снаряд мог задеть цель до вылета за край.
       const { x1, y1 } = step;
       if (shell.active && (x1 > GAME.width + 40 || x1 < 0 || y1 < 0 || y1 > GAME.bannerY)) {
-        this.shellFlights.delete(shell);
-        shell.destroy();
+        // Бронебойный после прошивки рвётся у края, если за последней целью никого нет.
+        if (flight?.piercedAny && this.shot().explodeAtEdge) {
+          this.detonateShell(shell, x1, y1);
+        } else {
+          this.shellFlights.delete(shell);
+          shell.destroy();
+        }
       }
     }
   }
@@ -1511,11 +1542,12 @@ export class CombatSystem implements CombatPort {
     wire = false,
     blastAt?: WorldPoint,
     strike: Strike = 'other',
+    crit = false,
   ): void {
     if (unit.outOfCombat || !unit.takes(strike)) {
       return;
     }
-    if (unit.hit(damage, wire)) {
+    if (unit.hit(damage, wire, crit)) {
       this.playEnemyDeath(unit);
       unit.kill(blastAt);
       this.callbacks.onKill(unit.coinReward, unit.scoreReward);
@@ -1539,6 +1571,35 @@ export class CombatSystem implements CombatPort {
 
   private shellDamage(): number {
     return EnemyUnit.shellDamage + this.purchases.damageLevel + this.bonuses.damage;
+  }
+
+  private ownedSpecializations() {
+    return this.specializations?.owned() ?? [];
+  }
+
+  private shot(): SpecializationShot {
+    return specializationShot(this.ownedSpecializations());
+  }
+
+  // Прошивка, прямое попадание и осколки берут один крит полёта. Нулевой остаток удар не рисует.
+  private hurtShell(unit: EnemyUnit, direct: boolean, crit: boolean): void {
+    const raw = shellHitRaw(this.shellDamage(), this.shot(), {
+      direct,
+      vehicle: unit.mechanical(),
+      boss: unit.bossPhase !== undefined,
+      crit,
+    });
+    const slot = direct && this.shot().directHitMul !== 1 ? 'direct' : 'shell';
+    const taken = takeShellDamage(raw, slot === 'direct' ? this.directRemainder : this.shellRemainder);
+    if (slot === 'direct') {
+      this.directRemainder = taken.remainder;
+    } else {
+      this.shellRemainder = taken.remainder;
+    }
+    if (taken.damage <= 0) {
+      return;
+    }
+    this.hurtEnemy(unit, taken.damage, false, undefined, 'shell', crit);
   }
 
   private mgDamage(): number {
@@ -1572,7 +1633,10 @@ export class CombatSystem implements CombatPort {
   }
 
   protected blastRadius(): number {
-    return Tank.blastRadiusFor(this.purchases.blastLevel + this.bonuses.blast);
+    return shotBlastRadius(
+      Tank.blastRadiusFor(this.purchases.blastLevel + this.bonuses.blast),
+      this.ownedSpecializations(),
+    );
   }
 
   private shellKnockback(): number {
@@ -1590,17 +1654,32 @@ export class CombatSystem implements CombatPort {
 
   // Дебаг читает это, чтобы подписать снаряд. На попадание подпись не влияет.
   protected shellPierces(shell: Phaser.Physics.Arcade.Image): boolean {
-    return this.shellFlights.get(shell)?.pierce === true;
+    return (this.shellFlights.get(shell)?.pierceLeft ?? 0) > 0;
   }
 
-  private playBlast(x: number, y: number): void {
+  // Дебаг включает гарантированный крит. Обычная партия всегда бросает шанс ранга.
+  protected rollCrit(): boolean {
+    return rollChance(this.shot().critChance);
+  }
+
+  protected critReady(): boolean {
+    return this.shot().critChance > 0;
+  }
+
+  private playBlast(x: number, y: number, crit = false): void {
     const radius = this.blastRadius();
     const spark = Tank.blastSparkScale(radius);
     // Скорость искр задаём до выброса: эмиттер один на все разрывы партии.
     this.blast.speed = { min: 60 * spark, max: 280 * spark };
+    // Эмиттер один на партию: после крита следующий разрыв снова белый.
+    this.blast.setParticleTint(crit ? Tank.critBlastTint : 0xffffff);
     this.blast.emitParticleAt(x, y, radius > 0 ? 16 : 8);
     const flash = this.scene.add.image(x, y, 'muzzle').setDepth(16).setBlendMode(Phaser.BlendModes.ADD);
-    const flashScale = Tank.blastFlashScale(radius);
+    if (crit) {
+      // Крит красит хлопок разрыва красным.
+      flash.setTint(Tank.critBlastTint).setTintMode(Phaser.TintModes.FILL);
+    }
+    const flashScale = Tank.blastFlashScale(radius) * (crit ? 1.35 : 1);
     flash.setScale(flashScale);
     this.scene.tweens.add({
       targets: flash,
@@ -1614,7 +1693,13 @@ export class CombatSystem implements CombatPort {
   private fireShell(x: number, y: number, angle: number): void {
     const shell = this.scene.physics.add.image(x, y, 'shell');
     this.shells.add(shell);
-    this.shellFlights.set(shell, { pierce: this.rollPierce(), passed: null });
+    const shot = this.shot();
+    this.shellFlights.set(shell, {
+      pierceLeft: pierceLeftForShot(shot, this.rollPierce()),
+      passed: [],
+      piercedAny: false,
+      crit: this.rollCrit(),
+    });
     shell.setDepth(15);
     shell.setBlendMode(Phaser.BlendModes.ADD);
     shell.setRotation(angle);

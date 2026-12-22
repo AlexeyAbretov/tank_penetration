@@ -409,10 +409,10 @@ export class Btr extends RangedEnemy {
     this.steer(delta);
   }
 
-  override hit(damage?: number, wire?: boolean): boolean {
-    const dead = damage === undefined ? super.hit() : super.hit(damage, wire);
+  override hit(damage?: number, wire?: boolean, crit = false): boolean {
+    const dead = damage === undefined ? super.hit() : super.hit(damage, wire, crit);
     if (this.gun.active && this.hp > 0) {
-      this.gun.setTint(0xffccaa);
+      this.flashSprite(this.gun);
       this.scene.time.delayedCall(70, () => {
         if (this.gun.active && this.hp > 0) {
           this.gun.clearTint();

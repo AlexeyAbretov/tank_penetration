@@ -78,6 +78,16 @@ test('в дебаге подпись следует за врагом, скры�
   assert.equal(labels[1].active, true);
 });
 
+test('крит в дебаге дописывает восклицательный знак к цифре урона', () => {
+  const { enemies, ctx, labels } = field(true);
+  ctx.wave = 11;
+  const unit = enemies.restore('assault', ctx, 10, 11);
+  unit.hit(3);
+  assert.equal(labels.at(-1).text, '3');
+  unit.hit(2, false, true);
+  assert.equal(labels.at(-1).text, '2!');
+});
+
 test('десант и восстановление получают подписи, ядерный удар показывает снятый остаток', () => {
   const { enemies, ctx, labels } = field(true);
   ctx.wave = 11;
