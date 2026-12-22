@@ -8,7 +8,7 @@ import { hpMarkColor } from '@/gfx/textures';
 import { gameVersion } from '@/gameVersion';
 import type { OwnedSpecialization } from '@/specializations/specializationRules';
 import { specializationIconSize } from '@/gfx/specializationIcons';
-import { specializationBuildView, type TankShotBase } from '../specializationBuildView';
+import { shownDamage, specializationBuildView, type TankShotBase } from '../specializationBuildView';
 import { SpecializationIconRow } from '../specializationIconRow';
 import { AbilityRow } from './AbilityRow';
 import type { HudFrame } from './hudTypes';
@@ -428,7 +428,7 @@ export class GameHud {
     const stats = this.tankStats;
     this.tankStatsText.setText(
       t().hud.stats({
-        damage: stats.damage,
+        damage: shownDamage(stats.damage),
         blast: stats.blastRadius,
         pierce: stats.pierceChance,
         fire: (stats.fireDelayMs / 1000).toFixed(2),

@@ -353,3 +353,12 @@ test('ряд сборки появляется после выбора, карт
   assert.equal(hud.specializationRow.visible, false);
   assert.equal(covers(first().x, first().y), false);
 });
+
+test('строка характеристик показывает дробный урон без хвоста плавающей точки', () => {
+  const { hud } = makeHud();
+  hud.setTankStats(17 * 0.8, 10, 0, 1000, 2000);
+  assert.match(hud.tankStatsText.text, /УРОН\s+13\.6\s/);
+  assert.equal(hud.tankStatsText.text.includes('13.600000000000001'), false);
+  hud.setTankStats(1, 10, 0, 1000, 2000);
+  assert.match(hud.tankStatsText.text, /УРОН\s+1\s/);
+});

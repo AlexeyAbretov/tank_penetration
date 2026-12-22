@@ -81,7 +81,8 @@ function nowLine(
   return copy.nowCassette(shell, reload);
 }
 
-function shownDamage(value: number): string {
+// Подпись урона: до сотых, без хвоста двоичной дроби вроде 13.600000000000001.
+export function shownDamage(value: number): string {
   const rounded = Math.round(value * 100) / 100;
-  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
+  return String(rounded);
 }

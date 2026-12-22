@@ -43,7 +43,7 @@ export const ru = {
     boss: 'БОСС',
     bossNamed: (title: string): string => `БОСС\n${title}`,
     stats: (row: {
-      damage: number;
+      damage: string;
       blast: number;
       pierce: number;
       fire: string;
