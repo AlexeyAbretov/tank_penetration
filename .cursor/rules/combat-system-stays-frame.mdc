@@ -1,0 +1,30 @@
+---
+description: CombatSystem ведёт кадр, полёт оружия живёт у своего класса
+alwaysApply: true
+---
+
+# CombatSystem ведёт кадр
+
+`CombatSystem` выполняет `CombatPort`, задаёт порядок шага, наносит урон и награду, держит проволоку и контакт с базой.
+
+Полёт и попадания оружия живут у своего класса в `src/systems/combat`: `ShellCombat`, `MachineGunCombat`, `LaserCombat`, `FlameCombat`, `SalvoCombat`, `RicochetHits`. Выбор целей способностей — `AbilityAim`.
+
+Новое оружие получает свой класс. `CombatSystem` создаёт его, вызывает шаг на своём месте кадра и передаёт урон. Общий класс «оружие» не вводят: закон 19.
+
+Порядок кадра не сдвигают. Выстрел пулемёта идёт сразу после снаряда. Попадания пуль проверяются после огнемёта и РСЗО.
+
+```ts
+// Плохо: очередь пулемёта снова в CombatSystem
+private tickMachineGun(delta: number): void { /* ... */ }
+
+// Хорошо: кадр вызывает владельца
+this.machineGun.tick(delta);
+```
+
+```ts
+// Плохо: новое оружие пишут методами CombatSystem
+private tickMortar(delta: number): void { /* ... */ }
+
+// Хорошо: свой класс, бой только вызывает шаг и наносит урон
+this.mortar.tick(delta);
+```

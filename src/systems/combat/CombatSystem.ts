@@ -1,4 +1,4 @@
-// Оружие танка и построек, попадания, урон и награды одного боя. Выбор целей способностей отдаёт AbilityAim. Полёт снаряда танка ведёт ShellCombat.
+// Оружие танка и построек, попадания, урон и награды одного боя. Выбор целей способностей отдаёт AbilityAim. Полёт снаряда танка ведёт ShellCombat. Пулемёт, лазер, РСЗО и рикошет ведут свои классы.
 
 import Phaser from 'phaser';
 import type { AbilityId } from '@/abilities/abilityIds';
@@ -16,14 +16,10 @@ import { BomberStrike } from '@/abilities/bomber/BomberStrike';
 import { BarbedWire } from '@/entities/BarbedWire';
 import { EnergyWall } from '@/abilities/wall/EnergyWall';
 import { IonCannon } from '@/abilities/ion/IonCannon';
-import { LaserDefense } from '@/entities/LaserDefense';
-import { MachineGun } from '@/entities/MachineGun';
 import { Mines } from '@/abilities/mines/Mines';
 import { RocketSalvo } from '@/entities/RocketSalvo';
 import { AssaultInfantry } from '@/entities/enemies/AssaultInfantry';
 import { EnemyUnit, type Strike } from '@/entities/enemies/EnemyUnit';
-import { AirShot } from '@/entities/projectiles/AirShot';
-import { EnemyShot } from '@/entities/projectiles/EnemyShot';
 import { Rocket } from '@/entities/projectiles/Rocket';
 import { StrikeDrone } from '@/entities/projectiles/StrikeDrone';
 import { Tank } from '@/entities/tank/Tank';
@@ -42,14 +38,15 @@ import { AbilityAim } from './AbilityAim';
 import { BattleAbilities } from './BattleAbilities';
 import { BurnSystem } from './BurnSystem';
 import { FlameCombat } from './FlameCombat';
+import { LaserCombat } from './LaserCombat';
+import { MachineGunCombat } from './MachineGunCombat';
+import { RicochetHits } from './RicochetHits';
+import { SalvoCombat } from './SalvoCombat';
 import { ShellCombat } from './ShellCombat';
 import {
-  hitAlong,
   hullOverlapsStrip,
   inBlast,
   onScreen,
-  projectileStep,
-  reachAlong,
 } from './unitHit';
 
 export class CombatSystem implements CombatPort {
@@ -58,16 +55,10 @@ export class CombatSystem implements CombatPort {
   protected get shells(): Phaser.Physics.Arcade.Group {
     return this.shell.shells;
   }
-  // Кого отскочивший выстрел уже ранил. Пока он летит сквозь фигуру, удар не повторяется.
-  private readonly ricochetStruck = new Map<EnemyShot, Set<EnemyUnit>>();
-  private readonly mgShots: Phaser.Physics.Arcade.Group;
-  private mgCooldown = 0;
-  // Сколько пуль ещё осталось в текущей очереди. 0 — очередь не начата.
-  private mgBurstLeft = 0;
-  private laserCooldown = 0;
-  // Сколько лучей ещё осталось в текущей очереди. 0 — очередь не начата.
-  private laserBurstLeft = 0;
-  private salvoCooldown = 0;
+  private readonly machineGun: MachineGunCombat;
+  private readonly laser: LaserCombat;
+  private readonly salvo: SalvoCombat;
+  private readonly ricochet: RicochetHits;
   private readonly burns: BurnSystem;
   private readonly flame: FlameCombat;
   readonly abilities: BattleAbilities;
@@ -89,7 +80,6 @@ export class CombatSystem implements CombatPort {
     private readonly effects: BattleEffects,
     specializations?: SpecializationBuild,
   ) {
-    this.mgShots = scene.physics.add.group();
     this.wall = new EnergyWall(scene);
     const wallX = BarbedWire.bounds.face + EnergyWall.ahead;
     const aim = new AbilityAim(
@@ -156,6 +146,21 @@ export class CombatSystem implements CombatPort {
     this.shell = new ShellCombat(
       scene, tank, enemies, enemyShots, purchases, bonuses, callbacks, effects, specializations,
       (unit, damage, wire, blastAt, strike, crit) => this.hurtEnemy(unit, damage, wire, blastAt, strike, crit),
+    );
+    this.machineGun = new MachineGunCombat(
+      scene, enemies, enemyShots, purchases, bonuses, effects,
+      (unit, damage) => this.hurtEnemy(unit, damage, false, undefined, 'mg'),
+      () => this.weaponLive('tank'),
+    );
+    this.laser = new LaserCombat(
+      scene, enemyShots, purchases, bonuses, effects, () => this.weaponLive('laser'),
+    );
+    this.salvo = new SalvoCombat(
+      purchases, bonuses, (x, y) => this.detonateSalvo(x, y), () => this.weaponLive('salvo'),
+    );
+    this.ricochet = new RicochetHits(
+      scene, enemies, enemyShots, effects,
+      (unit, damage) => this.hurtEnemy(unit, damage, false, undefined, 'ricochet'),
     );
     // Дебаг-наследник здесь включает рамки хитбоксов. В обычной партии метод пуст.
     this.afterConstruct();
@@ -229,8 +234,7 @@ export class CombatSystem implements CombatPort {
       unit.dropHold();
     }
     this.shell.clear();
-    this.mgShots.clear(true, true);
-    this.mgBurstLeft = 0;
+    this.machineGun.clear();
     this.flame.stop();
     this.burns.clear();
   }
@@ -364,7 +368,7 @@ export class CombatSystem implements CombatPort {
     }
     this.scalePastEdge(this.enemyShots, scale, edge);
     this.shell.pullPast(scale, edge);
-    this.scalePastEdge(this.mgShots, scale, edge);
+    this.machineGun.pullPast(scale, edge);
   }
 
   // Снаряд за новым краем уборка стирает, хотя на широком поле он ещё был в кадре.
@@ -412,80 +416,15 @@ export class CombatSystem implements CombatPort {
       this.handleFireInput(this.scene.input.activePointer, autoFire);
     }
     this.shell.tick(delta);
-    this.tickMachineGun(delta);
-    this.tickLaser(delta);
+    this.machineGun.tick(delta);
+    this.laser.tick(delta);
     this.flame.tick(delta);
-    this.tickSalvo(delta);
-    this.resolveMgHits();
-    this.cleanupMgShots();
-    this.resolveRicochetHits();
+    this.salvo.tick(delta);
+    this.machineGun.resolveHits();
+    this.machineGun.cleanup();
+    this.ricochet.resolve();
     this.snareOnWire(delta);
     this.checkBaseReach();
-  }
-
-  // Очередь вдоль ствола. Между пулями короткая пауза, после последней — перезарядка.
-  // Без покупок это 3 с. Магазины укорачивают её до 0,20 с.
-  private tickMachineGun(delta: number): void {
-    const mg = this.purchases.machineGun;
-    if (!mg) {
-      return;
-    }
-    this.mgCooldown = Math.max(0, this.mgCooldown - delta);
-    if (this.mgCooldown > 0 || !this.weaponLive('tank')) {
-      return;
-    }
-    if (this.mgBurstLeft <= 0) {
-      this.mgBurstLeft = this.bonuses.mgBullets;
-    }
-    this.mgBurstLeft -= 1;
-    const shot = mg.muzzle();
-    this.fireMgBullet(shot.x, shot.y, shot.angle);
-    mg.dropCasing();
-    this.effects.tankMgShot.play();
-    this.mgCooldown = this.mgBurstLeft > 0
-      ? MachineGun.burstGap
-      : MachineGun.fireDelayFor(this.purchases.mgFireRateLevel, this.bonuses.mgSpeedLevel);
-  }
-
-  // Очередь лучей. Между лучами короткая пауза, после последнего — перезарядка установки.
-  // Магазин очков укорачивает её до 1 с.
-  // Каждый луч берёт другую ракету, которая уже летит minFlightMs: предыдущая уже сбита.
-  // Пока очередь не начата, пустое небо перезарядку не тратит. Пустой слот уже начатой очереди проходит молча.
-  private tickLaser(delta: number): void {
-    const laser = this.purchases.laser;
-    if (!laser) {
-      return;
-    }
-    this.laserCooldown = Math.max(0, this.laserCooldown - delta);
-    if (this.laserCooldown > 0 || !this.weaponLive('laser')) {
-      return;
-    }
-    const target = this.randomAirTarget();
-    if (this.laserBurstLeft <= 0) {
-      if (!target) {
-        return;
-      }
-      this.laserBurstLeft = this.bonuses.laserShots;
-    }
-    if (target) {
-      this.shootLaser(laser, target);
-    }
-    this.laserBurstLeft -= 1;
-    this.laserCooldown = this.laserBurstLeft > 0 ? LaserDefense.burstGap : this.bonuses.laserIntervalMs;
-  }
-
-  private shootLaser(laser: LaserDefense, target: AirShot): void {
-    const x = target.x;
-    const y = target.y;
-    laser.fireAt(x, y);
-    this.effects.laserShot.play();
-    target.destroy();
-    if (target instanceof StrikeDrone) {
-      StrikeDrone.burstAt(this.scene, x, y);
-      return;
-    }
-    airBurstAt(this.scene, x, y);
-    this.effects.rocketBurst.play();
   }
 
   captureFlameWall(): { points: { x: number; y: number }[]; left: number } | null {
@@ -500,155 +439,10 @@ export class CombatSystem implements CombatPort {
     return unit.active && !unit.outOfCombat;
   }
 
-  // Раз в fireIntervalMs три ракеты в случайные точки. Сейчас это 5 с. Дуга и огонь в шахтах — у установки.
-  private tickSalvo(delta: number): void {
-    const salvo = this.purchases.salvo;
-    if (!salvo) {
-      return;
-    }
-    this.salvoCooldown = Math.max(0, this.salvoCooldown - delta);
-    if (this.salvoCooldown > 0 || !this.weaponLive('salvo')) {
-      return;
-    }
-    salvo.fire(RocketSalvo.impacts(this.bonuses.salvoRockets), (x, y) => this.detonateSalvo(x, y));
-    this.salvoCooldown = RocketSalvo.shop.fireIntervalMs;
-  }
-
   // Тот же разрыв, что у артиллерии: кадры, воронка, звук и тряска камеры.
   private detonateSalvo(x: number, y: number): void {
     ArtilleryAbility.effects.boom(this.scene, x, y);
     this.blastEnemies(x, y, RocketSalvo.shop.blastRadius, this.salvoDamage());
-  }
-
-  // Ракета или ударный дрон, которые уже летят minFlightMs.
-  private randomAirTarget(): AirShot | null {
-    const flying: AirShot[] = [];
-    for (const obj of this.enemyShots.getChildren()) {
-      if (obj instanceof AirShot && obj.active && obj.flownMs() >= LaserDefense.shop.minFlightMs) {
-        flying.push(obj);
-      }
-    }
-    if (flying.length === 0) {
-      return null;
-    }
-    return flying[Phaser.Math.Between(0, flying.length - 1)];
-  }
-
-  private fireMgBullet(x: number, y: number, angle: number): void {
-    const bullet = this.scene.physics.add.image(x, y, MachineGun.textureKey);
-    this.mgShots.add(bullet);
-    bullet.setDepth(14);
-    bullet.setBlendMode(Phaser.BlendModes.ADD);
-    bullet.setRotation(angle);
-    const speed = MachineGun.bulletSpeedFor(this.purchases.mgFlightLevel, this.bonuses.mgFlightLevel);
-    bullet.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
-    const body = bullet.body as Phaser.Physics.Arcade.Body;
-    body.setAllowGravity(false);
-    body.setCircle(6);
-  }
-
-  private resolveMgHits(): void {
-    const bullets = this.mgShots.getChildren() as Phaser.Physics.Arcade.Image[];
-    const units = this.enemies.getChildren() as EnemyUnit[];
-    for (const bullet of bullets) {
-      if (!bullet.active) {
-        continue;
-      }
-      // Картинка ещё в начале шага: тело физика уже сдвинула, и за длинный кадр шагов несколько.
-      // Точка на спрайте такой отрезок не видит, и пуля проходит солдата между проверками.
-      const step = projectileStep(bullet);
-      let struck: EnemyUnit | null = null;
-      let along = Infinity;
-      for (const unit of units) {
-        if (!unit.active || unit.outOfCombat) {
-          continue;
-        }
-        const at = hitAlong(step, unit, unit.mgReach());
-        if (at === null || at >= along) {
-          continue;
-        }
-        // Ближний по полёту забирает пулю. Дальний на том же отрезке уже не считается.
-        along = at;
-        struck = unit;
-      }
-      let drone: StrikeDrone | null = null;
-      let droneAlong = Infinity;
-      for (const obj of this.enemyShots.getChildren()) {
-        if (!(obj instanceof StrikeDrone) || !obj.active) {
-          continue;
-        }
-        const at = reachAlong(step, obj.x, obj.y, StrikeDrone.reach);
-        if (at === null || at >= droneAlong) {
-          continue;
-        }
-        droneAlong = at;
-        drone = obj;
-      }
-      if (!struck && !drone) {
-        continue;
-      }
-      bullet.destroy();
-      if (drone && (struck === null || droneAlong <= along)) {
-        StrikeDrone.burstAt(this.scene, drone.x, drone.y);
-        drone.destroy();
-        continue;
-      }
-      // Пуля долетела до фигуры попадания.
-      this.effects.impacts.play();
-      this.hurtEnemy(struck as EnemyUnit, this.mgDamage(), false, undefined, 'mg');
-    }
-  }
-
-  // Рикошет наносит исходный урон каждому врагу на пути ровно один раз, в том числе в воздухе.
-  // Стрелявший ничем не выделен: фигура попадания та же, что у пули пулемёта.
-  private resolveRicochetHits(): void {
-    const units = [...this.enemies.getChildren()] as EnemyUnit[];
-    const live = new Set<EnemyShot>();
-    for (const obj of [...this.enemyShots.getChildren()]) {
-      const shot = obj as EnemyShot;
-      if (!shot.active || !shot.hasBounced()) {
-        continue;
-      }
-      live.add(shot);
-      const step = projectileStep(shot);
-      let struck = this.ricochetStruck.get(shot);
-      if (!struck) {
-        struck = new Set();
-        this.ricochetStruck.set(shot, struck);
-      }
-      const rocket = shot instanceof Rocket;
-      for (const unit of units) {
-        if (!unit.active || unit.outOfCombat || struck.has(unit)) {
-          continue;
-        }
-        if (hitAlong(step, unit, unit.shellRadius()) === null) {
-          continue;
-        }
-        struck.add(unit);
-        if (rocket) {
-          const center = unit.hitCenter();
-          Rocket.burstAt(this.scene, center.x, center.y);
-          this.effects.rocketSounds.playHit();
-        } else {
-          this.effects.impacts.play();
-        }
-        this.hurtEnemy(unit, shot.damage, false, undefined, 'ricochet');
-      }
-    }
-    for (const shot of this.ricochetStruck.keys()) {
-      if (!live.has(shot)) {
-        this.ricochetStruck.delete(shot);
-      }
-    }
-  }
-
-  private cleanupMgShots(): void {
-    this.mgShots.getChildren().forEach((obj) => {
-      const bullet = obj as Phaser.Physics.Arcade.Image;
-      if (bullet.x > GAME.width + 40 || bullet.x < 0 || bullet.y < 0 || bullet.y > GAME.bannerY) {
-        bullet.destroy();
-      }
-    });
   }
 
   private snareOnWire(delta: number): void {
@@ -734,10 +528,6 @@ export class CombatSystem implements CombatPort {
 
   private shellDamage(): number {
     return EnemyUnit.shellDamage + this.purchases.damageLevel + this.bonuses.damage;
-  }
-
-  private mgDamage(): number {
-    return MachineGun.shop.damage + this.purchases.mgDamageLevel + this.bonuses.mgDamage;
   }
 
   // База ракеты плюс покупки партии и постоянный урон из магазина очков.

@@ -4,7 +4,7 @@ import test from 'node:test';
 import EventEmitter from 'eventemitter3';
 import { load } from '../load.mjs';
 
-const { GAME, CombatSystem, EnemyShot, Rocket, GuidedRocket, StrikeDrone, EnemyUnit, Helicopter, DroneCarrier } =
+const { GAME, LaserCombat, RicochetHits, EnemyShot, Rocket, GuidedRocket, StrikeDrone, EnemyUnit, Helicopter, DroneCarrier } =
   await load('./tests/gameFixture.mjs');
 
 // Заглушка Between выбирает левый верхний угол зоны полёта.
@@ -73,21 +73,23 @@ function flight(Type, damage = 1) {
   const shot = Type === EnemyShot
     ? new EnemyShot(scene, 800, 300, damage)
     : new Type(scene, 800, 300, damage, { x: 100, y: 300 }, 0);
-  const combat = Object.assign(Object.create(CombatSystem.prototype), {
-    scene, enemyShots: { getChildren: () => [shot] },
+  const enemyShots = { getChildren: () => [shot] };
+  const laser = Object.assign(Object.create(LaserCombat.prototype), { enemyShots });
+  const ricochet = Object.assign(Object.create(RicochetHits.prototype), {
+    scene, enemyShots, struck: new Map(),
   });
   function step(delta) {
     // Phaser обновляет метку кадра даже при остановленных часах.
     scene.time.now += delta;
     shot.preUpdate(scene.time.now, delta);
   }
-  return { shot, scene, step, combat };
+  return { shot, scene, step, laser, ricochet };
 }
 
 for (const Type of [EnemyShot, Rocket]) {
   test(`${Type.name} после рикошета наносит свой урон солдату, вертолёту и дрономатке по одному разу`, t => {
     t.mock.method(Rocket, 'burstAt', () => {});
-    const { combat, shot } = flight(Type, 7);
+    const { ricochet, shot } = flight(Type, 7);
     const units = [EnemyUnit, Helicopter, DroneCarrier].map((Unit, i) => Object.assign(Object.create(Unit.prototype), {
       active: true, outOfCombat: false, x: 850 + i * 100, y: 300, displayHeight: 0, hitRadius: 20,
       originX: Unit.placed?.originX ?? 0.5, originY: Unit.placed?.originY ?? 0.62,
@@ -95,17 +97,22 @@ for (const Type of [EnemyShot, Rocket]) {
       hits: [],
       hit(damage) { this.hits.push(damage); return false; },
     }));
-    Object.assign(combat, {
+    Object.assign(ricochet, {
       enemies: { getChildren: () => units },
-      ricochetStruck: new Map(),
       effects: { impacts: { play() {} }, rocketSounds: { playHit() {} } },
+      hurt(unit, damage) {
+        if (unit.outOfCombat || !unit.takes('ricochet')) {
+          return;
+        }
+        unit.hit(damage, false, false);
+      },
     });
     shot.bounce(0);
     // Первый шаг заканчивается внутри вертолёта. Второй снова задевает его и долетает до дрономатки.
     for (const x of [950, 1100]) {
       shot.body.prevFrame = { x: shot.x, y: shot.y };
       shot.body.position = { x, y: shot.y };
-      combat.resolveRicochetHits();
+      ricochet.resolve();
       assert.equal(shot.active, true);
       shot.x = x;
     }
@@ -123,7 +130,7 @@ test('у воздушных целей сохраняются ограничен
 
 for (const Type of [Rocket, GuidedRocket, StrikeDrone]) {
   test(`${Type.name} доступен лазеру ровно с 200 мс полёта независимо от пауз и темпа`, () => {
-    const { scene, shot, step, combat } = flight(Type);
+    const { scene, shot, step, laser } = flight(Type);
     step(1000);
     assert.equal(shot.flownMs(), 0);
     shot.launch(Math.PI, 300);
@@ -132,7 +139,7 @@ for (const Type of [Rocket, GuidedRocket, StrikeDrone]) {
     scene.time.paused = true;
     step(1000);
     assert.equal(shot.flownMs(), 50);
-    assert.equal(combat.randomAirTarget(), null);
+    assert.equal(laser.randomAirTarget(), null);
     scene.time.paused = false;
     scene.physics.world.isPaused = true;
     step(1000);
@@ -146,11 +153,11 @@ for (const Type of [Rocket, GuidedRocket, StrikeDrone]) {
     scene.registry.set('enemyHaste', 3);
     step(149);
     assert.equal(shot.flownMs(), 199);
-    assert.equal(combat.randomAirTarget(), null);
+    assert.equal(laser.randomAirTarget(), null);
     step(1);
-    assert.equal(combat.randomAirTarget(), shot);
+    assert.equal(laser.randomAirTarget(), shot);
     shot.active = false;
-    assert.equal(combat.randomAirTarget(), null);
+    assert.equal(laser.randomAirTarget(), null);
   });
 }
 
