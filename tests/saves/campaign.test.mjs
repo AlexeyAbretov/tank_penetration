@@ -775,7 +775,7 @@ test('старая партия без специализаций, запись 
   assert.deepEqual(saved.specializations, [{ id: 'he', rank: 2 }, null]);
   assert.deepEqual(saved.specializationChoice, { kind: 'pick', ids: ['crit'] });
   assert.deepEqual(saved.specializationPool, [
-    'he', 'armorPiercing', 'doubleShot', 'crit', 'cassette',
+    'he', 'armorPiercing', 'incendiary', 'doubleShot', 'crit', 'cassette',
   ]);
 
   const next = resume();
@@ -815,7 +815,7 @@ test('устаревший открытый выбор не возвращает
   const data = new Map([[combatKey, JSON.stringify({
     ...JSON.parse(oldRun),
     specializations: [null, null],
-    specializationChoice: { kind: 'pick', ids: ['incendiary', 'doubleShot', 'cassette'] },
+    specializationChoice: { kind: 'pick', ids: ['rapidFire', 'doubleShot', 'cassette'] },
   })]]);
   const fixture = await loadGame(data);
   const stale = fixture.GameSceneFactory.scenes()[3].profile.campaign.combatSave.load();

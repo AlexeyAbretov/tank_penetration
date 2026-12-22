@@ -125,7 +125,9 @@ test('сборка фугаса, бронебойного и крита даёт
   assert.equal(shotPierceChance(20, []), 20);
   assert.equal(specializationShot([{ id: 'doubleShot', rank: 1 }]).reloadMul, 1.8);
   assert.equal(specializationShot([{ id: 'cassette', rank: 1 }]).reloadMul, 1.6);
-  assert.equal(specializationShot([{ id: 'incendiary', rank: 1 }]).reloadMul, 1);
+  assert.equal(specializationShot([{ id: 'incendiary', rank: 1 }]).reloadMul, 1.15);
+  assert.equal(shotReloadMs(1000, [{ id: 'incendiary', rank: 1 }]), 1150);
+  assert.equal(shotReloadMs(1000, [{ id: 'incendiary', rank: 5 }]), 1030);
   assert.equal(pierceLeftForShot(specializationShot([{ id: 'armorPiercing', rank: 1 }]), false), 1);
   assert.equal(pierceLeftForShot(specializationShot([{ id: 'armorPiercing', rank: 1 }]), true), 2);
   assert.equal(pierceLeftForShot(specializationShot([]), true), 1);
@@ -398,4 +400,8 @@ test('строка характеристик показывает радиус,
   build.grant('cassette');
   shop.syncTankStats();
   assert.deepEqual(seen.at(-1).slice(0, 5), [0.8, 10, 0, 1600, 2000]);
+  build.reset();
+  build.grant('incendiary');
+  shop.syncTankStats();
+  assert.deepEqual(seen.at(-1).slice(0, 5), [1, 10, 0, 1150, 2000]);
 });

@@ -64,6 +64,22 @@ test('окно выбора показывает три карточки, отк
   assert.ok(list.some(node => node.text === 'DECLINE'));
 });
 
+test('карточка зажигательного называет урон горения и длительность', () => {
+  const pick = specializationChoiceView({ kind: 'pick', ids: ['incendiary', 'he', 'crit'] });
+  assert.deepEqual(pick.cards[0].lines.slice(0, 2), [
+    'горение 20% урона снаряда',
+    'длительность 2.0 с',
+  ]);
+  const upgrade = specializationChoiceView({
+    kind: 'upgrade',
+    cards: [{ id: 'incendiary', rank: 4, nextRank: 5 }],
+  });
+  assert.deepEqual(upgrade.cards[0].lines.slice(0, 2), [
+    'горение 20% → 25% урона',
+    'длительность 3.5 → 4.0 с',
+  ]);
+});
+
 test('ранг на карточке стоит выше первой характеристики и не пересекается с ней', () => {
   const panel = makePanel();
   panel.open(specializationChoiceView({

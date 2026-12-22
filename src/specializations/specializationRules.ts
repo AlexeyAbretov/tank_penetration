@@ -211,6 +211,13 @@ export function incendiaryTickDamage(shellDamage: number, rank: SpecializationRa
   return Math.max(1, Math.ceil(shellDamage * rankStats('incendiary', rank).fireShare));
 }
 
+// Пятно берёт долю уже посчитанного радиуса взрыва, в том числе после фугаса.
+export function incendiaryPatchRadius(blastRadius: number, rank: SpecializationRank): number {
+  return Math.max(1, roundHalfUp(blastRadius * rankStats('incendiary', rank).patchRadiusMul));
+}
+
+export const INCENDIARY_TICK_MS = 1000;
+
 export function remainingCompatible(owned: readonly OwnedSpecialization[]): SpecializationId[] {
   const taken = new Set(owned.map((slot) => slot.id));
   return SPECIALIZATION_IDS.filter((id) => {

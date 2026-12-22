@@ -21,6 +21,7 @@ const {
   applyReloadMs,
   applyFlightMs,
   incendiaryTickDamage,
+  incendiaryPatchRadius,
   cassetteFanAngles,
 } = await load('./src/specializations/specializationRules.ts');
 const { SpecializationBuild } = await load('./src/specializations/specializationBuild.ts');
@@ -89,14 +90,16 @@ test('после взятой специализации из пула уход�
 
 test('в выбор входят только специализации, которые уже меняют выстрел', () => {
   assert.deepEqual([...OFFERED_SPECIALIZATION_IDS], [
-    'he', 'armorPiercing', 'doubleShot', 'crit', 'cassette',
+    'he', 'armorPiercing', 'incendiary', 'doubleShot', 'crit', 'cassette',
   ]);
   assert.deepEqual(offeredCompatible([]), [
-    'he', 'armorPiercing', 'doubleShot', 'crit', 'cassette',
+    'he', 'armorPiercing', 'incendiary', 'doubleShot', 'crit', 'cassette',
   ]);
-  assert.deepEqual(offeredCompatible([{ id: 'he', rank: 1 }]), ['doubleShot', 'crit', 'cassette']);
+  assert.deepEqual(offeredCompatible([{ id: 'he', rank: 1 }]), [
+    'incendiary', 'doubleShot', 'crit', 'cassette',
+  ]);
   assert.deepEqual(offeredCompatible([{ id: 'doubleShot', rank: 1 }]), [
-    'he', 'armorPiercing', 'crit',
+    'he', 'armorPiercing', 'incendiary', 'crit',
   ]);
   assert.equal(offeredCompatible([{ id: 'doubleShot', rank: 1 }]).includes('cassette'), false);
   assert.equal(offeredCompatible([{ id: 'cassette', rank: 1 }]).includes('doubleShot'), false);
@@ -111,26 +114,25 @@ test('после 10-й волны карточки из текущего пул�
     assert.ok(OFFERED_SPECIALIZATION_IDS.includes(id));
   }
 
-  const ordered = specializationOffer(10, [], sequence([0.999, 0.999, 0.999, 0.999]));
-  assert.deepEqual(ordered.ids, ['he', 'armorPiercing', 'doubleShot']);
+  const ordered = specializationOffer(10, [], sequence([0.999, 0.999, 0.999, 0.999, 0.999]));
+  assert.deepEqual(ordered.ids, ['he', 'armorPiercing', 'incendiary']);
 });
 
 test('после 20-й волны карточки из оставшихся совместимых текущего пула', () => {
   const offer = specializationOffer(
     20,
     [{ id: 'he', rank: 1 }],
-    sequence([0.999, 0.999]),
+    sequence([0.999, 0.999, 0.999]),
   );
   assert.equal(offer.kind, 'pick');
-  assert.deepEqual(offer.ids, ['doubleShot', 'crit', 'cassette']);
+  assert.deepEqual(offer.ids, ['incendiary', 'doubleShot', 'crit']);
   assert.equal(offer.ids.includes('he'), false);
   assert.equal(offer.ids.includes('armorPiercing'), false);
-  assert.equal(offer.ids.includes('incendiary'), false);
 
   const afterDouble = specializationOffer(
     20,
     [{ id: 'doubleShot', rank: 1 }],
-    sequence([0.999, 0.999]),
+    sequence([0.999, 0.999, 0.999]),
   );
   assert.equal(afterDouble.ids.includes('cassette'), false);
   assert.equal(afterDouble.ids.includes('doubleShot'), false);
@@ -175,10 +177,10 @@ test('выбор только после босса, обычная волна �
 
 test('клик занимает слот или поднимает ранг, чужая карточка сборку не меняет', () => {
   const build = new SpecializationBuild();
-  const offer = offerForOwned([], sequence([0.999, 0.999, 0.999, 0.999]));
-  assert.deepEqual(offer, { kind: 'pick', ids: ['he', 'armorPiercing', 'doubleShot'] });
+  const offer = offerForOwned([], sequence([0.999, 0.999, 0.999, 0.999, 0.999]));
+  assert.deepEqual(offer, { kind: 'pick', ids: ['he', 'armorPiercing', 'incendiary'] });
   build.openChoice(offer);
-  assert.equal(build.choose('incendiary'), false);
+  assert.equal(build.choose('cassette'), false);
   assert.deepEqual(build.owned(), []);
   assert.equal(build.choose('he'), true);
   assert.deepEqual(build.owned(), [{ id: 'he', rank: 1 }]);
@@ -200,7 +202,7 @@ test('клик занимает слот или поднимает ранг, ч�
 
 test('ответ на волну снимает выбор, битый номер читается как пустой', () => {
   const build = new SpecializationBuild();
-  build.openChoice({ kind: 'pick', ids: ['he', 'armorPiercing', 'doubleShot'] });
+  build.openChoice({ kind: 'pick', ids: ['he', 'armorPiercing', 'incendiary'] });
   build.markAnswered(10);
   assert.equal(build.pending(), null);
   assert.equal(build.answeredWave(), 10);
@@ -262,6 +264,9 @@ test('урон копит дробный остаток, радиус перез
   assert.equal(incendiaryTickDamage(10, 1), 2);
   assert.equal(incendiaryTickDamage(1, 1), 1);
   assert.equal(incendiaryTickDamage(10, 5), 3);
+  assert.equal(incendiaryPatchRadius(10, 1), 7);
+  assert.equal(incendiaryPatchRadius(15, 1), 11);
+  assert.equal(incendiaryPatchRadius(7, 1), 5);
 });
 
 test('веер кассеты ставит средний осколок вперёд и соседние через 18 градусов', () => {

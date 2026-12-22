@@ -52,6 +52,9 @@ import {
   CASSETTE_FLIGHT_MIN_PX,
   DOUBLE_SHOT_GAP_MS,
   cassetteFanAngles,
+  incendiaryPatchRadius,
+  incendiaryTickDamage,
+  rankStats,
   roundDamage,
 } from '@/specializations/specializationRules';
 import {
@@ -61,6 +64,7 @@ import {
   shellHitRaw,
   shotBlastRadius,
   shotReloadMs,
+  shotShellDamage,
   specializationShot,
   spreadOffset,
   takeShellDamage,
@@ -72,6 +76,7 @@ import type { CombatPort } from './CombatPort';
 import type { CombatBonuses } from './combatBonuses';
 import { BattleAbilities } from './BattleAbilities';
 import { BurnSystem } from './BurnSystem';
+import { IncendiaryPatches } from './IncendiaryPatches';
 import { rectAlong, resolveShellHits, shellExit, type ShellHitbox } from './resolveShellHits';
 
 // pierceLeft — сколько целей на пути ещё получат урон без взрыва, снаряд полетит дальше.
@@ -147,6 +152,7 @@ export class CombatSystem implements CombatPort {
   private flameSweep?: FlameSweep;
   private flamePatch?: FlamePatch;
   private readonly burns: BurnSystem;
+  private readonly incendiaryPatches: IncendiaryPatches;
   readonly abilities: BattleAbilities;
   private readonly mines: MinesAbility;
   private readonly nuclear: NuclearAbility;
@@ -228,6 +234,7 @@ export class CombatSystem implements CombatPort {
       ),
     }, () => this.purchases.ownedAbilities(), (id) => this.acceptAbilityRequest(id));
     this.burns = new BurnSystem(scene);
+    this.incendiaryPatches = new IncendiaryPatches(scene);
     // Дебаг-наследник здесь включает рамки хитбоксов. В обычной партии метод пуст.
     this.afterConstruct();
   }
@@ -307,6 +314,7 @@ export class CombatSystem implements CombatPort {
     this.mgBurstLeft = 0;
     this.stopFlame();
     this.burns.clear();
+    this.incendiaryPatches?.clear();
   }
 
   wreckGear(): void {
@@ -784,6 +792,7 @@ export class CombatSystem implements CombatPort {
     this.tickPendingSecondShot(delta);
     this.tickShells();
     this.tickCassetteShards(delta);
+    this.tickIncendiary(delta);
     this.tickMachineGun(delta);
     this.tickLaser(delta);
     this.tickFlame(delta);
@@ -795,7 +804,13 @@ export class CombatSystem implements CombatPort {
     this.checkBaseReach();
   }
 
-  private detonateShell(shell: Phaser.Physics.Arcade.Image, x: number, y: number, direct?: EnemyUnit): void {
+  private detonateShell(
+    shell: Phaser.Physics.Arcade.Image,
+    x: number,
+    y: number,
+    direct?: EnemyUnit,
+    ground = true,
+  ): void {
     if (!shell.active) {
       return;
     }
@@ -832,6 +847,8 @@ export class CombatSystem implements CombatPort {
     }
 
     this.splitCassette(x, y, angle, crit, direct);
+    // Огонь остаётся только после наземного разрыва. Осколок кассеты землю не поджигает.
+    this.leaveIncendiary(x, y, ground && !(direct instanceof FlyingEnemy));
   }
 
   // Осколки сбивают ударный дрон, чей центр в радиусе. Разрыв снаряда уже звучит.
@@ -921,7 +938,7 @@ export class CombatSystem implements CombatPort {
         if (target instanceof StrikeDrone) {
           const { x, y } = target;
           this.downDrone(target, false);
-          this.detonateShell(shell, x, y);
+          this.detonateShell(shell, x, y, undefined, false);
         } else {
           const x = step.x0 + (step.x1 - step.x0) * along;
           const y = step.y0 + (step.y1 - step.y0) * along;
@@ -1264,6 +1281,70 @@ export class CombatSystem implements CombatPort {
 
   private flameTarget(unit: EnemyUnit): boolean {
     return unit.active && !unit.outOfCombat;
+  }
+
+  // Зажигательный жжёт землю. Контакт поджигает, после выхода цель догорает.
+  // Попадание по вертолёту и дрономатке поджигает их без пятна.
+  private tickIncendiary(delta: number): void {
+    if (!this.incendiaryPatches) {
+      return;
+    }
+    const hits = this.incendiaryPatches.tick(
+      delta,
+      this.enemies.getChildren() as EnemyUnit[],
+      (unit, patch) => this.incendiaryCovers(unit, patch),
+      (unit) => this.incendiaryTarget(unit),
+    );
+    for (const hit of hits) {
+      // Вертолёт и дрономатка принимают урон снаряда, но не удар категории other.
+      this.hurtEnemy(hit.unit, hit.damage, false, undefined, 'shell');
+    }
+  }
+
+  private leaveIncendiary(x: number, y: number, ground: boolean): void {
+    if (!ground || !this.incendiaryPatches) {
+      return;
+    }
+    const slot = this.ownedSpecializations().find((entry) => entry.id === 'incendiary');
+    if (!slot) {
+      return;
+    }
+    const stats = rankStats('incendiary', slot.rank);
+    const radius = incendiaryPatchRadius(this.blastRadius(), slot.rank);
+    const tick = incendiaryTickDamage(
+      shotShellDamage(this.shellDamage(), this.ownedSpecializations()),
+      slot.rank,
+    );
+    this.incendiaryPatches.leave(x, y, radius, stats.burnMs, tick);
+    this.callbacks.onFieldImpact?.({ kind: 'fire', x, y, radius });
+  }
+
+  private igniteAir(unit: EnemyUnit): void {
+    if (!(unit instanceof FlyingEnemy) || !this.incendiaryPatches) {
+      return;
+    }
+    const slot = this.ownedSpecializations().find((entry) => entry.id === 'incendiary');
+    if (!slot) {
+      return;
+    }
+    this.incendiaryPatches.ignite(
+      unit,
+      rankStats('incendiary', slot.rank).burnMs,
+      incendiaryTickDamage(shotShellDamage(this.shellDamage(), this.ownedSpecializations()), slot.rank),
+    );
+  }
+
+  private incendiaryTarget(unit: EnemyUnit): boolean {
+    if (!this.flameTarget(unit)) {
+      return false;
+    }
+    // Воздух не берёт other: горение от снаряда они принимают как удар shell.
+    return unit.takes('other') || (unit instanceof FlyingEnemy && unit.takes('shell'));
+  }
+
+  // Пятно на земле воздух не берёт: вертолёт и дрономатка горят только от попадания снаряда.
+  private incendiaryCovers(unit: EnemyUnit, patch: { x: number; y: number; radius: number }): boolean {
+    return !(unit instanceof FlyingEnemy) && this.blastReaches(unit, patch.x, patch.y, patch.radius);
   }
 
   // Прямоугольный корпус засчитывается целиком: нос БТР уже в огне, пока середина ещё справа.
@@ -1709,6 +1790,7 @@ export class CombatSystem implements CombatPort {
       return;
     }
     this.hurtEnemy(unit, taken.damage, false, undefined, 'shell', crit);
+    this.igniteAir(unit);
   }
 
   private mgDamage(): number {

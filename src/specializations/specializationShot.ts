@@ -49,7 +49,6 @@ const EMPTY_SHOT: SpecializationShot = {
   fragmentRadius: 0,
 };
 
-// Зажигательный выстрел пока не меняет: его слот множители не трогает.
 export function specializationShot(owned: readonly OwnedSpecialization[]): SpecializationShot {
   const shot = { ...EMPTY_SHOT };
   for (const slot of owned) {
@@ -57,6 +56,8 @@ export function specializationShot(owned: readonly OwnedSpecialization[]): Speci
       const stats = rankStats('he', slot.rank);
       shot.radiusMul *= stats.radiusMul;
       shot.directHitMul *= stats.directHitMul;
+    } else if (slot.id === 'incendiary') {
+      shot.reloadMul *= rankStats('incendiary', slot.rank).reloadMul;
     } else if (slot.id === 'armorPiercing') {
       const stats = rankStats('armorPiercing', slot.rank);
       shot.radiusMul *= stats.radiusMul;

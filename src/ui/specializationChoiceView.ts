@@ -67,15 +67,12 @@ function rankLines(id: SpecializationId, rank: SpecializationRank): string[] {
   }
   if (id === 'incendiary') {
     const stats = rankStats('incendiary', rank);
-    const lines = [
+    return [
+      copy.fireShare(pct(stats.fireShare)),
       copy.burn(seconds(stats.burnMs)),
       copy.patch(pct(stats.patchRadiusMul)),
       copy.reload(signedPct(stats.reloadMul)),
     ];
-    if (stats.fireShare !== 0.20) {
-      lines.push(copy.fireShare(pct(stats.fireShare)));
-    }
-    return lines;
   }
   if (id === 'doubleShot') {
     const stats = rankStats('doubleShot', rank);
@@ -139,15 +136,14 @@ function rankStepLines(
   if (id === 'incendiary') {
     const now = rankStats('incendiary', rank);
     const later = rankStats('incendiary', next);
-    const lines = [
+    return [
+      later.fireShare === now.fireShare
+        ? copy.fireShare(pct(now.fireShare))
+        : copy.fireShareStep(pct(now.fireShare), pct(later.fireShare)),
       copy.burnStep(seconds(now.burnMs), seconds(later.burnMs)),
       copy.patchStep(pct(now.patchRadiusMul), pct(later.patchRadiusMul)),
       copy.reloadStep(signedPct(now.reloadMul), signedPct(later.reloadMul)),
     ];
-    if (later.fireShare !== now.fireShare) {
-      lines.push(copy.fireShare(pct(later.fireShare)));
-    }
-    return lines;
   }
   if (id === 'doubleShot') {
     const now = rankStats('doubleShot', rank);
