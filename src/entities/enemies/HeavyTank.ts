@@ -12,6 +12,7 @@ import { exhaustAt, idleShift } from '@/gfx/engine';
 import { bake } from '@/gfx/bake';
 import { blastAlong } from '@/gfx/blastAlong';
 import { setTextureFilter } from '@/gfx/textureFilter';
+import { weaponOffset } from '@/gfx/weaponOffset';
 import { wreckSmokeAt } from '@/gfx/wreckSmoke';
 import { playArtilleryShot } from '@/sounds/BoomSounds';
 import { syncHeavyTankDrive } from '@/sounds/HeavyTankSounds';
@@ -112,6 +113,25 @@ export class HeavyTank extends RangedEnemy {
   static readonly flashHoldMs = 280;
   static readonly flashFadeMs = 320;
 
+  // Башенка, крыша башни, башня, корма, скос лба, корпус и гусеница.
+  // Один прямоугольник оставлял воздух над лбом и срезал верх башенки.
+  static readonly hitParts = [
+    { bodyX: 141, bodyY: 19, bodyW: 23, bodyH: 6 },
+    { bodyX: 113, bodyY: 25, bodyW: 82, bodyH: 9 },
+    { bodyX: 107, bodyY: 34, bodyW: 95, bodyH: 19 },
+    { bodyX: 107, bodyY: 53, bodyW: 74, bodyH: 4 },
+    { bodyX: 185, bodyY: 53, bodyW: 59, bodyH: 18 },
+    { bodyX: 71, bodyY: 55, bodyW: 35, bodyH: 2 },
+    { bodyX: 64, bodyY: 57, bodyW: 176, bodyH: 14 },
+    { bodyX: 43, bodyY: 71, bodyW: 194, bodyH: 27 },
+    { bodyX: 50, bodyY: 98, bodyW: 176, bodyH: 14 },
+  ] as const;
+  // Дульный тормоз, ствол и казённик в пикселях картинки пушки. Иначе один прямоугольник тянул бы воздух вокруг ствола.
+  static readonly gunHitParts = [
+    { x: 0, y: 22, w: 80, h: 86 },
+    { x: 80, y: 27, w: 128, h: 75 },
+    { x: 208, y: 8, w: 48, h: 115 },
+  ] as const;
   static readonly baseHp = 2000;
   static readonly hpPerAppearance = 500;
   static readonly shotDamage = 50;
@@ -342,9 +362,14 @@ export class HeavyTank extends RangedEnemy {
     });
   }
 
-  // Корпус длинный и низкий: круг по ширине ловил бы выстрел над башней и под гусеницей.
+  // Габарит составной фигуры: ширина для напалма и мин, центр для прицела.
   override hitRect(): { left: number; top: number; right: number; bottom: number } {
-    return this.rectFromFit(HeavyTank.frame, HeavyTank.placed);
+    return HeavyTank.unionRects(this.hitRects());
+  }
+
+  override hitRects(): readonly { left: number; top: number; right: number; bottom: number }[] {
+    const body = HeavyTank.hitParts.map((part) => this.rectFromFit(HeavyTank.frame, part));
+    return [...body, ...this.posedGunRects()];
   }
 
   override ionSole(): number {
@@ -896,5 +921,77 @@ export class HeavyTank extends RangedEnemy {
       g.fillRect(2, 0, 2, 1);
       g.fillRect(11, h - 1, 2, 1);
     });
+  }
+
+  // Части повёрнутой пушки в координатах поля. Тест читает ту же фигуру без спрайта.
+  static gunHitRects(
+    anchorX: number,
+    anchorY: number,
+    scale: number,
+    aim: number,
+    recoilX = 0,
+  ): readonly { left: number; top: number; right: number; bottom: number }[] {
+    return HeavyTank.gunHitParts.map((part) => (
+      HeavyTank.gunPartRect(anchorX, anchorY, scale, aim, recoilX, part)
+    ));
+  }
+
+  private posedGunRects(): readonly { left: number; top: number; right: number; bottom: number }[] {
+    return HeavyTank.gunHitRects(this.x, this.y, this.scaleX, this.aim ?? 0, this.recoil?.x ?? 0);
+  }
+
+  private static gunPartRect(
+    anchorX: number,
+    anchorY: number,
+    scale: number,
+    aim: number,
+    recoilX: number,
+    part: { x: number; y: number; w: number; h: number },
+  ): { left: number; top: number; right: number; bottom: number } {
+    const fit = HeavyTank.placed;
+    const mount = {
+      x: anchorX + (HeavyTank.breech.x - fit.originX * HeavyTank.frame.w) * scale,
+      y: anchorY + (HeavyTank.breech.y - fit.originY * HeavyTank.frame.h) * scale,
+    };
+    const kick = recoilX * scale;
+    const gunScale = scale * HeavyTank.gunScale;
+    const pivotX = HeavyTank.gunFrame.w * HeavyTank.gunOrigin.x;
+    const pivotY = HeavyTank.gunFrame.h * HeavyTank.gunOrigin.y;
+    const corners = [
+      { x: part.x, y: part.y },
+      { x: part.x + part.w, y: part.y },
+      { x: part.x, y: part.y + part.h },
+      { x: part.x + part.w, y: part.y + part.h },
+    ];
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const corner of corners) {
+      const offset = weaponOffset(aim, corner.x - pivotX, corner.y - pivotY, gunScale);
+      const x = mount.x + Math.cos(aim) * kick + offset.x;
+      const y = mount.y + Math.sin(aim) * kick + offset.y;
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
+    }
+    return { left, top, right, bottom };
+  }
+
+  private static unionRects(
+    parts: readonly { left: number; top: number; right: number; bottom: number }[],
+  ): { left: number; top: number; right: number; bottom: number } {
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const part of parts) {
+      left = Math.min(left, part.left);
+      top = Math.min(top, part.top);
+      right = Math.max(right, part.right);
+      bottom = Math.max(bottom, part.bottom);
+    }
+    return { left, top, right, bottom };
   }
 }

@@ -1,10 +1,10 @@
-// Пикап, багги и вертолёт держат фигуру силуэта: один прямоугольник оставлял воздух над капотом,
-// перед носом и под винтом, и луч крита обрывался далеко от корпуса.
+// Пикап, багги, вертолёт, тяжёлый танк и БТР держат фигуру силуэта: один прямоугольник оставлял воздух над капотом,
+// перед носом, под винтом, над лбом танка и между колёсами БТР, и луч крита обрывался далеко от корпуса.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from '../load.mjs';
 
-const { PickupTruck, RocketBuggy, Helicopter } = await load('./tests/gameFixture.mjs');
+const { PickupTruck, RocketBuggy, Helicopter, HeavyTank, Btr } = await load('./tests/gameFixture.mjs');
 const { hitAlong, unitHitbox } = await load('./src/systems/combat/unitHit.ts');
 const { resolveShellHits } = await load('./src/systems/combat/resolveShellHits.ts');
 const { critBeamReach } = await load('./src/systems/combat/critBeamReach.ts');
@@ -196,4 +196,110 @@ test('снаряд перед носом вертолёта проходит м�
   const oldLeft = unit.x + (-20 - unit.originX * frame.w) * unit.scaleX;
   assert.equal(reach > oldLeft - 100, true);
   assert.ok(Math.abs(100 + reach - fuselage.x) < 20);
+});
+
+test('тяжёлый танк держит башенку, башню, корпус, гусеницу и пушку', () => {
+  const unit = placed(HeavyTank, HeavyTank.placed, HeavyTank.placed.scale, { aim: 0, recoil: { x: 0 } });
+  const parts = unit.hitRects();
+  assert.equal(parts.length, HeavyTank.hitParts.length + HeavyTank.gunHitParts.length);
+  for (let i = 0; i < HeavyTank.hitParts.length; i += 1) {
+    const fit = HeavyTank.hitParts[i];
+    const left = unit.x + (fit.bodyX - unit.originX * HeavyTank.frame.w) * unit.scaleX;
+    const top = unit.y + (fit.bodyY - unit.originY * HeavyTank.frame.h) * unit.scaleY;
+    assert.ok(Math.abs(parts[i].left - left) < 1e-6);
+    assert.ok(Math.abs(parts[i].top - top) < 1e-6);
+    assert.ok(Math.abs(parts[i].right - (left + fit.bodyW * unit.scaleX)) < 1e-6);
+    assert.ok(Math.abs(parts[i].bottom - (top + fit.bodyH * unit.scaleY)) < 1e-6);
+  }
+  const gun = HeavyTank.gunHitRects(unit.x, unit.y, unit.scaleX, 0);
+  for (let i = 0; i < gun.length; i += 1) {
+    const part = parts[HeavyTank.hitParts.length + i];
+    assert.ok(Math.abs(part.left - gun[i].left) < 1e-6);
+    assert.ok(Math.abs(part.top - gun[i].top) < 1e-6);
+  }
+  const box = unitHitbox(unit);
+  assert.equal('rects' in box, true);
+});
+
+test('снаряд над лбом тяжёлого танка проходит мимо фигуры, луч крита встаёт у башни', () => {
+  const unit = placed(HeavyTank, HeavyTank.placed, HeavyTank.placed.scale, { aim: 0, recoil: { x: 0 } });
+  const frame = HeavyTank.frame;
+  const aboveGlacis = spritePoint(unit, frame, 70, 32);
+  const cupola = spritePoint(unit, frame, 146, 21);
+  const turret = spritePoint(unit, frame, 140, 40);
+  const hull = spritePoint(unit, frame, 140, 80);
+  const track = spritePoint(unit, frame, 140, 104);
+  const barrel = spritePoint(unit, frame, 80, 44);
+  const parts = unit.hitRects();
+  assert.equal(covers(parts, aboveGlacis), false);
+  assert.equal(covers(parts, cupola), true);
+  assert.equal(covers(parts, turret), true);
+  assert.equal(covers(parts, hull), true);
+  assert.equal(covers(parts, track), true);
+  assert.equal(covers(parts, barrel), true);
+  assert.equal(hitAlong({ x0: aboveGlacis.x, y0: aboveGlacis.y - 8, x1: aboveGlacis.x, y1: aboveGlacis.y + 4 }, unit, 46), null);
+  const along = hitAlong({ x0: 100, y0: turret.y, x1: 700, y1: turret.y }, unit, 46);
+  assert.equal(along !== null && along > 0 && along < 1, true);
+  const hits = resolveShellHits(
+    { x0: 100, y0: turret.y, x1: 700, y1: turret.y },
+    [unitHitbox(unit)],
+  );
+  assert.equal(hits.length, 1);
+  const reach = critBeamReach(100, turret.y, 0, 600, [unitHitbox(unit)]);
+  const oldLeft = unit.x + (HeavyTank.placed.bodyX - unit.originX * frame.w) * unit.scaleX;
+  assert.equal(reach > oldLeft - 100, true);
+});
+
+test('БТР держит башенку, крышу, нос, корпус, колёса и пушку', () => {
+  const unit = placed(Btr, Btr.hullFit, Btr.scale, { aim: 0, recoil: { x: 0 } });
+  const parts = unit.hitRects();
+  assert.equal(parts.length, Btr.hitParts.length + Btr.gunHitParts.length);
+  for (let i = 0; i < Btr.hitParts.length; i += 1) {
+    const fit = Btr.hitParts[i];
+    const left = unit.x + (fit.bodyX - unit.originX * Btr.frame.w) * unit.scaleX;
+    const top = unit.y + (fit.bodyY - unit.originY * Btr.frame.h) * unit.scaleY;
+    assert.ok(Math.abs(parts[i].left - left) < 1e-6);
+    assert.ok(Math.abs(parts[i].top - top) < 1e-6);
+    assert.ok(Math.abs(parts[i].right - (left + fit.bodyW * unit.scaleX)) < 1e-6);
+    assert.ok(Math.abs(parts[i].bottom - (top + fit.bodyH * unit.scaleY)) < 1e-6);
+  }
+  const gun = Btr.gunHitRects(unit.x, unit.y, unit.scaleX, 0);
+  for (let i = 0; i < gun.length; i += 1) {
+    const part = parts[Btr.hitParts.length + i];
+    assert.ok(Math.abs(part.left - gun[i].left) < 1e-6);
+    assert.ok(Math.abs(part.top - gun[i].top) < 1e-6);
+  }
+  const box = unitHitbox(unit);
+  assert.equal('rects' in box, true);
+});
+
+test('снаряд над носом БТР и между колёсами проходит мимо фигуры, луч крита встаёт у корпуса', () => {
+  const unit = placed(Btr, Btr.hullFit, Btr.scale, { aim: 0, recoil: { x: 0 } });
+  const frame = Btr.frame;
+  const aboveNose = spritePoint(unit, frame, 50, 40);
+  const between = spritePoint(unit, frame, 99, 93);
+  const turret = spritePoint(unit, frame, 120, 38);
+  const hull = spritePoint(unit, frame, 140, 70);
+  const wheel = spritePoint(unit, frame, 83, 93);
+  const barrel = spritePoint(unit, frame, 70, 40);
+  const parts = unit.hitRects();
+  assert.equal(covers(parts, aboveNose), false);
+  assert.equal(covers(parts, between), false);
+  assert.equal(covers(parts, turret), true);
+  assert.equal(covers(parts, hull), true);
+  assert.equal(covers(parts, wheel), true);
+  assert.equal(covers(parts, barrel), true);
+  assert.equal(hitAlong({ x0: aboveNose.x, y0: aboveNose.y - 8, x1: aboveNose.x, y1: aboveNose.y + 4 }, unit, 46), null);
+  const along = hitAlong({ x0: 100, y0: hull.y, x1: 700, y1: hull.y }, unit, 46);
+  assert.equal(along !== null && along > 0 && along < 1, true);
+  const hits = resolveShellHits(
+    { x0: 100, y0: hull.y, x1: 700, y1: hull.y },
+    [unitHitbox(unit)],
+  );
+  assert.equal(hits.length, 1);
+  const reach = critBeamReach(100, hull.y, 0, 600, [unitHitbox(unit)]);
+  const nose = Math.min(...parts
+    .filter((part) => part.top <= hull.y && part.bottom >= hull.y)
+    .map((part) => part.left));
+  assert.ok(Math.abs(100 + reach - nose) < 1e-6);
 });

@@ -10,6 +10,7 @@ import { ejectCasing } from '@/gfx/casing';
 import { bake } from '@/gfx/bake';
 import { blastAlong } from '@/gfx/blastAlong';
 import { setTextureFilter } from '@/gfx/textureFilter';
+import { weaponOffset } from '@/gfx/weaponOffset';
 import { wreckSmokeAt } from '@/gfx/wreckSmoke';
 import { syncBtrEngine } from '@/sounds/BtrSounds';
 import type { TroopKind } from '@/types/SpawnContext';
@@ -91,6 +92,24 @@ export class Btr extends RangedEnemy {
     { key: 'btr-wheel-2', cx: 161, cy: 85, radius: 14, nick: [{ x: 3, y: 3 }, { x: 4, y: 3 }] },
     { key: 'btr-wheel-3', cx: 195, cy: 85, radius: 14, nick: [{ x: -5, y: 0 }, { x: -4, y: 1 }] },
   ];
+  // Башенка, крыша, скос носа, корпус и квадраты шин. Один прямоугольник оставлял воздух над носом и между колёсами.
+  // Квадрат шины не крутится вместе с диском.
+  static readonly hitParts = [
+    { bodyX: 97, bodyY: 34, bodyW: 65, bodyH: 10 },
+    { bodyX: 62, bodyY: 44, bodyW: 168, bodyH: 13 },
+    { bodyX: 46, bodyY: 57, bodyW: 185, bodyH: 4 },
+    { bodyX: 38, bodyY: 61, bodyW: 194, bodyH: 25 },
+    { bodyX: 68, bodyY: 86, bodyW: 30, bodyH: 13 },
+    { bodyX: 102, bodyY: 86, bodyW: 30, bodyH: 13 },
+    { bodyX: 146, bodyY: 86, bodyW: 30, bodyH: 13 },
+    { bodyX: 180, bodyY: 86, bodyW: 30, bodyH: 13 },
+  ] as const;
+  // Дуло, ствол и казённик в пикселях картинки пушки. Иначе один прямоугольник тянул бы воздух вокруг ствола.
+  static readonly gunHitParts = [
+    { x: 9, y: 16, w: 12, h: 16 },
+    { x: 21, y: 19, w: 39, h: 10 },
+    { x: 60, y: 18, w: 30, h: 12 },
+  ] as const;
   // Рубеж стрелка и пикапа.
   static readonly gunX = 640;
   static readonly aimLimit = 0.6;
@@ -357,9 +376,14 @@ export class Btr extends RangedEnemy {
     return true;
   }
 
-  // Корпус длинный и низкий: круг по ширине ловил бы выстрел над крышей и под шинами.
+  // Габарит составной фигуры: ширина для напалма и мин, центр для прицела.
   override hitRect(): { left: number; top: number; right: number; bottom: number } {
-    return this.rectFromFit(Btr.frame, Btr.hullFit);
+    return Btr.unionRects(this.hitRects());
+  }
+
+  override hitRects(): readonly { left: number; top: number; right: number; bottom: number }[] {
+    const body = Btr.hitParts.map((part) => this.rectFromFit(Btr.frame, part));
+    return [...body, ...this.posedGunRects()];
   }
 
   override ionSole(): number {
@@ -763,5 +787,77 @@ export class Btr extends RangedEnemy {
       x: this.x + (flame.x - fit.originX * frame.w) * this.scaleX,
       y: this.y + (flame.y - fit.originY * frame.h) * this.scaleY,
     };
+  }
+
+  // Части повёрнутой пушки в координатах поля. Тест читает ту же фигуру без спрайта.
+  static gunHitRects(
+    anchorX: number,
+    anchorY: number,
+    scale: number,
+    aim: number,
+    recoilX = 0,
+  ): readonly { left: number; top: number; right: number; bottom: number }[] {
+    return Btr.gunHitParts.map((part) => Btr.gunPartRect(anchorX, anchorY, scale, aim, recoilX, part));
+  }
+
+  private posedGunRects(): readonly { left: number; top: number; right: number; bottom: number }[] {
+    return Btr.gunHitRects(this.x, this.y, this.scaleX, this.aim ?? 0, this.recoil?.x ?? 0);
+  }
+
+  private static gunPartRect(
+    anchorX: number,
+    anchorY: number,
+    scale: number,
+    aim: number,
+    recoilX: number,
+    part: { x: number; y: number; w: number; h: number },
+  ): { left: number; top: number; right: number; bottom: number } {
+    const mount = {
+      x: anchorX + (Btr.breech.x - Btr.hullFit.originX * Btr.frame.w) * scale,
+      y: anchorY + (Btr.breech.y - Btr.hullFit.originY * Btr.frame.h) * scale,
+    };
+    const kick = recoilX * Btr.gunScale * scale;
+    const gunScale = scale * Btr.gunScale;
+    const corners = [
+      { x: part.x, y: part.y },
+      { x: part.x + part.w, y: part.y },
+      { x: part.x, y: part.y + part.h },
+      { x: part.x + part.w, y: part.y + part.h },
+    ];
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const corner of corners) {
+      const offset = weaponOffset(
+        aim,
+        corner.x - Btr.gunPivot.x,
+        corner.y - Btr.gunPivot.y,
+        gunScale,
+      );
+      const x = mount.x + Math.cos(aim) * kick + offset.x;
+      const y = mount.y + Math.sin(aim) * kick + offset.y;
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
+    }
+    return { left, top, right, bottom };
+  }
+
+  private static unionRects(
+    parts: readonly { left: number; top: number; right: number; bottom: number }[],
+  ): { left: number; top: number; right: number; bottom: number } {
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const part of parts) {
+      left = Math.min(left, part.left);
+      top = Math.min(top, part.top);
+      right = Math.max(right, part.right);
+      bottom = Math.max(bottom, part.bottom);
+    }
+    return { left, top, right, bottom };
   }
 }

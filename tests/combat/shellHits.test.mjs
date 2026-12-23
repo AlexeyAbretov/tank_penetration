@@ -234,13 +234,15 @@ function hullBoss(Unit, name, x, y) {
   };
 }
 
-// Разрыв у края корпуса. Круг по ширине здесь не нужен: осколки достают прямоугольник.
-test('осколки у края корпуса БТР задевают прямоугольник', t => {
+// Разрыв у края корпуса. Круг по ширине здесь не нужен: осколки достают ближайшую часть фигуры.
+test('осколки у края корпуса БТР задевают фигуру', t => {
   t.mock.method(StrikeDrone, 'burstAt', () => {});
-  // Корпус правее разрыва и чуть ниже линии y = 0: прямого входа нет, край ещё в радиусе 40.
-  const btr = hullBoss(Btr, 'бтр', 298, 52.5);
-  const rect = Object.assign(Object.create(Btr.prototype), btr).hitRect();
-  assert.ok(rect.left > 100 && rect.top > 0);
+  // Корпус правее разрыва: прямого входа нет, нос ещё в радиусе 40.
+  const btr = hullBoss(Btr, 'бтр', 298.4, 6.6);
+  const live = Object.assign(Object.create(Btr.prototype), btr);
+  const parts = live.hitRects();
+  const covers = parts.some((rect) => 100 >= rect.left && 100 <= rect.right && 0 >= rect.top && 0 <= rect.bottom);
+  assert.equal(covers, false);
   const result = fire({
     units: [soldier(100, 20), btr],
     steps: [100],
@@ -259,15 +261,20 @@ test('снаряд над крышей БТР проходит мимо прям
   assert.deepEqual(result, miss);
 });
 
-test('снаряд в корпус БТР взрывается на ближней грани прямоугольника', t => {
+test('снаряд в корпус БТР взрывается на ближней грани фигуры', t => {
   t.mock.method(StrikeDrone, 'burstAt', () => {});
   const btr = hullBoss(Btr, 'бтр', 323.4, 42.5);
-  const rect = Object.assign(Object.create(Btr.prototype), btr).hitRect();
+  const live = Object.assign(Object.create(Btr.prototype), btr);
+  const rect = live.hitRect();
   assert.ok(rect.left > 100 && rect.left < 280);
   assert.ok(Math.abs(rect.top) < 1e-6);
   const result = fire({ units: [btr], steps: [280] });
   assert.equal(result.hits[0], 'бтр');
-  assert.ok(Math.abs(result.blasts[0][0] - rect.left) < 1e-6);
+  const parts = live.hitRects();
+  const face = Math.min(...parts
+    .filter((part) => part.top <= 0 && part.bottom >= 0)
+    .map((part) => part.left));
+  assert.ok(Math.abs(result.blasts[0][0] - face) < 1e-6);
   assert.equal(result.blasts[0][1], 0);
 });
 
@@ -424,8 +431,6 @@ test('выход снаряда из круга и прямоугольника 
 });
 
 for (const [Unit, name, fit, scale, frame] of [
-  [Btr, 'БТР', Btr.hullFit, Btr.scale, Btr.frame],
-  [HeavyTank, 'тяжёлый танк', HeavyTank.placed, HeavyTank.placed.scale, HeavyTank.frame],
   [DroneCarrier, 'дрономатка', DroneCarrier.placed, DroneCarrier.placed.scale, DroneCarrier.frame],
 ]) {
   test(`прямоугольник попадания ${name} совпадает с корпусом`, () => {
@@ -468,5 +473,54 @@ test('фигура вертолёта закрывает винты, пулем�
     assert.equal(covers(at(fx, fy)), true);
   }
   const muzzle = Helicopter.gunHitRects(unit.x, unit.y, 1, 0)[0];
+  assert.equal(covers({ x: (muzzle.left + muzzle.right) / 2, y: (muzzle.top + muzzle.bottom) / 2 }), true);
+});
+
+test('фигура тяжёлого танка закрывает башенку, гусеницу и ствол', () => {
+  const placed = HeavyTank.placed;
+  const unit = Object.assign(Object.create(HeavyTank.prototype), {
+    x: 400, y: 300,
+    originX: placed.originX, originY: placed.originY,
+    scaleX: placed.scale, scaleY: placed.scale,
+    aim: 0, recoil: { x: 0 },
+  });
+  const parts = unit.hitRects();
+  const at = (fx, fy) => ({
+    x: unit.x + (fx - placed.originX * HeavyTank.frame.w) * placed.scale,
+    y: unit.y + (fy - placed.originY * HeavyTank.frame.h) * placed.scale,
+  });
+  const covers = (point) => parts.some((rect) => (
+    point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom
+  ));
+  for (const [fx, fy] of [[146, 21], [140, 80], [140, 104]]) {
+    assert.equal(covers(at(fx, fy)), true);
+  }
+  assert.equal(covers(at(70, 32)), false);
+  const muzzle = HeavyTank.gunHitRects(unit.x, unit.y, placed.scale, 0)[0];
+  assert.equal(covers({ x: (muzzle.left + muzzle.right) / 2, y: (muzzle.top + muzzle.bottom) / 2 }), true);
+});
+
+test('фигура БТР закрывает башенку, корпус и колесо', () => {
+  const fit = Btr.hullFit;
+  const unit = Object.assign(Object.create(Btr.prototype), {
+    x: 400, y: 300,
+    originX: fit.originX, originY: fit.originY,
+    scaleX: Btr.scale, scaleY: Btr.scale,
+    aim: 0, recoil: { x: 0 },
+  });
+  const parts = unit.hitRects();
+  const at = (fx, fy) => ({
+    x: unit.x + (fx - fit.originX * Btr.frame.w) * Btr.scale,
+    y: unit.y + (fy - fit.originY * Btr.frame.h) * Btr.scale,
+  });
+  const covers = (point) => parts.some((rect) => (
+    point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom
+  ));
+  for (const [fx, fy] of [[120, 38], [140, 70], [83, 93]]) {
+    assert.equal(covers(at(fx, fy)), true);
+  }
+  assert.equal(covers(at(50, 40)), false);
+  assert.equal(covers(at(99, 93)), false);
+  const muzzle = Btr.gunHitRects(unit.x, unit.y, Btr.scale, 0)[0];
   assert.equal(covers({ x: (muzzle.left + muzzle.right) / 2, y: (muzzle.top + muzzle.bottom) / 2 }), true);
 });
