@@ -89,6 +89,19 @@ export function abilityCombat(profile, purchases, bonuses) {
   return { combat, scene, keys, sounds, holds, units, shots };
 }
 
+// Заглушка танка для сцены: вид берёт готовый список, спрайты Phaser не создаёт.
+export function lookTank() {
+  let ids = [];
+  return {
+    setLook(next) {
+      ids = next.slice();
+    },
+    look() {
+      return ids.slice();
+    },
+  };
+}
+
 export function soldier(slot) {
   return {
     slot, x: 500, y: 300, hp: 1, paceRank: 1, active: true, outOfCombat: false,

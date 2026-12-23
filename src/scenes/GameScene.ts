@@ -1,6 +1,7 @@
 // Сцена выбирает переходы между режимами и задаёт порядок одного кадра.
 import Phaser from 'phaser';
 import { difficultyChosen, setDifficulty, type SaveSlotId } from '@/difficulty';
+import { tankLookIds } from '@/entities/tank/tankLook';
 import { boom } from '@/gfx/boom';
 import type { SavedRun } from '@/saves/CombatSave';
 import { shopAutoBuyDelayMs } from '@/shops/wave/ShopController';
@@ -348,6 +349,7 @@ export class GameScene extends Phaser.Scene {
     this.run.specializations.markAnswered(this.profile.waves.wave);
     this.run.choice.hide();
     this.run.shop.syncTankStats();
+    this.syncTankLook();
     this.run.snapshot.write();
     this.finishSpecializationChoice();
   }
@@ -356,6 +358,7 @@ export class GameScene extends Phaser.Scene {
   private declineSpecialization(): void {
     this.run.specializations.markAnswered(this.profile.waves.wave);
     this.run.choice.hide();
+    this.syncTankLook();
     this.run.snapshot.write();
     this.finishSpecializationChoice();
   }
@@ -384,6 +387,7 @@ export class GameScene extends Phaser.Scene {
     this.run.specializations.reset();
     this.run.choice.hide();
     this.run.shop.syncTankStats();
+    this.syncTankLook();
     this.run.snapshot.write();
     if (this.profile.waves.awaitingClear && !this.run.shop.shopOpen && !this.run.player.isGameOver) {
       this.openShopAfterChoice();
@@ -551,6 +555,11 @@ export class GameScene extends Phaser.Scene {
     this.profile.progressShop.open(this.run.shop.purchases);
   }
 
+  // Танк сборку не читает: после выбора, отказа, сброса и загрузки получает готовые идентификаторы.
+  private syncTankLook(): void {
+    this.run.player.tank?.setLook(tankLookIds(this.run.specializations.owned()));
+  }
+
   private continueRun(saved: SavedRun | null): void {
     // Гибель уже случилась, а «В бой» игрок не нажал. Магазин очков открывается снова.
     if (this.profile.progressShop.isAwaitingShop()) {
@@ -561,6 +570,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (!saved) {
       this.run.shop.syncTankStats();
+      this.syncTankLook();
       // Первая партия ещё без выбора. Волна ждёт строку, стирать пока нечего.
       if (!difficultyChosen()) {
         this.run.difficulty.open((id) => this.beginChosenRun(id), undefined, this.difficultyPlay());
@@ -572,10 +582,12 @@ export class GameScene extends Phaser.Scene {
 
     if (saved.wave > this.profile.campaign.waveLimit) {
       this.run.shop.syncTankStats();
+      this.syncTankLook();
       this.profile.waves.scheduleFirstWave();
       return;
     }
     this.run.snapshot.restore(saved);
+    this.syncTankLook();
     if (saved.phase === 'shop') {
       this.profile.waves.resumeShop(saved.wave);
       this.showWaveResult();

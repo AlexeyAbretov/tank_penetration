@@ -43,7 +43,7 @@ function choiceBattle(fixture, { wave = 10, boss = true } = {}) {
     game.profile.waves.awaitingClear = true;
   };
   game.run = {
-    player: { isGameOver: false },
+    player: { isGameOver: false, tank: fixture.lookTank() },
     snapshot: { write() {}, stop() {}, restore() {} },
     wallet: { score: 0 },
     shop: {
@@ -114,6 +114,7 @@ test('отказ после 10-й волны открывает магазин �
   assert.equal(battle.game.run.choice.isOpen(), false);
   assert.equal(battle.shops(), 1);
   assert.deepEqual(battle.game.run.specializations.owned(), []);
+  assert.deepEqual(battle.game.run.player.tank.look(), []);
   assert.equal(battle.game.run.specializations.pending(), null);
   assert.equal(battle.game.run.specializations.answeredWave(), 10);
   assert.equal(battle.timers.length, 1);
@@ -137,6 +138,7 @@ test('автопокупка ждёт выбор и не закрывает ок
   assert.equal(battle.game.run.choice.isOpen(), false);
   assert.equal(battle.shops(), 1);
   assert.equal(battle.game.run.specializations.owned()[0].id, id);
+  assert.deepEqual(battle.game.run.player.tank.look(), [id]);
   assert.equal(battle.game.run.specializations.answeredWave(), 10);
   assert.equal(battle.timers.length, 1);
   battle.timers[0].fn();
@@ -155,6 +157,7 @@ test('загрузка с открытым выбором возвращает �
   });
   assert.equal(first.shops(), 0);
   assert.deepEqual(first.opened[0].cards.map(card => card.id), ['he', 'armorPiercing', 'crit']);
+  assert.deepEqual(first.game.run.player.tank.look(), []);
 });
 
 test('победа песочницы выбор не открывает, после 40-й волны выбор есть', async () => {
@@ -258,6 +261,7 @@ test('клавиша O в дебаге открывает выбор и поср
   assert.equal(battle.game.run.choice.isOpen(), false);
   assert.equal(battle.game.run.shop.shopOpen, false);
   assert.equal(battle.game.run.specializations.owned()[0].id, id);
+  assert.deepEqual(battle.game.run.player.tank.look(), [id]);
   assert.equal(battle.game.run.clock.fighting, true);
 });
 
@@ -270,6 +274,7 @@ test('отказ посреди волны в дебаге возвращает 
   assert.equal(battle.game.run.choice.isOpen(), false);
   assert.equal(battle.game.run.shop.shopOpen, false);
   assert.deepEqual(battle.game.run.specializations.owned(), []);
+  assert.deepEqual(battle.game.run.player.tank.look(), []);
   assert.equal(battle.game.run.specializations.pending(), null);
   assert.equal(battle.game.run.clock.fighting, true);
 });
@@ -342,4 +347,47 @@ test('клавиша O открывает выбор только в дебаг�
     assert.equal(commands.openSpecializationChoicePressed(), !!search);
     assert.equal(commands.openSpecializationChoicePressed(), false);
   }
+});
+
+test('загрузка передаёт танку взятые слоты, старая запись без слотов оставляет пустой вид', async () => {
+  const fixture = await loadGame();
+  const loaded = choiceBattle(fixture, { wave: 12, boss: false });
+  loaded.game.run.specializations.restore({
+    specializations: [{ id: 'he', rank: 2 }, { id: 'crit', rank: 1 }],
+    specializationChoice: null,
+  });
+  loaded.game.profile.waves.resumeCombat = () => {};
+  loaded.game.continueRun({
+    phase: 'combat', wave: 12, spawned: 1, enemies: [],
+    specializations: [{ id: 'he', rank: 2 }, { id: 'crit', rank: 1 }],
+    shop: {},
+  });
+  assert.deepEqual(loaded.game.run.player.tank.look(), ['he', 'crit']);
+
+  const old = choiceBattle(fixture, { wave: 4, boss: false });
+  old.game.profile.waves.resumeCombat = () => {};
+  old.game.continueRun({
+    phase: 'combat', wave: 4, spawned: 1, enemies: [],
+    shop: {},
+  });
+  assert.deepEqual(old.game.run.specializations.owned(), []);
+  assert.deepEqual(old.game.run.player.tank.look(), []);
+});
+
+test('прокачка не меняет состав навесок, сброс U снимает вид', async () => {
+  const fixture = await loadGame(true);
+  const battle = choiceBattle(fixture, { wave: 30, boss: true });
+  battle.game.run.specializations.grant('he');
+  battle.game.run.specializations.grant('crit');
+  battle.game.run.specializations.raise('he');
+  battle.game.profile.waves.resumeCombat = () => {};
+  battle.game.continueRun({
+    phase: 'combat', wave: 30, spawned: 1, enemies: [],
+    shop: {},
+  });
+  assert.deepEqual(battle.game.run.player.tank.look(), ['he', 'crit']);
+
+  battle.game.resetSpecializations();
+  assert.deepEqual(battle.game.run.specializations.owned(), []);
+  assert.deepEqual(battle.game.run.player.tank.look(), []);
 });

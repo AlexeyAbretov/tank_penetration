@@ -20,6 +20,8 @@ import { bake } from '@/gfx/bake';
 import { flamePuffKey } from '@/gfx/flamePuff';
 import { setTextureFilter } from '@/gfx/textureFilter';
 import { smokePuffKey } from '@/gfx/smokePuff';
+import type { SpecializationId } from '@/specializations/specializationIds';
+import { sameTankLook } from './tankLook';
 
 // Прямоугольник части в координатах её родителя, до поворота башни.
 export type PartBox = { x: number; y: number; w: number; h: number };
@@ -337,6 +339,12 @@ export class Tank extends GameObjects.Container {
   private turretHits: PartBox[] = [];
   // Миллисекунды до следующего выстрела. 0 — можно стрелять.
   private cooldown = 0;
+  // Взятые специализации, которые танк уже показывает. Сборку танк не читает.
+  private lookIds: SpecializationId[] = [];
+  // Картинки навесок. Пока файла нет, список пуст, состав всё равно хранится.
+  private readonly lookSprites = new Map<SpecializationId, Phaser.GameObjects.Image>();
+  // Серый тинт выключенной стрельбы. Новая навеска красится тем же, что корпус.
+  private quiet = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     Tank.ensureTextures(scene);
@@ -378,6 +386,7 @@ export class Tank extends GameObjects.Container {
         fire.destroy();
       }
       this.fires = [];
+      this.clearLookSprites();
     });
   }
 
@@ -457,14 +466,67 @@ export class Tank extends GameObjects.Container {
     return this.turretHits;
   }
 
-  // Серый корпус, башня и ствол. Пулемёт на башне красится отдельно: это другой объект.
+  // Серый корпус, башня, ствол и навески. Пулемёт на башне красится отдельно: это другой объект.
   setQuiet(quiet: boolean): void {
     if (this.dead) {
       return;
     }
+    this.quiet = quiet;
     paintQuiet(this.hull, quiet);
     paintQuiet(this.turret, quiet);
     paintQuiet(this.gun, quiet);
+    for (const sprite of this.lookSprites.values()) {
+      paintQuiet(sprite, quiet);
+    }
+  }
+
+  // Сцена передаёт готовый список. Тот же состав спрайты не плодит, пустой снимает все навески.
+  setLook(ids: readonly SpecializationId[]): void {
+    if (this.dead) {
+      return;
+    }
+    if (sameTankLook(this.lookIds, ids)) {
+      return;
+    }
+    this.lookIds = ids.slice();
+    this.syncLookSprites();
+  }
+
+  look(): readonly SpecializationId[] {
+    return this.lookIds;
+  }
+
+  // Снимает детали, которых больше нет в списке, и ставит недостающие.
+  private syncLookSprites(): void {
+    for (const [id, sprite] of this.lookSprites) {
+      if (!this.lookIds.includes(id)) {
+        sprite.destroy();
+        this.lookSprites.delete(id);
+      }
+    }
+    for (const id of this.lookIds) {
+      if (this.lookSprites.has(id)) {
+        continue;
+      }
+      const sprite = this.mountLook(id);
+      if (!sprite) {
+        continue;
+      }
+      paintQuiet(sprite, this.quiet);
+      this.lookSprites.set(id, sprite);
+    }
+  }
+
+  // Пока картинки специализации нет, навеска на поле не появляется.
+  private mountLook(_id: SpecializationId): Phaser.GameObjects.Image | undefined {
+    return undefined;
+  }
+
+  private clearLookSprites(): void {
+    for (const sprite of this.lookSprites.values()) {
+      sprite.destroy();
+    }
+    this.lookSprites.clear();
   }
 
   static get maxProgressAimSpeedLevel(): number {
@@ -585,6 +647,8 @@ export class Tank extends GameObjects.Container {
     this.dead = true;
     this.stopEngine();
     this.scene.tweens.killTweensOf(this.gun);
+    this.clearLookSprites();
+    this.lookIds = [];
     for (const child of [...this.list]) {
       const node = child as unknown as Phaser.GameObjects.Components.Visible;
       node.setVisible(false);
