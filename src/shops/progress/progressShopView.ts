@@ -51,6 +51,7 @@ export function progressShopView(
         level('damage', card.damage),
         level('blast', card.blast),
         level('speed', card.reload001, 'seconds'),
+        level('aimSpeed', card.aim1),
         level('flight', card.flight01, 'seconds'),
         level('knockback', card.knock1),
         level('absorb', card.absorb, 'percent'),

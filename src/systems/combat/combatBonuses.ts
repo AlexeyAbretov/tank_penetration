@@ -20,6 +20,8 @@ export function combatBonuses(progress: Readonly<SavedProgress>) {
     absorbChance: Tank.absorbChanceFor(progress.absorb),
     speedLevel: progress.speed,
     flightLevel: progress.flight,
+    // Старый снимок прогресса мог остаться без поля: башня тогда идёт с базовой скоростью.
+    aimSpeedLevel: Number.isFinite(progress.aimSpeed) ? progress.aimSpeed : 0,
     mgDamage: progress.mgDamage,
     mgBullets: MachineGun.bulletCount(progress.bullets),
     mgSpeedLevel: progress.mgSpeed,

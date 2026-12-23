@@ -46,6 +46,8 @@ export type ShopSave = {
   flight: number;
   // Уровни отталкивания снарядом. Старые сохранения читают 0.
   knockback: number;
+  // Уровни поворота башни за эту партию. Старые сохранения читают 0: башня идёт с базовой скоростью.
+  aimSpeed: number;
   wire: boolean;
   machineGun: boolean;
   laser: boolean;
@@ -310,6 +312,8 @@ function parseShop(value: unknown): ShopSave | null {
   const flight = requiredInt(value.flight, 0, Tank.maxShopFlightLevel(0)) ?? 0;
   // Старые сохранения не писали отталкивание: снаряд врагов не толкал.
   const knockback = requiredInt(value.knockback, 0, Tank.maxShopKnockbackLevel(0)) ?? 0;
+  // Старые сохранения не писали поворот башни: ствол шёл с базовой скоростью.
+  const aimSpeed = requiredInt(value.aimSpeed, 0, Tank.maxShopAimSpeedLevel(0)) ?? 0;
   // Старые записи пробивания читаются и больше не действуют: шанс даёт только бронебойный.
   const wire = flag(value.wire);
   const machineGun = flag(value.machineGun);
@@ -370,6 +374,7 @@ function parseShop(value: unknown): ShopSave | null {
     fireRate,
     flight,
     knockback,
+    aimSpeed,
     wire,
     machineGun,
     laser,

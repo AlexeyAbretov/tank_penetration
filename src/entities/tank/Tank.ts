@@ -26,6 +26,17 @@ export type PartBox = { x: number; y: number; w: number; h: number };
 
 export class Tank extends GameObjects.Container {
   static readonly spawn = { x: 76, y: 360 };
+  // Башня без покупок. Мышь и автонаведение берут одну скорость.
+  static readonly aimSpeedDeg = 5;
+  // Магазин волны прибавляет 2°/с. Последний шаг добивает до 60, даже если остался 1°.
+  static readonly aimSpeedShopStep = 2;
+  static readonly maxAimSpeedDeg = 60;
+  // Магазин очков прибавляет 1°/с и сам останавливается на 25.
+  static readonly aimSpeedProgressStep = 1;
+  static readonly maxProgressAimSpeedDeg = 25;
+  // Не смотрит назад и не в пол: угол зажат примерно от −49° до +49°.
+  static readonly aimMin = -0.85;
+  static readonly aimMax = 0.85;
   static readonly baseFireDelay = 1000;
   static readonly minFireDelay = 200;
   // Прогресс-магазин снимает перезарядку только до 0.50 с.
@@ -456,8 +467,45 @@ export class Tank extends GameObjects.Container {
     paintQuiet(this.gun, quiet);
   }
 
-  // Наводит башню и ствол на точку, обычно на курсор.
-  aimAt(x: number, y: number): void {
+  static get maxProgressAimSpeedLevel(): number {
+    return (Tank.maxProgressAimSpeedDeg - Tank.aimSpeedDeg) / Tank.aimSpeedProgressStep;
+  }
+
+  // Прогресс не поднимает поворот выше 25°/с, даже если в сохранении уровень больше.
+  private static progressAimAdd(progressLevel: number): number {
+    const level = Number.isFinite(progressLevel) ? progressLevel : 0;
+    const add = Math.max(0, Math.round(level)) * Tank.aimSpeedProgressStep;
+    return Math.min(add, Tank.maxProgressAimSpeedDeg - Tank.aimSpeedDeg);
+  }
+
+  // Магазин волны добивает остаток до 60°/с. Прогресс сам останавливается на 25°/с.
+  static maxShopAimSpeedLevel(progressLevel: number): number {
+    const room = Tank.maxAimSpeedDeg - Tank.aimSpeedDeg - Tank.progressAimAdd(progressLevel);
+    return Math.max(0, Math.ceil(room / Tank.aimSpeedShopStep));
+  }
+
+  static aimSpeedFor(shopLevel: number, progressLevel: number): number {
+    const progressAdd = Tank.progressAimAdd(progressLevel);
+    const maxShop = Tank.maxShopAimSpeedLevel(progressLevel);
+    const shop = Number.isFinite(shopLevel) ? shopLevel : 0;
+    const capped = Math.min(Math.max(0, Math.round(shop)), maxShop);
+    const room = Tank.maxAimSpeedDeg - Tank.aimSpeedDeg - progressAdd;
+    const shopAdd = maxShop > 0 && capped >= maxShop ? room : capped * Tank.aimSpeedShopStep;
+    return Tank.aimSpeedDeg + progressAdd + shopAdd;
+  }
+
+  // За кадр башня доворачивается к цели не быстрее купленной скорости.
+  // NaN в угле прячет башню и уводит дуло: снаряд тогда тоже не виден.
+  static turnAim(current: number, desired: number, deltaMs: number, speedDeg: number): number {
+    const speed = Number.isFinite(speedDeg) ? speedDeg : Tank.aimSpeedDeg;
+    const from = Number.isFinite(current) ? current : 0;
+    const step = (Math.max(0, speed) * Math.PI / 180) * (Math.max(0, deltaMs) / 1000);
+    const next = from + Phaser.Math.Clamp(desired - from, -step, step);
+    return Phaser.Math.Clamp(next, Tank.aimMin, Tank.aimMax);
+  }
+
+  // Наводит башню и ствол на точку, обычно на курсор. Угол за кадр ограничен скоростью поворота.
+  aimAt(x: number, y: number, deltaMs: number, speedDeg: number): void {
     const layout = Tank.layout;
     // Ствол не проходит через сиденье: он выше днища на gunY - seatY.
     // Угол считается так, чтобы линия ствола, а не ось, смотрела в цель.
@@ -482,8 +530,8 @@ export class Tank extends GameObjects.Container {
       const other = Math.PI - base - phi;
       angle = forward(straight) >= forward(other) ? straight : other;
     }
-    // Не смотрит назад и не в пол: угол зажат примерно от -49° до +49°.
-    this.aim.setRotation(Phaser.Math.Clamp(angle, -0.85, 0.85));
+    const desired = Phaser.Math.Clamp(angle, Tank.aimMin, Tank.aimMax);
+    this.aim.setRotation(Tank.turnAim(this.aim.rotation, desired, deltaMs, speedDeg));
   }
 
   // Деталь под основным стволом: крутится вместе с башней, ствол рисуется поверх.

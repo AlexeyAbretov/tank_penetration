@@ -42,6 +42,8 @@ export type SavedProgress = {
   speed: number;
   // Сколько раз укорочен полёт снаряда. 0 — базовые 2 с через поле.
   flight: number;
+  // Сколько раз ускорен поворот башни. 0 — базовые 5°/с. Прогресс сам останавливается на 25°/с.
+  aimSpeed: number;
   // Сколько раз докуплена пуля пулемёта. 0 — одна пуля, 9 — десять.
   bullets: number;
   // Сколько раз докуплен урон пули пулемёта. 0 — базовый урон пули.
@@ -151,6 +153,10 @@ export class ProgressSave {
 
   load(): SavedProgress {
     if (this.current) {
+      // Кэш мог пережить появление поля: без уровня башня получила бы пустую скорость.
+      if (!Number.isFinite(this.current.aimSpeed)) {
+        this.current.aimSpeed = 0;
+      }
       return this.current;
     }
     this.current = this.read() ?? this.empty();
@@ -193,6 +199,7 @@ export class ProgressSave {
       hp: 0,
       speed: 0,
       flight: 0,
+      aimSpeed: 0,
       bullets: 0,
       mgDamage: 0,
       mgSpeed: 0,
@@ -303,6 +310,8 @@ function parseProgress(value: unknown): SavedProgress | null {
     speed: requiredInt(value.speed, 0, Tank.maxProgressSpeedLevel) ?? 0,
     // Старые сохранения не писали полёт: снаряд шёл базовые 2 с.
     flight: requiredInt(value.flight, 0, Tank.maxProgressFlightLevel) ?? 0,
+    // Старые сохранения не писали поворот башни: ствол шёл с базовой скоростью.
+    aimSpeed: requiredInt(value.aimSpeed, 0, Tank.maxProgressAimSpeedLevel) ?? 0,
     bullets: requiredInt(value.bullets, 0, MachineGun.maxBulletLevel) ?? 0,
     mgDamage: requiredInt(value.mgDamage, 0, MG_DAMAGE_LEVEL_MAX) ?? 0,
     // Старые сохранения не писали перезарядку и полёт пулемёта: пауза 3 с, полёт 2 с.

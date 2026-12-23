@@ -36,6 +36,8 @@ test('старая запись взрыва срезается до новог�
   const [, , { campaign }] = GameSceneFactory.scenes();
   assert.equal(campaign.combatSave.load()?.shop.blast, 27);
   assert.equal(campaign.progressSave.load().blast, 16);
+  assert.equal(campaign.combatSave.load()?.shop.aimSpeed, 0);
+  assert.equal(campaign.progressSave.load().aimSpeed, 0);
 });
 
 test('старая запись пробивания читается и больше не действует', async () => {

@@ -60,10 +60,10 @@ test('загрузка ограничивает покупки остатком 
   });
   shop.restore({
     ...shop.capture(), fireRate: 40, flight: 16, mgFireRate: 140, mgFlight: 16,
-    knockback: 33, nuclear: true, nuclearCooldown: 60,
+    knockback: 33, aimSpeed: 40, nuclear: true, nuclearCooldown: 60,
   });
-  const { fireRate, flight, mgFireRate, mgFlight, knockback, nuclearCooldown } = shop.capture();
-  assert.deepEqual([fireRate, flight, mgFireRate, mgFlight, knockback, nuclearCooldown], [15, 2, 15, 2, 30, 40]);
+  const { fireRate, flight, mgFireRate, mgFlight, knockback, aimSpeed, nuclearCooldown } = shop.capture();
+  assert.deepEqual([fireRate, flight, mgFireRate, mgFlight, knockback, aimSpeed, nuclearCooldown], [15, 2, 15, 2, 30, 28, 40]);
   assert.equal(Tank.knockbackPxFor(knockback, bonuses.knockback), 100);
   assert.equal(combat.abilities.status('nuclear').durationMs, 120000);
 });
@@ -93,4 +93,13 @@ test('магазин очков учитывает предел атомного
   assert.equal(progress.nuclearCooldown, 1);
   assert.equal(bonuses.nuclearCooldownLevel, 0);
   assert.equal(combatBonuses(progress).nuclearCooldownLevel, 1);
+});
+
+test('снимок без уровня поворота оставляет башне базовую скорость', () => {
+  const { shop, progress } = battle({});
+  delete progress.aimSpeed;
+  const bonuses = combatBonuses(progress);
+  assert.equal(bonuses.aimSpeedLevel, 0);
+  shop.restore({ ...shop.capture(), aimSpeed: undefined });
+  assert.equal(shop.aimSpeed(), Tank.aimSpeedFor(0, 0));
 });

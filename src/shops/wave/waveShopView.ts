@@ -65,6 +65,7 @@ export function waveShopView(
         level('damageLevel', card.damage),
         level('blastLevel', card.blastArea),
         level('fireRateLevel', card.reload002, 'seconds'),
+        level('aimSpeedLevel', card.aim2),
         level('flightLevel', card.flight01, 'seconds'),
         level('knockbackLevel', card.knock3),
       ]),

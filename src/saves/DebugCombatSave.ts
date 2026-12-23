@@ -67,6 +67,7 @@ export class DebugCombatSave extends CombatSave {
         fireRate: 0,
         flight: 0,
         knockback: 0,
+        aimSpeed: 0,
         wire: true,
         machineGun: true,
         laser: true,

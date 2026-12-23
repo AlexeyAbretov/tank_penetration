@@ -217,15 +217,30 @@ test('автопокупка чередует три улучшения танк
 
   // До следующей покупки танка не хватает монет, пулемёт может получить их сразу.
   wallet.coins = 3;
-  Object.assign(wave.purchases, { fireRateLevel: 3, blastLevel: 3 });
+  Object.assign(wave.purchases, {
+    fireRateLevel: 3,
+    aimSpeedLevel: fixture.Tank.maxShopAimSpeedLevel(0),
+    blastLevel: 3,
+  });
   wave.spendTankThenGun();
   assert.equal(changes[1].mgDamage, 2);
   assert.equal(wallet.coins, 0);
 });
 
+test('автопокупка берёт поворот после перезарядки и раньше взрыва', () => {
+  const { wave, wallet, changes } = shops({ coins: 3 });
+  wave.purchases.damageLevel = 10;
+  wave.purchases.fireRateLevel = fixture.Tank.maxFireRateLevel(0);
+  wave.spendTankThenGun();
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].aimSpeed, 1);
+  assert.equal(changes[0].blast, 0);
+  assert.equal(wallet.coins, 0);
+});
+
 test('общий предел и отдельные цены лазера, повторный клик по купленному авторежиму', () => {
   const { wave, points, progress, saves, wallet } = shops({ difficulty: 'nightmare', levels: { knockback: 10 } });
-  const knock = wave.panel.card('tank', 4);
+  const knock = wave.panel.card('tank', 5);
   wave.purchases.knockbackLevel = 30;
   knock.buy();
   assert.equal(wallet.coins, 1000000);
@@ -236,7 +251,7 @@ test('общий предел и отдельные цены лазера, по�
   laser.buy();
   laser.buy();
   assert.equal(progress.laserCooldown, 2);
-  const auto = points.panel.card('tank', 7);
+  const auto = points.panel.card('tank', 8);
   let paints = 0;
   points.onAutoFire = () => { paints += 1; };
   auto.buy();
@@ -259,7 +274,7 @@ test('в режиме gift все карточки стоят единицу д�
       }
     }
   }
-  assert.deepEqual([changes.length, mounts.length, saves.length], [43, 5, 53]);
+  assert.deepEqual([changes.length, mounts.length, saves.length], [44, 5, 54]);
   const restored = shops({ module });
   const snapshot = wave.capture();
   restored.wave.restore(snapshot);
@@ -288,14 +303,14 @@ test('в режиме gift все карточки стоят единицу д�
 
 test('покупка здоровья применяется сразу, сброс и старт сохраняют отдельное поле дебага', async () => {
   const normal = shops();
-  normal.points.panel.card('tank', 6).buy();
+  normal.points.panel.card('tank', 7).buy();
   assert.equal(normal.campaign.baseHp.currentOf(), 110);
   normal.campaign.startNewCampaign('normal');
   assert.equal(normal.campaign.baseHp.currentOf(), 100);
 
   const module = await load('./tests/gameFixture.mjs', 'debug');
   const debug = shops({ module });
-  debug.points.panel.card('tank', 6).buy();
+  debug.points.panel.card('tank', 7).buy();
   assert.equal(debug.campaign.baseHp.currentOf(), 110);
   debug.campaign.baseHp.set(765);
   debug.campaign.startNewCampaign('normal');
@@ -308,7 +323,8 @@ test('оба магазина больше не продают процент п
   const { card } = fixture.t();
   const waveTitles = wave.panel.view.tabs.find(tab => tab.id === 'tank').cards.map(item => item.title);
   const pointTitles = points.panel.view.tabs.find(tab => tab.id === 'tank').cards.map(item => item.title);
-  assert.deepEqual(waveTitles, [card.damage, card.blastArea, card.reload002, card.flight01, card.knock3]);
+  assert.deepEqual(waveTitles, [card.damage, card.blastArea, card.reload002, card.aim2, card.flight01, card.knock3]);
+  assert.equal(pointTitles.includes(card.aim1), true);
   assert.equal(pointTitles.includes(card.knock1), true);
   assert.equal(pointTitles.includes(card.absorb), true);
   assert.equal(pointTitles.some(title => title.includes('%') && title !== card.absorb), false);

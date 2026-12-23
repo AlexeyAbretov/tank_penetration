@@ -1,0 +1,51 @@
+// Скорость поворота башни и пределы угла без запуска Phaser.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { load } from '../load.mjs';
+
+const { Tank } = await load('./tests/gameFixture.mjs');
+
+const deg = (value) => (value * Math.PI) / 180;
+const close = (actual, expected) => {
+  assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} != ${expected}`);
+};
+
+test('башня без покупок крутится на 5° за секунду и не перескакивает цель', () => {
+  assert.equal(Tank.aimSpeedFor(0, 0), 5);
+  close(Tank.turnAim(0, deg(5), 1000, 5), deg(5));
+  close(Tank.turnAim(0, deg(8), 1000, 5), deg(5));
+  close(Tank.turnAim(deg(8), 0, 1000, 5), deg(3));
+  close(Tank.turnAim(deg(10), deg(10), 16, 5), deg(10));
+  close(Tank.turnAim(deg(10), deg(40), 0, 5), deg(10));
+});
+
+test('угол башни остаётся в пределах примерно −49° и +49°', () => {
+  assert.equal(Tank.aimMin, -0.85);
+  assert.equal(Tank.aimMax, 0.85);
+  close(Tank.turnAim(0, 2, 1000, 240), Tank.aimMax);
+  close(Tank.turnAim(0, -2, 1000, 240), Tank.aimMin);
+  close(Tank.turnAim(Tank.aimMax, Tank.aimMin, 1000, 240), Tank.aimMin);
+});
+
+test('пустой уровень поворота не даёт башне пустой угол', () => {
+  assert.equal(Tank.aimSpeedFor(undefined, undefined), 5);
+  assert.equal(Tank.aimSpeedFor(Number.NaN, 0), 5);
+  close(Tank.turnAim(0, deg(8), 1000, Number.NaN), deg(5));
+  close(Tank.turnAim(Number.NaN, deg(8), 1000, 5), deg(5));
+});
+
+test('очки поднимают поворот до 25°/с, волна добивает до 60°/с', () => {
+  assert.equal(Tank.maxProgressAimSpeedLevel, 20);
+  assert.equal(Tank.aimSpeedFor(0, 1), 6);
+  assert.equal(Tank.aimSpeedFor(0, 19), 24);
+  assert.equal(Tank.aimSpeedFor(0, 20), 25);
+  assert.equal(Tank.aimSpeedFor(0, 21), 25);
+  assert.equal(Tank.maxShopAimSpeedLevel(0), 28);
+  assert.equal(Tank.aimSpeedFor(1, 0), 7);
+  assert.equal(Tank.aimSpeedFor(27, 0), 59);
+  assert.equal(Tank.aimSpeedFor(28, 0), 60);
+  assert.equal(Tank.aimSpeedFor(29, 0), 60);
+  assert.equal(Tank.maxShopAimSpeedLevel(20), 18);
+  assert.equal(Tank.aimSpeedFor(17, 20), 59);
+  assert.equal(Tank.aimSpeedFor(18, 20), 60);
+});

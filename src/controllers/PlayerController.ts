@@ -87,9 +87,9 @@ export class PlayerController {
     this.hud.setHp(this.hp);
   }
 
-  tick(delta: number, aimX: number, aimY: number): void {
+  tick(delta: number, aimX: number, aimY: number, aimSpeedDeg: number): void {
     this.tank.tick(delta);
-    this.tank.aimAt(aimX, aimY);
+    this.tank.aimAt(aimX, aimY, delta, aimSpeedDeg);
   }
 
   damage(amount: number): void {

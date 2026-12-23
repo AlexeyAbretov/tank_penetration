@@ -78,7 +78,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updateFrame(delta: number): void {
-    const { difficulty, commands, player, clock, combat, hud, projectiles, snapshot } = this.run;
+    const { difficulty, commands, player, clock, combat, hud, projectiles, snapshot, shop } = this.run;
     const { pauses, progressShop, waves } = this.profile;
     // Выбор сложности перекрывает паузу, поражение и бой. Esc возвращает назад, если назад есть куда.
     if (difficulty.isOpen()) {
@@ -144,7 +144,7 @@ export class GameScene extends Phaser.Scene {
     // Включённое автонаведение подставляет живую цель и не бросает её, пока она не погибла.
     const pointer = this.input.activePointer;
     const locked = progressShop.autoAimEnabled() ? combat.aimPoint() : null;
-    player.tick(delta, locked?.x ?? pointer.worldX, locked?.y ?? pointer.worldY);
+    player.tick(delta, locked?.x ?? pointer.worldX, locked?.y ?? pointer.worldY, shop.aimSpeed());
     combat.tick(delta, !hud.coversPointer(pointer), progressShop.autoFireEnabled());
     projectiles.tick();
     waves.tick();

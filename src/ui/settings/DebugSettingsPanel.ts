@@ -1,10 +1,11 @@
 // Поля дебаг-партии внизу того же окна громкости.
-// Число обычных врагов берёт волна, которая ещё не начала выходить. Уже идущая остаётся как была.
-// Босс-волна это поле не читает: там по-прежнему один суперсолдат.
+// Тип волн и число обычных врагов берёт волна, которая ещё не начала выходить. Уже идущая остаётся как была.
+// «Игра» ставит очередь, паузу и рост обычной партии. Поле числа тогда не действует.
+// Босс-волна поле числа не читает: там по-прежнему один суперсолдат.
 // Смешанная тоже не читает: там по одному штурмовику, стрелку, пикапу и ракетчику.
 // Клавиша A добавляет юнита в идущую волну и этим числом не ограничена.
 // Здоровье танка пишется в localStorage в том же закрытии, что и кнопка «Готово».
-// Хитбокс и линейка в одной строке. Пробитие — строкой ниже.
+// Хитбокс и линейка в одной строке. Пробитие и тип волн — строкой ниже.
 // Техника и колючка в одной строке. Иконки над лентой — строкой ниже.
 // Переключаются сразу, не дожидаясь «Готово».
 // Пробитие только пишет на снаряде, пробьёт он или нет. Сам выстрел не меняет.
@@ -13,14 +14,14 @@
 
 import Phaser from 'phaser';
 import { FieldRuler } from '@/debug/FieldRuler';
-import { t } from '@/locale';
 import { Hitboxes } from '@/debug/Hitboxes';
 import { PierceMarks } from '@/debug/PierceMarks';
 import { ShowGear } from '@/debug/ShowGear';
 import { ShowHudIcons } from '@/debug/ShowHudIcons';
 import { ShowWire } from '@/debug/ShowWire';
-import { TankDebugBaseHp } from '@/entities/tank/TankDebugBaseHp';
 import { DebugEnemyFactory } from '@/entities/enemies/DebugEnemyFactory';
+import { TankDebugBaseHp } from '@/entities/tank/TankDebugBaseHp';
+import { t } from '@/locale';
 import { SETTINGS_CONTENT_LEFT, SETTINGS_CONTENT_RIGHT, SettingsPanel } from './SettingsPanel';
 
 const WAVE_Y = 168;
@@ -44,12 +45,14 @@ const RULER_BTN_X = CONTENT_RIGHT - TOGGLE_W / 2;
 export class DebugSettingsPanel extends SettingsPanel {
   private readonly field: HTMLInputElement;
   private readonly hpField: HTMLInputElement;
+  private readonly wavesLabel: Phaser.GameObjects.Text;
   private readonly hitboxLabel: Phaser.GameObjects.Text;
   private readonly rulerLabel: Phaser.GameObjects.Text;
   private readonly pierceLabel: Phaser.GameObjects.Text;
   private readonly gearLabel: Phaser.GameObjects.Text;
   private readonly wireLabel: Phaser.GameObjects.Text;
   private readonly iconsLabel: Phaser.GameObjects.Text;
+  private readonly wavesCaption: Phaser.GameObjects.Text;
   private readonly waveCaption: Phaser.GameObjects.Text;
   private readonly hpCaption: Phaser.GameObjects.Text;
   private readonly hitboxCaption: Phaser.GameObjects.Text;
@@ -91,6 +94,14 @@ export class DebugSettingsPanel extends SettingsPanel {
     this.hpCaption = this.caption(scene, HP_Y, copy.tankHp);
     this.container.add([this.waveCaption, this.hpCaption]);
 
+    const waves = this.makeToggle(scene, RULER_BTN_X, copy.waves, () => {
+      DebugEnemyFactory.toggleGameWaves();
+      this.paintWaves();
+      this.placeFields();
+    }, PIERCE_Y);
+    this.wavesLabel = waves.label;
+    this.wavesCaption = waves.caption;
+
     this.field = this.mountField(
       'debug-wave-count',
       copy.waveCount,
@@ -109,6 +120,7 @@ export class DebugSettingsPanel extends SettingsPanel {
       String(TankDebugBaseHp.currentOf()),
     );
 
+    this.paintWaves();
     this.placeFields();
 
     const hitbox = this.makeLeftToggle(scene, copy.hitbox, () => {
@@ -174,6 +186,7 @@ export class DebugSettingsPanel extends SettingsPanel {
   override applyLanguage(): void {
     super.applyLanguage();
     const copy = t().debug;
+    this.wavesCaption.setText(copy.waves);
     this.waveCaption.setText(copy.waveCount);
     this.hpCaption.setText(copy.tankHp);
     this.hitboxCaption.setText(copy.hitbox);
@@ -188,6 +201,7 @@ export class DebugSettingsPanel extends SettingsPanel {
     this.placeLeftToggle(this.iconsCaption, this.iconsButton, this.iconsLabel);
     this.field.setAttribute('aria-label', copy.waveCount);
     this.hpField.setAttribute('aria-label', copy.tankHp);
+    this.paintWaves();
     this.paintHitbox();
     this.paintRuler();
     this.paintPierce();
@@ -208,11 +222,12 @@ export class DebugSettingsPanel extends SettingsPanel {
     }
     super.setOpen(open);
     const shown = open ? 'block' : 'none';
-    this.field.style.display = shown;
+    this.field.style.display = open && !DebugEnemyFactory.gameWavesEnabled() ? 'block' : 'none';
     this.hpField.style.display = shown;
     if (open) {
       this.field.value = String(DebugEnemyFactory.regularCountOf());
       this.hpField.value = String(TankDebugBaseHp.currentOf());
+      this.paintWaves();
       this.paintHitbox();
       this.paintRuler();
       this.paintPierce();
@@ -291,7 +306,7 @@ export class DebugSettingsPanel extends SettingsPanel {
     title: string,
     onClick: () => void,
     y = TOGGLE_Y,
-  ): { label: Phaser.GameObjects.Text; caption: Phaser.GameObjects.Text } {
+  ): { label: Phaser.GameObjects.Text; caption: Phaser.GameObjects.Text; button: Phaser.GameObjects.Rectangle } {
     const caption = scene.add
       .text(btnX - TOGGLE_W / 2 - GAP, y, title, {
         fontSize: '22px',
@@ -310,7 +325,7 @@ export class DebugSettingsPanel extends SettingsPanel {
       .setOrigin(0.5);
     button.on('pointerup', onClick);
     this.container.add([caption, button, label]);
-    return { label, caption };
+    return { label, caption, button };
   }
 
   private caption(scene: Phaser.Scene, y: number, text: string): Phaser.GameObjects.Text {
@@ -367,9 +382,14 @@ export class DebugSettingsPanel extends SettingsPanel {
   }
 
   private placeFields = (): void => {
+    this.field.style.display = this.fieldOpen() ? 'block' : 'none';
     this.placeInput(this.field, WAVE_Y);
     this.placeInput(this.hpField, HP_Y);
   };
+
+  private fieldOpen(): boolean {
+    return this.container.visible && !DebugEnemyFactory.gameWavesEnabled();
+  }
 
   private placeInput(field: HTMLInputElement, fieldY: number): void {
     const canvas = this.scene.game.canvas;
@@ -407,6 +427,15 @@ export class DebugSettingsPanel extends SettingsPanel {
     const count = this.readCount();
     DebugEnemyFactory.setRegularCount(count ?? DebugEnemyFactory.regularCountOf());
     this.field.value = String(DebugEnemyFactory.regularCountOf());
+  }
+
+  private paintWaves(): void {
+    const copy = t().debug;
+    const game = DebugEnemyFactory.gameWavesEnabled();
+    this.wavesLabel.setText(game ? copy.gameWaves : copy.debugWaves);
+    this.wavesLabel.setColor('#e6d7a8');
+    this.waveCaption.setVisible(!game);
+    this.field.style.display = this.fieldOpen() ? 'block' : 'none';
   }
 
   private paintHitbox(): void {

@@ -130,3 +130,29 @@ test('дебаг повторяет смешанный отряд для доб�
   assert.deepEqual(DebugEnemyFactory.rewardAt(7, 1), { coins: 2, score: 10 });
   assert.deepEqual(DebugEnemyFactory.rewardAt(12, 1), { coins: 200, score: 200 });
 });
+
+test('волны как в игре берут очередь, паузу и мясорубку обычной партии', () => {
+  DebugEnemyFactory.toggleGameWaves();
+  try {
+    const game = wave => queue(DebugEnemyFactory, wave);
+    const regular = wave => queue(EnemyFactory, wave);
+    assert.deepEqual(game(1), regular(1));
+    assert.deepEqual(game(5), regular(5));
+    assert.deepEqual(game(10), ['super']);
+    assert.equal(DebugEnemyFactory.spawnGap(5), EnemyFactory.spawnGap(5));
+    assert.equal(DebugEnemyFactory.specialTitle(5), waveCopy.meatGrinder);
+    assert.equal(DebugEnemyFactory.isBossWave(10), true);
+    assert.equal(DebugEnemyFactory.isBossWave(8), false);
+    DebugEnemyFactory.lockWavePlan();
+    DebugEnemyFactory.toggleGameWaves();
+    assert.deepEqual(game(5), regular(5));
+    DebugEnemyFactory.unlockWavePlan();
+    assert.equal(DebugEnemyFactory.count(5), DebugEnemyFactory.regularCountOf());
+    assert.equal(DebugEnemyFactory.specialTitle(5), null);
+  } finally {
+    DebugEnemyFactory.unlockWavePlan();
+    if (DebugEnemyFactory.gameWavesEnabled()) {
+      DebugEnemyFactory.toggleGameWaves();
+    }
+  }
+});

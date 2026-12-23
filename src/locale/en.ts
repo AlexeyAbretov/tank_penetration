@@ -226,6 +226,8 @@ export const en: Locale = {
     blastArea: '+2 blast area',
     blast: '+2 blast',
     reload002: '−0.02 s reload',
+    aim2: '+2°/s traverse',
+    aim1: '+1°/s traverse',
     reload001: '−0.01 s reload',
     reload1: '−1 s reload',
     reload01: '−0.10 s reload',
@@ -340,6 +342,9 @@ export const en: Locale = {
   debug: {
     mark: 'DEBUG',
     quiet: 'DEBUG  PAUSE',
+    waves: 'Waves',
+    debugWaves: 'Debug',
+    gameWaves: 'Game',
     waveCount: 'Regulars in a wave',
     tankHp: 'Tank health',
     hitbox: 'Hitbox',

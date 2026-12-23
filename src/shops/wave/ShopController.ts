@@ -71,6 +71,7 @@ export class ShopController {
       fireRate: purchases.fireRateLevel,
       flight: purchases.flightLevel,
       knockback: purchases.knockbackLevel,
+      aimSpeed: purchases.aimSpeedLevel,
       wire: purchases.wireOwned,
       machineGun: purchases.machineGunOwned,
       laser: purchases.laserOwned,
@@ -121,6 +122,8 @@ export class ShopController {
     purchases.fireRateLevel = Math.min(saved.fireRate, Tank.maxFireRateLevel(bonuses.speedLevel));
     purchases.flightLevel = Math.min(saved.flight, Tank.maxShopFlightLevel(bonuses.flightLevel));
     purchases.knockbackLevel = Math.min(saved.knockback, Tank.maxShopKnockbackLevel(bonuses.knockback));
+    const aimSpeed = Number.isFinite(saved.aimSpeed) ? saved.aimSpeed : 0;
+    purchases.aimSpeedLevel = Math.min(aimSpeed, Tank.maxShopAimSpeedLevel(bonuses.aimSpeedLevel));
     purchases.artilleryOwned = saved.artillery;
     purchases.artilleryCooldownLevel = Math.min(saved.artilleryCooldown, artilleryRules.maxShopCooldownLevel());
     purchases.ionOwned = saved.ion;
@@ -192,7 +195,7 @@ export class ShopController {
       return;
     }
     const tank: WaveLevel[] = [
-      'damageLevel', 'fireRateLevel', 'blastLevel', 'flightLevel', 'knockbackLevel',
+      'damageLevel', 'fireRateLevel', 'aimSpeedLevel', 'blastLevel', 'flightLevel', 'knockbackLevel',
     ];
     const gun: WaveLevel[] = ['mgDamageLevel', 'mgFireRateLevel', 'mgFlightLevel'];
     const buyFirst = (keys: WaveLevel[]) => keys.some(key => this.tryUpgrade(key));
@@ -264,6 +267,11 @@ export class ShopController {
       this.purchases.rememberAbility(ability);
     }
     this.refresh();
+  }
+
+  // Текущая скорость башни: покупки партии и постоянный уровень.
+  aimSpeed(): number {
+    return Tank.aimSpeedFor(this.purchases.aimSpeedLevel, this.bonuses.aimSpeedLevel);
   }
 
   // Строка характеристик над полем: урон и взрыв партии плюс постоянные уровни и сборка.

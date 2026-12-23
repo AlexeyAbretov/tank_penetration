@@ -1,6 +1,7 @@
 // Ручной выбор эскиза нужен только отладочной кампании. Сам рисунок общий с обычной партией.
 import Phaser from 'phaser';
-import { lastFieldStage, type FieldStages } from '@/gfx/fieldStages';
+import { DebugEnemyFactory } from '@/entities/enemies/DebugEnemyFactory';
+import { campaignFieldStage, lastFieldStage, type FieldStages } from '@/gfx/fieldStages';
 import { debugBossesBefore } from '@/systems/waves/planDebugWave';
 
 export class DebugBattlefield {
@@ -52,7 +53,9 @@ export class DebugBattlefield {
 
   setWave(wave: number): void {
     const before = this.index;
-    this.automatic = Math.min(debugBossesBefore(wave), lastFieldStage);
+    this.automatic = DebugEnemyFactory.likeGameWaves()
+      ? campaignFieldStage(wave)
+      : Math.min(debugBossesBefore(wave), lastFieldStage);
     if (before !== this.index) this.show();
   }
 

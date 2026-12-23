@@ -85,6 +85,8 @@ export function progressUpgrade(
       return upgrade(500, Tank.blastRadiusFor, Tank.maxProgressBlastLevel);
     case 'speed':
       return upgrade(500, n => Tank.fireDelayFor(0, n), Tank.maxProgressSpeedLevel);
+    case 'aimSpeed':
+      return upgrade(500, n => Tank.aimSpeedFor(0, n), Tank.maxProgressAimSpeedLevel);
     case 'flight':
       return upgrade(500, n => Tank.flightMsFor(0, n), Tank.maxProgressFlightLevel);
     case 'knockback':

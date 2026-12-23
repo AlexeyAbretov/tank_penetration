@@ -55,7 +55,7 @@ export const ru = {
       const mode = row.auto ? 'авто' : 'ЛКМ';
       const coins = row.coins > 0 ? `   МОНЕТЫ +${row.coins}` : '';
       const points = row.points > 0 ? `   ОЧКИ +${row.points}` : '';
-      return `УРОН  ${row.damage}   ВЗРЫВ  ${row.blast}   ПРОБИВ  ${row.pierce}%   ОГОНЬ  ${row.fire} с   ПОЛЁТ  ${row.flight} с${coins}${points}   ${mode}`;
+      return `УРОН  ${row.damage}   ВЗРЫВ  ${row.blast}   ПРОБИВ  ${row.pierce}%   СТРЕЛЬБА  ${row.fire} с   ПОЛЁТ  ${row.flight} с${coins}${points}   ${mode}`;
     },
   },
 
@@ -246,6 +246,8 @@ export const ru = {
     blastArea: '+2 область взрыва',
     blast: '+2 взрыв',
     reload002: '−0.02 с перезарядки',
+    aim2: '+2°/с поворот',
+    aim1: '+1°/с поворот',
     reload001: '−0.01 с перезарядки',
     reload1: '−1 с перезарядки',
     reload01: '−0.10 с перезарядки',
@@ -364,6 +366,9 @@ export const ru = {
   debug: {
     mark: 'DEBUG',
     quiet: 'DEBUG  ПАУЗА',
+    waves: 'Волны',
+    debugWaves: 'Дебаг',
+    gameWaves: 'Игра',
     waveCount: 'Обычных в волне',
     tankHp: 'Здоровье танка',
     hitbox: 'Хитбокс',

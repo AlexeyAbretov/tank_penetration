@@ -48,6 +48,8 @@ export function waveUpgrade(
       return upgrade(3, n => Tank.blastRadiusFor(n + bonus.blast), Tank.maxShopBlastLevel(bonus.blast));
     case 'fireRateLevel':
       return upgrade(3, n => Tank.fireDelayFor(n, bonus.speedLevel), Tank.maxFireRateLevel(bonus.speedLevel));
+    case 'aimSpeedLevel':
+      return upgrade(3, n => Tank.aimSpeedFor(n, bonus.aimSpeedLevel), Tank.maxShopAimSpeedLevel(bonus.aimSpeedLevel));
     case 'flightLevel':
       return upgrade(300, n => Tank.flightMsFor(n, bonus.flightLevel), Tank.maxShopFlightLevel(bonus.flightLevel));
     case 'knockbackLevel':

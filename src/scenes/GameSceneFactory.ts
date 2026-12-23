@@ -55,7 +55,11 @@ export class GameSceneFactory {
       progressSave: debug ? new DebugProgressSave(sandbox) : new ProgressSave(sandbox),
     });
     const campaign = new Campaign(
-      slot(false), slot(true), debug ? LAST_DEBUG_INTRO : SANDBOX_LAST_WAVE, debug ? TankDebugBaseHp : undefined,
+      slot(false), slot(true),
+      debug
+        ? () => (DebugEnemyFactory.likeGameWaves() ? SANDBOX_LAST_WAVE : LAST_DEBUG_INTRO)
+        : SANDBOX_LAST_WAVE,
+      debug ? TankDebugBaseHp : undefined,
     );
     const Hud = debug ? DebugGameHud : GameHud;
     const enemyWaves = debug ? DebugEnemyFactory : EnemyFactory;
