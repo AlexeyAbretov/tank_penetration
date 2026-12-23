@@ -29,7 +29,7 @@ export class Tank extends GameObjects.Container {
   // Башня без покупок. Мышь и автонаведение берут одну скорость.
   static readonly aimSpeedDeg = 5;
   // Магазин волны прибавляет 2°/с. Последний шаг добивает до 60, даже если остался 1°.
-  static readonly aimSpeedShopStep = 2;
+  static readonly aimSpeedShopStep = 1;
   static readonly maxAimSpeedDeg = 60;
   // Магазин очков прибавляет 1°/с и сам останавливается на 25.
   static readonly aimSpeedProgressStep = 1;
