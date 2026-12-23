@@ -1,6 +1,6 @@
 // Обе витрины форматируют готовые значения улучшений на языке открытого окна.
 
-import { t } from '@/locale';
+import { language, t } from '@/locale';
 import type { LevelOffer } from '@/shops/offer';
 import { cooldownLabel } from '../cooldownLabel';
 
@@ -8,6 +8,23 @@ export type LevelFormat = 'number' | 'percent' | 'times' | 'seconds' | 'cooldown
 
 export function seconds(ms: number): string {
   return (ms / 1000).toFixed(2);
+}
+
+// Заголовок карточки: целые секунды без дроби, иначе две цифры после точки.
+export function titleSeconds(ms: number): string {
+  const sec = ms / 1000;
+  return Number.isInteger(sec) ? String(sec) : sec.toFixed(2);
+}
+
+// Длительность напалма на карточке пишется с одной десятой: 0.5, не 0.50.
+export function titleTenths(ms: number): string {
+  return (ms / 1000).toFixed(1);
+}
+
+// Шаг бомбардировщика на карточке — доля минуты. Русская подпись берёт запятую.
+export function titleMinutes(ms: number): string {
+  const text = (ms / 60_000).toFixed(1);
+  return language() === 'ru' ? text.replace('.', ',') : text;
 }
 
 // Длительность оглушения и стены всегда показываем с десятыми долями секунды.

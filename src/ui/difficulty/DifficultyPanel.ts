@@ -6,6 +6,7 @@
 import type Phaser from 'phaser';
 import { difficultyOptions, type DifficultyId } from '@/difficulty';
 import { t } from '@/locale';
+import { SANDBOX_LAST_WAVE } from '@/systems/waves/planWave';
 import { difficultyDiffView } from '../difficultyDiff';
 import { fieldInk, fieldInkStroke, fieldPaper, paintFieldPlate, paintFieldRule, paintOrderBar } from '../militaryDialog';
 
@@ -174,7 +175,7 @@ export class DifficultyPanel {
     for (const choice of this.choices) {
       const { id, health, damage, price, reward } = choice.option;
       choice.name.setText(copy.options[id]);
-      choice.hint.setText(price === null ? copy.sandboxHint : copy.stats(health, damage, price, reward));
+      choice.hint.setText(price === null ? copy.sandboxHint(SANDBOX_LAST_WAVE) : copy.stats(health, damage, price, reward));
     }
   }
 

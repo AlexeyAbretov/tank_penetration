@@ -18,11 +18,17 @@ import { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
 import { RocketSalvo } from '@/entities/RocketSalvo';
 import { Tank } from '@/entities/tank/Tank';
 import type { CombatBonuses } from '@/systems/combat/combatBonuses';
-import type { WavePurchases } from './WavePurchases';
+import { WavePurchases } from './WavePurchases';
 import { levelOffer, onceOffer, type LevelOffer } from '../offer';
 
 export type WaveLevel = Extract<keyof WavePurchases, `${string}Level`>;
 export type Gear = Extract<keyof WavePurchases, `${string}Owned`>;
+
+// Шаг кнопки берём с нулевого уровня: на потолке next уже равен current.
+export function waveLevelStep(key: WaveLevel, bonus: CombatBonuses): number {
+  const offer = waveUpgrade(key, new WavePurchases(), bonus, Number.POSITIVE_INFINITY);
+  return Math.abs(offer.next - offer.current);
+}
 
 export function waveUpgrade(
   key: WaveLevel,
@@ -143,6 +149,7 @@ export function gearStats(bonus: CombatBonuses) {
   const pastX = EnergyWall.outerFace(BarbedWire.bounds.face + EnergyWall.ahead);
   return {
     laserIntervalMs: bonus.laserIntervalMs,
+    flameIntervalMs: FlameTank.shop.fireIntervalMs,
     rockets: bonus.salvoRockets,
     salvoSeconds: RocketSalvo.shop.fireIntervalMs / 1000,
     shells: bonus.artilleryShells,

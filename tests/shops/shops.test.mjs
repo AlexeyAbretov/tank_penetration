@@ -10,8 +10,9 @@ Object.defineProperty(globalThis, 'localStorage', {
   value: { getItem: () => null, setItem() {}, removeItem() {} },
 });
 const fixture = await load('./tests/gameFixture.mjs');
-const { waveUpgrade } = await load('./src/shops/wave/waveOffers.ts');
-const { progressUpgrade, defeatLevels } = await load('./src/shops/progress/progressOffers.ts');
+const { waveUpgrade, waveLevelStep } = await load('./src/shops/wave/waveOffers.ts');
+const { progressUpgrade, progressLevelStep, defeatLevels } = await load('./src/shops/progress/progressOffers.ts');
+const { titleMinutes, titleSeconds } = await load('./src/ui/shops/levelLabel.ts');
 
 test('для каждой способности заданы проверки отката в обоих магазинах', () => {
   assert.deepEqual(cooldownCases.map(config => config.id).sort(), [...fixture.ABILITY_IDS].sort());
@@ -95,19 +96,23 @@ for (const id of fixture.ABILITY_IDS) {
   test(`${id}: покупка способности, обоих улучшений отката и автоприменения`, () => {
     const { wave, wallet, points, progress } = shops();
     const { card, auto } = fixture.t();
-    const reload = [card.reload1, card.reload01, card.reloadMin];
-    assert.equal(wave.panel.byTitle(id, ...reload).open, false);
+    const bonus = fixture.combatBonuses(progress);
+    const waveReload = waveLevelStep(id + 'CooldownLevel', bonus);
+    const pointReload = progressLevelStep(id + 'Cooldown', progress, defeatLevels(wave.purchases));
+    const waveTitle = id === 'bomber' ? card.reloadMin(titleMinutes(waveReload)) : card.reload(titleSeconds(waveReload));
+    const pointTitle = id === 'bomber' ? card.reloadMin(titleMinutes(pointReload)) : card.reload(titleSeconds(pointReload));
+    assert.equal(wave.panel.byTitle(id, waveTitle).open, false);
     wave.panel.byTitle(id, card.buy).buy();
     assert.equal(wave.capture()[id], true);
     const coins = wallet.coins;
-    const upgrade = wave.panel.byTitle(id, ...reload);
+    const upgrade = wave.panel.byTitle(id, waveTitle);
     assert.equal(upgrade.canBuy, true);
     upgrade.buy();
     assert.ok(wallet.coins < coins);
     assert.equal(wave.capture()[id + 'Cooldown'], 1);
 
     const score = progress.score;
-    points.panel.byTitle(id, ...reload).buy();
+    points.panel.byTitle(id, pointTitle).buy();
     assert.ok(progress.score < score);
     assert.equal(progress[id + 'Cooldown'], 1);
     assert.equal(points.autoApplyOwned(id), false);
@@ -355,14 +360,24 @@ test('покупка здоровья применяется сразу, сбр�
 });
 
 test('оба магазина больше не продают процент пробивания', () => {
-  const { wave, points } = shops();
+  const { wave, points, progress } = shops();
   const { card } = fixture.t();
+  const bonus = fixture.combatBonuses(progress);
+  const waveStep = key => waveLevelStep(key, bonus);
+  const pointStep = key => progressLevelStep(key, progress, defeatLevels(wave.purchases));
   const waveTitles = wave.panel.view.tabs.find(tab => tab.id === 'tank').cards.map(item => item.title);
   const pointTitles = points.panel.view.tabs.find(tab => tab.id === 'tank').cards.map(item => item.title);
-  assert.deepEqual(waveTitles, [card.damage, card.blastArea, card.reload002, card.aim2, card.flight01, card.knock3]);
-  assert.equal(pointTitles.includes(card.aim1), true);
-  assert.equal(pointTitles.includes(card.knock1), true);
-  assert.equal(pointTitles.includes(card.absorb), true);
-  assert.equal(pointTitles.some(title => title.includes('%') && title !== card.absorb), false);
+  assert.deepEqual(waveTitles, [
+    card.damage(waveStep('damageLevel')),
+    card.blastArea(waveStep('blastLevel')),
+    card.reload(titleSeconds(waveStep('fireRateLevel'))),
+    card.aim(waveStep('aimSpeedLevel')),
+    card.flight(titleSeconds(waveStep('flightLevel'))),
+    card.knock(waveStep('knockbackLevel')),
+  ]);
+  assert.equal(pointTitles.includes(card.aim(pointStep('aimSpeed'))), true);
+  assert.equal(pointTitles.includes(card.knock(pointStep('knockback'))), true);
+  assert.equal(pointTitles.includes(card.absorb(pointStep('absorb'))), true);
+  assert.equal(pointTitles.some(title => title.includes('%') && title !== card.absorb(pointStep('absorb'))), false);
   assert.equal('pierce' in wave.capture(), false);
 });

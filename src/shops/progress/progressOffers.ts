@@ -64,6 +64,16 @@ export function defeatLevels(purchases: Readonly<WavePurchases>) {
 
 export type DefeatLevels = Readonly<ReturnType<typeof defeatLevels>>;
 
+// Шаг кнопки берём с нулевого уровня: на потолке next уже равен current.
+export function progressLevelStep(
+  key: ProgressLevel,
+  progress: Readonly<SavedProgress>,
+  wave: DefeatLevels,
+): number {
+  const offer = progressUpgrade(key, { ...progress, [key]: 0 }, wave);
+  return Math.abs(offer.next - offer.current);
+}
+
 export function progressUpgrade(
   key: ProgressLevel,
   progress: Readonly<SavedProgress>,

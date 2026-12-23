@@ -27,6 +27,9 @@ import { installEquipment } from './installEquipment';
 import { gearOffer, waveUpgrade, type Gear, type WaveLevel } from './waveOffers';
 import { waveShopView } from './waveShopView';
 
+// Секунда после открытия магазина волны, затем автопокупка тратит монеты.
+export const shopAutoBuyDelayMs = 1000;
+
 type Economy = {
   getCoins: () => number;
   spendCoins: (amount: number) => boolean;

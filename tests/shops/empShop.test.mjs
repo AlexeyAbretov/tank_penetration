@@ -9,12 +9,14 @@ Object.defineProperty(globalThis, 'localStorage', {
   value: { getItem: () => null, setItem() {}, removeItem() {} },
 });
 const { GameSceneFactory, combatBonuses, t } = await load('./tests/gameFixture.mjs');
+const { empRules } = await load('./src/abilities/emp/empRules.ts');
+const { titleSeconds } = await load('./src/ui/shops/levelLabel.ts');
 
 class Panel {
   show(view) { this.view = view; }
   refresh(view) { this.view = view; }
   setPaused() {}
-  get stun() { return this.view.tabs.find(tab => tab.id === 'emp').cards.find(card => card.title === t().card.stun); }
+  get stun() { return this.view.tabs.find(tab => tab.id === 'emp').cards.find(card => card.title === t().card.stun(titleSeconds(empRules.stunStepMs))); }
 }
 
 function shops({ difficulty = 'normal', owned = true, waveLevel = 0, progressLevel = 0 } = {}) {

@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import { difficultyChosen, setDifficulty, type DifficultyId } from '@/difficulty';
 import { boom } from '@/gfx/boom';
 import type { SavedRun } from '@/saves/CombatSave';
+import { shopAutoBuyDelayMs } from '@/shops/wave/ShopController';
 import type { SpecializationId } from '@/specializations/specializationIds';
 import { offerForOwned, type SpecializationOffer } from '@/specializations/specializationRules';
 import { specializationChoiceView } from '@/ui/specializationChoiceView';
@@ -425,7 +426,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.run.shop.shopOpen || !this.profile.progressShop.autoShopEnabled()) {
       return;
     }
-    this.shopAutoTimer = this.time.delayedCall(1000, () => {
+    this.shopAutoTimer = this.time.delayedCall(shopAutoBuyDelayMs, () => {
       this.shopAutoTimer = undefined;
       if (!this.run.shop.shopOpen || !this.profile.progressShop.autoShopEnabled()) {
         return;

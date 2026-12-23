@@ -40,7 +40,7 @@ export abstract class BattleAbility {
   }
 }
 
-const AUTO_APPLY_DELAY_MS = 1000;
+export const AUTO_APPLY_DELAY_MS = 1000;
 
 export abstract class AutoAbility extends BattleAbility {
   private enabled = false;
