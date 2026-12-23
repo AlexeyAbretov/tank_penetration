@@ -35,13 +35,20 @@ export class RocketInfantry extends RangedEnemy {
     bodyX: 15,
     bodyY: 18,
   };
-  // Объединение кадров шага: каска, труба в кадре, ноги. Круг давал запас под подошвой и перед трубой.
+  // Габарит объединения кадров шага: каска, труба, ноги. Ширина для напалма и мин.
   static readonly hit = {
     bodyX: 2,
     bodyY: 1,
     bodyW: 49,
     bodyH: 58,
   };
+  // Каска, труба с грудью, ноги. Один прямоугольник оставлял воздух над трубой и под ней.
+  // На шаге труба торчит влево и выдвигает средний прямоугольник вперёд.
+  static readonly hitParts = [
+    { bodyX: 14, bodyY: 1, bodyW: 17, bodyH: 6 },
+    { bodyX: 2, bodyY: 6, bodyW: 49, bodyH: 14 },
+    { bodyX: 11, bodyY: 19, bodyW: 26, bodyH: 40 },
+  ] as const;
   // Стойка на колене без рук, 40×61. Подошва на строке 59.
   static readonly aimFrame = { w: 40, h: 61 };
   static readonly aimFit = {
@@ -243,6 +250,14 @@ export class RocketInfantry extends RangedEnemy {
       return this.rectFromFit(RocketInfantry.aimFrame, RocketInfantry.aimHit);
     }
     return this.rectFromFit(RocketInfantry.frame, RocketInfantry.hit);
+  }
+
+  override hitRects(): readonly { left: number; top: number; right: number; bottom: number }[] {
+    // На колене труба — отдельная картинка и почти не выходит за стойку. На шаге она в кадре и тянет фигуру вперёд.
+    if (this.texture?.key === RocketInfantry.aimKey) {
+      return [this.hitRect()];
+    }
+    return RocketInfantry.hitParts.map((part) => this.rectFromFit(RocketInfantry.frame, part));
   }
 
   private applyFit(fit: { bodyW: number; bodyH: number; bodyX: number; bodyY: number }): void {

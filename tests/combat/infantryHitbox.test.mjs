@@ -1,5 +1,6 @@
 // Пехота держит фигуру силуэта: круг больше не торчит под подошвой и перед стволом.
 // У штурмовика фигура из трёх прямоугольников: ствол больше не тянет воздух над собой и под собой.
+// У ракетчика на шаге фигура из каски, трубы с грудью и ног: труба выдвигает фигуру вперёд.
 // У суперсолдата фигура из частей силуэта: на беге пулемёт не тянет воздух, на стрельбе ствол входит в фигуру.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -114,6 +115,69 @@ test('ракетчик на шаге и на колене держит свой 
   expectFit(walk, RocketInfantry.frame, RocketInfantry.hit, EnemyUnit.placed.scale);
   const aim = placed(RocketInfantry, RocketInfantry.aimFit, EnemyUnit.placed.scale, RocketInfantry.aimKey);
   expectFit(aim, RocketInfantry.aimFrame, RocketInfantry.aimHit, EnemyUnit.placed.scale);
+});
+
+test('ракетчик на шаге держит каску, трубу с грудью и ноги отдельными прямоугольниками', () => {
+  const unit = placed(RocketInfantry, RocketInfantry.fit, EnemyUnit.placed.scale, 'rocketman-0');
+  const parts = unit.hitRects();
+  assert.equal(parts.length, RocketInfantry.hitParts.length);
+  for (let i = 0; i < parts.length; i += 1) {
+    const fit = RocketInfantry.hitParts[i];
+    const left = unit.x + (fit.bodyX - unit.originX * RocketInfantry.frame.w) * unit.scaleX;
+    const top = unit.y + (fit.bodyY - unit.originY * RocketInfantry.frame.h) * unit.scaleY;
+    assert.ok(Math.abs(parts[i].left - left) < 1e-6);
+    assert.ok(Math.abs(parts[i].top - top) < 1e-6);
+    assert.ok(Math.abs(parts[i].right - (left + fit.bodyW * unit.scaleX)) < 1e-6);
+    assert.ok(Math.abs(parts[i].bottom - (top + fit.bodyH * unit.scaleY)) < 1e-6);
+  }
+  const box = unitHitbox(unit);
+  assert.equal('rects' in box, true);
+  assert.equal('radius' in box, false);
+  const rect = unit.hitRect();
+  const tube = parts[1];
+  assert.equal(tube.left <= rect.left + 1e-6, true);
+  assert.equal(tube.left < parts[0].left, true);
+  assert.equal(tube.left < parts[2].left, true);
+});
+
+test('снаряд над трубой и под трубой шагающего ракетчика проходит мимо фигуры', () => {
+  const unit = placed(RocketInfantry, RocketInfantry.fit, EnemyUnit.placed.scale, 'rocketman-0');
+  const frame = RocketInfantry.frame;
+  const above = spritePoint(unit, frame, 8, 3);
+  const below = spritePoint(unit, frame, 8, 28);
+  const tube = spritePoint(unit, frame, 4, 12);
+  const helmet = spritePoint(unit, frame, 22, 3);
+  const legs = spritePoint(unit, frame, 22, 40);
+  const parts = unit.hitRects();
+  assert.equal(covers(parts, above), false);
+  assert.equal(covers(parts, below), false);
+  assert.equal(covers(parts, tube), true);
+  assert.equal(covers(parts, helmet), true);
+  assert.equal(covers(parts, legs), true);
+  const aboveTop = spritePoint(unit, frame, 8, 1);
+  const aboveBottom = spritePoint(unit, frame, 8, 5);
+  const belowTop = spritePoint(unit, frame, 8, 22);
+  const belowBottom = spritePoint(unit, frame, 8, 40);
+  assert.equal(hitAlong({ x0: aboveTop.x, y0: aboveTop.y, x1: aboveBottom.x, y1: aboveBottom.y }, unit, 46), null);
+  assert.equal(hitAlong({ x0: belowTop.x, y0: belowTop.y, x1: belowBottom.x, y1: belowBottom.y }, unit, 46), null);
+  const tubeAlong = hitAlong({ x0: 100, y0: tube.y, x1: 700, y1: tube.y }, unit, 46);
+  assert.equal(tubeAlong !== null && tubeAlong > 0 && tubeAlong < 1, true);
+  const hits = resolveShellHits(
+    { x0: 100, y0: tube.y, x1: 700, y1: tube.y },
+    [unitHitbox(unit)],
+  );
+  assert.equal(hits.length, 1);
+});
+
+test('ракетчик на колене держит один прямоугольник стойки', () => {
+  const unit = placed(RocketInfantry, RocketInfantry.aimFit, EnemyUnit.placed.scale, RocketInfantry.aimKey);
+  const parts = unit.hitRects();
+  assert.equal(parts.length, 1);
+  const rect = unit.hitRect();
+  assert.ok(Math.abs(parts[0].left - rect.left) < 1e-6);
+  assert.ok(Math.abs(parts[0].top - rect.top) < 1e-6);
+  assert.ok(Math.abs(parts[0].right - rect.right) < 1e-6);
+  assert.ok(Math.abs(parts[0].bottom - rect.bottom) < 1e-6);
 });
 
 test('суперсолдат на беге держит габарит шага до подошвы', () => {
