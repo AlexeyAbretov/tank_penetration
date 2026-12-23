@@ -19,10 +19,10 @@ export class BarbedWire extends GameObjects.Image {
   // Путь в public/. Строка буквальная: singlefile-сборка подменяет её на data:.
   static readonly imagePath = 'assets/defenses/barbed-wire.png';
   // Сдвиг второго слоя в пикселях исходной полосы: спирали попадают в просветы первой.
-  private static readonly coilShift = 34;
+  private static readonly coilShift = 84;
   // Повтор тех же спиралей. Второй слой замыкается на него, а не на всю высоту картинки:
   // иначе вверх попадает обрубок нижнего края и там остаётся один виток.
-  private static readonly coilPeriod = 92;
+  private static readonly coilPeriod = 169;
 
   // face — правый край, в него упирается пехота.
   // x — левый край витка: полоса из картинки растянута на высоту поля, ширина равна диаметру спирали.
@@ -87,10 +87,10 @@ export class BarbedWire extends GameObjects.Image {
     ctx.save();
     ctx.scale(width / frame.width, scale);
     ctx.beginPath();
-    ctx.moveTo(0, 13);
-    ctx.lineTo(9, 11);
-    ctx.bezierCurveTo(16, 1, 26, 1, 34, 10);
-    ctx.lineTo(frame.width, 13);
+    ctx.moveTo(0, 55);
+    ctx.lineTo(40, 48);
+    ctx.bezierCurveTo(90, 28, 180, 28, 230, 48);
+    ctx.lineTo(frame.width, 55);
     ctx.lineTo(frame.width, frame.height);
     ctx.lineTo(0, frame.height);
     ctx.closePath();
