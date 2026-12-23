@@ -3,8 +3,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from '../load.mjs';
 
-const progressKey = 'tank-penetration-progress:v1';
-const combatKey = 'tank-penetration-combat:v1';
+const progressKey = 'tank-penetration-progress:v1:normal';
+const combatKey = 'tank-penetration-combat:v1:normal';
+const legacyProgressKey = 'tank-penetration-progress:v1';
+const legacyCombatKey = 'tank-penetration-combat:v1';
+const slotProgress = (id) => `tank-penetration-progress:v1:${id}`;
+const slotCombat = (id) => `tank-penetration-combat:v1:${id}`;
 const difficultyKey = 'tank-penetration-difficulty:v1';
 const oldProgress = JSON.stringify({ version: 1, score: 1200, damage: 3, awaitingShop: true });
 const oldRun = JSON.stringify({
@@ -82,7 +86,7 @@ function difficultyChoice(scene) {
   const choice = {};
   scene.difficulty = {
     isOpen: () => false,
-    open: (pick, cancel) => Object.assign(choice, { pick, cancel }),
+    open: (pick, cancel, extra) => Object.assign(choice, { pick, cancel, resume: extra?.onResume }),
     hide() {},
   };
   return choice;
@@ -103,11 +107,10 @@ test('запас обычной партии берётся из прогрес�
 });
 
 test('сброс из меню сразу виден магазину боя и сохраняется после загрузки', async () => {
-  const data = new Map([[progressKey, oldProgress], [difficultyKey, 'easy']]);
+  const data = new Map([[slotProgress('easy'), oldProgress], [difficultyKey, 'easy']]);
   const { GameSceneFactory: factory } = await loadGame(data);
   const [, , menu, game] = factory.scenes();
   const { campaign } = menu;
-  const progress = campaign.progressSave.load();
   assert.equal(campaign, game.profile.campaign);
   assert.equal(campaign.canResumeCampaign(), true);
   assert.equal(game.profile.progressShop.isAwaitingShop(), true);
@@ -115,21 +118,23 @@ test('сброс из меню сразу виден магазину боя и 
   const choice = difficultyChoice(menu);
   menu.askNewGame();
   choice.cancel();
-  assert.equal(data.get(progressKey), oldProgress);
+  assert.equal(data.get(slotProgress('easy')), oldProgress);
   assert.equal(data.get(difficultyKey), 'easy');
 
   menu.scene = { start() {} };
   menu.askNewGame();
   choice.pick('veteran');
-  assert.equal(campaign.progressSave.load(), progress);
+  assert.equal(campaign.canResumeCampaign('easy'), true);
   assert.equal(game.profile.progressShop.progress.damage, 0);
   assert.equal(game.profile.progressShop.isAwaitingShop(), false);
-  assert.equal(progress.score, 0);
+  assert.equal(campaign.progressSave.load().score, 0);
   assert.equal(campaign.canResumeCampaign(), false);
   assert.equal(data.get(difficultyKey), 'veteran');
-  assert.deepEqual(JSON.parse(data.get(progressKey)), progress);
+  assert.equal(data.get(slotProgress('easy')), oldProgress);
+  assert.equal(JSON.parse(data.get(slotProgress('veteran'))).damage, 0);
   const [, , reloaded] = factory.scenes();
-  assert.deepEqual(reloaded.campaign.progressSave.load(), progress);
+  assert.equal(reloaded.campaign.progressSave.load().damage, 0);
+  assert.equal(reloaded.campaign.canResumeCampaign('easy'), true);
 });
 
 test('отмена сохраняет волну, подтверждение отключает автозапись до очистки', async () => {
@@ -162,14 +167,14 @@ test('отмена сохраняет волну, подтверждение о�
 });
 
 test('открытый магазин не начисляет награду дважды, «В бой» сохраняет улучшения', async () => {
-  const data = new Map([[progressKey, oldProgress], [difficultyKey, 'hard']]);
+  const data = new Map([[slotProgress('hard'), oldProgress], [difficultyKey, 'hard']]);
   const { GameSceneFactory: factory } = await loadGame(data);
   const [, , menu, game] = factory.scenes();
   game.profile.progressShop.bank(100);
   assert.equal(menu.campaign.progressSave.load().score, 1200);
   game.profile.progressShop.panel = { hide() {} };
   game.profile.progressShop.closeAndRestart();
-  const saved = JSON.parse(data.get(progressKey));
+  const saved = JSON.parse(data.get(slotProgress('hard')));
   assert.equal(saved.awaitingShop, false);
   assert.equal(saved.score, 1200);
   assert.equal(saved.damage, 3);
@@ -257,16 +262,17 @@ test('в новом дебаге все три режима включены, п
 
 test('сброс в дебаге сохраняет запас здоровья и не меняет обычный профиль', async () => {
   const player = new Map([
-    [progressKey, oldProgress],
-    [combatKey, oldRun],
+    [slotProgress('easy'), oldProgress],
+    [slotCombat('easy'), oldRun],
     [difficultyKey, 'easy'],
     ['tank-penetration-tank-hp', '140'],
   ]);
   const data = new Map(player);
-  data.set('tank-penetration-progress:debug', JSON.stringify({
+  data.set('tank-penetration-progress:debug:easy', JSON.stringify({
     ...JSON.parse(oldProgress), autoFire: true, autoFireOn: false,
   }));
-  data.set('tank-penetration-combat:debug', oldRun);
+  data.set('tank-penetration-combat:debug:easy', oldRun);
+  data.set('tank-penetration-difficulty:debug', 'easy');
   data.set('tank-penetration-tank-hp:debug', '765');
   const { GameSceneFactory: factory } = await loadGame(data, true);
   const [, , menu, game] = factory.scenes();
@@ -283,9 +289,10 @@ test('сброс в дебаге сохраняет запас здоровья 
   assert.equal(game.profile.progressShop.autoFireEnabled(), true);
   assert.equal(game.profile.progressShop.autoAimEnabled(), true);
   assert.equal(game.profile.progressShop.autoShopEnabled(), true);
-  assert.deepEqual(JSON.parse(data.get('tank-penetration-progress:debug')), menu.campaign.progressSave.load());
+  assert.deepEqual(JSON.parse(data.get('tank-penetration-progress:debug:nightmare')), menu.campaign.progressSave.load());
   assert.equal(data.get('tank-penetration-difficulty:debug'), 'nightmare');
-  assert.equal(data.has('tank-penetration-combat:debug'), false);
+  assert.equal(data.has('tank-penetration-combat:debug:nightmare'), false);
+  assert.equal(data.get('tank-penetration-progress:debug:easy') !== undefined, true);
   assert.equal(game.profile.campaign.combatSave.load().hp, 765);
   for (const [key, value] of player) {
     assert.equal(data.get(key), value);
@@ -355,11 +362,11 @@ test('ориентиры старой партии целы, пень переж
   saved.landmarks = { tree: 2, wall: 2, bush: '1', unknown: 1 };
   data.set(combatKey, JSON.stringify(saved));
   assert.deepEqual(resume().run.landmarks.capture(), { tree: 2 });
-  restored.profile.campaign.resume(true);
+  restored.profile.campaign.resume('sandbox');
   restored.run.landmarks = undefined;
   fixture.prepareSnapshot(restored, {});
   restored.run.snapshot.write();
-  assert.equal('landmarks' in JSON.parse(data.get(combatKey + ':sandbox')), false);
+  assert.equal('landmarks' in JSON.parse(data.get(slotCombat('sandbox'))), false);
   assert.deepEqual(JSON.parse(data.get(combatKey)).landmarks, saved.landmarks);
 });
 
@@ -385,11 +392,11 @@ test('старая партия без гильз, повторная запис
   assert.equal(saved.baseCasings, 5);
   data.set(combatKey, JSON.stringify({ ...saved, baseCasings: 999 }));
   assert.equal(resume().run.base.capture(), 8);
-  next.profile.campaign.resume(true);
+  next.profile.campaign.resume('sandbox');
   next.run.base = undefined;
   fixture.prepareSnapshot(next, {});
   next.run.snapshot.write();
-  assert.equal('baseCasings' in JSON.parse(data.get(combatKey + ':sandbox')), false);
+  assert.equal('baseCasings' in JSON.parse(data.get(slotCombat('sandbox'))), false);
 });
 
 test('старая партия получает чистую землю, три вида следов переживают повторную запись', async () => {
@@ -414,11 +421,11 @@ test('старая партия получает чистую землю, три
   assert.deepEqual(restored.capture(), saved.ground);
   assert.deepEqual(JSON.parse(data.get(combatKey)).ground, saved.ground);
 
-  next.profile.campaign.resume(true);
+  next.profile.campaign.resume('sandbox');
   next.run.ground = fixture.createGroundMarks(next, true);
   fixture.prepareSnapshot(next, {});
   next.run.snapshot.write();
-  assert.equal('ground' in JSON.parse(data.get(combatKey + ':sandbox')), false);
+  assert.equal('ground' in JSON.parse(data.get(slotCombat('sandbox'))), false);
   assert.deepEqual(JSON.parse(data.get(combatKey)).ground, saved.ground);
 });
 
@@ -533,7 +540,7 @@ test('покупка импульса и откат проходят через 
 });
 
 test('старая дебаг-партия получает импульс при продолжении и сохраняет остаток отката', async () => {
-  const debugKey = 'tank-penetration-combat:debug';
+  const debugKey = 'tank-penetration-combat:debug:normal';
   const data = new Map([[debugKey, oldRun]]);
   const fixture = await loadGame(data, true);
   const first = abilityBattle(fixture);
@@ -563,7 +570,7 @@ test('двойное нажатие в дебаге записывает нул�
     assert.equal(abilities.status('emp').remainingMs, remaining);
   }
   game.run.snapshot.write();
-  assert.equal(JSON.parse(data.get('tank-penetration-combat:debug')).empCooldownMs, 0);
+  assert.equal(JSON.parse(data.get('tank-penetration-combat:debug:normal')).empCooldownMs, 0);
   assert.equal(game.profile.campaign.combatSave.load().empCooldownMs, 0);
   assert.equal(data.get(combatKey), oldRun);
   assert.deepEqual(sounds, []);
@@ -571,7 +578,7 @@ test('двойное нажатие в дебаге записывает нул�
 });
 
 async function battle(count, debug = false, progress = {}) {
-  const key = debug ? 'tank-penetration-combat:debug' : combatKey;
+  const key = debug ? 'tank-penetration-combat:debug:normal' : combatKey;
   const data = new Map([[key, oldRun]]);
   const { prepareCombat, soldier } = await loadGame(data, debug);
   const units = Array.from({ length: count }, (_, i) => soldier(i));
@@ -742,7 +749,7 @@ test('пропуск в дебаге оплачивает живых и очер
 
 test('ускорение старой партии сохраняется только в дебаге', async () => {
   for (const debug of [false, true]) {
-    const key = debug ? 'tank-penetration-combat:debug' : combatKey;
+    const key = debug ? 'tank-penetration-combat:debug:normal' : combatKey;
     const data = new Map([[key, JSON.stringify({ ...JSON.parse(oldRun), haste: 3 })]]);
     const { GameSceneFactory } = await loadGame(data, debug);
     const save = GameSceneFactory.scenes()[2].campaign.combatSave;
@@ -937,7 +944,7 @@ test('битая сборка не стирает партию, поражени
 });
 
 test('в дебаге сброс слотов очищает сборку и запись, обычную партию не трогает', async () => {
-  const debugKey = 'tank-penetration-combat:debug';
+  const debugKey = 'tank-penetration-combat:debug:normal';
   const player = JSON.stringify({
     ...JSON.parse(oldRun),
     specializations: [{ id: 'he', rank: 1 }, null],
@@ -979,7 +986,7 @@ test('в дебаге сброс слотов очищает сборку и з�
 });
 
 test('песочница сохраняется отдельно, на 50-й волне открывает победу вместо волны 51', async () => {
-  const data = new Map([[combatKey, oldRun], [difficultyKey, 'hard'], [progressKey, oldProgress]]);
+  const data = new Map([[slotCombat('hard'), oldRun], [difficultyKey, 'hard'], [slotProgress('hard'), oldProgress]]);
   const { GameSceneFactory, difficultyPrice } = await loadGame(data);
   const [, , { campaign }, game] = GameSceneFactory.scenes();
   campaign.startNewCampaign('sandbox');
@@ -987,16 +994,16 @@ test('песочница сохраняется отдельно, на 50-й в�
   assert.equal(progressShop.progress.score, 0);
   campaign.combatSave.save({ ...JSON.parse(oldRun), wave: 39 });
   assert.equal(campaign.combatSave.load().ground, undefined);
-  assert.ok(campaign.canResumeCampaign(true));
-  campaign.resume(false);
+  assert.ok(campaign.canResumeCampaign('sandbox'));
+  campaign.resume('hard');
   assert.equal(difficultyPrice(100), 200);
   assert.equal(progressShop.progress.score, 1200);
   assert.equal(campaign.combatSave.load().wave, 4);
   const [, , menu2] = GameSceneFactory.scenes();
-  menu2.campaign.resume(true);
+  menu2.campaign.resume('sandbox');
   assert.equal(menu2.campaign.combatSave.load().wave, 39);
   assert.equal(difficultyPrice(100), 1);
-  campaign.resume(true);
+  campaign.resume('sandbox');
   let shops = 0;
   game.run = {
     snapshot: { stop() {}, restore() {} }, wallet: { score: 250 },
@@ -1035,18 +1042,18 @@ test('песочница сохраняется отдельно, на 50-й в�
   assert.equal(choiceOpen, false);
   assert.equal(progressShop.progress.score, 250);
   assert.equal(campaign.combatSave.load(), null);
-  assert.equal(data.get(combatKey), oldRun);
-  assert.equal(data.get(progressKey), oldProgress);
+  assert.equal(data.get(slotCombat('hard')), oldRun);
+  assert.equal(data.get(slotProgress('hard')), oldProgress);
   assert.equal(data.get(difficultyKey), 'hard');
   const [, , reloaded, next] = GameSceneFactory.scenes();
-  assert.ok(reloaded.campaign.canResumeCampaign(true));
-  reloaded.campaign.resume(true);
+  assert.ok(reloaded.campaign.canResumeCampaign('sandbox'));
+  reloaded.campaign.resume('sandbox');
   next.profile.progressShop.bank(250);
   assert.equal(next.profile.progressShop.progress.score, 250);
   assert.equal(next.profile.progressShop.progress.victory, true);
   reloaded.campaign.startNewCampaign('rookie');
   assert.equal(reloaded.campaign.isFinalWave(50), false);
-  assert.ok(reloaded.campaign.canResumeCampaign(true));
+  assert.ok(reloaded.campaign.canResumeCampaign('sandbox'));
 });
 
 test('старая запись ракетчика без фазы читается, новая хранит паузу и точку', async () => {
@@ -1114,4 +1121,48 @@ test('старая запись штурмовика без точки чита�
   });
   const again = campaign.combatSave.load()?.enemies[0];
   assert.equal(again?.postY, 300);
+});
+
+test('старые ключи без ступени переезжают в слот выбранной сложности', async () => {
+  const data = new Map([
+    [legacyCombatKey, oldRun],
+    [legacyProgressKey, oldProgress],
+    [difficultyKey, 'easy'],
+  ]);
+  const { GameSceneFactory } = await loadGame(data);
+  const [, , { campaign }] = GameSceneFactory.scenes();
+  assert.equal(campaign.combatSave.load()?.wave, 4);
+  assert.equal(campaign.progressSave.load().damage, 3);
+  assert.equal(data.has(legacyCombatKey), false);
+  assert.equal(data.has(legacyProgressKey), false);
+  assert.equal(JSON.parse(data.get(slotCombat('easy'))).wave, 4);
+  assert.equal(JSON.parse(data.get(slotProgress('easy'))).damage, 3);
+  campaign.combatSave.save(campaign.combatSave.load());
+  campaign.progressSave.save(campaign.progressSave.load());
+  const [, , reloaded] = GameSceneFactory.scenes();
+  assert.equal(reloaded.campaign.combatSave.load()?.wave, 4);
+  assert.equal(reloaded.campaign.progressSave.load().damage, 3);
+});
+
+test('две сложности держат разные сохранения, меню продолжает выбранную', async () => {
+  const data = new Map([
+    [slotCombat('normal'), oldRun],
+    [slotProgress('veteran'), oldProgress],
+    [difficultyKey, 'normal'],
+  ]);
+  const { GameSceneFactory: factory } = await loadGame(data);
+  const [, , menu] = factory.scenes();
+  assert.equal(menu.campaign.canResumeCampaign('normal'), true);
+  assert.equal(menu.campaign.canResumeCampaign('veteran'), true);
+  assert.equal(menu.campaign.canResumeCampaign('rookie'), false);
+  const choice = difficultyChoice(menu);
+  menu.scene = { start() {} };
+  menu.askNewGame();
+  choice.resume('veteran');
+  assert.equal(menu.campaign.progressSave.load().damage, 3);
+  assert.equal(menu.campaign.combatSave.load(), null);
+  assert.equal(data.get(slotCombat('normal')), oldRun);
+  menu.campaign.startNewCampaign('normal');
+  assert.equal(data.has(slotCombat('normal')), false);
+  assert.equal(menu.campaign.canResumeCampaign('veteran'), true);
 });

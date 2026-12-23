@@ -25,6 +25,10 @@ for (const method of [
 ]) {
   Item.prototype[method] = function () { return this; };
 }
+Item.prototype.setAlpha = function (alpha) {
+  this.alpha = alpha;
+  return this;
+};
 
 function makePanel() {
   const item = (x, y) => Object.assign(new Item(), { x, y });
@@ -48,7 +52,7 @@ function headerInfo(panel) {
 }
 
 function plaqueInfos(panel) {
-  return panel.container.list.filter((node) => node.list?.[0]?.width === 32);
+  return panel.container.list.filter((node) => node.list?.[0]?.width === 32 && node.visible !== false);
 }
 
 test('иконка у заголовка открывает базовую механику, крестик оставляет выбор сложности', (context) => {
@@ -117,6 +121,28 @@ test('на первой партии Esc закрывает только спр�
   assert.equal(panel.isOpen(), true);
   panel.back();
   assert.equal(panel.isOpen(), true);
+});
+
+test('плашка начинает игру, продолжение справа активно только при записи', () => {
+  const panel = makePanel();
+  const picks = [];
+  const resumed = [];
+  panel.open((id) => picks.push(id), () => {}, {
+    canResume: (id) => id === 'veteran',
+    onResume: (id) => resumed.push(id),
+  });
+  const veteran = panel.choices.find((choice) => choice.option.id === 'veteran');
+  const rookie = panel.choices.find((choice) => choice.option.id === 'rookie');
+  assert.equal(veteran.hint.text.includes('Продолжить'), false);
+  assert.equal(veteran.resumeLabel.text, 'Продолжить');
+  assert.ok(veteran.resume.x > veteran.face.x);
+  assert.equal(veteran.resume.alpha, 1);
+  assert.equal(rookie.resume.alpha, 0.35);
+  veteran.hit.click();
+  veteran.resumeHit.click();
+  rookie.resumeHit.click();
+  assert.deepEqual(picks, ['veteran']);
+  assert.deepEqual(resumed, ['veteran']);
 });
 
 test('справка переключается на английский', (context) => {

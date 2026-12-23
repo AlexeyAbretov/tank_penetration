@@ -35,6 +35,13 @@ export type DifficultyId = (typeof DIFFICULTIES)[number]['id'];
 type Difficulty = (typeof DIFFICULTIES)[number] | (typeof LEGACY)[number];
 type StoredId = Difficulty['id'];
 
+// Слот сохранения: текущие ступени и старые «Легко» с «Тяжело».
+export type SaveSlotId = StoredId;
+
+export const SAVE_SLOT_IDS: readonly SaveSlotId[] = [...DIFFICULTIES, ...LEGACY].map((row) => row.id);
+
+export const LEGACY_DIFFICULTY_IDS = LEGACY.map((row) => row.id);
+
 // Текущая ступень для подписи. Старые easy и hard тоже отдают свои проценты.
 export function difficultyBadge(id: StoredId = activeDifficulty()) {
   return badgeOf(byId.get(id)!);
@@ -52,7 +59,7 @@ export function difficultyChosen(): boolean {
   return sandbox || picked !== null;
 }
 
-export function setDifficulty(id: DifficultyId): void {
+export function setDifficulty(id: SaveSlotId): void {
   selectSandbox(id === 'sandbox');
   if (id === 'sandbox') return;
   picked = id;
@@ -61,6 +68,11 @@ export function setDifficulty(id: DifficultyId): void {
   } catch {
     // Приватный режим: выбор держится, пока открыта вкладка.
   }
+}
+
+// Слот кампании без записи песочницы. Нет ключа — стандарт, выбор ещё не сделан.
+export function storedCampaignSlot(): SaveSlotId {
+  return picked ?? 'normal';
 }
 
 // Песочница не перезаписывает сложность основной кампании.

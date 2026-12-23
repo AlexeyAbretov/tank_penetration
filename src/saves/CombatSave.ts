@@ -151,7 +151,7 @@ export type SavedRun = {
 };
 
 export class CombatSave {
-  constructor(protected readonly sandbox = false) {}
+  constructor(protected readonly slot = 'normal') {}
 
   // В старой обычной партии мог остаться ускоренный темп.
   protected readonly maxHaste: number = 1;
@@ -199,8 +199,9 @@ export class CombatSave {
   }
 
   // Обычная партия лежит отдельно от дебага, чтобы проверка юнитов её не затёрла.
+  // У каждой сложности свой слот: иначе новая ступень затирала бы чужую партию.
   protected storageKey(): string {
-    return this.sandbox ? CAMPAIGN_KEY + ':sandbox' : CAMPAIGN_KEY;
+    return CAMPAIGN_KEY + ':' + this.slot;
   }
 
   // Потолок сохранённого здоровья. Дебаг подставляет свой.

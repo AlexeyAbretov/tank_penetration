@@ -21,7 +21,7 @@ const STARTING_PURCHASES = [
 
 export class DebugProgressSave extends ProgressSave {
   protected storageKey(): string {
-    return this.sandbox ? DEBUG_KEY + ':sandbox' : DEBUG_KEY;
+    return DEBUG_KEY + ':' + this.slot;
   }
 
   // В старой записи выдаём только недостающие покупки, сохраняя выбор игрока для остальных.

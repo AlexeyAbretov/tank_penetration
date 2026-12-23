@@ -13,8 +13,6 @@ export const ru = {
 
   menu: {
     title: 'TANK\nPENETRATION',
-    resumeSandbox: 'ПРОДОЛЖИТЬ ПЕСОЧНИЦУ',
-    continue: 'ПРОДОЛЖИТЬ',
     newGame: 'НОВАЯ ИГРА',
     settings: 'НАСТРОЙКИ',
   },
@@ -136,7 +134,8 @@ export const ru = {
       easy: 'ЛЁГКАЯ',
       hard: 'СЛОЖНАЯ',
     },
-    sandboxHint: (wave: number): string => `Всё по 1. До ${wave}-й волны. Отдельное сохранение.`,
+    sandboxHint: (wave: number): string => `Всё по 1. До ${wave}-й волны.`,
+    resume: 'Продолжить',
     briefTitle: 'МЕХАНИКА',
     brief:
       'Танк стоит слева. Мышь наводит башню, левая кнопка стреляет.\n\n'

@@ -47,7 +47,7 @@ Item.prototype.add = function (items) {
 function makeHud(debug = false, sandbox = false) {
   window.location.search = debug ? '?debug' : '';
   const [, , , { profile }] = GameSceneFactory.scenes();
-  profile.campaign.resume(sandbox);
+  profile.campaign.resume(sandbox ? 'sandbox' : 'normal');
   const frame = { width: 1280, height: 720, bannerY: 638 };
   const scene = {
     events: new EventEmitter(),
@@ -136,7 +136,7 @@ test('Обычная кампания меняет эскиз после бос�
     assert.equal(hud.preview, undefined);
     assert.equal(scene.input.keyboard.listenerCount('keydown'), 0);
     assert.equal(hud.controlHints().some(line => line.key === 'C'), false);
-    profile.campaign.resume(false);
+    profile.campaign.resume('normal');
   }
 });
 

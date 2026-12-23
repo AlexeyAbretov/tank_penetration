@@ -1,6 +1,6 @@
 // Сцена выбирает переходы между режимами и задаёт порядок одного кадра.
 import Phaser from 'phaser';
-import { difficultyChosen, setDifficulty, type DifficultyId } from '@/difficulty';
+import { difficultyChosen, setDifficulty, type SaveSlotId } from '@/difficulty';
 import { boom } from '@/gfx/boom';
 import type { SavedRun } from '@/saves/CombatSave';
 import { shopAutoBuyDelayMs } from '@/shops/wave/ShopController';
@@ -509,14 +509,27 @@ export class GameScene extends Phaser.Scene {
     if (this.run.difficulty.isOpen()) {
       return;
     }
-    this.run.difficulty.open((id) => this.beginChosenRun(id), () => this.run.difficulty.hide());
+    this.run.difficulty.open((id) => this.beginChosenRun(id), () => this.run.difficulty.hide(), this.difficultyPlay());
   }
 
   // До restart() старая сцена ещё может получить pagehide и записать прежнюю партию.
-  private beginChosenRun(id: DifficultyId): void {
+  private beginChosenRun(id: SaveSlotId): void {
     this.run.snapshot.stop();
     this.profile.campaign.startNewCampaign(id);
     this.scene.restart();
+  }
+
+  private resumeChosenRun(id: SaveSlotId): void {
+    this.run.snapshot.stop();
+    this.profile.campaign.resume(id);
+    this.scene.restart();
+  }
+
+  private difficultyPlay() {
+    return {
+      canResume: (id: SaveSlotId) => this.profile.campaign.canResumeCampaign(id),
+      onResume: (id: SaveSlotId) => this.resumeChosenRun(id),
+    };
   }
 
   // Магазин после гибели или победы в песочнице. Партия к этому моменту уже стёрта, здесь только окно очков.
@@ -550,7 +563,7 @@ export class GameScene extends Phaser.Scene {
       this.run.shop.syncTankStats();
       // Первая партия ещё без выбора. Волна ждёт строку, стирать пока нечего.
       if (!difficultyChosen()) {
-        this.run.difficulty.open((id) => this.beginChosenRun(id));
+        this.run.difficulty.open((id) => this.beginChosenRun(id), undefined, this.difficultyPlay());
         return;
       }
       this.profile.waves.scheduleFirstWave();

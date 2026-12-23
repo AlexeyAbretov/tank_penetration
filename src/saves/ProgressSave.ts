@@ -146,7 +146,7 @@ export type SavedProgress = {
 };
 
 export class ProgressSave {
-  constructor(protected readonly sandbox = false) {}
+  constructor(protected readonly slot = 'normal') {}
 
   // Одна запись на экземпляр. Магазин держит её и меняет поля, сцена читает те же числа.
   private current: SavedProgress | null = null;
@@ -180,8 +180,9 @@ export class ProgressSave {
   }
 
   // Обычный прогресс лежит отдельно от дебага, чтобы проверка юнитов его не затёрла.
+  // У каждой сложности свой слот: иначе новая ступень затирала бы чужие уровни.
   protected storageKey(): string {
-    return this.sandbox ? CAMPAIGN_KEY + ':sandbox' : CAMPAIGN_KEY;
+    return CAMPAIGN_KEY + ':' + this.slot;
   }
 
   protected empty(): SavedProgress {

@@ -15,7 +15,7 @@ import { BattleEffects } from '@/sounds/BattleEffects';
 import { BattleMusic } from '@/sounds/BattleMusic';
 import { EffectsVolume } from '@/sounds/EffectsVolume';
 import { MusicVolume } from '@/sounds/MusicVolume';
-import { Campaign } from '@/saves/campaignResume';
+import { Campaign, campaignSlots } from '@/saves/campaignResume';
 import { DebugCombatSave } from '@/saves/DebugCombatSave';
 import { DebugProgressSave } from '@/saves/DebugProgressSave';
 import { CombatSave } from '@/saves/CombatSave';
@@ -50,12 +50,11 @@ export class GameSceneFactory {
   // Порядок важен: Phaser стартует первую сцену. Бой — готовый объект с зависимостями.
   static scenes(): Phaser.Scene[] {
     const debug = isDebugRun();
-    const slot = (sandbox: boolean) => ({
-      combatSave: debug ? new DebugCombatSave(sandbox) : new CombatSave(sandbox),
-      progressSave: debug ? new DebugProgressSave(sandbox) : new ProgressSave(sandbox),
-    });
     const campaign = new Campaign(
-      slot(false), slot(true),
+      campaignSlots((id) => ({
+        combatSave: debug ? new DebugCombatSave(id) : new CombatSave(id),
+        progressSave: debug ? new DebugProgressSave(id) : new ProgressSave(id),
+      })),
       debug
         ? () => (DebugEnemyFactory.likeGameWaves() ? SANDBOX_LAST_WAVE : LAST_DEBUG_INTRO)
         : SANDBOX_LAST_WAVE,

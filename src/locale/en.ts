@@ -12,8 +12,6 @@ export const en: Locale = {
 
   menu: {
     title: 'TANK\nPENETRATION',
-    resumeSandbox: 'RESUME SANDBOX',
-    continue: 'CONTINUE',
     newGame: 'NEW GAME',
     settings: 'SETTINGS',
   },
@@ -130,7 +128,8 @@ export const en: Locale = {
       easy: 'EASY',
       hard: 'HARD',
     },
-    sandboxHint: (wave) => `All prices 1. Ends after wave ${wave}. Separate save.`,
+    sandboxHint: (wave) => `All prices 1. Ends after wave ${wave}.`,
+    resume: 'Continue',
     briefTitle: 'BASICS',
     brief:
       'The tank stands on the left. The mouse aims the turret, the left button fires.\n\n'

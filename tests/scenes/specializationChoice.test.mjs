@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from '../load.mjs';
 
-const combatKey = 'tank-penetration-combat:v1';
+const combatKey = 'tank-penetration-combat:v1:normal';
 const difficultyKey = 'tank-penetration-difficulty:v1';
 
 async function loadGame(debug = false) {

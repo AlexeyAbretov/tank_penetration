@@ -1,22 +1,30 @@
-// Меню и бой выбирают одну из двух независимых пар сохранений.
+// Меню и бой выбирают слот сложности. У каждой ступени своя партия и свой прогресс.
 
-import { selectSandbox, setDifficulty, type DifficultyId } from '@/difficulty';
+import {
+  SAVE_SLOT_IDS,
+  setDifficulty,
+  storedCampaignSlot,
+  type SaveSlotId,
+} from '@/difficulty';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
 import type { CombatSave } from './CombatSave';
+import { migrateLegacyCampaignSaves } from './legacySlots';
 import type { ProgressSave } from './ProgressSave';
 
 type Slot = { combatSave: CombatSave; progressSave: ProgressSave };
 
 export class Campaign {
+  private activeId: SaveSlotId;
   private active: Slot;
 
   constructor(
-    private readonly main: Slot,
-    private readonly sandbox: Slot,
+    private readonly slots: Record<SaveSlotId, Slot>,
     private readonly lastWave: number | (() => number),
     readonly baseHp: typeof TankBaseHp = TankBaseHp,
   ) {
-    this.active = main;
+    migrateLegacyCampaignSaves();
+    this.activeId = storedCampaignSlot();
+    this.active = slots[this.activeId];
   }
 
   get combatSave(): CombatSave {
@@ -29,27 +37,27 @@ export class Campaign {
 
   get waveLimit(): number {
     const last = typeof this.lastWave === 'function' ? this.lastWave() : this.lastWave;
-    return this.active === this.sandbox ? last : Infinity;
+    return this.activeId === 'sandbox' ? last : Infinity;
   }
 
   isFinalWave(wave: number): boolean {
     return wave >= this.waveLimit;
   }
 
-  canResumeCampaign(sandbox = this.active === this.sandbox): boolean {
-    const slot = sandbox ? this.sandbox : this.main;
+  canResumeCampaign(id: SaveSlotId = this.activeId): boolean {
+    const slot = this.slots[id];
     return slot.combatSave.load() !== null || slot.progressSave.load().awaitingShop;
   }
 
-  resume(sandbox: boolean): void {
-    this.active = sandbox ? this.sandbox : this.main;
-    selectSandbox(sandbox);
+  resume(id: SaveSlotId): void {
+    this.activeId = id;
+    this.active = this.slots[id];
+    setDifficulty(id);
     this.syncHp();
   }
 
-  startNewCampaign(id: DifficultyId): void {
-    this.active = id === 'sandbox' ? this.sandbox : this.main;
-    setDifficulty(id);
+  startNewCampaign(id: SaveSlotId): void {
+    this.resume(id);
     this.progressSave.reset();
     this.syncHp();
     this.combatSave.clear();
@@ -58,4 +66,10 @@ export class Campaign {
   syncHp(): void {
     this.baseHp.syncProgress(this.progressSave.load().hp);
   }
+}
+
+export function campaignSlots(
+  make: (id: SaveSlotId) => Slot,
+): Record<SaveSlotId, Slot> {
+  return Object.fromEntries(SAVE_SLOT_IDS.map((id) => [id, make(id)])) as Record<SaveSlotId, Slot>;
 }

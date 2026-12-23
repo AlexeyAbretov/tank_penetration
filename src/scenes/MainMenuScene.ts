@@ -1,4 +1,4 @@
-// Главное меню после предзагрузки. Продолжить — та же партия. Новая игра — выбор сложности и чистый прогресс.
+// Главное меню после предзагрузки. Новая игра открывает сложность: плашка начинает ступень сначала, кнопка справа продолжает запись.
 
 import Phaser from 'phaser';
 import type { Campaign } from '@/saves/campaignResume';
@@ -25,11 +25,8 @@ export class MainMenuScene extends Phaser.Scene {
   private effectsPreviewAt = 0;
   private pauseKey?: Phaser.Input.Keyboard.Key;
   private title!: Phaser.GameObjects.Text;
-  private sandboxButton!: { root: Phaser.GameObjects.Container; label: Phaser.GameObjects.Text };
-  private continueLabel!: Phaser.GameObjects.Text;
   private newGameLabel!: Phaser.GameObjects.Text;
   private settingsLabel!: Phaser.GameObjects.Text;
-  private continueRoot!: Phaser.GameObjects.Container;
   private newGameRoot!: Phaser.GameObjects.Container;
   private settingsRoot!: Phaser.GameObjects.Container;
   private backdrop!: Phaser.GameObjects.Image;
@@ -60,11 +57,6 @@ export class MainMenuScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(3);
-
-    const continueBtn = this.makeButton(0, 0, () => this.continueGame(false));
-    this.sandboxButton = this.makeButton(0, 0, () => this.continueGame(true));
-    this.continueRoot = continueBtn.root;
-    this.continueLabel = continueBtn.label;
 
     const newGameBtn = this.makeButton(0, 0, () => this.askNewGame());
     this.newGameRoot = newGameBtn.root;
@@ -106,7 +98,7 @@ export class MainMenuScene extends Phaser.Scene {
       this.pauseKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
     }
 
-    this.refreshContinue();
+    this.layoutMenu();
     this.applyLanguage();
     this.bindEvents();
   }
@@ -135,8 +127,7 @@ export class MainMenuScene extends Phaser.Scene {
     this.title.setPosition(cx, cy - 184);
     this.versionText.setPosition(cx, cy + 240);
     let y = cy - 66;
-    for (const root of [this.continueRoot, this.sandboxButton.root, this.newGameRoot, this.settingsRoot]) {
-      if (!root.visible) continue;
+    for (const root of [this.newGameRoot, this.settingsRoot]) {
       root.setPosition(cx, y);
       y += BUTTON_STEP;
     }
@@ -176,17 +167,9 @@ export class MainMenuScene extends Phaser.Scene {
     return { root, label };
   }
 
-  private refreshContinue(): void {
-    this.continueRoot.setVisible(this.campaign.canResumeCampaign(false));
-    this.sandboxButton.root.setVisible(this.campaign.canResumeCampaign(true));
-    this.layoutMenu();
-  }
-
   private applyLanguage(): void {
     const copy = t().menu;
     this.title.setText(copy.title);
-    this.continueLabel.setText(copy.continue);
-    this.sandboxButton.label.setText(copy.resumeSandbox);
     this.newGameLabel.setText(copy.newGame);
     this.settingsLabel.setText(copy.settings);
     this.difficulty.applyLanguage();
@@ -218,11 +201,7 @@ export class MainMenuScene extends Phaser.Scene {
     this.previewImpacts?.play();
   }
 
-  private continueGame(sandbox: boolean): void {
-    if (this.settingsOpen || this.difficulty.isOpen()) {
-      return;
-    }
-    this.campaign.resume(sandbox);
+  private enterRun(): void {
     this.scene.start(GAME_SCENE);
   }
 
@@ -233,9 +212,16 @@ export class MainMenuScene extends Phaser.Scene {
     this.difficulty.open(
       (id) => {
         this.campaign.startNewCampaign(id);
-        this.scene.start(GAME_SCENE);
+        this.enterRun();
       },
       () => this.difficulty.hide(),
+      {
+        canResume: (id) => this.campaign.canResumeCampaign(id),
+        onResume: (id) => {
+          this.campaign.resume(id);
+          this.enterRun();
+        },
+      },
     );
   }
 }
