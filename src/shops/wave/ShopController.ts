@@ -194,17 +194,17 @@ export class ShopController {
     if (!this.shopOpen || this.paused) {
       return;
     }
-    const tank: WaveLevel[] = [
-      'damageLevel', 'fireRateLevel', 'aimSpeedLevel', 'blastLevel', 'flightLevel', 'knockbackLevel',
-    ];
+    const tankRest: WaveLevel[] = ['blastLevel', 'flightLevel', 'knockbackLevel'];
     const gun: WaveLevel[] = ['mgDamageLevel', 'mgFireRateLevel', 'mgFlightLevel'];
     const buyFirst = (keys: WaveLevel[]) => keys.some(key => this.tryUpgrade(key));
+    // Урон, перезарядка и поворот держатся рядом: шаг берёт самое дешёвое из трёх.
+    const buyTank = () => this.buyCheapestCore() || buyFirst(tankRest);
 
     let tankBuys = 0;
     for (;;) {
       if (this.purchases.machineGunOwned && tankBuys >= 3 && buyFirst(gun)) {
         tankBuys = 0;
-      } else if (buyFirst(tank)) {
+      } else if (buyTank()) {
         tankBuys += 1;
       } else if (this.purchases.machineGunOwned && buyFirst(gun)) {
         tankBuys = 0;
@@ -213,6 +213,22 @@ export class ShopController {
       }
     }
     this.refresh();
+  }
+
+  // При равной цене сначала урон, затем поворот, затем перезарядка.
+  private buyCheapestCore(): boolean {
+    const keys: WaveLevel[] = ['damageLevel', 'aimSpeedLevel', 'fireRateLevel'];
+    let best: WaveLevel | undefined;
+    let bestPrice = Infinity;
+    const coins = this.economy.getCoins();
+    for (const key of keys) {
+      const offer = waveUpgrade(key, this.purchases, this.bonuses, coins);
+      if (offer.canBuy && offer.price < bestPrice) {
+        best = key;
+        bestPrice = offer.price;
+      }
+    }
+    return best !== undefined && this.tryUpgrade(best);
   }
 
   // «Следующая волна». На паузе кнопка молчит: иначе бой стартовал бы под плашкой «ПАУЗА».

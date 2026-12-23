@@ -212,8 +212,8 @@ test('автопокупка чередует три улучшения танк
   wave.setPaused(false);
   wave.spendTankThenGun();
   assert.equal(changes.length, 1);
-  const { damage, mgDamage, fireRate } = changes[0];
-  assert.deepEqual([damage, mgDamage, fireRate, wallet.coins], [3, 1, 0, 2]);
+  const { damage, mgDamage, fireRate, aimSpeed } = changes[0];
+  assert.deepEqual([damage, aimSpeed, mgDamage, fireRate, wallet.coins], [2, 2, 1, 0, 0]);
 
   // До следующей покупки танка не хватает монет, пулемёт может получить их сразу.
   wallet.coins = 3;
@@ -227,7 +227,33 @@ test('автопокупка чередует три улучшения танк
   assert.equal(wallet.coins, 0);
 });
 
-test('автопокупка берёт поворот после перезарядки и раньше взрыва', () => {
+test('автопокупка из урона, перезарядки и поворота берёт самое дешёвое, при равенстве сначала урон', () => {
+  const equal = shops({ coins: 3 });
+  equal.wave.spendTankThenGun();
+  assert.deepEqual(
+    [equal.wave.purchases.damageLevel, equal.wave.purchases.aimSpeedLevel, equal.wave.purchases.fireRateLevel],
+    [1, 0, 0],
+  );
+
+  const afterDamage = shops({ coins: 3 });
+  afterDamage.wave.purchases.damageLevel = 2;
+  afterDamage.wave.spendTankThenGun();
+  assert.deepEqual(
+    [afterDamage.wave.purchases.damageLevel, afterDamage.wave.purchases.aimSpeedLevel, afterDamage.wave.purchases.fireRateLevel],
+    [2, 1, 0],
+  );
+
+  const cheaperFire = shops({ coins: 3 });
+  cheaperFire.wave.purchases.damageLevel = 10;
+  cheaperFire.wave.purchases.aimSpeedLevel = 4;
+  cheaperFire.wave.spendTankThenGun();
+  assert.deepEqual(
+    [cheaperFire.wave.purchases.damageLevel, cheaperFire.wave.purchases.aimSpeedLevel, cheaperFire.wave.purchases.fireRateLevel],
+    [10, 4, 1],
+  );
+});
+
+test('автопокупка берёт поворот раньше взрыва, если тройка уже недоступна', () => {
   const { wave, wallet, changes } = shops({ coins: 3 });
   wave.purchases.damageLevel = 10;
   wave.purchases.fireRateLevel = fixture.Tank.maxFireRateLevel(0);
@@ -235,6 +261,16 @@ test('автопокупка берёт поворот после перезар
   assert.equal(changes.length, 1);
   assert.equal(changes[0].aimSpeed, 1);
   assert.equal(changes[0].blast, 0);
+  assert.equal(wallet.coins, 0);
+});
+
+test('автопокупка переходит ко взрыву, когда урон, перезарядка и поворот уже нельзя купить', () => {
+  const { wave, wallet } = shops({ coins: 3 });
+  wave.purchases.damageLevel = 10;
+  wave.purchases.fireRateLevel = fixture.Tank.maxFireRateLevel(0);
+  wave.purchases.aimSpeedLevel = fixture.Tank.maxShopAimSpeedLevel(0);
+  wave.spendTankThenGun();
+  assert.equal(wave.purchases.blastLevel, 1);
   assert.equal(wallet.coins, 0);
 });
 
