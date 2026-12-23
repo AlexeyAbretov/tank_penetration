@@ -8,6 +8,9 @@ import {
   SHELL_PAINT,
   TANK_GUN_FRAME,
   TANK_CRIT_FRAME,
+  TANK_DOUBLE_SHOT_FRAME,
+  TANK_CASSETTE_JACKET_FRAME,
+  TANK_CASSETTE_CRATE_FRAME,
   MUZZLE_FRAME,
   TANK_HULL_FRAME,
   TANK_TURRET_FRAME,
@@ -214,6 +217,22 @@ export class Tank extends GameObjects.Container {
     beamH: 5,
     lensY: 4,
   };
+  // Двойной ствол встаёт на место базовой трубы. originY держит верхнюю трубу на оси прицела.
+  static readonly doubleShotLook = {
+    originX: 1 / TANK_DOUBLE_SHOT_FRAME.w,
+    originY: 6 / TANK_DOUBLE_SHOT_FRAME.h,
+  };
+  // Кожух едет со стволом и на пиксель шире трубы. Ящик стоит на корме башни.
+  static readonly cassetteLook = {
+    jacketAlong: 10,
+    jacketRise: 1,
+    jacketOriginX: 0,
+    jacketOriginY: 0,
+    crateX: -50,
+    crateY: -20,
+    crateOriginX: 0,
+    crateOriginY: 0,
+  };
   static readonly critBeamKey = 'tank-crit-beam';
   // Крыша кормы башни, в пикселях кадра. Дуло справа, корма слева от оси.
   static readonly shellPort = { x: 16, y: 9 };
@@ -272,6 +291,44 @@ export class Tank extends GameObjects.Container {
       look.originX,
       look.originY,
       TANK_CRIT_FRAME,
+    );
+  }
+
+  // Двойной ствол в координатах прицела. Дуло садится на правый край этой картинки.
+  static doubleShotGunBox(imageX: number, imageY: number): PartBox {
+    const look = Tank.doubleShotLook;
+    return Tank.boxAround(imageX, imageY, look.originX, look.originY, TANK_DOUBLE_SHOT_FRAME);
+  }
+
+  // Дуло сидит у правого края нарисованной трубы с той же щелью, что у базового ствола.
+  static muzzleAlong(box: PartBox, gunX: number): number {
+    const base = Tank.gunBox(gunX, 0);
+    const inset = base.x + base.w - gunX - Tank.layout.muzzleLength;
+    return box.x + box.w - gunX - inset;
+  }
+
+  // Кожух чуть выше и ниже трубы, дуло справа остаётся открытым.
+  static cassetteJacketBox(gunX: number, gunY: number): PartBox {
+    const look = Tank.cassetteLook;
+    const top = gunY - Tank.layout.gunOriginY * TANK_GUN_FRAME.h - look.jacketRise;
+    return Tank.boxAround(
+      gunX + look.jacketAlong,
+      top,
+      look.jacketOriginX,
+      look.jacketOriginY,
+      TANK_CASSETTE_JACKET_FRAME,
+    );
+  }
+
+  // Ящик на корме башни. Откат ствола его не сдвигает.
+  static cassetteCrateBox(): PartBox {
+    const look = Tank.cassetteLook;
+    return Tank.boxAround(
+      look.crateX,
+      look.crateY,
+      look.crateOriginX,
+      look.crateOriginY,
+      TANK_CASSETTE_CRATE_FRAME,
     );
   }
 
@@ -348,6 +405,9 @@ export class Tank extends GameObjects.Container {
     'tank-gun': 'assets/tank/tank-gun.png',
     'tank-wreck': 'assets/tank/tank-wreck.png',
     'tank-crit-designator': 'assets/tank/tank-crit-designator.png',
+    'tank-double-shot-barrel': 'assets/tank/tank-double-shot-barrel.png',
+    'tank-cassette-jacket': 'assets/tank/tank-cassette-jacket.png',
+    'tank-cassette-crate': 'assets/tank/tank-cassette-crate.png',
   } as const;
 
   // GameScene и студия зовут до create.
@@ -362,6 +422,8 @@ export class Tank extends GameObjects.Container {
   private readonly hull: Phaser.GameObjects.Image;
   private readonly turret: Phaser.GameObjects.Image;
   private readonly gun: Phaser.GameObjects.Image;
+  // Какая труба сейчас на стволе. Заглушка картинки ключ текстуры не хранит.
+  private gunKey = 'tank-gun';
   // После гибели корпус уже спрятан, повторный die ничего не делает.
   private dead = false;
 
@@ -384,8 +446,8 @@ export class Tank extends GameObjects.Container {
   private cooldown = 0;
   // Взятые специализации, которые танк уже показывает. Сборку танк не читает.
   private lookIds: SpecializationId[] = [];
-  // Картинки навесок. Пока файла нет, список пуст, состав всё равно хранится.
-  private readonly lookSprites = new Map<SpecializationId, Phaser.GameObjects.Image>();
+  // Картинки навесок. У кассеты две: кожух и ящик. Пока файла нет, список пуст.
+  private readonly lookSprites = new Map<SpecializationId, Phaser.GameObjects.Image[]>();
   // Луч крита. Цель не выбирает и пули не ловит.
   private critBeam?: Phaser.GameObjects.Image;
   // Длина видимого луча. Бой передаёт готовое число до передней грани первой фигуры.
@@ -488,7 +550,7 @@ export class Tank extends GameObjects.Container {
     if (Tank.inBox(aim.x, aim.y, Tank.turretBox())) {
       return true;
     }
-    if (Tank.inBox(aim.x, aim.y, Tank.gunBox(this.gun.x, this.gun.y))) {
+    if (Tank.inBox(aim.x, aim.y, this.shownGunBox)) {
       return true;
     }
     return this.turretHitBoxes.some((box) => Tank.inBox(aim.x, aim.y, box));
@@ -509,13 +571,33 @@ export class Tank extends GameObjects.Container {
     return { x: this.gun.x, y: this.gun.y };
   }
 
+  // Прямоугольник той трубы, которая сейчас нарисована. Двойной выстрел подменяет картинку.
+  get shownGunBox(): PartBox {
+    if (this.showsDoubleShotGun()) {
+      return Tank.doubleShotGunBox(this.gun.x, this.gun.y);
+    }
+    return Tank.gunBox(this.gun.x, this.gun.y);
+  }
+
+  // Длина до дула той трубы, которая сейчас на стволе. Скорость полёта считает путь от базового muzzleLength.
+  get shownMuzzleLength(): number {
+    return Tank.muzzleAlong(this.shownGunBox, this.gun.x);
+  }
+
   // Дополнительные прямоугольники башни. Пуля в такую деталь тоже попадает в танк.
   // Луч крита сюда не входит: он только рисует прицел.
   get turretHitBoxes(): readonly PartBox[] {
-    if (!this.lookSprites.has('crit')) {
+    const extra: PartBox[] = [];
+    if (this.lookSprites.has('crit')) {
+      extra.push(Tank.critDesignatorBox(this.gun.x, this.gun.y));
+    }
+    if (this.lookSprites.has('cassette')) {
+      extra.push(Tank.cassetteJacketBox(this.gun.x, this.gun.y), Tank.cassetteCrateBox());
+    }
+    if (!extra.length) {
       return this.turretHits;
     }
-    return [...this.turretHits, Tank.critDesignatorBox(this.gun.x, this.gun.y)];
+    return [...this.turretHits, ...extra];
   }
 
   // Начало луча в мире, вместе с тряской. Дуло выстрела сдвиг не берёт: картинка луча едет с башней.
@@ -552,8 +634,10 @@ export class Tank extends GameObjects.Container {
     paintQuiet(this.hull, quiet);
     paintQuiet(this.turret, quiet);
     paintQuiet(this.gun, quiet);
-    for (const sprite of this.lookSprites.values()) {
-      paintQuiet(sprite, quiet);
+    for (const sprites of this.lookSprites.values()) {
+      for (const sprite of sprites) {
+        paintQuiet(sprite, quiet);
+      }
     }
     this.syncLookMounts();
   }
@@ -568,6 +652,7 @@ export class Tank extends GameObjects.Container {
     }
     this.lookIds = ids.slice();
     this.syncLookSprites();
+    this.syncGunLook();
     this.syncLookMounts();
   }
 
@@ -577,9 +662,11 @@ export class Tank extends GameObjects.Container {
 
   // Снимает детали, которых больше нет в списке, и ставит недостающие.
   private syncLookSprites(): void {
-    for (const [id, sprite] of this.lookSprites) {
+    for (const [id, sprites] of this.lookSprites) {
       if (!this.lookIds.includes(id)) {
-        sprite.destroy();
+        for (const sprite of sprites) {
+          sprite.destroy();
+        }
         this.lookSprites.delete(id);
         if (id === 'crit') {
           this.clearCritBeam();
@@ -590,26 +677,100 @@ export class Tank extends GameObjects.Container {
       if (this.lookSprites.has(id)) {
         continue;
       }
-      const sprite = this.mountLook(id);
-      if (!sprite) {
+      const sprites = this.mountLook(id);
+      if (!sprites.length) {
         continue;
       }
-      paintQuiet(sprite, this.quiet);
-      this.lookSprites.set(id, sprite);
+      for (const sprite of sprites) {
+        paintQuiet(sprite, this.quiet);
+      }
+      this.lookSprites.set(id, sprites);
     }
   }
 
   // Пока картинки специализации нет, навеска на поле не появляется.
-  private mountLook(id: SpecializationId): Phaser.GameObjects.Image | undefined {
-    if (id !== 'crit' || !this.scene.textures.exists('tank-crit-designator')) {
-      return undefined;
+  private mountLook(id: SpecializationId): Phaser.GameObjects.Image[] {
+    if (id === 'crit') {
+      return this.mountCritLook();
+    }
+    if (id === 'doubleShot') {
+      return [];
+    }
+    if (id === 'cassette') {
+      return this.mountCassetteLook();
+    }
+    return [];
+  }
+
+  private mountCritLook(): Phaser.GameObjects.Image[] {
+    if (!this.scene.textures.exists('tank-crit-designator')) {
+      return [];
     }
     const look = Tank.critLook;
     const sprite = this.scene.add.image(0, 0, 'tank-crit-designator');
     sprite.setOrigin(look.originX, look.originY);
     this.aim.add(sprite);
     this.mountCritBeam();
-    return sprite;
+    return [sprite];
+  }
+
+  // Двойной выстрел меняет саму трубу. Отдельной навески под стволом нет.
+  private showsDoubleShotGun(): boolean {
+    return this.lookIds.includes('doubleShot') && this.gunKey === 'tank-double-shot-barrel';
+  }
+
+  // Пока картинки вложения нет, остаётся базовый ствол. Снятие слота возвращает tank-gun.
+  private syncGunLook(): void {
+    const dual = this.lookIds.includes('doubleShot') && this.scene.textures.exists('tank-double-shot-barrel');
+    const key = dual ? 'tank-double-shot-barrel' : 'tank-gun';
+    if (this.gunKey !== key) {
+      this.gun.setTexture(key);
+      this.gunKey = key;
+    }
+    // После смены кадра размер спрайта должен совпасть с новой картинкой, иначе ствол пропадает.
+    if (typeof this.gun.setSizeToFrame === 'function') {
+      this.gun.setSizeToFrame();
+    }
+    const frame = this.gun.frame;
+    if (dual && frame && (!frame.cutWidth || !frame.cutHeight)) {
+      this.gun.setTexture('tank-gun');
+      this.gunKey = 'tank-gun';
+      if (typeof this.gun.setSizeToFrame === 'function') {
+        this.gun.setSizeToFrame();
+      }
+      this.gun.setOrigin(Tank.layout.gunOriginX, Tank.layout.gunOriginY);
+      return;
+    }
+    if (this.gunKey === 'tank-double-shot-barrel') {
+      this.gun.setOrigin(Tank.doubleShotLook.originX, Tank.doubleShotLook.originY);
+      return;
+    }
+    this.gun.setOrigin(Tank.layout.gunOriginX, Tank.layout.gunOriginY);
+  }
+
+  // Кожух сразу поверх ствола, ящик на корме под пушкой. Целеуказатель остаётся сверху.
+  private mountCassetteLook(): Phaser.GameObjects.Image[] {
+    const sprites: Phaser.GameObjects.Image[] = [];
+    const look = Tank.cassetteLook;
+    if (this.scene.textures.exists('tank-cassette-jacket')) {
+      const jacket = this.scene.add.image(0, 0, 'tank-cassette-jacket');
+      jacket.setOrigin(look.jacketOriginX, look.jacketOriginY);
+      this.placeOnAim(jacket, 'over');
+      sprites.push(jacket);
+    }
+    if (this.scene.textures.exists('tank-cassette-crate')) {
+      const crate = this.scene.add.image(look.crateX, look.crateY, 'tank-cassette-crate');
+      crate.setOrigin(look.crateOriginX, look.crateOriginY);
+      this.placeOnAim(crate, 'under');
+      sprites.push(crate);
+    }
+    return sprites;
+  }
+
+  // under — под стволом, over — сразу поверх ствола, не закрывая уже висящий целеуказатель.
+  private placeOnAim(sprite: Phaser.GameObjects.Image, layer: 'under' | 'over'): void {
+    const gunIndex = this.aim.getIndex(this.gun);
+    this.aim.addAt(sprite, layer === 'under' ? gunIndex : gunIndex + 1);
   }
 
   // Луч сидит в контейнере прицела: крутится с башней и едет с тряской.
@@ -643,21 +804,29 @@ export class Tank extends GameObjects.Container {
     beam.setCrop(0, 0, reach, look.beamH);
   }
 
-  // Ствол на откате увозит целеуказатель и начало луча.
+  // Ствол на откате увозит целеуказатель, кожух и начало луча.
+  // Ящик кассеты стоит на башне и с откатом не едет.
   private syncLookMounts(): void {
-    const sprite = this.lookSprites.get('crit');
-    if (!sprite) {
-      return;
+    const gunX = this.gun.x;
+    const gunY = this.gun.y;
+    const crit = this.lookSprites.get('crit')?.[0];
+    if (crit) {
+      const look = Tank.critLook;
+      crit.setPosition(gunX + look.along, gunY - look.rise);
     }
-    const look = Tank.critLook;
-    sprite.setPosition(this.gun.x + look.along, this.gun.y - look.rise);
-    if (!this.critBeam) {
-      return;
+    if (this.critBeam) {
+      const from = Tank.critBeamAt(gunX, gunY);
+      this.critBeam.setPosition(from.x, from.y);
+      // На паузе серый танк луч гасит: зелёная линия иначе спорила бы с тинтом.
+      this.critBeam.setVisible(!this.quiet);
     }
-    const from = Tank.critBeamAt(this.gun.x, this.gun.y);
-    this.critBeam.setPosition(from.x, from.y);
-    // На паузе серый танк луч гасит: зелёная линия иначе спорила бы с тинтом.
-    this.critBeam.setVisible(!this.quiet);
+    for (const sprite of this.lookSprites.get('cassette') ?? []) {
+      if (sprite.texture.key !== 'tank-cassette-jacket') {
+        continue;
+      }
+      const box = Tank.cassetteJacketBox(gunX, gunY);
+      sprite.setPosition(box.x, box.y);
+    }
   }
 
   private clearCritBeam(): void {
@@ -667,8 +836,10 @@ export class Tank extends GameObjects.Container {
   }
 
   private clearLookSprites(): void {
-    for (const sprite of this.lookSprites.values()) {
-      sprite.destroy();
+    for (const sprites of this.lookSprites.values()) {
+      for (const sprite of sprites) {
+        sprite.destroy();
+      }
     }
     this.lookSprites.clear();
     this.clearCritBeam();
@@ -794,6 +965,7 @@ export class Tank extends GameObjects.Container {
     this.scene.tweens.killTweensOf(this.gun);
     this.clearLookSprites();
     this.lookIds = [];
+    this.syncGunLook();
     for (const child of [...this.list]) {
       const node = child as unknown as Phaser.GameObjects.Components.Visible;
       node.setVisible(false);
@@ -822,15 +994,15 @@ export class Tank extends GameObjects.Container {
     ejectCasing(this.scene, port.x, port.y, angle, this.depth, brass.scale, brass.heft);
   }
 
-  // Второй снаряд двойного выстрела выходит из текущего дула, без новой гильзы и отката.
+  // Второй снаряд двойного выстрела выходит из дула текущей трубы, без новой гильзы и отката.
   currentMuzzle(): { x: number; y: number; angle: number } {
     return this.getMuzzle();
   }
 
-  // Мировые координаты конца ствола.
+  // Мировые координаты конца той трубы, которая сейчас нарисована.
   private getMuzzle(): { x: number; y: number; angle: number } {
     const angle = this.aim.rotation;
-    const point = Tank.mounted(angle, this.gun.x + Tank.layout.muzzleLength, this.gun.y);
+    const point = Tank.mounted(angle, this.gun.x + this.shownMuzzleLength, this.gun.y);
     return {
       x: this.x + point.x,
       y: this.y + point.y,
@@ -844,7 +1016,16 @@ export class Tank extends GameObjects.Container {
       this.createShell(scene);
     }
     this.ensureCritBeam(scene);
-    for (const key of ['tank-hull', 'tank-turret', 'tank-gun', Tank.wreckKey, 'tank-crit-designator']) {
+    for (const key of [
+      'tank-hull',
+      'tank-turret',
+      'tank-gun',
+      Tank.wreckKey,
+      'tank-crit-designator',
+      'tank-double-shot-barrel',
+      'tank-cassette-jacket',
+      'tank-cassette-crate',
+    ]) {
       if (scene.textures.exists(key)) {
         setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
       }

@@ -1,6 +1,7 @@
 // Дебаг-партия. Тот же формат, что у обычной, но свой ключ в localStorage.
 // Пустая запись уже с купленными постройками и способностями.
 // Монеты за них не списываются: магазин просто поднимает флаги через restore.
+// Этот пустой прогон не считается сохранением: «Продолжить» смотрит hasStoredRun().
 
 import { ENEMY_HASTE } from '@/gameConfig';
 import { TankDebugBaseHp } from '@/entities/tank/TankDebugBaseHp';

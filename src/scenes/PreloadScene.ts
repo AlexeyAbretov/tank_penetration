@@ -1,18 +1,23 @@
 // Очередь картинок и звуков. Полоса в index.html смотрит сюда, а не в бой.
-// После загрузки — главное меню. restart() боя сюда не возвращает.
+// После загрузки — меню, либо тот же бой, если вкладка перезагрузилась из партии.
+// restart() боя сюда не возвращает.
 
 import Phaser from 'phaser';
-import type { GameHud } from '@/ui/hud/GameHud';
 import { preloadImages } from '@/images/imagePreloader';
+import type { Campaign } from '@/saves/campaignResume';
 import { preloadSounds } from '@/sounds/soundPreloader';
-import { MENU_SCENE, PRELOAD_SCENE } from './sceneKeys';
+import type { GameHud } from '@/ui/hud/GameHud';
+import { GAME_SCENE, MENU_SCENE, PRELOAD_SCENE } from './sceneKeys';
 
 type HudCtor = (new (...args: never[]) => GameHud) & {
   preload(scene: Phaser.Scene): void;
 };
 
 export class PreloadScene extends Phaser.Scene {
-  constructor(private readonly Hud: HudCtor) {
+  constructor(
+    private readonly Hud: HudCtor,
+    private readonly campaign: Campaign,
+  ) {
     super(PRELOAD_SCENE);
   }
 
@@ -23,6 +28,6 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.scene.start(MENU_SCENE);
+    this.scene.start(this.campaign.resumeHeldRun() ? GAME_SCENE : MENU_SCENE);
   }
 }

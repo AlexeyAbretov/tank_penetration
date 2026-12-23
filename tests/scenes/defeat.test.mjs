@@ -10,6 +10,7 @@ const { tankBoom } = await load('./src/gfx/tankBoom.ts');
 function sprite() {
   const node = {
     setOrigin() { return node; },
+    setTexture() { return node; },
     setDepth() { return node; },
     setScale() { return node; },
     setBlendMode() { return node; },

@@ -74,3 +74,44 @@ test('откат ствола сдвигает целеуказатель вме
   assert.equal(kicked.x, rest.x - Tank.recoilSlide.kick);
   assert.equal(kicked.y, rest.y);
 });
+
+test('двойной выстрел ставит картинку вложения на место ствола и выносит дуло к её концу', () => {
+  assert.equal(Tank.layout.muzzleLength, 54);
+  const layout = Tank.layout;
+  const gunX = layout.gunX - layout.seatX;
+  const gunY = layout.gunY - layout.seatY;
+  const gun = Tank.gunBox(gunX, gunY);
+  const dual = Tank.doubleShotGunBox(gunX, gunY);
+  assert.equal(dual.w, gun.w * 2);
+  assert.equal(dual.h, 14);
+  assert.equal(dual.x, gun.x);
+  assert.ok(dual.x + dual.w > gun.x + gun.w);
+  assert.ok(Tank.doubleShotLook.originY < layout.gunOriginY);
+  assert.equal(Tank.inBox(gunX, gunY, dual), true);
+  const kicked = Tank.doubleShotGunBox(gunX - Tank.recoilSlide.kick, gunY);
+  assert.equal(kicked.x, dual.x - Tank.recoilSlide.kick);
+  assert.equal(Tank.muzzleAlong(gun, gunX), Tank.layout.muzzleLength);
+  const inset = gun.x + gun.w - gunX - Tank.layout.muzzleLength;
+  assert.equal(Tank.muzzleAlong(dual, gunX), dual.x + dual.w - gunX - inset);
+  assert.ok(Tank.muzzleAlong(dual, gunX) > Tank.layout.muzzleLength);
+  assert.equal(Tank.muzzleAt(0).x, Tank.mounted(0, gunX + Tank.layout.muzzleLength, gunY).x);
+});
+
+test('кассета вешает кожух на ствол и ящик на корму башни', () => {
+  const layout = Tank.layout;
+  const gunX = layout.gunX - layout.seatX;
+  const gunY = layout.gunY - layout.seatY;
+  const gun = Tank.gunBox(gunX, gunY);
+  const jacket = Tank.cassetteJacketBox(gunX, gunY);
+  const crate = Tank.cassetteCrateBox();
+  const turret = Tank.turretBox();
+  assert.ok(jacket.y < gun.y);
+  assert.ok(jacket.y + jacket.h > gun.y + gun.h);
+  assert.ok(jacket.x > gun.x);
+  assert.ok(jacket.x + jacket.w < gun.x + gun.w);
+  assert.ok(crate.x < turret.x);
+  assert.ok(crate.x + crate.w < turret.x + turret.w / 2);
+  const kicked = Tank.cassetteJacketBox(gunX - Tank.recoilSlide.kick, gunY);
+  assert.equal(kicked.x, jacket.x - Tank.recoilSlide.kick);
+  assert.equal(Tank.cassetteCrateBox().x, crate.x);
+});

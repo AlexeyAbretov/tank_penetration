@@ -83,6 +83,6 @@ export class GameSceneFactory {
       fieldLook: debug ? debugFieldGear : undefined,
     });
     const menu = new MainMenuScene(campaign, musicGain, effectsGain);
-    return [new BootScene(), new PreloadScene(Hud), menu, game];
+    return [new BootScene(), new PreloadScene(Hud, campaign), menu, game];
   }
 }

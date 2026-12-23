@@ -56,7 +56,7 @@ const config: Phaser.Types.Core.GameConfig = {
       debug: false,
     },
   },
-  // boot → preload → меню → бой.
+  // boot → preload → меню → бой. Перезагрузка из партии после preload сразу возвращает бой.
   scene: GameSceneFactory.scenes(),
   callbacks: {
     // Холст уже есть, сцена стоит в очереди файлов. Полоса живёт поверх, пока поле не собрано.

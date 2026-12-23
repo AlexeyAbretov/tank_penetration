@@ -63,6 +63,8 @@ export class GameScene extends Phaser.Scene {
     this.run.hud.onCombatInfo(() => this.syncMode());
     this.run.hud.onDifficultyDiff(() => this.syncMode());
     this.continueRun(this.profile.campaign.combatSave.load());
+    // Пока партия на экране, перезагрузка вкладки вернёт этот слот, а не меню.
+    this.profile.campaign.holdRun();
     if (!this.defeatShop) {
       this.run.snapshot.enable();
     }
@@ -494,6 +496,7 @@ export class GameScene extends Phaser.Scene {
     this.run.hud.setPaused(false);
     this.run.snapshot.write();
     this.run.snapshot.stop();
+    this.profile.campaign.leaveRun();
     this.run.music.stop();
     this.run.fx.stop();
     this.scene.start(MENU_SCENE);

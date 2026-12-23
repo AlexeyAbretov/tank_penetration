@@ -158,27 +158,38 @@ export class CombatSave {
 
   // Читает партию. null — начинать волну 1 с пустым магазином.
   // Битую запись стираем, чтобы следующий заход не спотыкался о неё снова.
+  // Дебаг без записи подставляет пустой прогон: это старт проверки, а не сохранение.
   load(): SavedRun | null {
+    return this.readStored() ?? this.emptyRun();
+  }
+
+  // Настоящая запись в хранилище. Пустой дебаг-прогон сюда не входит:
+  // иначе «Продолжить» и старые сложности открывались бы в новой проверке.
+  hasStoredRun(): boolean {
+    return this.readStored() !== null;
+  }
+
+  private readStored(): SavedRun | null {
     let raw: string | null = null;
     try {
       // getItem бросает, если браузер запретил хранилище. Для игры это просто «сохранения нет».
       raw = localStorage.getItem(this.storageKey());
     } catch {
-      return this.emptyRun();
+      return null;
     }
     if (!raw) {
-      return this.emptyRun();
+      return null;
     }
     try {
       const parsed = parseRun(JSON.parse(raw), this.hpMax(), this.maxHaste);
       if (!parsed) {
         this.clear();
-        return this.emptyRun();
+        return null;
       }
       return parsed;
     } catch {
       this.clear();
-      return this.emptyRun();
+      return null;
     }
   }
 

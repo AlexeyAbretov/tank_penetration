@@ -144,8 +144,7 @@ export class ProjectileSystem {
     const aimAngle = this.tank.aimAngle;
     const aim = Tank.intoAim(localX, localY, aimAngle);
     const vel = this.spinBack(vx, vy, aimAngle);
-    const gun = this.tank.gunPlace;
-    const boxes = [Tank.turretBox(), Tank.gunBox(gun.x, gun.y), ...this.tank.turretHitBoxes];
+    const boxes = [Tank.turretBox(), this.tank.shownGunBox, ...this.tank.turretHitBoxes];
     for (const box of boxes) {
       const normal = this.entryNormal(aim.x, aim.y, box, vel.x, vel.y);
       if (!normal) {

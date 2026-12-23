@@ -21,6 +21,12 @@ export const TANK_TURRET_FRAME = { w: 99, h: 32 };
 export const TANK_GUN_FRAME = { w: 57, h: 13 };
 // Целеуказатель крита на стволе. Линза смотрит к дулу.
 export const TANK_CRIT_FRAME = { w: 14, h: 8 };
+// Двойной ствол из исходной картинки. Длина вдвое больше базовых 57, высота по пропорции вложения.
+export const TANK_DOUBLE_SHOT_FRAME = { w: 114, h: 14 };
+// Ребристый кожух кассеты на стволе.
+export const TANK_CASSETTE_JACKET_FRAME = { w: 34, h: 15 };
+// Ящик кассеты на корме башни.
+export const TANK_CASSETTE_CRATE_FRAME = { w: 18, h: 14 };
 export const SHELL_FRAME = { w: 54, h: 22 };
 export const MUZZLE_FRAME = { w: 48, h: 48 };
 export const BULLET_FRAME = { w: 18, h: 8 };

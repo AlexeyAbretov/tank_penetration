@@ -163,6 +163,15 @@ export class ProgressSave {
     return this.current;
   }
 
+  // Флаг магазина очков из записи. Пустой слот не читаем через load():
+  // дебаг иначе выдал бы покупки ступеням, которые ещё не открывали.
+  storedAwaitingShop(): boolean {
+    if (this.current) {
+      return this.current.awaitingShop;
+    }
+    return this.read()?.awaitingShop === true;
+  }
+
   // Магазин очков уже держит ссылку на эту запись, даже когда новую игру выбрали в меню.
   reset(): void {
     const progress = this.load();

@@ -1144,6 +1144,24 @@ test('старые ключи без ступени переезжают в сл
   assert.equal(reloaded.campaign.progressSave.load().damage, 3);
 });
 
+test('в дебаге пустой слот не считается записью и не открывает старые сложности', async () => {
+  const data = new Map();
+  const { GameSceneFactory } = await loadGame(data, true);
+  const [, , menu] = GameSceneFactory.scenes();
+  assert.equal(menu.campaign.combatSave.load()?.shop.wire, true);
+  assert.equal(menu.campaign.canResumeCampaign('normal'), false);
+  assert.equal(menu.campaign.canResumeCampaign('easy'), false);
+  assert.equal(menu.campaign.canResumeCampaign('hard'), false);
+  assert.equal(menu.campaign.canResumeCampaign('rookie'), false);
+  assert.equal(data.has('tank-penetration-combat:debug:easy'), false);
+  assert.equal(data.has('tank-penetration-progress:debug:easy'), false);
+  assert.equal(data.has('tank-penetration-progress:debug:hard'), false);
+  data.set('tank-penetration-combat:debug:easy', oldRun);
+  const [, , again] = GameSceneFactory.scenes();
+  assert.equal(again.campaign.canResumeCampaign('easy'), true);
+  assert.equal(again.campaign.canResumeCampaign('hard'), false);
+});
+
 test('две сложности держат разные сохранения, меню продолжает выбранную', async () => {
   const data = new Map([
     [slotCombat('normal'), oldRun],
@@ -1165,4 +1183,59 @@ test('две сложности держат разные сохранения, 
   menu.campaign.startNewCampaign('normal');
   assert.equal(data.has(slotCombat('normal')), false);
   assert.equal(menu.campaign.canResumeCampaign('veteran'), true);
+});
+
+test('перезагрузка из партии возвращает бой, выход в меню оставляет меню', async () => {
+  const session = new Map();
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: {
+      getItem: (key) => session.get(key) ?? null,
+      setItem: (key, value) => session.set(key, String(value)),
+      removeItem: (key) => session.delete(key),
+    },
+  });
+  const data = new Map([
+    [slotCombat('normal'), oldRun],
+    [slotCombat('sandbox'), JSON.stringify({ ...JSON.parse(oldRun), wave: 12 })],
+    [difficultyKey, 'normal'],
+  ]);
+  const { GameSceneFactory } = await loadGame(data);
+  const started = [];
+  const open = (preload) => {
+    preload.scene = { start(key) { started.push(key); } };
+    preload.create();
+  };
+
+  const [, preload, , game] = GameSceneFactory.scenes();
+  open(preload);
+  assert.deepEqual(started, ['menu']);
+
+  game.profile.campaign.holdRun();
+  const [, afterReload] = GameSceneFactory.scenes();
+  open(afterReload);
+  assert.deepEqual(started, ['menu', 'game']);
+  assert.equal(afterReload.campaign.combatSave.load()?.wave, 4);
+
+  game.profile.campaign.resume('sandbox');
+  game.profile.campaign.holdRun();
+  const [, sandboxReload] = GameSceneFactory.scenes();
+  open(sandboxReload);
+  assert.equal(started.at(-1), 'game');
+  assert.equal(sandboxReload.campaign.combatSave.load()?.wave, 12);
+
+  game.run = {
+    snapshot: { write() {}, stop() {} },
+    music: { stop() {} },
+    fx: { stop() {} },
+    hud: { setPaused() {} },
+  };
+  game.profile.pauses.yieldAll = () => {};
+  game.scene = { start() {} };
+  game.profile.campaign.holdRun();
+  game.goToMainMenu();
+  const [, afterMenu] = GameSceneFactory.scenes();
+  open(afterMenu);
+  assert.equal(started.at(-1), 'menu');
+  assert.equal(afterMenu.campaign.canResumeCampaign('sandbox'), true);
 });
