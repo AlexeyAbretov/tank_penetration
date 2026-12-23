@@ -73,13 +73,21 @@ export class SuperSoldier extends EnemyUnit {
     bodyX: 52,
     bodyY: 22,
   };
-  // Объединение кадров бега: каска, пулемёт в кадре, ноги.
+  // Габарит объединения кадров бега: каска, пулемёт в кадре, ноги. Ширина для напалма и мин.
   static readonly hit = {
     bodyX: 0,
     bodyY: 0,
     bodyW: 97,
     bodyH: 119,
   };
+  // Каска, спина, пулемёт с грудью, шаг ног, голени. Один прямоугольник оставлял воздух над стволом и под ним.
+  static readonly hitParts = [
+    { bodyX: 50, bodyY: 0, bodyW: 30, bodyH: 17 },
+    { bodyX: 48, bodyY: 17, bodyW: 49, bodyH: 23 },
+    { bodyX: 0, bodyY: 40, bodyW: 95, bodyH: 22 },
+    { bodyX: 15, bodyY: 62, bodyW: 78, bodyH: 16 },
+    { bodyX: 40, bodyY: 78, bodyW: 53, bodyH: 41 },
+  ] as const;
   // Стойка без рук, 51×119. Подошва на строке 117.
   static readonly aimFrame = { w: 51, h: 119 };
   static readonly aimFit = {
@@ -90,13 +98,26 @@ export class SuperSoldier extends EnemyUnit {
     bodyX: 8,
     bodyY: 20,
   };
-  // Тело стойки. Отдельный пулемёт крутится и в прямоугольник не входит.
+  // Габарит тела стойки без пулемёта. Сам ствол крутится и входит в фигуру отдельными частями.
   static readonly aimHit = {
     bodyX: 0,
     bodyY: 0,
     bodyW: 51,
     bodyH: 118,
   };
+  // Каска, спина и ноги стойки. Пулемёт в этот кадр не входит: рука со стволом летит своей картинкой.
+  static readonly aimHitParts = [
+    { bodyX: 4, bodyY: 0, bodyW: 29, bodyH: 18 },
+    { bodyX: 5, bodyY: 18, bodyW: 46, bodyH: 44 },
+    { bodyX: 0, bodyY: 62, bodyW: 38, bodyH: 56 },
+  ] as const;
+  // Ствол, коробка, магазин и рука в пикселях картинки пулемёта. Иначе один прямоугольник тянул бы воздух над стволом.
+  static readonly gunHitParts = [
+    { x: 0, y: 26, w: 17, h: 9 },
+    { x: 16, y: 19, w: 39, h: 18 },
+    { x: 27, y: 36, w: 35, h: 14 },
+    { x: 54, y: 0, w: 28, h: 50 },
+  ] as const;
   // Каска, броня и ноги стойки. Пулемёт в этот кадр не входит: рука со стволом летит своей картинкой.
   static readonly blastCuts: readonly GibCut[] = [
     { x: 5, y: 0, w: 27, h: 18 },
@@ -156,10 +177,15 @@ export class SuperSoldier extends EnemyUnit {
   readonly contactDamage = 0;
 
   override hitRect(): { left: number; top: number; right: number; bottom: number } {
+    return SuperSoldier.unionRects(this.hitRects());
+  }
+
+  override hitRects(): readonly { left: number; top: number; right: number; bottom: number }[] {
     if (this.texture?.key === SuperSoldier.aimKey) {
-      return this.rectFromFit(SuperSoldier.aimFrame, SuperSoldier.aimHit);
+      const body = SuperSoldier.aimHitParts.map((part) => this.rectFromFit(SuperSoldier.aimFrame, part));
+      return [...body, ...this.posedGunRects()];
     }
-    return this.rectFromFit(SuperSoldier.frame, SuperSoldier.hit);
+    return SuperSoldier.hitParts.map((part) => this.rectFromFit(SuperSoldier.frame, part));
   }
 
   override ionSole(): number {
@@ -653,6 +679,82 @@ export class SuperSoldier extends EnemyUnit {
       scale * SuperSoldier.armsFit,
     );
     return { x: place.x + mouth.x, y: place.y + mouth.y };
+  }
+
+  // Части пулемёта в координатах поля. Та же поза, что у картинки, вместе с отдачей.
+  static gunHitRects(
+    anchorX: number,
+    anchorY: number,
+    scale: number,
+    aim: number,
+    recoil: { x: number; climb: number } = { x: 0, climb: 0 },
+  ): readonly { left: number; top: number; right: number; bottom: number }[] {
+    return SuperSoldier.gunHitParts.map((part) => (
+      SuperSoldier.gunPartRect(anchorX, anchorY, scale, aim, recoil, part)
+    ));
+  }
+
+  private posedGunRects(): readonly { left: number; top: number; right: number; bottom: number }[] {
+    return SuperSoldier.gunHitRects(
+      this.x,
+      this.y,
+      this.scaleX,
+      this.aim ?? 0,
+      this.recoil ?? { x: 0, climb: 0 },
+    );
+  }
+
+  private static gunPartRect(
+    anchorX: number,
+    anchorY: number,
+    scale: number,
+    aim: number,
+    recoil: { x: number; climb: number },
+    part: { x: number; y: number; w: number; h: number },
+  ): { left: number; top: number; right: number; bottom: number } {
+    const place = SuperSoldier.gunPlace(anchorX, anchorY, scale, aim, recoil);
+    const gunScale = scale * SuperSoldier.armsFit;
+    const corners = [
+      { x: part.x, y: part.y },
+      { x: part.x + part.w, y: part.y },
+      { x: part.x, y: part.y + part.h },
+      { x: part.x + part.w, y: part.y + part.h },
+    ];
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const corner of corners) {
+      const offset = weaponOffset(
+        place.rotation,
+        corner.x - SuperSoldier.armsPivot.x,
+        corner.y - SuperSoldier.armsPivot.y,
+        gunScale,
+      );
+      const x = place.x + offset.x;
+      const y = place.y + offset.y;
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
+    }
+    return { left, top, right, bottom };
+  }
+
+  private static unionRects(
+    parts: readonly { left: number; top: number; right: number; bottom: number }[],
+  ): { left: number; top: number; right: number; bottom: number } {
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const part of parts) {
+      left = Math.min(left, part.left);
+      top = Math.min(top, part.top);
+      right = Math.max(right, part.right);
+      bottom = Math.max(bottom, part.bottom);
+    }
+    return { left, top, right, bottom };
   }
 
   // Наплечник картинки. Отдача уже в повороте: гильза выходит из того окна, которое видно.
