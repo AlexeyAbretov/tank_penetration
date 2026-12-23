@@ -46,10 +46,13 @@ import { ASSAULT_GAP, ASSAULT_SCARE, pathHitsPatch, pickAssaultLane } from './as
 import { pickRocketPost } from './rocketPost';
 import { SalvoCombat } from './SalvoCombat';
 import { ShellCombat } from './ShellCombat';
+import { critBeamFieldReach, critBeamReach } from './critBeamReach';
+import type { ShellHitbox } from './resolveShellHits';
 import {
   hullOverlapsStrip,
   inBlast,
   onScreen,
+  unitHitbox,
 } from './unitHit';
 
 export class CombatSystem implements CombatPort {
@@ -535,6 +538,31 @@ export class CombatSystem implements CombatPort {
     this.ricochet.resolve();
     this.snareOnWire(delta);
     this.checkBaseReach();
+    this.clipCritBeam();
+  }
+
+  // Луч крита только рисует прицел. Длину до первой фигуры или края поля считает бой.
+  private clipCritBeam(): void {
+    const start = this.tank.critBeamStart();
+    if (!start) {
+      return;
+    }
+    const hitboxes: ShellHitbox<EnemyUnit | StrikeDrone>[] = [];
+    for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
+      if (onScreen(unit)) {
+        hitboxes.push(unitHitbox(unit));
+      }
+    }
+    for (const shot of this.enemyShots.getChildren()) {
+      if (shot instanceof StrikeDrone && shot.active) {
+        hitboxes.push({ target: shot, x: shot.x, y: shot.y, radius: StrikeDrone.reach });
+      }
+    }
+    const beam = Tank.critLook.beam;
+    const maxPx = typeof beam === 'number' && beam > 0
+      ? beam
+      : critBeamFieldReach(start.x, start.y, start.angle, 0, GAME.width, 0, GAME.bannerY);
+    this.tank.setCritReach(critBeamReach(start.x, start.y, start.angle, maxPx, hitboxes));
   }
 
   captureFlameWall(): { points: { x: number; y: number }[]; left: number } | null {

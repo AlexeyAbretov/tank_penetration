@@ -7,6 +7,7 @@ import {
   SHELL_FRAME,
   SHELL_PAINT,
   TANK_GUN_FRAME,
+  TANK_CRIT_FRAME,
   MUZZLE_FRAME,
   TANK_HULL_FRAME,
   TANK_TURRET_FRAME,
@@ -20,6 +21,7 @@ import { bake } from '@/gfx/bake';
 import { flamePuffKey } from '@/gfx/flamePuff';
 import { setTextureFilter } from '@/gfx/textureFilter';
 import { smokePuffKey } from '@/gfx/smokePuff';
+import { GAME } from '@/gameConfig';
 import type { SpecializationId } from '@/specializations/specializationIds';
 import { sameTankLook } from './tankLook';
 
@@ -200,6 +202,19 @@ export class Tank extends GameObjects.Container {
     seatY: 14,
     muzzleLength: 54,
   };
+  // Целеуказатель крита. Ближе к дулу: пулемёт кончается раньше и деталь его не закрывает.
+  // rise поднимает низ на верх трубы. Луч в главы баланса не входит.
+  // beam: 'field' тянет луч до края поля боя, число — фиксированная длина в пикселях.
+  static readonly critLook = {
+    along: 10,
+    rise: 5,
+    originX: 1 / TANK_CRIT_FRAME.w,
+    originY: 7 / TANK_CRIT_FRAME.h,
+    beam: 'field' as 'field' | number,
+    beamH: 5,
+    lensY: 4,
+  };
+  static readonly critBeamKey = 'tank-crit-beam';
   // Крыша кормы башни, в пикселях кадра. Дуло справа, корма слева от оси.
   static readonly shellPort = { x: 16, y: 9 };
   // Гильза снаряда. Кадр 8×4 при масштабе 2 и множителе читаемости 1,5 даёт 24×12.
@@ -246,6 +261,33 @@ export class Tank extends GameObjects.Container {
   static gunBox(imageX: number, imageY: number): PartBox {
     const layout = Tank.layout;
     return Tank.boxAround(imageX, imageY, layout.gunOriginX, layout.gunOriginY, TANK_GUN_FRAME);
+  }
+
+  // Целеуказатель едет со стволом, в том числе на откате. Луч в этот прямоугольник не входит.
+  static critDesignatorBox(gunX: number, gunY: number): PartBox {
+    const look = Tank.critLook;
+    return Tank.boxAround(
+      gunX + look.along,
+      gunY - look.rise,
+      look.originX,
+      look.originY,
+      TANK_CRIT_FRAME,
+    );
+  }
+
+  // Линза на правом краю целеуказателя. Отсюда луч идёт вдоль ствола.
+  static critBeamAt(gunX: number, gunY: number): { x: number; y: number } {
+    const box = Tank.critDesignatorBox(gunX, gunY);
+    return { x: box.x + box.w - 1, y: box.y + Tank.critLook.lensY };
+  }
+
+  // Длина запечённой текстуры. Для поля берём диагональ: иначе луч не достанет дальний угол.
+  static critBeamBakePx(): number {
+    const beam = Tank.critLook.beam;
+    if (typeof beam === 'number' && beam > 0) {
+      return Math.max(1, Math.round(beam));
+    }
+    return Math.max(1, Math.ceil(Math.hypot(GAME.width, GAME.bannerY)));
   }
 
   static inBox(x: number, y: number, box: PartBox): boolean {
@@ -305,6 +347,7 @@ export class Tank extends GameObjects.Container {
     'tank-turret': 'assets/tank/tank-turret.png',
     'tank-gun': 'assets/tank/tank-gun.png',
     'tank-wreck': 'assets/tank/tank-wreck.png',
+    'tank-crit-designator': 'assets/tank/tank-crit-designator.png',
   } as const;
 
   // GameScene и студия зовут до create.
@@ -343,6 +386,10 @@ export class Tank extends GameObjects.Container {
   private lookIds: SpecializationId[] = [];
   // Картинки навесок. Пока файла нет, список пуст, состав всё равно хранится.
   private readonly lookSprites = new Map<SpecializationId, Phaser.GameObjects.Image>();
+  // Луч крита. Цель не выбирает и пули не ловит.
+  private critBeam?: Phaser.GameObjects.Image;
+  // Длина видимого луча. Бой передаёт готовое число до передней грани первой фигуры.
+  private critReach = Tank.critBeamBakePx();
   // Серый тинт выключенной стрельбы. Новая навеска красится тем же, что корпус.
   private quiet = false;
 
@@ -402,6 +449,7 @@ export class Tank extends GameObjects.Container {
     this.aim.setPosition(layout.seatX + shift.x, layout.seatY + shift.y);
     const exhaust = Tank.exhaustAnchor();
     this.engine.setPosition(this.x + exhaust.x + shift.x, this.y + exhaust.y + shift.y);
+    this.syncLookMounts();
   }
 
   // Тот же сдвиг, что у лазера: попадание и картинка делят одну формулу.
@@ -443,7 +491,7 @@ export class Tank extends GameObjects.Container {
     if (Tank.inBox(aim.x, aim.y, Tank.gunBox(this.gun.x, this.gun.y))) {
       return true;
     }
-    return this.turretHits.some((box) => Tank.inBox(aim.x, aim.y, box));
+    return this.turretHitBoxes.some((box) => Tank.inBox(aim.x, aim.y, box));
   }
 
   // Сдвиг картинки от тряски. Попадание вычитает его, иначе точка не совпадает с корпусом.
@@ -462,8 +510,37 @@ export class Tank extends GameObjects.Container {
   }
 
   // Дополнительные прямоугольники башни. Пуля в такую деталь тоже попадает в танк.
+  // Луч крита сюда не входит: он только рисует прицел.
   get turretHitBoxes(): readonly PartBox[] {
-    return this.turretHits;
+    if (!this.lookSprites.has('crit')) {
+      return this.turretHits;
+    }
+    return [...this.turretHits, Tank.critDesignatorBox(this.gun.x, this.gun.y)];
+  }
+
+  // Начало луча в мире, вместе с тряской. Дуло выстрела сдвиг не берёт: картинка луча едет с башней.
+  critBeamStart(): { x: number; y: number; angle: number } | null {
+    if (!this.critBeam || this.quiet || this.dead) {
+      return null;
+    }
+    const angle = this.aim.rotation;
+    const from = Tank.critBeamAt(this.gun.x, this.gun.y);
+    const point = Tank.mounted(angle, from.x, from.y);
+    const shift = this.shake;
+    return {
+      x: this.x + point.x + shift.x,
+      y: this.y + point.y + shift.y,
+      angle,
+    };
+  }
+
+  // Бой уже посчитал, где луч встречает первую фигуру или край поля. Танк врагов не ищет.
+  setCritReach(reachPx: number): void {
+    if (Tank.ensureCritBeam(this.scene)) {
+      this.critBeam?.setTexture(Tank.critBeamKey);
+    }
+    this.critReach = reachPx;
+    this.applyCritReach();
   }
 
   // Серый корпус, башня, ствол и навески. Пулемёт на башне красится отдельно: это другой объект.
@@ -478,6 +555,7 @@ export class Tank extends GameObjects.Container {
     for (const sprite of this.lookSprites.values()) {
       paintQuiet(sprite, quiet);
     }
+    this.syncLookMounts();
   }
 
   // Сцена передаёт готовый список. Тот же состав спрайты не плодит, пустой снимает все навески.
@@ -490,6 +568,7 @@ export class Tank extends GameObjects.Container {
     }
     this.lookIds = ids.slice();
     this.syncLookSprites();
+    this.syncLookMounts();
   }
 
   look(): readonly SpecializationId[] {
@@ -502,6 +581,9 @@ export class Tank extends GameObjects.Container {
       if (!this.lookIds.includes(id)) {
         sprite.destroy();
         this.lookSprites.delete(id);
+        if (id === 'crit') {
+          this.clearCritBeam();
+        }
       }
     }
     for (const id of this.lookIds) {
@@ -518,8 +600,70 @@ export class Tank extends GameObjects.Container {
   }
 
   // Пока картинки специализации нет, навеска на поле не появляется.
-  private mountLook(_id: SpecializationId): Phaser.GameObjects.Image | undefined {
-    return undefined;
+  private mountLook(id: SpecializationId): Phaser.GameObjects.Image | undefined {
+    if (id !== 'crit' || !this.scene.textures.exists('tank-crit-designator')) {
+      return undefined;
+    }
+    const look = Tank.critLook;
+    const sprite = this.scene.add.image(0, 0, 'tank-crit-designator');
+    sprite.setOrigin(look.originX, look.originY);
+    this.aim.add(sprite);
+    this.mountCritBeam();
+    return sprite;
+  }
+
+  // Луч сидит в контейнере прицела: крутится с башней и едет с тряской.
+  private mountCritBeam(): void {
+    if (this.critBeam || !this.scene.textures.exists(Tank.critBeamKey)) {
+      return;
+    }
+    this.critBeam = this.scene.add.image(0, 0, Tank.critBeamKey);
+    this.critBeam.setOrigin(0, 0.5);
+    // Луч тонкий и крутится с башней: округление вершин снова собрало бы край ступенькой.
+    this.critBeam.setVertexRoundMode('off');
+    this.aim.add(this.critBeam);
+    this.applyCritReach();
+  }
+
+  // Обрезка оставляет начало текстуры: сужение к концу не сжимается вместе с длиной.
+  private applyCritReach(): void {
+    const beam = this.critBeam;
+    if (!beam) {
+      return;
+    }
+    const look = Tank.critLook;
+    const full = Tank.critBeamBakePx();
+    const reach = Number.isFinite(this.critReach)
+      ? Math.min(full, Math.max(0, this.critReach))
+      : full;
+    if (reach >= full) {
+      beam.setCrop();
+      return;
+    }
+    beam.setCrop(0, 0, reach, look.beamH);
+  }
+
+  // Ствол на откате увозит целеуказатель и начало луча.
+  private syncLookMounts(): void {
+    const sprite = this.lookSprites.get('crit');
+    if (!sprite) {
+      return;
+    }
+    const look = Tank.critLook;
+    sprite.setPosition(this.gun.x + look.along, this.gun.y - look.rise);
+    if (!this.critBeam) {
+      return;
+    }
+    const from = Tank.critBeamAt(this.gun.x, this.gun.y);
+    this.critBeam.setPosition(from.x, from.y);
+    // На паузе серый танк луч гасит: зелёная линия иначе спорила бы с тинтом.
+    this.critBeam.setVisible(!this.quiet);
+  }
+
+  private clearCritBeam(): void {
+    this.critBeam?.destroy();
+    this.critBeam = undefined;
+    this.critReach = Tank.critBeamBakePx();
   }
 
   private clearLookSprites(): void {
@@ -527,6 +671,7 @@ export class Tank extends GameObjects.Container {
       sprite.destroy();
     }
     this.lookSprites.clear();
+    this.clearCritBeam();
   }
 
   static get maxProgressAimSpeedLevel(): number {
@@ -698,11 +843,53 @@ export class Tank extends GameObjects.Container {
     if (!scene.textures.exists('shell')) {
       this.createShell(scene);
     }
-    for (const key of ['tank-hull', 'tank-turret', 'tank-gun', Tank.wreckKey]) {
+    this.ensureCritBeam(scene);
+    for (const key of ['tank-hull', 'tank-turret', 'tank-gun', Tank.wreckKey, 'tank-crit-designator']) {
       if (scene.textures.exists(key)) {
         setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
       }
     }
+  }
+
+  // Широкое окно удлиняет поле. Старую короткую текстуру снимаем и печём заново.
+  // true — текстура появилась или выросла, картинке нужен новый кадр.
+  static ensureCritBeam(scene: Phaser.Scene): boolean {
+    const need = Tank.critBeamBakePx();
+    if (scene.textures.exists(Tank.critBeamKey)) {
+      const width = scene.textures.get(Tank.critBeamKey).get().width;
+      if (width >= need) {
+        return false;
+      }
+      scene.textures.remove(Tank.critBeamKey);
+    }
+    Tank.createCritBeam(scene);
+    // Линейный фильтр сглаживает тонкий луч на косом угле. Корпус остаётся на ближайшем пикселе.
+    setTextureFilter(scene.textures.get(Tank.critBeamKey), Phaser.Textures.FilterMode.LINEAR);
+    return true;
+  }
+
+  // Зелёный луч целеуказателя: яркое ядро, свечение и сход на нет. Пули его не ловят.
+  private static createCritBeam(scene: Phaser.Scene): void {
+    const look = Tank.critLook;
+    const beamPx = Tank.critBeamBakePx();
+    bake(scene, Tank.critBeamKey, beamPx, look.beamH, (g) => {
+      const mid = (look.beamH - 1) / 2;
+      g.fillStyle(0xd8ffb0, 0.95);
+      g.fillCircle(2, mid, 3);
+      g.fillStyle(0x5cff28, 0.45);
+      g.fillCircle(3, mid, 4);
+      for (let x = 0; x < beamPx; x += 1) {
+        const t = beamPx <= 1 ? 0 : x / (beamPx - 1);
+        const glow = Math.max(1, Math.round(look.beamH * (1 - t * 0.72)));
+        const halo = Math.max(1, Math.round((look.beamH - 4) * (1 - t * 0.6)));
+        g.fillStyle(0x39ff14, 0.2 + 0.22 * (1 - t));
+        g.fillRect(x, Math.floor((look.beamH - glow) / 2), 1, glow);
+        g.fillStyle(0x7cff4a, 0.75);
+        g.fillRect(x, Math.floor((look.beamH - halo) / 2), 1, halo);
+        g.fillStyle(t < 0.14 ? 0xf4ffe8 : 0xc8ff9a, 1);
+        g.fillRect(x, mid, 1, 1);
+      }
+    });
   }
 
   // Снаряд танка — вытянутое свечение, не металлическая болванка. 54×22.

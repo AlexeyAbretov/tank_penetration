@@ -49,3 +49,28 @@ test('очки поднимают поворот до 25°/с, волна доб
   assert.equal(Tank.aimSpeedFor(17, 20), 59);
   assert.equal(Tank.aimSpeedFor(18, 20), 60);
 });
+
+test('луч крита идёт вдоль ствола и в хитбокс не входит', () => {
+  assert.equal(Tank.critLook.beam, 'field');
+  const layout = Tank.layout;
+  const gunX = layout.gunX - layout.seatX;
+  const gunY = layout.gunY - layout.seatY;
+  const gun = Tank.gunBox(gunX, gunY);
+  const designator = Tank.critDesignatorBox(gunX, gunY);
+  const beam = Tank.critBeamAt(gunX, gunY);
+  assert.ok(designator.y < gun.y, 'целеуказатель торчит над стволом');
+  assert.ok(beam.x > gun.x && beam.x < gun.x + gun.w);
+  assert.equal(Tank.inBox(beam.x + 200, beam.y, designator), false);
+  assert.equal(Tank.inBox(beam.x + 200, beam.y, gun), false);
+  assert.ok(Tank.critBeamBakePx() >= 1280);
+});
+
+test('откат ствола сдвигает целеуказатель вместе с трубой', () => {
+  const layout = Tank.layout;
+  const gunX = layout.gunX - layout.seatX;
+  const gunY = layout.gunY - layout.seatY;
+  const rest = Tank.critDesignatorBox(gunX, gunY);
+  const kicked = Tank.critDesignatorBox(gunX - Tank.recoilSlide.kick, gunY);
+  assert.equal(kicked.x, rest.x - Tank.recoilSlide.kick);
+  assert.equal(kicked.y, rest.y);
+});

@@ -75,7 +75,7 @@ export const GameObjects = {
   Particles: { ParticleEmitter: class {} },
 };
 export const Physics = { Arcade: { Sprite: ArcadeSprite, Image: ArcadeImage } };
-export const Textures = { FilterMode: { NEAREST: 0 } };
+export const Textures = { FilterMode: { NEAREST: 0, LINEAR: 1 } };
 const Input = {
   Keyboard: {
     KeyCodes: {

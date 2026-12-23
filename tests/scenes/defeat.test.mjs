@@ -64,7 +64,7 @@ function defeatScene() {
       existing() {},
       graphics() {
         return {
-          fillStyle() {}, fillEllipse() {}, fillCircle() {},
+          fillStyle() {}, fillEllipse() {}, fillCircle() {}, fillRect() {},
           generateTexture(key) { keys.add(key); },
           destroy() {},
         };
