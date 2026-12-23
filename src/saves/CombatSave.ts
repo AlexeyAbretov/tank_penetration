@@ -504,6 +504,13 @@ function parseEnemies(value: unknown): EnemySave[] {
     if (dropped !== undefined && dropped !== null && dropped > 0) {
       saved.dropped = dropped;
     }
+    // Шаг штурмовика по высоте. Старая запись без точки идёт по сохранённой линии.
+    if (kind === 'assault') {
+      const postY = entry.postY === undefined ? undefined : finite(entry.postY, 0, GAME.height);
+      if (postY !== undefined && postY !== null) {
+        saved.postY = postY;
+      }
+    }
     // Фаза ракетчика. Чужая или битая запись оставляет его сидеть на сохранённой точке.
     if (kind === 'rocket') {
       const shift = rocketShift(entry.shift);

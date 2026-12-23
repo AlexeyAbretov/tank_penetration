@@ -456,6 +456,12 @@ test('сложность стоит слева от названия и откр
   const texts = hud.difficultyDiffCard.overlay.list.map((node) => node.text).filter(Boolean);
   assert.ok(texts.includes('СТАНДАРТ'));
   assert.ok(texts.some((text) => text.includes('меняет высоту')));
+  assert.equal(texts.some((text) => text.includes('меняет высоту') && text.includes('штурмовик')), false);
+  assert.ok(texts.some((text) => text.includes('шаг в сторону')));
+  assert.equal(
+    hud.difficultyDiffCard.overlay.list.find((node) => typeof node.text === 'string' && node.text.includes('шаг в сторону')).x,
+    -314,
+  );
   hud.difficultyText.emit('pointerup');
   assert.equal(hud.difficultyDiffOpen(), false);
 });

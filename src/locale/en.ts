@@ -133,24 +133,40 @@ export const en: Locale = {
     sandboxHint: (wave) => `All prices 1. Ends after wave ${wave}. Separate save.`,
     briefTitle: 'BASICS',
     brief:
-      'The tank stands on the left. The mouse aims the turret, the left button fires.\n'
-      + 'Enemies come in waves from the right. A wave ends when the field is empty.\n'
-      + 'Between waves the shop opens. Kills give coins.\n'
-      + 'The assault soldier walks to the base and hits it up close.\n'
-      + 'The rifleman stops in the middle of the field and shoots.\n'
-      + 'The pickup stops on the same line and fires the machine gun.\n'
-      + 'The rocket soldier kneels farther out and launches rockets.\n'
-      + 'The buggy stays at the right edge and launches rockets that steer toward the tank.\n'
-      + 'The helicopter flies on the right, hovers, and takes turns with rockets and the machine gun.\n'
+      'The tank stands on the left. The mouse aims the turret, the left button fires.\n\n'
+      + 'Enemies come in waves from the right. A wave ends when the field is empty.\n\n'
+      + 'Between waves the shop opens. Kills give coins.\n\n'
+      + 'The assault soldier walks to the base and hits it up close. On most difficulties the squad spreads out by height.\n\n'
+      + 'The rifleman stops in the middle of the field and shoots.\n\n'
+      + 'The pickup stops on the same line and fires the machine gun.\n\n'
+      + 'The rocket soldier kneels farther out and launches rockets.\n\n'
+      + 'The buggy stays at the right edge and launches rockets that steer toward the tank.\n\n'
+      + 'The helicopter flies on the right, hovers, and takes turns with rockets and the machine gun.\n\n'
       + 'Every tenth wave is a boss.',
     diffs: {
-      rookie: 'After a shot the rocket soldier stays in place.',
-      normal: 'After a shot the rocket soldier changes height and keeps away from other rocket soldiers.',
-      veteran: 'After a shot the rocket soldier changes height and steps back a little.',
-      nightmare: 'After a shot the rocket soldier changes height and steps back a little. After two shots he may move farther.',
-      sandbox: 'After a shot the rocket soldier changes height, the same as on Standard.',
-      easy: 'After a shot the rocket soldier changes height, the same as on Standard.',
-      hard: 'After a shot the rocket soldier changes height, the same as on Standard.',
+      rookie: 'After a shot the rocket soldier stays in place.\n\nAssault infantry keep their lane.',
+      normal:
+        'After a shot the rocket soldier changes height and keeps away from other rocket soldiers.\n\n'
+        + 'Every assault soldier steps aside after a nearby blast.\n\n'
+        + 'He also walks around an incendiary patch.',
+      veteran:
+        'After a shot the rocket soldier changes height and steps back a little.\n\n'
+        + 'Assault infantry keep a gap on the march.\n\n'
+        + 'After a blast they step aside.',
+      nightmare:
+        'After a shot the rocket soldier changes height and steps back a little.\n\n'
+        + 'After two shots he may move farther.\n\n'
+        + 'Assault infantry keep a gap on the march.\n\n'
+        + 'After a blast they step aside.',
+      sandbox:
+        'After a shot the rocket soldier changes height, the same as on Standard.\n\n'
+        + 'Assault infantry spread out the same as on Standard.',
+      easy:
+        'After a shot the rocket soldier changes height, the same as on Standard.\n\n'
+        + 'Assault infantry spread out the same as on Standard.',
+      hard:
+        'After a shot the rocket soldier changes height, the same as on Standard.\n\n'
+        + 'Assault infantry spread out the same as on Standard.',
     },
   },
 

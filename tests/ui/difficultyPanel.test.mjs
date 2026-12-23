@@ -20,7 +20,7 @@ class Item extends EventEmitter {
   add(items) { this.list.push(...(Array.isArray(items) ? items : [items])); return this; }
 }
 for (const method of [
-  'setDepth', 'setOrigin', 'setWordWrapWidth', 'clear', 'fillStyle', 'fillRect', 'fillCircle',
+  'setDepth', 'setOrigin', 'setWordWrapWidth', 'clear', 'destroy', 'fillStyle', 'fillRect', 'fillCircle',
   'lineStyle', 'beginPath', 'moveTo', 'lineTo', 'strokePath',
 ]) {
   Item.prototype[method] = function () { return this; };
@@ -62,7 +62,10 @@ test('иконка у заголовка открывает базовую ме�
   assert.equal(brief.visible, true);
   assert.equal(panel.isOpen(), true);
   assert.equal(brief.list.some((node) => node.text === 'МЕХАНИКА'), true);
-  assert.match(brief.list.find((node) => typeof node.text === 'string' && node.text.includes('Ракетчик')).text, /садится дальше/);
+  const basics = brief.list.map((node) => node.text).filter((text) => typeof text === 'string');
+  assert.equal(basics.some((text) => text.includes('Танк стоит слева') && text.includes('волнами')), false);
+  assert.match(basics.find((text) => text.includes('Ракетчик')), /садится дальше/);
+  assert.equal(brief.list.find((node) => typeof node.text === 'string' && node.text.includes('Ракетчик')).x, -314);
   brief.list.find((node) => node.list?.[0]?.width === 48).list[0].click();
   assert.equal(brief.visible, false);
   assert.equal(panel.isOpen(), true);
@@ -80,6 +83,12 @@ test('иконка на плашке открывает отличие ступ�
   assert.equal(brief.visible, true);
   assert.equal(brief.list.some((node) => node.text === 'НОВИЧОК'), true);
   assert.equal(brief.list.some((node) => typeof node.text === 'string' && node.text.includes('остаётся на месте')), true);
+  marks[1].list[0].click();
+  const standard = brief.list.map((node) => node.text).filter((text) => typeof text === 'string');
+  assert.equal(standard.some((text) => text.includes('меняет высоту') && text.includes('штурмовик')), false);
+  assert.equal(standard.some((text) => text.includes('шаг в сторону')), true);
+  assert.equal(standard.some((text) => text.includes('пятно зажигательного')), true);
+  assert.equal(brief.list.find((node) => typeof node.text === 'string' && node.text.includes('шаг в сторону')).x, -314);
   marks[3].list[0].click();
   assert.equal(brief.list.some((node) => node.text === 'КОШМАР'), true);
   assert.equal(brief.list.some((node) => typeof node.text === 'string' && node.text.includes('может уйти дальше')), true);

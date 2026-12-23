@@ -7,7 +7,7 @@ import { SpecializationBuild } from '@/specializations/specializationBuild';
 import { combatBonuses } from '@/systems/combat/combatBonuses';
 
 export { GameSceneFactory, combatBonuses, RunWallet, SpecializationBuild };
-export { difficultyHealth, difficultyDamage, difficultyPrice } from '@/difficulty';
+export { difficultyHealth, difficultyDamage, difficultyPrice, setDifficulty } from '@/difficulty';
 export { GAME } from '@/gameConfig';
 export { GroundDamage, readGround } from '@/systems/combat/GroundDamage';
 export { createGroundMarks } from '@/gfx/groundMarks';
@@ -45,6 +45,7 @@ export { RicochetHits } from '@/systems/combat/RicochetHits';
 export { ProjectileSystem } from '@/systems/combat/ProjectileSystem';
 export { Rocket } from '@/entities/projectiles/Rocket';
 export { RocketInfantry } from '@/entities/enemies/RocketInfantry';
+export { AssaultInfantry } from '@/entities/enemies/AssaultInfantry';
 export { Tank } from '@/entities/tank/Tank';
 export { exhaustAt, trailAt } from '@/gfx/engine';
 export { BurnEffect } from '@/gfx/flame';

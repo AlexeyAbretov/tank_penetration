@@ -105,6 +105,7 @@ export class ShellCombat {
     private readonly effects: BattleEffects,
     private readonly specializations: SpecializationBuild | undefined,
     private readonly hurt: ShellHurt,
+    private readonly onBlast?: (x: number, y: number, radius: number) => void,
   ) {
     this.blast = createShellBlast(scene);
     this.bloodSpray = createBloodSpray(scene);
@@ -232,6 +233,7 @@ export class ShellCombat {
     this.splitCassette(x, y, angle, crit, direct);
     // Огонь остаётся только после удачного броска и наземного разрыва. Осколок кассеты землю не поджигает.
     this.leaveIncendiary(x, y, fire && ground && !(direct instanceof FlyingEnemy));
+    this.onBlast?.(x, y, blastRadius);
   }
 
   // Осколки сбивают ударный дрон, чей центр в радиусе. Разрыв снаряда уже звучит.
@@ -729,6 +731,7 @@ export class ShellCombat {
       }
     });
     this.blastDrones(x, y, shard.radius);
+    this.onBlast?.(x, y, shard.radius);
     this.removeCassetteShard(shard);
   }
 

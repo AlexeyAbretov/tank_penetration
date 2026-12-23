@@ -1085,3 +1085,33 @@ test('старая запись ракетчика без фазы читает�
   assert.equal(again?.wait, 1400);
   assert.equal(again?.postY, 240);
 });
+
+test('старая запись штурмовика без точки читается, новая хранит шаг по высоте', async () => {
+  const data = new Map();
+  data.set(combatKey, JSON.stringify({
+    ...JSON.parse(oldRun),
+    wave: 4,
+    enemies: [{ kind: 'assault', x: 640, y: 360, hp: 4, pace: 4 }],
+  }));
+  const { GameSceneFactory } = await loadGame(data);
+  const [, , { campaign }] = GameSceneFactory.scenes();
+  const old = campaign.combatSave.load()?.enemies[0];
+  assert.equal(old?.kind, 'assault');
+  assert.equal(old?.postY, undefined);
+
+  data.set(combatKey, JSON.stringify({
+    ...JSON.parse(oldRun),
+    wave: 4,
+    enemies: [{ kind: 'assault', x: 640, y: 340, hp: 4, pace: 4, postY: 300 }],
+  }));
+  const next = campaign.combatSave.load()?.enemies[0];
+  assert.deepEqual(next, {
+    kind: 'assault', x: 640, y: 340, hp: 4, pace: 4, postY: 300,
+  });
+  campaign.combatSave.save({
+    ...campaign.combatSave.load(),
+    enemies: [next],
+  });
+  const again = campaign.combatSave.load()?.enemies[0];
+  assert.equal(again?.postY, 300);
+});

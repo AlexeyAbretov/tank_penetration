@@ -209,6 +209,7 @@ export class EnemyFactory {
     let unit: EnemyUnit;
     if (kind === 'assault') {
       unit = new AssaultInfantry(scene, x, y, rankHp);
+      (unit as AssaultInfantry).setCrowd(this.meatGrinder(ctx.wave));
     } else if (kind === 'gunner') {
       unit = new GunnerInfantry(scene, x, y, rankHp, shots, fireTarget);
     } else if (kind === 'truck') {
@@ -273,6 +274,7 @@ export class EnemyFactory {
     if (kind === AssaultInfantry) {
       const rank = this.assaultRank(wave);
       const unit = new AssaultInfantry(scene, x, y, EnemyUnit.waveHp(this.assaultHp(wave)));
+      unit.setCrowd(this.meatGrinder(wave));
       return this.arm(unit, wave, rank);
     }
 

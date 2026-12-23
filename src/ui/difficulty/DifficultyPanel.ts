@@ -8,6 +8,13 @@ import { difficultyOptions, type DifficultyId } from '@/difficulty';
 import { t } from '@/locale';
 import { SANDBOX_LAST_WAVE } from '@/systems/waves/planWave';
 import { difficultyDiffView } from '../difficultyDiff';
+import {
+  helpCardHeight,
+  helpParagraphs,
+  helpParagraphsHeight,
+  makeHelpParagraph,
+  placeHelpParagraphs,
+} from '../helpCard';
 import { fieldInk, fieldInkStroke, fieldPaper, paintFieldPlate, paintFieldRule, paintOrderBar } from '../militaryDialog';
 
 const PANEL_W = 760;
@@ -16,7 +23,6 @@ const BAR_H = 84;
 const GAP = 12;
 const TITLE_BAND = 132;
 const BRIEF_W = 700;
-const BRIEF_H = 560;
 
 type Choice = {
   option: (typeof difficultyOptions)[number];
@@ -32,15 +38,18 @@ export class DifficultyPanel {
   private closeHit!: Phaser.GameObjects.Rectangle;
   private readonly brief: Phaser.GameObjects.Container;
   private readonly briefDim: Phaser.GameObjects.Rectangle;
+  private readonly briefPlate: Phaser.GameObjects.Graphics;
+  private readonly briefRule: Phaser.GameObjects.Graphics;
   private readonly briefTitle: Phaser.GameObjects.Text;
-  private readonly briefBody: Phaser.GameObjects.Text;
+  private briefBodies: Phaser.GameObjects.Text[] = [];
+  private readonly briefClose: Phaser.GameObjects.Container;
   private briefCloseHit!: Phaser.GameObjects.Rectangle;
   private readonly choices: Choice[];
   private onPick?: (id: DifficultyId) => void;
   private onCancel?: () => void;
 
   constructor(
-    scene: Phaser.Scene,
+    private readonly scene: Phaser.Scene,
     private readonly frame: { width: number; height: number },
   ) {
     const stack = difficultyOptions.length * BAR_H + Math.max(0, difficultyOptions.length - 1) * GAP;
@@ -105,10 +114,13 @@ export class DifficultyPanel {
     const brief = this.makeBrief(scene);
     this.brief = brief.root;
     this.briefDim = brief.dim;
+    this.briefPlate = brief.plate;
+    this.briefRule = brief.rule;
     this.briefTitle = brief.title;
-    this.briefBody = brief.body;
+    this.briefClose = brief.close;
     this.briefCloseHit = brief.closeHit;
     nodes.push(this.brief);
+    this.fitBrief();
 
     this.container = scene.add
       .container(frame.width / 2, frame.height / 2, nodes)
@@ -205,8 +217,7 @@ export class DifficultyPanel {
 
   private refreshBrief(): void {
     if (this.briefKind === 'basics' || this.briefKind === null) {
-      this.briefTitle.setText(t().difficulty.briefTitle);
-      this.briefBody.setText(t().difficulty.brief);
+      this.showBrief(t().difficulty.briefTitle, t().difficulty.brief);
       return;
     }
     this.showDiff(this.briefKind);
@@ -215,8 +226,10 @@ export class DifficultyPanel {
   private makeBrief(scene: Phaser.Scene): {
     root: Phaser.GameObjects.Container;
     dim: Phaser.GameObjects.Rectangle;
+    plate: Phaser.GameObjects.Graphics;
+    rule: Phaser.GameObjects.Graphics;
     title: Phaser.GameObjects.Text;
-    body: Phaser.GameObjects.Text;
+    close: Phaser.GameObjects.Container;
     closeHit: Phaser.GameObjects.Rectangle;
   } {
     const dim = scene.add
@@ -224,39 +237,47 @@ export class DifficultyPanel {
       .setInteractive();
     dim.on('pointerup', () => this.hideBrief());
     const plate = scene.add.graphics();
-    paintFieldPlate(plate, BRIEF_W, BRIEF_H);
     const rule = scene.add.graphics();
-    paintFieldRule(rule, -BRIEF_H / 2 + 78, 180);
     const title = scene.add
-      .text(0, -BRIEF_H / 2 + 46, t().difficulty.briefTitle, {
+      .text(0, 0, t().difficulty.briefTitle, {
         fontSize: '32px',
         color: fieldInk,
         stroke: fieldInkStroke,
         strokeThickness: 5,
       })
       .setOrigin(0.5);
-    const body = scene.add
-      .text(0, -BRIEF_H / 2 + 108, t().difficulty.brief, {
-        fontSize: '18px',
-        color: fieldPaper,
-        align: 'left',
-        lineSpacing: 8,
-        wordWrap: { width: BRIEF_W - 72 },
-      })
-      .setOrigin(0.5, 0);
     const close = this.makeClose(scene, () => this.hideBrief());
-    close.setPosition(BRIEF_W / 2 - 36, -BRIEF_H / 2 + 36);
     const closeHit = close.list[0] as Phaser.GameObjects.Rectangle;
-    const root = scene.add.container(0, 0, [dim, plate, rule, title, body, close]).setVisible(false);
-    return { root, dim, title, body, closeHit };
+    const root = scene.add.container(0, 0, [dim, plate, rule, title, close]).setVisible(false);
+    return { root, dim, plate, rule, title, close, closeHit };
   }
 
   private showBrief(title: string, body: string, kind: 'basics' | DifficultyId = 'basics'): void {
     this.briefKind = kind;
     this.briefTitle.setText(title);
-    this.briefBody.setText(body);
+    this.fillBrief(body);
     this.brief.setVisible(true);
     this.briefCloseHit.setInteractive({ useHandCursor: true });
+  }
+
+  private fillBrief(body: string): void {
+    for (const paragraph of this.briefBodies) {
+      paragraph.destroy();
+    }
+    this.briefBodies = helpParagraphs(body).map((part) => makeHelpParagraph(this.scene, part, BRIEF_W - 72));
+    this.brief.add(this.briefBodies);
+    this.fitBrief();
+  }
+
+  // Карточка растёт под абзацы и остаётся внутри поля.
+  private fitBrief(): void {
+    const h = helpCardHeight(helpParagraphsHeight(this.briefBodies), this.frame.height);
+    paintFieldPlate(this.briefPlate, BRIEF_W, h);
+    this.briefRule.clear();
+    paintFieldRule(this.briefRule, -h / 2 + 78, 180);
+    this.briefTitle.setPosition(0, -h / 2 + 46);
+    placeHelpParagraphs(this.briefBodies, -h / 2 + 108, BRIEF_W);
+    this.briefClose.setPosition(BRIEF_W / 2 - 36, -h / 2 + 36);
   }
 
   private hideBrief(): void {

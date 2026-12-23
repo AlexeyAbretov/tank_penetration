@@ -2,13 +2,17 @@
 // Удар по базе — взрыв на месте, а не тихое исчезновение.
 // С первой волны в отряде пять штурмовиков. На второй planWave добавляет шестого, на третьей — стрелка к шестерым.
 // На пятёрках с 5-й мясорубка выпускает толпу тех же штурмовиков с половинным запасом.
+// На остальных волнах штурмовик может сместиться по высоте: зазор строя, шаг после разрыва, обход пятна.
 
 // Phaser нужен из-за типа Scene.
 import Phaser from 'phaser';
+import { activeDifficulty } from '@/difficulty';
+import { enemyHasteOf } from '@/gameConfig';
 import { contactBlast } from '@/gfx/contactBlast';
 import { frameBits, type GibCut } from '@/gfx/gibs';
 import { ASSAULT_LOOK } from '@/gfx/looks';
 import { setTextureFilter } from '@/gfx/textureFilter';
+import type { EnemySave } from '@/types/EnemySave';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { EnemyUnit } from './EnemyUnit';
 
@@ -80,6 +84,14 @@ export class AssaultInfantry extends EnemyUnit {
   // Столько здоровья базы снимает один дошедший солдат. Прибавку волны добавляет предок.
   readonly contactDamage = 12;
 
+  // Куда идёт шаг по высоте. null — идёт по своей линии.
+  private destY: number | null = null;
+  // Разрыв рядом: бой в следующем кадре даст новую высоту или отказ.
+  private dodge = false;
+  private scareY = 0;
+  // Мясорубка остаётся толпой. Фабрика ставит флаг: в отладочном круге пятёрка мясорубкой не бывает.
+  private crowd = false;
+
   // GameScene и студия зовут до create.
   static preload(scene: Phaser.Scene): void {
     for (const [key, path] of Object.entries(this.images)) {
@@ -119,6 +131,139 @@ export class AssaultInfantry extends EnemyUnit {
     const body = this.body as Phaser.Physics.Arcade.Body;
     body.setSize(fit.bodyW, fit.bodyH);
     body.setOffset(fit.bodyX, fit.bodyY);
+  }
+
+  setCrowd(crowd: boolean): void {
+    this.crowd = crowd;
+  }
+
+  // Новичок и мясорубка идут как раньше. Стандарт отходит после разрыва, ветеран и кошмар ещё держат зазор.
+  get scatterMode(): 'off' | 'blast' | 'full' {
+    const id = activeDifficulty();
+    if (id === 'rookie' || this.crowd) {
+      return 'off';
+    }
+    if (id === 'veteran' || id === 'nightmare') {
+      return 'full';
+    }
+    // Стандарт, песочница и старые ступени: каждый штурмовик каждой волны.
+    return 'blast';
+  }
+
+  get shifting(): boolean {
+    return this.destY !== null;
+  }
+
+  get needsLane(): boolean {
+    return this.scatterMode !== 'off' && this.destY === null;
+  }
+
+  get wantsDodge(): boolean {
+    return this.dodge;
+  }
+
+  get scareAt(): number {
+    return this.scareY;
+  }
+
+  // Текущая высота или та, куда уже идёт. Сосед читает её, чтобы не сойтись снова.
+  get laneY(): number {
+    return this.destY ?? this.y;
+  }
+
+  scare(blastY: number): void {
+    if (this.scatterMode === 'off' || this.outOfCombat) {
+      return;
+    }
+    this.dodge = true;
+    this.scareY = blastY;
+  }
+
+  takeLane(y: number | null): void {
+    this.dodge = false;
+    if (y === null || this.scatterMode === 'off') {
+      return;
+    }
+    this.destY = y;
+    this.walkLane();
+  }
+
+  stanceSave(): Pick<EnemySave, 'postY'> {
+    return this.destY === null ? {} : { postY: this.destY };
+  }
+
+  restoreStance(saved: Pick<EnemySave, 'postY'>): void {
+    if (saved.postY === undefined || this.scatterMode === 'off') {
+      return;
+    }
+    this.destY = saved.postY;
+    this.walkLane();
+  }
+
+  protected override act(_delta: number): void {
+    if (this.destY === null) {
+      return;
+    }
+    const body = this.body as Phaser.Physics.Arcade.Body | null;
+    // Проволока уже погасила шаг влево. По высоте на ней тоже стоим.
+    if (!body?.enable || body.velocity.x > -1) {
+      body?.setVelocityY(0);
+      return;
+    }
+    if (this.arrived()) {
+      this.destY = null;
+      body.setVelocityY(0);
+      return;
+    }
+    this.walkLane();
+  }
+
+  override syncPace(): void {
+    if (this.destY !== null) {
+      const body = this.body as Phaser.Physics.Arcade.Body | null;
+      // Стоящего на проволоке темп не отпускает, как и обычный шаг.
+      if (body?.enable && body.velocity.x > -1) {
+        return;
+      }
+      this.walkLane();
+      return;
+    }
+    super.syncPace();
+  }
+
+  protected override resumeMarch(): void {
+    super.resumeMarch();
+    if (this.destY !== null) {
+      this.walkLane();
+    }
+  }
+
+  override snare(faceX: number, delta: number, hurtIntervalMs: number): boolean {
+    const hurt = super.snare(faceX, delta, hurtIntervalMs);
+    const body = this.body as Phaser.Physics.Arcade.Body | null;
+    body?.setVelocityY(0);
+    return hurt;
+  }
+
+  private arrived(): boolean {
+    if (this.destY === null) {
+      return true;
+    }
+    return Math.abs(this.y - this.destY) <= 6;
+  }
+
+  private walkLane(): void {
+    if (this.destY === null || this.outOfCombat) {
+      return;
+    }
+    const haste = enemyHasteOf(this.scene.registry);
+    const body = this.body as Phaser.Physics.Arcade.Body | null;
+    if (!body?.enable) {
+      return;
+    }
+    const dir = Math.sign(this.destY - this.y) || 0;
+    body.setVelocity(-this.stepSpeed * haste, dir * this.stepSpeed * haste);
+    this.anims.timeScale = haste;
   }
 
   override hitRect(): { left: number; top: number; right: number; bottom: number } {

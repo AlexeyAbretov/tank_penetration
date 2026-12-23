@@ -42,6 +42,7 @@ import { FlameCombat } from './FlameCombat';
 import { LaserCombat } from './LaserCombat';
 import { MachineGunCombat } from './MachineGunCombat';
 import { RicochetHits } from './RicochetHits';
+import { ASSAULT_GAP, ASSAULT_SCARE, pathHitsPatch, pickAssaultLane } from './assaultLane';
 import { pickRocketPost } from './rocketPost';
 import { SalvoCombat } from './SalvoCombat';
 import { ShellCombat } from './ShellCombat';
@@ -148,6 +149,7 @@ export class CombatSystem implements CombatPort {
     this.shell = new ShellCombat(
       scene, tank, enemies, enemyShots, purchases, bonuses, callbacks, effects, specializations,
       (unit, damage, wire, blastAt, strike, crit) => this.hurtEnemy(unit, damage, wire, blastAt, strike, crit),
+      (x, y, radius) => this.scareAssault(x, y, radius),
     );
     this.machineGun = new MachineGunCombat(
       scene, enemies, enemyShots, purchases, bonuses, effects,
@@ -354,6 +356,7 @@ export class CombatSystem implements CombatPort {
         this.hurtEnemy(unit, damage, false, { x, y });
       }
     });
+    this.scareAssault(x, y, radius);
   }
 
   captureMines(): { x: number; y: number }[] {
@@ -398,6 +401,61 @@ export class CombatSystem implements CombatPort {
       if (body) {
         body.x -= dx;
         body.updateCenter();
+      }
+    }
+  }
+
+  // Живой штурмовик рядом с разрывом в следующем кадре получит шаг в сторону.
+  private scareAssault(x: number, y: number, radius: number): void {
+    const reach = Math.max(ASSAULT_SCARE, radius);
+    for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
+      if (!(unit instanceof AssaultInfantry) || !unit.active || unit.outOfCombat) {
+        continue;
+      }
+      if (Math.hypot(unit.x - x, unit.y - y) <= reach) {
+        unit.scare(y);
+      }
+    }
+  }
+
+  // Штурмовик сам соседа, мину и пятно не ищет: бой отдаёт готовую высоту или отказ.
+  private shiftAssaultLanes(): void {
+    const units = this.enemies.getChildren() as EnemyUnit[];
+    const assault = units.filter((unit): unit is AssaultInfantry => (
+      unit instanceof AssaultInfantry && unit.active && !unit.outOfCombat
+    ));
+    if (assault.length === 0) {
+      return;
+    }
+    const mines = this.mines.capture().map((mine) => ({ x: mine.x, y: mine.y }));
+    const patches = this.shell.incendiaryPatches.snapshot().map((patch) => ({
+      x: patch.x, y: patch.y, radius: patch.radius,
+    }));
+    for (const unit of assault) {
+      if (!unit.needsLane) {
+        continue;
+      }
+      const others = assault.filter((other) => other !== unit).map((other) => ({ y: other.laneY }));
+      const query = {
+        x: unit.x,
+        y: unit.y,
+        mines,
+        patches,
+        others,
+      };
+      if (unit.wantsDodge) {
+        unit.takeLane(pickAssaultLane({ ...query, reason: 'dodge', blastY: unit.scareAt }));
+        continue;
+      }
+      if (unit.scatterMode !== 'off' && pathHitsPatch(unit.x, unit.y, patches)) {
+        unit.takeLane(pickAssaultLane({ ...query, reason: 'patch' }));
+        continue;
+      }
+      if (unit.scatterMode === 'full') {
+        const crowded = others.some((other) => Math.abs(other.y - unit.y) < ASSAULT_GAP);
+        if (crowded) {
+          unit.takeLane(pickAssaultLane({ ...query, reason: 'space' }));
+        }
       }
     }
   }
@@ -466,6 +524,7 @@ export class CombatSystem implements CombatPort {
       this.handleFireInput(this.scene.input.activePointer, autoFire);
     }
     this.shiftRocketPosts();
+    this.shiftAssaultLanes();
     this.shell.tick(delta);
     this.machineGun.tick(delta);
     this.laser.tick(delta);
