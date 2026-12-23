@@ -9,8 +9,7 @@ import {
   TANK_GUN_FRAME,
   TANK_CRIT_FRAME,
   TANK_DOUBLE_SHOT_FRAME,
-  TANK_CASSETTE_JACKET_FRAME,
-  TANK_CASSETTE_CRATE_FRAME,
+  TANK_CASSETTE_BARREL_FRAME,
   MUZZLE_FRAME,
   TANK_HULL_FRAME,
   TANK_TURRET_FRAME,
@@ -222,16 +221,10 @@ export class Tank extends GameObjects.Container {
     originX: 1 / TANK_DOUBLE_SHOT_FRAME.w,
     originY: 6 / TANK_DOUBLE_SHOT_FRAME.h,
   };
-  // Кожух едет со стволом и на пиксель шире трубы. Ящик стоит на корме башни.
+  // Ствол кассеты встаёт на место базовой трубы. originY держит середину трубы на оси прицела.
   static readonly cassetteLook = {
-    jacketAlong: 10,
-    jacketRise: 1,
-    jacketOriginX: 0,
-    jacketOriginY: 0,
-    crateX: -50,
-    crateY: -20,
-    crateOriginX: 0,
-    crateOriginY: 0,
+    originX: 1 / TANK_CASSETTE_BARREL_FRAME.w,
+    originY: 8 / TANK_CASSETTE_BARREL_FRAME.h,
   };
   static readonly critBeamKey = 'tank-crit-beam';
   // Крыша кормы башни, в пикселях кадра. Дуло справа, корма слева от оси.
@@ -300,36 +293,17 @@ export class Tank extends GameObjects.Container {
     return Tank.boxAround(imageX, imageY, look.originX, look.originY, TANK_DOUBLE_SHOT_FRAME);
   }
 
+  // Ствол кассеты в координатах прицела. Дуло садится на правый край этой картинки.
+  static cassetteGunBox(imageX: number, imageY: number): PartBox {
+    const look = Tank.cassetteLook;
+    return Tank.boxAround(imageX, imageY, look.originX, look.originY, TANK_CASSETTE_BARREL_FRAME);
+  }
+
   // Дуло сидит у правого края нарисованной трубы с той же щелью, что у базового ствола.
   static muzzleAlong(box: PartBox, gunX: number): number {
     const base = Tank.gunBox(gunX, 0);
     const inset = base.x + base.w - gunX - Tank.layout.muzzleLength;
     return box.x + box.w - gunX - inset;
-  }
-
-  // Кожух чуть выше и ниже трубы, дуло справа остаётся открытым.
-  static cassetteJacketBox(gunX: number, gunY: number): PartBox {
-    const look = Tank.cassetteLook;
-    const top = gunY - Tank.layout.gunOriginY * TANK_GUN_FRAME.h - look.jacketRise;
-    return Tank.boxAround(
-      gunX + look.jacketAlong,
-      top,
-      look.jacketOriginX,
-      look.jacketOriginY,
-      TANK_CASSETTE_JACKET_FRAME,
-    );
-  }
-
-  // Ящик на корме башни. Откат ствола его не сдвигает.
-  static cassetteCrateBox(): PartBox {
-    const look = Tank.cassetteLook;
-    return Tank.boxAround(
-      look.crateX,
-      look.crateY,
-      look.crateOriginX,
-      look.crateOriginY,
-      TANK_CASSETTE_CRATE_FRAME,
-    );
   }
 
   // Линза на правом краю целеуказателя. Отсюда луч идёт вдоль ствола.
@@ -406,8 +380,7 @@ export class Tank extends GameObjects.Container {
     'tank-wreck': 'assets/tank/tank-wreck.png',
     'tank-crit-designator': 'assets/tank/tank-crit-designator.png',
     'tank-double-shot-barrel': 'assets/tank/tank-double-shot-barrel.png',
-    'tank-cassette-jacket': 'assets/tank/tank-cassette-jacket.png',
-    'tank-cassette-crate': 'assets/tank/tank-cassette-crate.png',
+    'tank-cassette-barrel': 'assets/tank/tank-cassette-barrel.png',
   } as const;
 
   // GameScene и студия зовут до create.
@@ -446,7 +419,7 @@ export class Tank extends GameObjects.Container {
   private cooldown = 0;
   // Взятые специализации, которые танк уже показывает. Сборку танк не читает.
   private lookIds: SpecializationId[] = [];
-  // Картинки навесок. У кассеты две: кожух и ящик. Пока файла нет, список пуст.
+  // Картинки навесок. Двойной выстрел и кассета меняют саму трубу, отдельных спрайтов у них нет.
   private readonly lookSprites = new Map<SpecializationId, Phaser.GameObjects.Image[]>();
   // Луч крита. Цель не выбирает и пули не ловит.
   private critBeam?: Phaser.GameObjects.Image;
@@ -571,10 +544,13 @@ export class Tank extends GameObjects.Container {
     return { x: this.gun.x, y: this.gun.y };
   }
 
-  // Прямоугольник той трубы, которая сейчас нарисована. Двойной выстрел подменяет картинку.
+  // Прямоугольник той трубы, которая сейчас нарисована. Двойной выстрел и кассета подменяют картинку.
   get shownGunBox(): PartBox {
     if (this.showsDoubleShotGun()) {
       return Tank.doubleShotGunBox(this.gun.x, this.gun.y);
+    }
+    if (this.showsCassetteGun()) {
+      return Tank.cassetteGunBox(this.gun.x, this.gun.y);
     }
     return Tank.gunBox(this.gun.x, this.gun.y);
   }
@@ -590,9 +566,6 @@ export class Tank extends GameObjects.Container {
     const extra: PartBox[] = [];
     if (this.lookSprites.has('crit')) {
       extra.push(Tank.critDesignatorBox(this.gun.x, this.gun.y));
-    }
-    if (this.lookSprites.has('cassette')) {
-      extra.push(Tank.cassetteJacketBox(this.gun.x, this.gun.y), Tank.cassetteCrateBox());
     }
     if (!extra.length) {
       return this.turretHits;
@@ -697,7 +670,7 @@ export class Tank extends GameObjects.Container {
       return [];
     }
     if (id === 'cassette') {
-      return this.mountCassetteLook();
+      return [];
     }
     return [];
   }
@@ -719,10 +692,16 @@ export class Tank extends GameObjects.Container {
     return this.lookIds.includes('doubleShot') && this.gunKey === 'tank-double-shot-barrel';
   }
 
+  // Кассета тоже меняет саму трубу. Отдельной навески под стволом нет.
+  private showsCassetteGun(): boolean {
+    return this.lookIds.includes('cassette') && this.gunKey === 'tank-cassette-barrel';
+  }
+
   // Пока картинки вложения нет, остаётся базовый ствол. Снятие слота возвращает tank-gun.
   private syncGunLook(): void {
     const dual = this.lookIds.includes('doubleShot') && this.scene.textures.exists('tank-double-shot-barrel');
-    const key = dual ? 'tank-double-shot-barrel' : 'tank-gun';
+    const cassette = this.lookIds.includes('cassette') && this.scene.textures.exists('tank-cassette-barrel');
+    const key = dual ? 'tank-double-shot-barrel' : cassette ? 'tank-cassette-barrel' : 'tank-gun';
     if (this.gunKey !== key) {
       this.gun.setTexture(key);
       this.gunKey = key;
@@ -732,7 +711,7 @@ export class Tank extends GameObjects.Container {
       this.gun.setSizeToFrame();
     }
     const frame = this.gun.frame;
-    if (dual && frame && (!frame.cutWidth || !frame.cutHeight)) {
+    if ((dual || cassette) && frame && (!frame.cutWidth || !frame.cutHeight)) {
       this.gun.setTexture('tank-gun');
       this.gunKey = 'tank-gun';
       if (typeof this.gun.setSizeToFrame === 'function') {
@@ -745,32 +724,11 @@ export class Tank extends GameObjects.Container {
       this.gun.setOrigin(Tank.doubleShotLook.originX, Tank.doubleShotLook.originY);
       return;
     }
+    if (this.gunKey === 'tank-cassette-barrel') {
+      this.gun.setOrigin(Tank.cassetteLook.originX, Tank.cassetteLook.originY);
+      return;
+    }
     this.gun.setOrigin(Tank.layout.gunOriginX, Tank.layout.gunOriginY);
-  }
-
-  // Кожух сразу поверх ствола, ящик на корме под пушкой. Целеуказатель остаётся сверху.
-  private mountCassetteLook(): Phaser.GameObjects.Image[] {
-    const sprites: Phaser.GameObjects.Image[] = [];
-    const look = Tank.cassetteLook;
-    if (this.scene.textures.exists('tank-cassette-jacket')) {
-      const jacket = this.scene.add.image(0, 0, 'tank-cassette-jacket');
-      jacket.setOrigin(look.jacketOriginX, look.jacketOriginY);
-      this.placeOnAim(jacket, 'over');
-      sprites.push(jacket);
-    }
-    if (this.scene.textures.exists('tank-cassette-crate')) {
-      const crate = this.scene.add.image(look.crateX, look.crateY, 'tank-cassette-crate');
-      crate.setOrigin(look.crateOriginX, look.crateOriginY);
-      this.placeOnAim(crate, 'under');
-      sprites.push(crate);
-    }
-    return sprites;
-  }
-
-  // under — под стволом, over — сразу поверх ствола, не закрывая уже висящий целеуказатель.
-  private placeOnAim(sprite: Phaser.GameObjects.Image, layer: 'under' | 'over'): void {
-    const gunIndex = this.aim.getIndex(this.gun);
-    this.aim.addAt(sprite, layer === 'under' ? gunIndex : gunIndex + 1);
   }
 
   // Луч сидит в контейнере прицела: крутится с башней и едет с тряской.
@@ -804,8 +762,7 @@ export class Tank extends GameObjects.Container {
     beam.setCrop(0, 0, reach, look.beamH);
   }
 
-  // Ствол на откате увозит целеуказатель, кожух и начало луча.
-  // Ящик кассеты стоит на башне и с откатом не едет.
+  // Ствол на откате увозит целеуказатель и начало луча.
   private syncLookMounts(): void {
     const gunX = this.gun.x;
     const gunY = this.gun.y;
@@ -819,13 +776,6 @@ export class Tank extends GameObjects.Container {
       this.critBeam.setPosition(from.x, from.y);
       // На паузе серый танк луч гасит: зелёная линия иначе спорила бы с тинтом.
       this.critBeam.setVisible(!this.quiet);
-    }
-    for (const sprite of this.lookSprites.get('cassette') ?? []) {
-      if (sprite.texture.key !== 'tank-cassette-jacket') {
-        continue;
-      }
-      const box = Tank.cassetteJacketBox(gunX, gunY);
-      sprite.setPosition(box.x, box.y);
     }
   }
 
@@ -1023,8 +973,7 @@ export class Tank extends GameObjects.Container {
       Tank.wreckKey,
       'tank-crit-designator',
       'tank-double-shot-barrel',
-      'tank-cassette-jacket',
-      'tank-cassette-crate',
+      'tank-cassette-barrel',
     ]) {
       if (scene.textures.exists(key)) {
         setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);

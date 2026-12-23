@@ -97,21 +97,24 @@ test('двойной выстрел ставит картинку вложени
   assert.equal(Tank.muzzleAt(0).x, Tank.mounted(0, gunX + Tank.layout.muzzleLength, gunY).x);
 });
 
-test('кассета вешает кожух на ствол и ящик на корму башни', () => {
+test('кассета ставит картинку ствола на место трубы и выносит дуло к её концу', () => {
+  assert.equal(Tank.layout.muzzleLength, 54);
   const layout = Tank.layout;
   const gunX = layout.gunX - layout.seatX;
   const gunY = layout.gunY - layout.seatY;
   const gun = Tank.gunBox(gunX, gunY);
-  const jacket = Tank.cassetteJacketBox(gunX, gunY);
-  const crate = Tank.cassetteCrateBox();
-  const turret = Tank.turretBox();
-  assert.ok(jacket.y < gun.y);
-  assert.ok(jacket.y + jacket.h > gun.y + gun.h);
-  assert.ok(jacket.x > gun.x);
-  assert.ok(jacket.x + jacket.w < gun.x + gun.w);
-  assert.ok(crate.x < turret.x);
-  assert.ok(crate.x + crate.w < turret.x + turret.w / 2);
-  const kicked = Tank.cassetteJacketBox(gunX - Tank.recoilSlide.kick, gunY);
-  assert.equal(kicked.x, jacket.x - Tank.recoilSlide.kick);
-  assert.equal(Tank.cassetteCrateBox().x, crate.x);
+  const cassette = Tank.cassetteGunBox(gunX, gunY);
+  assert.equal(cassette.w, 112);
+  assert.equal(cassette.h, 17);
+  assert.equal(cassette.x, gun.x);
+  assert.ok(cassette.x + cassette.w > gun.x + gun.w);
+  assert.ok(cassette.y < gun.y);
+  assert.ok(cassette.y + cassette.h > gun.y + gun.h);
+  assert.equal(Tank.inBox(gunX, gunY, cassette), true);
+  const kicked = Tank.cassetteGunBox(gunX - Tank.recoilSlide.kick, gunY);
+  assert.equal(kicked.x, cassette.x - Tank.recoilSlide.kick);
+  assert.equal(Tank.muzzleAlong(gun, gunX), Tank.layout.muzzleLength);
+  const inset = gun.x + gun.w - gunX - Tank.layout.muzzleLength;
+  assert.equal(Tank.muzzleAlong(cassette, gunX), cassette.x + cassette.w - gunX - inset);
+  assert.ok(Tank.muzzleAlong(cassette, gunX) > Tank.layout.muzzleLength);
 });
