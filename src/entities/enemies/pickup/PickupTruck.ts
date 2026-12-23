@@ -69,6 +69,29 @@ export class PickupTruck extends RangedEnemy {
   };
   // Струя огнемёта сажает огонь на капот, а не на задний борт.
   readonly flameSeat = 'hood' as const;
+  // Голова стрелка, пулемёт на ходу, кабина, кузов и колёса. Один прямоугольник оставлял воздух над капотом.
+  static readonly hitParts = [
+    { bodyX: 106, bodyY: 0, bodyW: 13, bodyH: 9 },
+    { bodyX: 54, bodyY: 9, bodyW: 66, bodyH: 14 },
+    { bodyX: 38, bodyY: 18, bodyW: 83, bodyH: 16 },
+    { bodyX: 0, bodyY: 34, bodyW: 135, bodyH: 27 },
+    { bodyX: 14, bodyY: 59, bodyW: 22, bodyH: 10 },
+    { bodyX: 88, bodyY: 59, bodyW: 31, bodyH: 10 },
+  ] as const;
+  // На рубеже пулемёт снят с кадра: стрелок в кузове, кабина, кузов и колёса.
+  static readonly aimHitParts = [
+    { bodyX: 106, bodyY: 0, bodyW: 14, bodyH: 19 },
+    { bodyX: 38, bodyY: 18, bodyW: 83, bodyH: 16 },
+    { bodyX: 0, bodyY: 34, bodyW: 135, bodyH: 27 },
+    { bodyX: 14, bodyY: 59, bodyW: 22, bodyH: 10 },
+    { bodyX: 88, bodyY: 59, bodyW: 31, bodyH: 10 },
+  ] as const;
+  // Ствол, коробка и станок в пикселях картинки пулемёта. Иначе один прямоугольник тянул бы воздух над стволом.
+  static readonly gunHitParts = [
+    { x: 54, y: 13, w: 22, h: 4 },
+    { x: 75, y: 11, w: 30, h: 7 },
+    { x: 84, y: 9, w: 35, h: 14 },
+  ] as const;
 
   static readonly coinReward = 3;
   readonly coinReward = PickupTruck.coinReward;
@@ -77,9 +100,17 @@ export class PickupTruck extends RangedEnemy {
   private smokeFollows = false;
   override readonly hitRadius = 86;
 
-  // Корпус длинный и низкий: круг по ширине ловил бы выстрел над крышей и под днищем.
+  // Габарит составной фигуры: ширина для напалма и мин, центр для прицела.
   override hitRect(): { left: number; top: number; right: number; bottom: number } {
-    return this.rectFromFit(PickupTruck.frame, PickupTruck.placed);
+    return PickupTruck.unionRects(this.hitRects());
+  }
+
+  override hitRects(): readonly { left: number; top: number; right: number; bottom: number }[] {
+    if (this.texture?.key === PickupTruck.aimKey) {
+      const body = PickupTruck.aimHitParts.map((part) => this.rectFromFit(PickupTruck.frame, part));
+      return [...body, ...this.posedGunRects()];
+    }
+    return PickupTruck.hitParts.map((part) => this.rectFromFit(PickupTruck.frame, part));
   }
 
   override ionSole(): number {
@@ -442,6 +473,81 @@ export class PickupTruck extends RangedEnemy {
       scale,
     );
     return { x: place.x + mouth.x, y: place.y + mouth.y };
+  }
+
+  // Части повёрнутого пулемёта в координатах поля. Тест стойки читает ту же фигуру без спрайта.
+  static gunHitRects(
+    anchorX: number,
+    anchorY: number,
+    scale: number,
+    aim: number,
+    recoil: { x: number; climb: number } = { x: 0, climb: 0 },
+  ): readonly { left: number; top: number; right: number; bottom: number }[] {
+    return PickupTruck.gunHitParts.map((part) => (
+      PickupTruck.gunPartRect(anchorX, anchorY, scale, aim, recoil, part)
+    ));
+  }
+
+  private posedGunRects(): readonly { left: number; top: number; right: number; bottom: number }[] {
+    return PickupTruck.gunHitRects(
+      this.x,
+      this.y,
+      this.scaleX,
+      this.aim ?? 0,
+      this.recoil ?? { x: 0, climb: 0 },
+    );
+  }
+
+  private static gunPartRect(
+    anchorX: number,
+    anchorY: number,
+    scale: number,
+    aim: number,
+    recoil: { x: number; climb: number },
+    part: { x: number; y: number; w: number; h: number },
+  ): { left: number; top: number; right: number; bottom: number } {
+    const place = PickupTruck.gunPlace(anchorX, anchorY, scale, aim, recoil);
+    const corners = [
+      { x: part.x, y: part.y },
+      { x: part.x + part.w, y: part.y },
+      { x: part.x, y: part.y + part.h },
+      { x: part.x + part.w, y: part.y + part.h },
+    ];
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const corner of corners) {
+      const offset = weaponOffset(
+        place.rotation,
+        corner.x - PickupTruck.breech.x,
+        corner.y - PickupTruck.breech.y,
+        scale,
+      );
+      const x = place.x + offset.x;
+      const y = place.y + offset.y;
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
+    }
+    return { left, top, right, bottom };
+  }
+
+  private static unionRects(
+    parts: readonly { left: number; top: number; right: number; bottom: number }[],
+  ): { left: number; top: number; right: number; bottom: number } {
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const part of parts) {
+      left = Math.min(left, part.left);
+      top = Math.min(top, part.top);
+      right = Math.max(right, part.right);
+      bottom = Math.max(bottom, part.bottom);
+    }
+    return { left, top, right, bottom };
   }
 
   // Казённик на кузове. Отдача уже в сдвиге: гильза выходит из того окна, которое видно.

@@ -91,10 +91,26 @@ export class RocketBuggy extends RangedEnemy {
   override readonly hitRadius = 72;
   // Струя огнемёта сажает огонь на капот, а не на блок ракет.
   readonly flameSeat = 'hood' as const;
+  // Носики ракет, блок, кабина, подъём капота, кузов, днище между колёсами и квадраты шин.
+  // Один прямоугольник оставлял воздух над капотом. Квадрат шины не крутится вместе с колесом.
+  static readonly hitParts = [
+    { bodyX: 119, bodyY: 4, bodyW: 9, bodyH: 18 },
+    { bodyX: 118, bodyY: 21, bodyW: 40, bodyH: 23 },
+    { bodyX: 69, bodyY: 21, bodyW: 51, bodyH: 23 },
+    { bodyX: 57, bodyY: 42, bodyW: 16, bodyH: 3 },
+    { bodyX: 14, bodyY: 44, bodyW: 143, bodyH: 28 },
+    { bodyX: 66, bodyY: 72, bodyW: 45, bodyH: 2 },
+    { bodyX: 24, bodyY: 53, bodyW: 37, bodyH: 36 },
+    { bodyX: 115, bodyY: 53, bodyW: 37, bodyH: 36 },
+  ] as const;
 
-  // Корпус длинный и низкий: круг по ширине ловил бы выстрел над крышей и под шинами.
+  // Габарит составной фигуры: ширина для напалма и мин, центр для прицела.
   override hitRect(): { left: number; top: number; right: number; bottom: number } {
-    return this.rectFromFit(RocketBuggy.frame, RocketBuggy.placed);
+    return RocketBuggy.unionRects(this.hitRects());
+  }
+
+  override hitRects(): readonly { left: number; top: number; right: number; bottom: number }[] {
+    return RocketBuggy.hitParts.map((part) => this.rectFromFit(RocketBuggy.frame, part));
   }
 
   override ionSole(): number {
@@ -486,5 +502,21 @@ export class RocketBuggy extends RangedEnemy {
       }
     }
     return -1;
+  }
+
+  private static unionRects(
+    parts: readonly { left: number; top: number; right: number; bottom: number }[],
+  ): { left: number; top: number; right: number; bottom: number } {
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const part of parts) {
+      left = Math.min(left, part.left);
+      top = Math.min(top, part.top);
+      right = Math.max(right, part.right);
+      bottom = Math.max(bottom, part.bottom);
+    }
+    return { left, top, right, bottom };
   }
 }

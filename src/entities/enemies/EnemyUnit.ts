@@ -12,7 +12,7 @@ import type { WorldPoint } from '@/types/WorldPoint';
 export type Strike = 'shell' | 'mg' | 'ion' | 'nuclear' | 'ricochet' | 'other';
 
 // Прямоугольник попадания в пикселях поля. Его держат пехота, суперсолдат и техника.
-// У штурмовика, стрелка, ракетчика на шаге и суперсолдата hitRects отдаёт части фигуры, hitRect остаётся габаритом.
+// У штурмовика, стрелка, ракетчика на шаге, суперсолдата, пикапа, багги и вертолёта hitRects отдаёт части фигуры, hitRect остаётся габаритом.
 export type HitRect = { left: number; top: number; right: number; bottom: number };
 
 // Дополнение к полоске живёт вместе с ней. Восстановление здоровья не считается ударом.

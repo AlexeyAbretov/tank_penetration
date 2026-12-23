@@ -236,6 +236,7 @@ test('попадание по вертолёту поджигает его и н
   const air = makeCombat();
   const heli = air.add(Object.assign(Object.create(Helicopter.prototype), soldier(200, 'вертолёт'), {
     hitRect: () => ({ left: 170, top: 300, right: 230, bottom: 360 }),
+    hitRects: () => [{ left: 170, top: 300, right: 230, bottom: 360 }],
     takes: Helicopter.prototype.takes,
   }));
   try {
@@ -253,6 +254,7 @@ test('попадание по вертолёту поджигает его и н
   const standing = makeCombat();
   const untouched = standing.add(Object.assign(Object.create(Helicopter.prototype), soldier(200, 'вертолёт'), {
     hitRect: () => ({ left: 170, top: 300, right: 230, bottom: 360 }),
+    hitRects: () => [{ left: 170, top: 300, right: 230, bottom: 360 }],
     takes: Helicopter.prototype.takes,
   }));
 
@@ -358,6 +360,7 @@ test('без шанса огня пятно не появляется и воз�
   const air = makeCombat({ random: () => 0.99 });
   const heli = air.add(Object.assign(Object.create(Helicopter.prototype), soldier(200, 'вертолёт'), {
     hitRect: () => ({ left: 170, top: 300, right: 230, bottom: 360 }),
+    hitRects: () => [{ left: 170, top: 300, right: 230, bottom: 360 }],
     takes: Helicopter.prototype.takes,
   }));
   try {

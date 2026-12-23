@@ -16,6 +16,7 @@ import { placeCampfires } from '@/gfx/flame';
 import { bake } from '@/gfx/bake';
 import { setTextureFilter } from '@/gfx/textureFilter';
 import { vehicleDeathBlast } from '@/gfx/vehicleBlast';
+import { weaponOffset } from '@/gfx/weaponOffset';
 import { wreckSmokeAt } from '@/gfx/wreckSmoke';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { GuidedRocket } from '../projectiles/GuidedRocket';
@@ -45,16 +46,25 @@ export class Helicopter extends FlyingEnemy {
     bodyX: 22,
     bodyY: 36,
   };
-  // Попадание берёт винты, салазки и пулемёт в крайнем наклоне к танку.
   // Физическое тело остаётся фюзеляжем: им вертолёт не упирается в проволоку.
-  static readonly hullFit = {
-    originX: Helicopter.placed.originX,
-    originY: Helicopter.placed.originY,
-    bodyW: 212,
-    bodyH: 97,
-    bodyX: -20,
-    bodyY: 2,
-  };
+  // Винты, хвост, кабина, фюзеляж, шар и салазки. Один прямоугольник оставлял воздух перед носом и под винтом.
+  static readonly hitParts = [
+    { bodyX: 44, bodyY: 2, bodyW: 97, bodyH: 4 },
+    { bodyX: 2, bodyY: 6, bodyW: 190, bodyH: 13 },
+    { bodyX: 11, bodyY: 19, bodyW: 181, bodyH: 5 },
+    { bodyX: 160, bodyY: 16, bodyW: 32, bodyH: 36 },
+    { bodyX: 65, bodyY: 24, bodyW: 66, bodyH: 17 },
+    { bodyX: 38, bodyY: 33, bodyW: 33, bodyH: 8 },
+    { bodyX: 13, bodyY: 41, bodyW: 163, bodyH: 45 },
+    { bodyX: 9, bodyY: 63, bodyW: 5, bodyH: 8 },
+    { bodyX: 21, bodyY: 78, bodyW: 11, bodyH: 12 },
+    { bodyX: 30, bodyY: 86, bodyW: 87, bodyH: 8 },
+  ] as const;
+  // Ствол и коробка в пикселях картинки пулемёта. Иначе один прямоугольник тянул бы воздух вокруг ствола.
+  static readonly gunHitParts = [
+    { x: 6, y: 11, w: 23, h: 9 },
+    { x: 28, y: 8, w: 31, h: 15 },
+  ] as const;
   // Шар под носом. Вокруг него крутится отдельный пулемёт.
   static readonly chin = { x: 28, y: 80 };
   static readonly gunFrame = { w: 64, h: 32 };
@@ -121,9 +131,14 @@ export class Helicopter extends FlyingEnemy {
   readonly contactDamage = 0;
   override readonly hitRadius = 78;
 
-  // Круг по ширине ловил бы воздух по углам. Прямоугольник закрывает винты, пулемёт и салазки.
+  // Габарит составной фигуры: центр для прицела и половина корпуса для ионной пушки.
   override hitRect(): { left: number; top: number; right: number; bottom: number } {
-    return this.rectFromFit(Helicopter.frame, Helicopter.hullFit);
+    return Helicopter.unionRects(this.hitRects());
+  }
+
+  override hitRects(): readonly { left: number; top: number; right: number; bottom: number }[] {
+    const body = Helicopter.hitParts.map((part) => this.rectFromFit(Helicopter.frame, part));
+    return [...body, ...this.posedGunRects()];
   }
 
   private gun?: Phaser.GameObjects.Image;
@@ -682,6 +697,76 @@ export class Helicopter extends FlyingEnemy {
       x: this.x + (px - ox) * this.scaleX,
       y: this.y + (py - oy) * this.scaleY,
     };
+  }
+
+  // Части повёрнутого пулемёта в координатах поля. Тест читает ту же фигуру без спрайта.
+  static gunHitRects(
+    anchorX: number,
+    anchorY: number,
+    scale: number,
+    aim: number,
+  ): readonly { left: number; top: number; right: number; bottom: number }[] {
+    return Helicopter.gunHitParts.map((part) => (
+      Helicopter.gunPartRect(anchorX, anchorY, scale, aim, part)
+    ));
+  }
+
+  private posedGunRects(): readonly { left: number; top: number; right: number; bottom: number }[] {
+    return Helicopter.gunHitRects(this.x, this.y, this.scaleX, this.aim ?? 0);
+  }
+
+  private static gunPartRect(
+    anchorX: number,
+    anchorY: number,
+    scale: number,
+    aim: number,
+    part: { x: number; y: number; w: number; h: number },
+  ): { left: number; top: number; right: number; bottom: number } {
+    const mount = {
+      x: anchorX + (Helicopter.chin.x - Helicopter.placed.originX * Helicopter.frame.w) * scale,
+      y: anchorY + (Helicopter.chin.y - Helicopter.placed.originY * Helicopter.frame.h) * scale,
+    };
+    const corners = [
+      { x: part.x, y: part.y },
+      { x: part.x + part.w, y: part.y },
+      { x: part.x, y: part.y + part.h },
+      { x: part.x + part.w, y: part.y + part.h },
+    ];
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const corner of corners) {
+      const offset = weaponOffset(
+        aim,
+        corner.x - Helicopter.gunPivot.x,
+        corner.y - Helicopter.gunPivot.y,
+        scale,
+      );
+      const x = mount.x + offset.x;
+      const y = mount.y + offset.y;
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
+    }
+    return { left, top, right, bottom };
+  }
+
+  private static unionRects(
+    parts: readonly { left: number; top: number; right: number; bottom: number }[],
+  ): { left: number; top: number; right: number; bottom: number } {
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const part of parts) {
+      left = Math.min(left, part.left);
+      top = Math.min(top, part.top);
+      right = Math.max(right, part.right);
+      bottom = Math.max(bottom, part.bottom);
+    }
+    return { left, top, right, bottom };
   }
 
   protected override get flightSpeed(): number {

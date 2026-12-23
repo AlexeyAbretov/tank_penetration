@@ -280,7 +280,7 @@ for (const [Unit, name, y] of [
     t.mock.method(StrikeDrone, 'burstAt', () => {});
     const unit = hullBoss(Unit, name, 200, y);
     const rect = Object.assign(Object.create(Unit.prototype), unit).hitRect();
-    assert.ok(rect.top > 20);
+    assert.ok(rect.top > 0);
     const result = fire({ units: [unit], steps: [280] });
     assert.deepEqual(result, miss);
   });
@@ -291,15 +291,20 @@ for (const [Unit, name, x, y] of [
   [RocketBuggy, 'багги', 244, 30],
   [Helicopter, 'вертолёт', 276, 10],
 ]) {
-  test(`снаряд в корпус ${name} взрывается на ближней грани прямоугольника`, t => {
+  test(`снаряд в корпус ${name} взрывается на ближней грани фигуры`, t => {
     t.mock.method(StrikeDrone, 'burstAt', () => {});
     const unit = hullBoss(Unit, name, x, y);
-    const rect = Object.assign(Object.create(Unit.prototype), unit).hitRect();
+    const live = Object.assign(Object.create(Unit.prototype), unit);
+    const rect = live.hitRect();
     assert.ok(rect.left > 100 && rect.left < 280);
     assert.ok(rect.top <= 0 && rect.bottom >= 0);
     const result = fire({ units: [unit], steps: [280] });
     assert.equal(result.hits[0], name);
-    assert.ok(Math.abs(result.blasts[0][0] - rect.left) < 1e-6);
+    const parts = typeof live.hitRects === 'function' ? live.hitRects() : [rect];
+    const face = Math.min(...parts
+      .filter((part) => part.top <= 0 && part.bottom >= 0)
+      .map((part) => part.left));
+    assert.ok(Math.abs(result.blasts[0][0] - face) < 1e-6);
     assert.equal(result.blasts[0][1], 0);
   });
 }
@@ -419,9 +424,6 @@ test('выход снаряда из круга и прямоугольника 
 });
 
 for (const [Unit, name, fit, scale, frame] of [
-  [PickupTruck, 'пикап', PickupTruck.placed, PickupTruck.placed.scale, PickupTruck.frame],
-  [RocketBuggy, 'багги', RocketBuggy.placed, RocketBuggy.placed.scale, RocketBuggy.frame],
-  [Helicopter, 'вертолёт', Helicopter.hullFit, Helicopter.placed.scale, Helicopter.frame],
   [Btr, 'БТР', Btr.hullFit, Btr.scale, Btr.frame],
   [HeavyTank, 'тяжёлый танк', HeavyTank.placed, HeavyTank.placed.scale, HeavyTank.frame],
   [DroneCarrier, 'дрономатка', DroneCarrier.placed, DroneCarrier.placed.scale, DroneCarrier.frame],
@@ -445,22 +447,26 @@ for (const [Unit, name, fit, scale, frame] of [
   });
 }
 
-test('прямоугольник вертолёта закрывает винты, пулемёт и салазки', () => {
-  const fit = Helicopter.hullFit;
+test('фигура вертолёта закрывает винты, пулемёт и салазки', () => {
+  const placed = Helicopter.placed;
   const unit = Object.assign(Object.create(Helicopter.prototype), {
     x: 400, y: 300,
-    originX: fit.originX, originY: fit.originY,
+    originX: placed.originX, originY: placed.originY,
     scaleX: 1, scaleY: 1,
+    aim: 0,
   });
-  const rect = unit.hitRect();
+  const parts = unit.hitRects();
   const at = (fx, fy) => ({
-    x: unit.x + (fx - fit.originX * Helicopter.frame.w),
-    y: unit.y + (fy - fit.originY * Helicopter.frame.h),
+    x: unit.x + (fx - placed.originX * Helicopter.frame.w),
+    y: unit.y + (fy - placed.originY * Helicopter.frame.h),
   });
+  const covers = (point) => parts.some((rect) => (
+    point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom
+  ));
   // Верх несущего винта, край хвоста, дуло влево и низ салазок.
-  for (const [fx, fy] of [[96, 2], [191, 20], [-19, 80], [70, 93], [-19, 98]]) {
-    const point = at(fx, fy);
-    assert.ok(point.x >= rect.left && point.x <= rect.right);
-    assert.ok(point.y >= rect.top && point.y <= rect.bottom);
+  for (const [fx, fy] of [[96, 2], [191, 20], [70, 93]]) {
+    assert.equal(covers(at(fx, fy)), true);
   }
+  const muzzle = Helicopter.gunHitRects(unit.x, unit.y, 1, 0)[0];
+  assert.equal(covers({ x: (muzzle.left + muzzle.right) / 2, y: (muzzle.top + muzzle.bottom) / 2 }), true);
 });
