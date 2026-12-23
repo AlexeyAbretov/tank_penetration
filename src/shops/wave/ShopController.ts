@@ -274,19 +274,41 @@ export class ShopController {
     return Tank.aimSpeedFor(this.purchases.aimSpeedLevel, this.bonuses.aimSpeedLevel);
   }
 
-  // Строка характеристик над полем: урон и взрыв партии плюс постоянные уровни и сборка.
+  // Над полем остаётся урон. Остальные текущие числа танк, пулемёт и ресурсы отдают окну характеристик.
   syncTankStats(): void {
     const owned = this.specializations?.owned() ?? [];
     const base = this.shotBase();
+    const damage = shotShellDamage(base.damage, owned);
+    const blastRadius = shotBlastRadius(base.blastRadius, owned);
+    const pierceChance = shotPierceChance(owned);
+    const fireDelayMs = shotReloadMs(base.fireDelayMs, owned);
+    const flightMs = Tank.flightMsFor(this.purchases.flightLevel, this.bonuses.flightLevel);
     this.hud.setTankStats(
-      shotShellDamage(base.damage, owned),
-      shotBlastRadius(base.blastRadius, owned),
-      shotPierceChance(owned),
-      shotReloadMs(base.fireDelayMs, owned),
-      Tank.flightMsFor(this.purchases.flightLevel, this.bonuses.flightLevel),
+      damage,
+      blastRadius,
+      pierceChance,
+      fireDelayMs,
+      flightMs,
       this.bonuses.coins,
       this.bonuses.points,
     );
+    this.hud.setCombatInfo?.({
+      damage,
+      blastRadius,
+      pierceChance,
+      fireDelayMs,
+      flightMs,
+      aimSpeed: Tank.aimSpeedFor(this.purchases.aimSpeedLevel, this.bonuses.aimSpeedLevel),
+      knockback: Tank.knockbackPxFor(this.purchases.knockbackLevel, this.bonuses.knockback),
+      absorb: this.bonuses.absorbChance,
+      gunOwned: this.purchases.machineGunOwned,
+      gunDamage: MachineGun.shop.damage + this.bonuses.mgDamage + this.purchases.mgDamageLevel,
+      gunBullets: this.bonuses.mgBullets,
+      gunFireDelayMs: MachineGun.fireDelayFor(this.purchases.mgFireRateLevel, this.bonuses.mgSpeedLevel),
+      gunFlightMs: MachineGun.flightMsFor(this.purchases.mgFlightLevel, this.bonuses.mgFlightLevel),
+      coins: this.bonuses.coins,
+      points: this.bonuses.points,
+    });
     this.hud.setSpecializations?.(owned, base);
     if (this.shopOpen) {
       this.panel.refresh(this.view());

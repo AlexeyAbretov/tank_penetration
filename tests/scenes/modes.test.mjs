@@ -46,6 +46,7 @@ function battle(search = '', keyboard) {
       onPause() {}, onResume() {}, setPaused() {}, hideKeys() {},
       onHasteCycle() {}, onSettings() {}, setAutoFire() {},
       onBuildCard() {}, buildCardOpen: () => false, closeBuildCard() {},
+      onCombatInfo() {}, combatInfoOpen: () => false, closeCombatInfo() {},
       pauseScreen: { onNewGame() {}, onMainMenu() {} },
       abilityRow: {
         setAbility() {}, setAutoApply() {}, setOwnedOrder() {}, onAbility() {}, onAutoApply() {},
@@ -107,6 +108,24 @@ test('настройки останавливают поле и оставляю
   check({ frozen: true });
   game.run.commands.pausePressed = () => true;
   game.updateFrame(16);
+  check({ fighting: true });
+});
+
+test('окно характеристик останавливает часы и Esc закрывает его без паузы', () => {
+  const { game, check } = battle();
+  let open = false;
+  game.run.hud.combatInfoOpen = () => open;
+  game.run.hud.closeCombatInfo = () => {
+    open = false;
+    game.syncMode();
+  };
+  check({ fighting: true });
+  open = true;
+  game.syncMode();
+  check({ frozen: true });
+  game.run.commands.pausePressed = () => true;
+  game.updateFrame(16);
+  assert.equal(open, false);
   check({ fighting: true });
 });
 

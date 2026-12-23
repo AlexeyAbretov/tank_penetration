@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import type { BattleEffects } from '@/sounds/BattleEffects';
 import type { BattleMusic } from '@/sounds/BattleMusic';
 
-type Mode = 'combat' | 'shop' | 'choice' | 'build' | 'settings' | 'pause' | 'defeat';
+type Mode = 'combat' | 'shop' | 'choice' | 'build' | 'info' | 'settings' | 'pause' | 'defeat';
 
 export class BattleClock {
   private mode?: Mode;
@@ -29,7 +29,7 @@ export class BattleClock {
     this.mode = mode;
 
     // В магазине идут откаты и автопокупка, при поражении доигрывает взрыв базы.
-    // Выбор и карточка сборки держат часы: иначе посреди волны таймер выпуска всё ещё ставит врагов.
+    // Выбор, карточка сборки и окно характеристик держат часы: иначе посреди волны таймер выпуска всё ещё ставит врагов.
     // Во всех этих случаях физика стоит даже после закрытия настроек.
     const world = this.scene.physics.world;
     this.scene.registry.set('combat', this.fighting);
@@ -40,7 +40,7 @@ export class BattleClock {
     }
 
     const paused = mode === 'pause';
-    const frozen = paused || mode === 'settings' || mode === 'choice' || mode === 'build';
+    const frozen = paused || mode === 'settings' || mode === 'choice' || mode === 'build' || mode === 'info';
     if (!previous || frozen !== this.scene.time.paused) {
       this.setFrozen(frozen);
     }

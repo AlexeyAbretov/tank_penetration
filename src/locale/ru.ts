@@ -38,24 +38,36 @@ export const ru = {
     mainMenu: 'ГЛАВНОЕ МЕНЮ',
     keys: 'КЛАВИШИ',
     build: 'СБОРКА',
+    infoTitle: 'ХАРАКТЕРИСТИКИ',
     bannerWave: (wave: number): string => `ВОЛНА ${wave}`,
     bannerNamed: (wave: number, title: string): string => `ВОЛНА ${wave}\n${title}`,
     boss: 'БОСС',
     bossNamed: (title: string): string => `БОСС\n${title}`,
-    stats: (row: {
-      damage: string;
-      blast: number;
-      pierce: number;
-      fire: string;
-      flight: string;
-      coins: number;
-      points: number;
-      auto: boolean;
-    }): string => {
-      const mode = row.auto ? 'авто' : 'ЛКМ';
-      const coins = row.coins > 0 ? `   МОНЕТЫ +${row.coins}` : '';
-      const points = row.points > 0 ? `   ОЧКИ +${row.points}` : '';
-      return `УРОН  ${row.damage}   ВЗРЫВ  ${row.blast}   ПРОБИВ  ${row.pierce}%   СТРЕЛЬБА  ${row.fire} с   ПОЛЁТ  ${row.flight} с${coins}${points}   ${mode}`;
+    stats: (damage: string): string => `УРОН  ${damage}`,
+    info: {
+      damage: 'Урон',
+      blast: 'Радиус взрыва',
+      pierce: 'Пробивание',
+      reload: 'Перезарядка',
+      flight: 'Полёт',
+      aim: 'Поворот',
+      aimSpeed: (value: number): string => `${value}°/с`,
+      knockback: 'Отталкивание',
+      absorb: 'Поглощение',
+      hp: 'Здоровье',
+      fireMode: 'Стрельба',
+      auto: 'авто',
+      lmb: 'ЛКМ',
+      autoAim: 'Автонаведение',
+      notBought: 'не куплено',
+      bought: 'куплено',
+      gunState: 'Пулемёт',
+      gunReady: 'установлен',
+      gunMissing: 'не установлен',
+      bullets: 'Пули',
+      coins: 'Монеты за убийство',
+      points: 'Очки за убийство',
+      autoShop: 'Автопокупка',
     },
   },
 

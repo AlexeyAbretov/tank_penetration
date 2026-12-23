@@ -8,9 +8,11 @@ import { hpMarkColor } from '@/gfx/textures';
 import { gameVersion } from '@/gameVersion';
 import type { OwnedSpecialization } from '@/specializations/specializationRules';
 import { specializationIconSize } from '@/gfx/specializationIcons';
+import { combatInfoView, type CombatInfoStats } from '../combatInfoView';
 import { shownDamage, specializationBuildView, type TankShotBase } from '../specializationBuildView';
 import { SpecializationIconRow } from '../specializationIconRow';
 import { AbilityRow } from './AbilityRow';
+import { CombatInfoCard } from './CombatInfoCard';
 import type { HudFrame } from './hudTypes';
 import { covers, drawMetalPlate, nearest } from './hudControls';
 import { KeyHelp } from './KeyHelp';
@@ -39,15 +41,32 @@ export class GameHud {
   private readonly coinMark: Phaser.GameObjects.Image;
   private readonly coinAspect: number;
   private readonly tankStatsText: Phaser.GameObjects.Text;
-  // Числа строки над полем.
-  private tankStats = {
+  private readonly infoPlate: Phaser.GameObjects.Rectangle;
+  private readonly infoFace: Phaser.GameObjects.Graphics;
+  private readonly infoMark: Phaser.GameObjects.Text;
+  // Числа окна характеристик. Над полем остаётся только урон.
+  private combatInfo: CombatInfoStats = {
     damage: 0,
     blastRadius: 0,
     pierceChance: 0,
     fireDelayMs: 0,
     flightMs: 0,
-    coinBonus: 0,
-    pointBonus: 0,
+    aimSpeed: 0,
+    knockback: 0,
+    absorb: 0,
+    hp: 0,
+    gunOwned: false,
+    gunDamage: 0,
+    gunBullets: 0,
+    gunFireDelayMs: 0,
+    gunFlightMs: 0,
+    coins: 0,
+    points: 0,
+    autoFire: false,
+    autoAimOwned: false,
+    autoAim: false,
+    autoShopOwned: false,
+    autoShop: false,
   };
   private tankStatsReady = false;
   private readonly banner: Phaser.GameObjects.TileSprite;
@@ -65,6 +84,7 @@ export class GameHud {
   private readonly keys: KeyHelp;
   readonly specializationRow: SpecializationIconRow;
   readonly specializationCard: SpecializationCard;
+  readonly combatInfoCard: CombatInfoCard;
   private ownedSpecializations: OwnedSpecialization[] = [];
   private shotBase: TankShotBase = { damage: 1, blastRadius: 10, pierceChance: 0, fireDelayMs: 1000 };
   protected readonly plates: Phaser.GameObjects.Rectangle[];
@@ -179,7 +199,27 @@ export class GameHud {
         strokeThickness: 3,
         lineSpacing: 4,
       })
+      .setOrigin(0, 0.5)
       .setDepth(51);
+    // Центр строки: верх остаётся на прежнем месте, иконка садится на ту же ось.
+    this.tankStatsText.setY(56 + this.tankStatsText.height / 2);
+    this.infoPlate = scene.add
+      .rectangle(0, this.tankStatsText.y, 24, 24, 0x000000, 0)
+      .setDepth(53)
+      .setInteractive({ useHandCursor: true });
+    this.infoFace = scene.add.graphics().setDepth(53);
+    this.infoMark = scene.add
+      .text(0, this.tankStatsText.y, 'i', {
+        fontSize: '16px',
+        color: '#f0d56a',
+      })
+      .setOrigin(0.5)
+      .setDepth(54);
+    this.drawInfoMark(this.infoFace);
+    this.infoPlate.on('pointerup', () => {
+      this.toggleCombatInfo();
+    });
+    this.placeStatsRow();
 
     this.waveBanner = scene.add
       .text(frame.width / 2, 120, '', {
@@ -233,6 +273,7 @@ export class GameHud {
     this.abilityRow = new AbilityRow(scene, frame, () => this.keys.refresh());
     this.keys = new KeyHelp(scene, frame, () => this.controlHints());
     this.specializationCard = new SpecializationCard(scene, frame);
+    this.combatInfoCard = new CombatInfoCard(scene, frame);
     this.specializationRow = new SpecializationIconRow(
       scene,
       { x: 28, y: this.statusY },
@@ -290,7 +331,9 @@ export class GameHud {
     this.settingsGear.setPosition(settingsX, y);
     this.abilityRow.layout();
     this.placeSpecializationRow();
+    this.placeStatsRow();
     this.specializationCard.layout();
+    this.combatInfoCard.layout();
     this.pauseScreen.layout();
 
     this.hpFrame.setPosition(hpCenter, 28);
@@ -373,7 +416,29 @@ export class GameHud {
     coinBonus = 0,
     pointBonus = 0,
   ): void {
-    this.tankStats = { damage, blastRadius, pierceChance, fireDelayMs, flightMs, coinBonus, pointBonus };
+    this.setCombatInfo({
+      ...this.combatInfo,
+      damage,
+      blastRadius,
+      pierceChance,
+      fireDelayMs,
+      flightMs,
+      coins: coinBonus,
+      points: pointBonus,
+    });
+  }
+
+  // Готовые числа партии. HUD только рисует урон и окно вкладок.
+  setCombatInfo(stats: Omit<CombatInfoStats, 'hp' | 'autoFire' | 'autoAimOwned' | 'autoAim' | 'autoShopOwned' | 'autoShop'>): void {
+    this.combatInfo = {
+      ...stats,
+      hp: this.maxHp,
+      autoFire: this.abilityRow?.autoFire.enabled ?? false,
+      autoAimOwned: this.abilityRow?.autoAim.owned ?? false,
+      autoAim: this.abilityRow?.autoAim.enabled ?? false,
+      autoShopOwned: this.abilityRow?.autoShop.owned ?? false,
+      autoShop: this.abilityRow?.autoShop.enabled ?? false,
+    };
     this.tankStatsReady = true;
     this.paintTankStats();
   }
@@ -408,7 +473,29 @@ export class GameHud {
       return;
     }
     this.hideKeys();
+    this.closeCombatInfo();
     this.specializationCard.setOpen(!this.specializationCard.isOpen());
+  }
+
+  onCombatInfo(request: (open: boolean) => void): void {
+    this.combatInfoCard.onChange(request);
+  }
+
+  combatInfoOpen(): boolean {
+    return this.combatInfoCard.isOpen();
+  }
+
+  closeCombatInfo(): void {
+    this.combatInfoCard.setOpen(false);
+  }
+
+  toggleCombatInfo(): void {
+    this.hideKeys();
+    this.closeBuildCard();
+    if (this.tankStatsReady) {
+      this.paintTankStats();
+    }
+    this.combatInfoCard.setOpen(!this.combatInfoCard.isOpen());
   }
 
   private paintBuildCard(): void {
@@ -417,27 +504,44 @@ export class GameHud {
 
   setAutoFire(owned: boolean, enabled: boolean): void {
     const toggle = this.abilityRow.autoFire;
-    const changed = toggle.enabled !== enabled;
     toggle.set(owned, enabled);
-    if (changed && this.tankStatsReady) {
+    if (this.tankStatsReady) {
       this.paintTankStats();
     }
   }
 
   private paintTankStats(): void {
-    const stats = this.tankStats;
-    this.tankStatsText.setText(
-      t().hud.stats({
-        damage: shownDamage(stats.damage),
-        blast: stats.blastRadius,
-        pierce: stats.pierceChance,
-        fire: (stats.fireDelayMs / 1000).toFixed(2),
-        flight: (stats.flightMs / 1000).toFixed(2),
-        coins: stats.coinBonus,
-        points: stats.pointBonus,
-        auto: this.abilityRow.autoFire.enabled,
-      }),
-    );
+    this.combatInfo = {
+      ...this.combatInfo,
+      hp: this.maxHp,
+      autoFire: this.abilityRow.autoFire.enabled,
+      autoAimOwned: this.abilityRow.autoAim.owned,
+      autoAim: this.abilityRow.autoAim.enabled,
+      autoShopOwned: this.abilityRow.autoShop.owned,
+      autoShop: this.abilityRow.autoShop.enabled,
+    };
+    this.tankStatsText.setText(t().hud.stats(shownDamage(this.combatInfo.damage)));
+    this.placeStatsRow();
+    this.combatInfoCard.setView(combatInfoView(this.combatInfo));
+  }
+
+  // Иконка стоит сразу после значения урона.
+  private placeStatsRow(): void {
+    if (!this.infoPlate) {
+      return;
+    }
+    const x = 28 + this.tankStatsText.width + 12;
+    const y = this.tankStatsText.y;
+    this.infoPlate.setPosition(x + 12, y);
+    this.infoFace.setPosition(x + 12, y);
+    this.infoMark.setPosition(x + 12, y);
+  }
+
+  private drawInfoMark(g: Phaser.GameObjects.Graphics): void {
+    g.fillStyle(0xc4a15a, 1);
+    g.fillCircle(0, 0, 11);
+    g.fillStyle(0x1a1814, 1);
+    g.fillCircle(0, 0, 8);
   }
 
   // Уже нарисованные надписи. Открытый список клавиш собирается заново.
@@ -451,6 +555,7 @@ export class GameHud {
     this.pauseScreen.applyLanguage();
     this.keys.applyLanguage();
     this.specializationCard.applyLanguage(specializationBuildView(this.ownedSpecializations, this.shotBase));
+    this.combatInfoCard.applyLanguage(combatInfoView(this.combatInfo));
     if (this.bannerLive && this.waveBanner.alpha > 0.05) {
       this.paintWaveBanner(this.bannerWave, this.bannerBoss, this.bannerTitle);
     }
@@ -475,6 +580,7 @@ export class GameHud {
     if (paused) {
       this.hideKeys();
       this.closeBuildCard();
+      this.closeCombatInfo();
     }
   }
 
@@ -490,13 +596,18 @@ export class GameHud {
     return this.pauseScreen.visible
       || this.keys.coversPointer(pointer)
       || this.specializationCard.coversPointer(pointer)
+      || this.combatInfoCard.coversPointer(pointer)
       || this.specializationRow.covers(pointer)
+      || covers(this.infoPlate, pointer)
       || this.plates.some(plate => covers(plate, pointer))
       || this.abilityRow.coversPointer(pointer);
   }
 
   setMaxHp(maxHp: number): void {
     this.maxHp = maxHp;
+    if (this.tankStatsReady) {
+      this.paintTankStats();
+    }
   }
 
   setHp(hp: number): void {

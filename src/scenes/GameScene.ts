@@ -58,6 +58,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.run.hud.onBuildCard(() => this.syncMode());
+    this.run.hud.onCombatInfo(() => this.syncMode());
     this.continueRun(this.profile.campaign.combatSave.load());
     if (!this.defeatShop) {
       this.run.snapshot.enable();
@@ -114,6 +115,14 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    // Окно характеристик тоже держит бой. Esc закрывает его раньше паузы.
+    if (hud.combatInfoOpen?.()) {
+      if (commands.pausePressed()) {
+        hud.closeCombatInfo?.();
+      }
+      return;
+    }
+
     const held = pauses.blocking;
     pauses.tick(commands.pausePressed());
     if (held || pauses.blocking) {
@@ -159,6 +168,7 @@ export class GameScene extends Phaser.Scene {
         !this.run.difficulty.isOpen() &&
         !this.settingsOpen &&
         !this.run.hud.buildCardOpen?.() &&
+        !this.run.hud.combatInfoOpen?.() &&
         !this.run.player.isGameOver &&
         !this.defeatShop &&
         !this.run.shop.shopOpen &&
@@ -181,6 +191,8 @@ export class GameScene extends Phaser.Scene {
       this.run.clock.setMode('settings');
     } else if (this.run.hud.buildCardOpen?.()) {
       this.run.clock.setMode('build');
+    } else if (this.run.hud.combatInfoOpen?.()) {
+      this.run.clock.setMode('info');
     } else if (this.run.choice.isOpen()) {
       this.run.clock.setMode('choice');
     } else {
@@ -217,6 +229,7 @@ export class GameScene extends Phaser.Scene {
       this.profile.pauses.blocking ||
       this.settingsOpen ||
       this.run.hud.buildCardOpen?.() ||
+      this.run.hud.combatInfoOpen?.() ||
       this.run.player.isGameOver ||
       this.defeatShop
     );
@@ -227,6 +240,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.run.hud.closeBuildCard?.();
+    this.run.hud.closeCombatInfo?.();
     this.settingsOpen = true;
     this.syncMode();
     this.run.shop.panel.coverForPause(true);
@@ -498,6 +512,7 @@ export class GameScene extends Phaser.Scene {
     this.defeatShop = true;
     this.run.hud.hideKeys();
     this.run.hud.closeBuildCard?.();
+    this.run.hud.closeCombatInfo?.();
     this.closeSettings();
     this.run.music.stop();
     // Остальные звуки боя здесь уже не нужны. Взрыв базы этот вызов не обрывает.

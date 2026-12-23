@@ -46,7 +46,7 @@ function setIconVisible(root: Phaser.GameObjects.Container, visible: boolean): v
 }
 
 class RoundToggle {
-  private owned = false;
+  private purchased = false;
 
   constructor(
     readonly root: Phaser.GameObjects.Container,
@@ -59,12 +59,16 @@ class RoundToggle {
     this.root.on('pointerup', request);
   }
 
+  get owned(): boolean {
+    return this.purchased;
+  }
+
   get enabled(): boolean {
     return this.glow.visible;
   }
 
   set(owned: boolean, enabled: boolean): void {
-    this.owned = owned;
+    this.purchased = owned;
     this.show(this.rowShown());
     this.root.setAlpha(enabled ? 1 : 0.72);
     this.glow.setVisible(enabled);
@@ -72,7 +76,7 @@ class RoundToggle {
 
   // Скрытие ряда не забывает покупку: после показа круг встаёт на прежнее место.
   show(shown: boolean): void {
-    const visible = this.owned && shown;
+    const visible = this.purchased && shown;
     if (this.root.visible !== visible) {
       setIconVisible(this.root, visible);
       this.onVisibility();

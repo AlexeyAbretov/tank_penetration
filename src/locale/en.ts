@@ -37,15 +37,36 @@ export const en: Locale = {
     mainMenu: 'MAIN MENU',
     keys: 'KEYS',
     build: 'LOADOUT',
+    infoTitle: 'STATS',
     bannerWave: (wave) => `WAVE ${wave}`,
     bannerNamed: (wave, title) => `WAVE ${wave}\n${title}`,
     boss: 'BOSS',
     bossNamed: (title) => `BOSS\n${title}`,
-    stats: (row) => {
-      const mode = row.auto ? 'AUTO' : 'LMB';
-      const coins = row.coins > 0 ? `   COINS +${row.coins}` : '';
-      const points = row.points > 0 ? `   SCORE +${row.points}` : '';
-      return `DMG  ${row.damage}   BLAST  ${row.blast}   PIERCE  ${row.pierce}%   FIRE  ${row.fire} s   FLIGHT  ${row.flight} s${coins}${points}   ${mode}`;
+    stats: (damage) => `DMG  ${damage}`,
+    info: {
+      damage: 'Damage',
+      blast: 'Blast radius',
+      pierce: 'Pierce',
+      reload: 'Reload',
+      flight: 'Flight',
+      aim: 'Traverse',
+      aimSpeed: (value) => `${value}°/s`,
+      knockback: 'Knockback',
+      absorb: 'Absorb',
+      hp: 'Health',
+      fireMode: 'Fire',
+      auto: 'auto',
+      lmb: 'LMB',
+      autoAim: 'Auto-aim',
+      notBought: 'not bought',
+      bought: 'bought',
+      gunState: 'Machine gun',
+      gunReady: 'installed',
+      gunMissing: 'not installed',
+      bullets: 'Bullets',
+      coins: 'Coins per kill',
+      points: 'Score per kill',
+      autoShop: 'Auto-buy',
     },
   },
 

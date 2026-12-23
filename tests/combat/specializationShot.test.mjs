@@ -387,7 +387,7 @@ test('перезарядка двойного выстрела и кассеты
   assert.equal(shotShellDamage(1, [{ id: 'cassette', rank: 1 }]), 0.8);
 });
 
-test('строка характеристик показывает радиус, пробивание и перезарядку уже со сборкой', async () => {
+test('окно характеристик получает радиус, пробивание и перезарядку уже со сборкой', async () => {
   const { ShopController } = await load('./src/shops/wave/ShopController.ts');
   const { combatBonuses, GameSceneFactory } = await load('./tests/gameFixture.mjs');
   const seen = [];

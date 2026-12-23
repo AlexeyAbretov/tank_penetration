@@ -24,7 +24,7 @@ class Item extends EventEmitter {
   }
 }
 for (const method of [
-  'setDepth', 'setOrigin', 'setTileScale', 'setAlpha', 'setBlendMode', 'setTexture',
+  'setDepth', 'setOrigin', 'setTileScale', 'setAlpha', 'setBlendMode', 'setTexture', 'setColor',
   'setInteractive', 'disableInteractive', 'add', 'clear', 'destroy', 'fillStyle', 'fillRect',
   'fillCircle', 'lineStyle', 'beginPath', 'arc', 'strokePath', 'moveTo', 'lineTo', 'closePath', 'fillPath', 'strokeCircle',
 ]) {
@@ -286,19 +286,25 @@ test('команды иконок учитывают блокировку, кл�
   });
   commands.paintAbilities();
   const click = root => root.emit('pointerup', { worldX: root.x, worldY: root.y }, 0, 0, { stopPropagation() {} });
-  const labels = [];
-  hud.tankStatsText.setText = text => labels.push(text.split(' ').at(-1));
+  const fireMode = () => hud.combatInfoCard.overlay.list.map(node => node.text).filter(Boolean);
   hud.setTankStats(1, 1, 0, 1000, 500);
   click(row.autoFire.root);
-  assert.deepEqual(labels, ['авто']);
+  hud.toggleCombatInfo();
+  assert.ok(fireMode().includes('авто'));
+  hud.closeCombatInfo();
   for (const icon of row.abilities) click(icon.root);
   assert.deepEqual(requests, []);
   blocked = false;
   click(row.autoFire.root);
   assert.equal(profile.progressShop.autoFireEnabled(), false);
   commands.paintAbilities();
+  hud.toggleCombatInfo();
+  assert.ok(fireMode().includes('ЛКМ'));
+  hud.closeCombatInfo();
   click(row.autoFire.root);
-  assert.deepEqual(labels, ['авто', 'ЛКМ', 'авто']);
+  hud.toggleCombatInfo();
+  assert.ok(fireMode().includes('авто'));
+  hud.closeCombatInfo();
   for (const icon of row.abilities) click(icon.root);
   assert.deepEqual(requests, ABILITY_IDS);
   for (const badge of row.autoApplies) {
@@ -354,11 +360,77 @@ test('ряд сборки появляется после выбора, карт
   assert.equal(covers(first().x, first().y), false);
 });
 
-test('строка характеристик показывает дробный урон без хвоста плавающей точки', () => {
+test('над полем остаётся урон без хвоста плавающей точки', () => {
   const { hud } = makeHud();
   hud.setTankStats(17 * 0.8, 10, 0, 1000, 2000);
-  assert.match(hud.tankStatsText.text, /УРОН\s+13\.6\s/);
+  assert.equal(hud.tankStatsText.text, 'УРОН  13.6');
   assert.equal(hud.tankStatsText.text.includes('13.600000000000001'), false);
   hud.setTankStats(1, 10, 0, 1000, 2000);
-  assert.match(hud.tankStatsText.text, /УРОН\s+1\s/);
+  assert.equal(hud.tankStatsText.text, 'УРОН  1');
+});
+
+test('иконка открывает окно характеристик с вкладками танка, пулемёта и ресурсов', (context) => {
+  context.after(() => setLanguage('ru'));
+  const { hud, covers } = makeHud();
+  hud.setMaxHp(100);
+  hud.setCombatInfo({
+    damage: 13.6,
+    blastRadius: 11,
+    pierceChance: 20,
+    fireDelayMs: 1000,
+    flightMs: 2000,
+    aimSpeed: 5,
+    knockback: 0,
+    absorb: 0,
+    gunOwned: false,
+    gunDamage: 1,
+    gunBullets: 1,
+    gunFireDelayMs: 3000,
+    gunFlightMs: 2000,
+    coins: 2,
+    points: 3,
+  });
+  const iconX = hud.infoPlate.x;
+  const iconY = hud.infoPlate.y;
+  assert.equal(iconY, hud.tankStatsText.y);
+  assert.equal(covers(iconX, iconY), true);
+  assert.equal(hud.combatInfoOpen(), false);
+  hud.infoPlate.emit('pointerup');
+  assert.equal(hud.combatInfoOpen(), true);
+  assert.equal(covers(500, 300), true);
+  const texts = () => hud.combatInfoCard.overlay.list.map(node => node.text).filter(Boolean);
+  const latest = () => texts().slice(-16);
+  assert.ok(texts().includes('ХАРАКТЕРИСТИКИ'));
+  assert.ok(texts().includes('Танк'));
+  assert.ok(texts().includes('Пулемёт'));
+  assert.ok(texts().includes('Ресурсы'));
+  assert.ok(texts().includes('13.6'));
+  assert.ok(texts().includes('20%'));
+  assert.ok(latest().includes('не куплено'));
+  hud.abilityRow.autoAim.set(true, false);
+  hud.closeCombatInfo();
+  hud.toggleCombatInfo();
+  assert.ok(latest().includes('куплено / ВЫКЛ'));
+  hud.abilityRow.autoAim.set(true, true);
+  hud.closeCombatInfo();
+  hud.toggleCombatInfo();
+  assert.ok(latest().includes('куплено / ВКЛ'));
+  const tabHits = () => hud.combatInfoCard.overlay.list.filter(node => node.width === 160 && node.height === 32);
+  tabHits().at(-2).emit('pointerup');
+  assert.ok(latest().includes('не установлен'));
+  tabHits().at(-1).emit('pointerup');
+  assert.ok(latest().includes('+2'));
+  assert.ok(latest().includes('+3'));
+  assert.ok(latest().includes('не куплено'));
+  hud.abilityRow.autoShop.set(true, true);
+  hud.closeCombatInfo();
+  hud.toggleCombatInfo();
+  tabHits().at(-1).emit('pointerup');
+  assert.ok(latest().includes('куплено / ВКЛ'));
+  setLanguage('en');
+  hud.applyLanguage();
+  assert.ok(texts().includes('STATS'));
+  assert.ok(texts().includes('Resources'));
+  hud.closeCombatInfo();
+  assert.equal(hud.combatInfoOpen(), false);
 });
