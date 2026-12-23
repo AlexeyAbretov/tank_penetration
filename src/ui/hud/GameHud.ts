@@ -8,6 +8,8 @@ import { hpMarkColor } from '@/gfx/textures';
 import { gameVersion } from '@/gameVersion';
 import type { OwnedSpecialization } from '@/specializations/specializationRules';
 import { specializationIconSize } from '@/gfx/specializationIcons';
+import { DifficultyDiffCard } from '../DifficultyDiffCard';
+import { difficultyDiffView, difficultyName } from '../difficultyDiff';
 import { combatInfoView, type CombatInfoStats } from '../combatInfoView';
 import { shownDamage, specializationBuildView, type TankShotBase } from '../specializationBuildView';
 import { SpecializationIconRow } from '../specializationIconRow';
@@ -71,6 +73,7 @@ export class GameHud {
   private tankStatsReady = false;
   private readonly banner: Phaser.GameObjects.TileSprite;
   private readonly title: Phaser.GameObjects.Text;
+  private readonly difficultyText: Phaser.GameObjects.Text;
   private readonly versionText: Phaser.GameObjects.Text;
   // Тёмное окно в плитке ленты, в пикселях assets/field/banner.png.
   // Слева камуфляж под название, справа эта плашка.
@@ -85,6 +88,7 @@ export class GameHud {
   readonly specializationRow: SpecializationIconRow;
   readonly specializationCard: SpecializationCard;
   readonly combatInfoCard: CombatInfoCard;
+  readonly difficultyDiffCard: DifficultyDiffCard;
   private ownedSpecializations: OwnedSpecialization[] = [];
   private shotBase: TankShotBase = { damage: 1, blastRadius: 10, pierceChance: 0, fireDelayMs: 1000 };
   protected readonly plates: Phaser.GameObjects.Rectangle[];
@@ -155,6 +159,18 @@ export class GameHud {
       })
       .setOrigin(0.5)
       .setDepth(51);
+    // Сложность стоит слева от названия. Нажатие открывает то же отличие, что плашка выбора.
+    this.difficultyText = scene.add
+      .text(0, 677, difficultyName(), {
+        fontSize: '22px',
+        color: '#f3d56a',
+        stroke: '#4a1208',
+        strokeThickness: 4,
+      })
+      .setOrigin(1, 0.5)
+      .setDepth(51)
+      .setInteractive({ useHandCursor: true });
+    this.difficultyText.on('pointerup', () => this.toggleDifficultyDiff());
     this.versionText = scene.add
       .text(0, 677, `v${gameVersion}`, {
         fontSize: '20px',
@@ -274,6 +290,7 @@ export class GameHud {
     this.keys = new KeyHelp(scene, frame, () => this.controlHints());
     this.specializationCard = new SpecializationCard(scene, frame);
     this.combatInfoCard = new CombatInfoCard(scene, frame);
+    this.difficultyDiffCard = new DifficultyDiffCard(scene, frame, 84);
     this.specializationRow = new SpecializationIconRow(
       scene,
       { x: 28, y: this.statusY },
@@ -318,6 +335,7 @@ export class GameHud {
     // setSize удлиняет ленту. setDisplaySize растянул бы саму плитку.
     this.banner.setPosition(width / 2, 677).setSize(width, 86);
     this.title.setX(width / 2);
+    this.placeDifficulty();
     this.keys.layout();
     this.placeVersion();
     this.waveBanner.setX(width / 2);
@@ -334,6 +352,7 @@ export class GameHud {
     this.placeStatsRow();
     this.specializationCard.layout();
     this.combatInfoCard.layout();
+    this.difficultyDiffCard.layout();
     this.pauseScreen.layout();
 
     this.hpFrame.setPosition(hpCenter, 28);
@@ -474,6 +493,7 @@ export class GameHud {
     }
     this.hideKeys();
     this.closeCombatInfo();
+    this.closeDifficultyDiff();
     this.specializationCard.setOpen(!this.specializationCard.isOpen());
   }
 
@@ -492,10 +512,41 @@ export class GameHud {
   toggleCombatInfo(): void {
     this.hideKeys();
     this.closeBuildCard();
+    this.closeDifficultyDiff();
     if (this.tankStatsReady) {
       this.paintTankStats();
     }
     this.combatInfoCard.setOpen(!this.combatInfoCard.isOpen());
+  }
+
+  onDifficultyDiff(request: (open: boolean) => void): void {
+    this.difficultyDiffCard.onChange(request);
+  }
+
+  difficultyDiffOpen(): boolean {
+    return this.difficultyDiffCard.isOpen();
+  }
+
+  closeDifficultyDiff(): void {
+    this.difficultyDiffCard.setOpen(false);
+  }
+
+  toggleDifficultyDiff(): void {
+    this.hideKeys();
+    this.closeBuildCard();
+    this.closeCombatInfo();
+    if (this.difficultyDiffCard.isOpen()) {
+      this.closeDifficultyDiff();
+      return;
+    }
+    const view = difficultyDiffView();
+    this.difficultyDiffCard.show(view.title, view.body);
+  }
+
+  // Подпись стоит слева от названия, на той же линии ленты.
+  private placeDifficulty(): void {
+    this.difficultyText.setText(difficultyName());
+    this.difficultyText.setPosition(this.title.x - this.title.width / 2 - 16, 677);
   }
 
   private paintBuildCard(): void {
@@ -556,6 +607,11 @@ export class GameHud {
     this.keys.applyLanguage();
     this.specializationCard.applyLanguage(specializationBuildView(this.ownedSpecializations, this.shotBase));
     this.combatInfoCard.applyLanguage(combatInfoView(this.combatInfo));
+    this.placeDifficulty();
+    if (this.difficultyDiffCard.isOpen()) {
+      const view = difficultyDiffView();
+      this.difficultyDiffCard.show(view.title, view.body);
+    }
     if (this.bannerLive && this.waveBanner.alpha > 0.05) {
       this.paintWaveBanner(this.bannerWave, this.bannerBoss, this.bannerTitle);
     }
@@ -581,6 +637,7 @@ export class GameHud {
       this.hideKeys();
       this.closeBuildCard();
       this.closeCombatInfo();
+      this.closeDifficultyDiff();
     }
   }
 
@@ -597,6 +654,8 @@ export class GameHud {
       || this.keys.coversPointer(pointer)
       || this.specializationCard.coversPointer(pointer)
       || this.combatInfoCard.coversPointer(pointer)
+      || this.difficultyDiffCard.coversPointer()
+      || covers(this.difficultyText, pointer)
       || this.specializationRow.covers(pointer)
       || covers(this.infoPlate, pointer)
       || this.plates.some(plate => covers(plate, pointer))

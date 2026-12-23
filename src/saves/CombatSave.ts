@@ -504,9 +504,38 @@ function parseEnemies(value: unknown): EnemySave[] {
     if (dropped !== undefined && dropped !== null && dropped > 0) {
       saved.dropped = dropped;
     }
+    // Фаза ракетчика. Чужая или битая запись оставляет его сидеть на сохранённой точке.
+    if (kind === 'rocket') {
+      const shift = rocketShift(entry.shift);
+      const wait = entry.wait === undefined ? undefined : requiredInt(entry.wait, 0, 10_000);
+      const pause = entry.pause === undefined ? undefined : requiredInt(entry.pause, 0, 2_000);
+      const postX = entry.postX === undefined ? undefined : finite(entry.postX, -200, GAME.width + 400);
+      const postY = entry.postY === undefined ? undefined : finite(entry.postY, 0, GAME.height);
+      const shots = entry.shots === undefined ? undefined : requiredInt(entry.shots, 0, 20);
+      if (shift) {
+        saved.shift = shift;
+      }
+      if (wait !== undefined && wait !== null) {
+        saved.wait = wait;
+      }
+      if (pause !== undefined && pause !== null) {
+        saved.pause = pause;
+      }
+      if (postX !== undefined && postX !== null && postY !== undefined && postY !== null) {
+        saved.postX = postX;
+        saved.postY = postY;
+      }
+      if (shots !== undefined && shots !== null && shots > 0) {
+        saved.shots = shots;
+      }
+    }
     enemies.push(saved);
   }
   return enemies;
+}
+
+function rocketShift(value: unknown): EnemySave['shift'] | null {
+  return value === 'recoil' || value === 'seek' || value === 'move' || value === 'aim' ? value : null;
 }
 
 function enemyKind(value: unknown): EnemySaveKind | null {

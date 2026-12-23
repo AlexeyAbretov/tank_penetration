@@ -1,23 +1,41 @@
-// Фигура попадания врага: корпус, круг, шаг снаряда и видимость на поле.
+// Фигура попадания врага: прямоугольник, составная фигура, круг, шаг снаряда и видимость на поле.
 // Снаряд, пуля, рикошет, взрыв, мина, напалм, огонь и зажигательный спрашивают одну и ту же фигуру.
 
 import Phaser from 'phaser';
-import type { EnemyUnit } from '@/entities/enemies/EnemyUnit';
+import type { EnemyUnit, HitRect } from '@/entities/enemies/EnemyUnit';
 import { GAME } from '@/gameConfig';
 import { rectAlong, type ShellHitbox } from './resolveShellHits';
 
 type Step = { x0: number; y0: number; x1: number; y1: number };
 
-export function unitHitbox(unit: EnemyUnit): ShellHitbox<EnemyUnit> {
+// Части фигуры. Заглушка теста может отдать только hitRect: тогда это один прямоугольник.
+export function figureRects(unit: EnemyUnit): readonly HitRect[] | null {
+  const parts = typeof unit.hitRects === 'function' ? unit.hitRects() : null;
+  if (parts?.length) {
+    return parts;
+  }
   const rect = unit.hitRect();
-  if (rect) {
-    return { target: unit, ...rect };
+  return rect ? [rect] : null;
+}
+
+export function unitHitbox(unit: EnemyUnit): ShellHitbox<EnemyUnit> {
+  const parts = figureRects(unit);
+  if (parts) {
+    if (parts.length === 1) {
+      return { target: unit, ...parts[0] };
+    }
+    return { target: unit, rects: parts };
   }
   return { target: unit, ...unit.hitCenter(), radius: unit.shellRadius() };
 }
 
-// Ширину берём из setSize и масштаба спрайта: body.width до первого шага физики ещё без масштаба.
+// Ширина фигуры попадания. Прямоугольник уже в пикселях поля. Иначе берём setSize:
+// body.width до первого шага физики ещё без масштаба.
 export function hullSpanX(unit: EnemyUnit): { left: number; right: number } {
+  const rect = unit.hitRect();
+  if (rect) {
+    return { left: rect.left, right: rect.right };
+  }
   const body = unit.body as Phaser.Physics.Arcade.Body;
   const left = unit.x + unit.scaleX * (body.offset.x - unit.displayOriginX);
   return { left, right: left + body.sourceWidth * Math.abs(unit.scaleX) };
@@ -43,7 +61,7 @@ export function hullOverlapsStrip(unit: EnemyUnit, left: number, right: number):
 
 // Круг до корпуса, не до одной точки торса. Нос пикапа впереди якоря и иначе выпадает из взрыва.
 export function inBlast(unit: EnemyUnit, x: number, y: number, radius: number): boolean {
-  if (unit.hitRect()) {
+  if (figureRects(unit)) {
     return blastReaches(unit, x, y, radius);
   }
   const gap = hullGapX(unit, x);
@@ -53,9 +71,16 @@ export function inBlast(unit: EnemyUnit, x: number, y: number, radius: number): 
 
 // Доля пути до фигуры попадания. У прямоугольного корпуса круг по ширине не используем.
 export function hitAlong(step: Step, unit: EnemyUnit, radius: number): number | null {
-  const rect = unit.hitRect();
-  if (rect) {
-    return rectAlong(step, rect);
+  const parts = figureRects(unit);
+  if (parts) {
+    let best: number | null = null;
+    for (const rect of parts) {
+      const along = rectAlong(step, rect);
+      if (along !== null && (best === null || along < best)) {
+        best = along;
+      }
+    }
+    return best;
   }
   const center = unit.hitCenter();
   return reachAlong(step, center.x, center.y, radius);
@@ -78,13 +103,17 @@ export function reachAlong(step: Step, cx: number, cy: number, radius: number): 
 }
 
 // Осколки достают ближайшую точку той же фигуры, в которую входит снаряд:
-// край круга попадания или грань прямоугольника корпуса.
+// край круга попадания, грань прямоугольника или ближайшую часть составной фигуры.
 export function blastReaches(unit: EnemyUnit, x: number, y: number, radius: number): boolean {
-  const rect = unit.hitRect();
-  if (rect) {
-    const cx = Math.min(rect.right, Math.max(rect.left, x));
-    const cy = Math.min(rect.bottom, Math.max(rect.top, y));
-    return Math.hypot(x - cx, y - cy) <= radius;
+  const parts = figureRects(unit);
+  if (parts) {
+    let nearest = Infinity;
+    for (const rect of parts) {
+      const cx = Math.min(rect.right, Math.max(rect.left, x));
+      const cy = Math.min(rect.bottom, Math.max(rect.top, y));
+      nearest = Math.min(nearest, Math.hypot(x - cx, y - cy));
+    }
+    return nearest <= radius;
   }
   const torso = unit.hitCenter();
   return Phaser.Math.Distance.Between(x, y, torso.x, torso.y) <= radius + unit.shellRadius();

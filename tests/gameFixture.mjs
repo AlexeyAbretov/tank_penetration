@@ -14,6 +14,7 @@ export { createGroundMarks } from '@/gfx/groundMarks';
 export { setLanguage, t } from '@/locale';
 export { ShopPanel } from '@/ui/shops/ShopPanel';
 export { SpecializationChoicePanel } from '@/ui/SpecializationChoicePanel';
+export { DifficultyPanel } from '@/ui/difficulty/DifficultyPanel';
 export { specializationChoiceView } from '@/ui/specializationChoiceView';
 export { ProgressShopPanel } from '@/ui/shops/ProgressShopPanel';
 export { WavePurchases } from '@/shops/wave/WavePurchases';
@@ -100,6 +101,7 @@ export function soldier(slot) {
     mechanical: () => false,
     takes: () => true,
     hitCenter() { return { x: this.x, y: this.y - this.displayHeight * 0.42 }; },
+    hitRect() { return null; },
     ionSole: () => null,
     hit(damage) {
       this.hp = Math.max(0, this.hp - damage);

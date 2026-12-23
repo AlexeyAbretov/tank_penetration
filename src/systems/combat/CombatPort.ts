@@ -27,6 +27,6 @@ export type CombatPort = {
   captureFlameWall(): { points: { x: number; y: number }[]; left: number } | null;
   restoreFlameWall(saved: { points: { x: number; y: number }[]; left: number } | null): void;
   tick(delta: number, allowFire: boolean, autoFire: boolean): void;
-  // Точка живой цели автонаведения. Та же, пока она не погибла. null — на поле никого.
+  // Точка живой цели автонаведения в кадре. Та же, пока она не погибла. null — на поле никого.
   aimPoint(): WorldPoint | null;
 };

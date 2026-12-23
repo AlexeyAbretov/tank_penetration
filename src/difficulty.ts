@@ -18,18 +18,27 @@ const LEGACY = [
 ] as const;
 
 // Подписи берут проценты из тех же строк, что бой и магазины.
-export const difficultyOptions = DIFFICULTIES.map(({ id, health, damage, price, reward }) => ({
-  id,
-  health: Math.round(health * 100),
-  damage: Math.round(damage * 100),
-  price: price === null ? null : String(giftPrice ?? (Math.round(price * 100) + '%')),
-  reward: Math.round(reward * 100),
-}));
+function badgeOf<T extends string>(row: { id: T; health: number; damage: number; price: number | null; reward: number }) {
+  return {
+    id: row.id,
+    health: Math.round(row.health * 100),
+    damage: Math.round(row.damage * 100),
+    price: row.price === null ? null : String(giftPrice ?? (Math.round(row.price * 100) + '%')),
+    reward: Math.round(row.reward * 100),
+  };
+}
+
+export const difficultyOptions = DIFFICULTIES.map(badgeOf);
 
 export type DifficultyId = (typeof DIFFICULTIES)[number]['id'];
 
 type Difficulty = (typeof DIFFICULTIES)[number] | (typeof LEGACY)[number];
 type StoredId = Difficulty['id'];
+
+// Текущая ступень для подписи. Старые easy и hard тоже отдают свои проценты.
+export function difficultyBadge(id: StoredId = activeDifficulty()) {
+  return badgeOf(byId.get(id)!);
+}
 
 const CAMPAIGN_KEY = 'tank-penetration-difficulty:v1';
 const DEBUG_KEY = 'tank-penetration-difficulty:debug';
@@ -61,6 +70,11 @@ export function selectSandbox(active: boolean): void {
 
 export function isSandbox(): boolean {
   return sandbox;
+}
+
+// Текущая строка сложности. Песочница не читает ключ кампании.
+export function activeDifficulty(): StoredId {
+  return sandbox ? 'sandbox' : picked ?? 'normal';
 }
 
 function scaled(amount: number, scale: number): number {

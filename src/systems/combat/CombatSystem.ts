@@ -20,6 +20,7 @@ import { Mines } from '@/abilities/mines/Mines';
 import { RocketSalvo } from '@/entities/RocketSalvo';
 import { AssaultInfantry } from '@/entities/enemies/AssaultInfantry';
 import { EnemyUnit, type Strike } from '@/entities/enemies/EnemyUnit';
+import { RocketInfantry } from '@/entities/enemies/RocketInfantry';
 import { Rocket } from '@/entities/projectiles/Rocket';
 import { StrikeDrone } from '@/entities/projectiles/StrikeDrone';
 import { Tank } from '@/entities/tank/Tank';
@@ -41,6 +42,7 @@ import { FlameCombat } from './FlameCombat';
 import { LaserCombat } from './LaserCombat';
 import { MachineGunCombat } from './MachineGunCombat';
 import { RicochetHits } from './RicochetHits';
+import { pickRocketPost } from './rocketPost';
 import { SalvoCombat } from './SalvoCombat';
 import { ShellCombat } from './ShellCombat';
 import {
@@ -66,7 +68,7 @@ export class CombatSystem implements CombatPort {
   private readonly nuclear: NuclearAbility;
   private readonly bomber: BomberAbility;
   private readonly wall: EnergyWall;
-  // Кого башня держит при автонаведении. Ближний новичок не перебивает, пока этот жив.
+  // Кого башня держит при автонаведении. Ближний новичок не перебивает, пока этот в кадре и жив.
   private aimLock: EnemyUnit | null = null;
 
   constructor(
@@ -189,10 +191,11 @@ export class CombatSystem implements CombatPort {
     this.wall.glint(y);
   }
 
-  // Живая цель остаётся, даже если к танку подошёл кто-то ближе. Труп и дошедший до базы уже не цель.
+  // Живая цель в кадре остаётся, даже если к танку подошёл кто-то ближе.
+  // Труп, дошедший до базы и тот, кто ещё не вошёл в кадр, уже не цель.
   aimPoint(): { x: number; y: number } | null {
     const locked = this.aimLock;
-    if (locked && locked.active && !locked.outOfCombat) {
+    if (locked && onScreen(locked)) {
       return locked.hitCenter();
     }
     this.aimLock = this.nearestEnemy();
@@ -203,7 +206,7 @@ export class CombatSystem implements CombatPort {
     let best: EnemyUnit | null = null;
     let bestDistance = Infinity;
     for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
-      if (!unit.active || unit.outOfCombat) {
+      if (!onScreen(unit)) {
         continue;
       }
       const center = unit.hitCenter();
@@ -259,10 +262,20 @@ export class CombatSystem implements CombatPort {
     this.shell.shoot();
   }
 
+  // Автострельба ждёт врага в кадре. ЛКМ стреляет и по пустому полю.
   protected handleFireInput(pointer: Phaser.Input.Pointer, autoFire: boolean): void {
-    if (autoFire || pointer.leftButtonDown()) {
+    if ((autoFire && this.hasOnScreenEnemy()) || pointer.leftButtonDown()) {
       this.shoot();
     }
+  }
+
+  private hasOnScreenEnemy(): boolean {
+    for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
+      if (onScreen(unit)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   // Купол уже погас. Пехота и техника стоят. Ракеты и ударные дроны рвутся без урона по танку.
@@ -389,6 +402,43 @@ export class CombatSystem implements CombatPort {
     }
   }
 
+  // Ракетчик сам мину и соседа не ищет: бой отдаёт готовую точку или отказ сесть на месте.
+  private shiftRocketPosts(): void {
+    const units = this.enemies.getChildren() as EnemyUnit[];
+    const rockets = units.filter((unit): unit is RocketInfantry => (
+      unit instanceof RocketInfantry && unit.active && !unit.outOfCombat
+    ));
+    if (rockets.length === 0) {
+      return;
+    }
+    const mines = this.mines.capture().map((mine) => ({
+      x: mine.x, y: mine.y, radius: Mines.shop.blastRadius,
+    }));
+    const patches = this.shell.incendiaryPatches.snapshot().map((patch) => ({
+      x: patch.x, y: patch.y, radius: patch.radius,
+    }));
+    for (const rocket of rockets) {
+      if (!rocket.needsPost || rocket.shiftMode === 'still') {
+        continue;
+      }
+      const mode = rocket.shiftMode;
+      rocket.takePost(pickRocketPost({
+        x: rocket.x,
+        y: rocket.y,
+        holdX: (GAME.width * 3) / 4,
+        speed: rocket.stepSpeed,
+        waitMs: rocket.postWaitMs,
+        mode,
+        longShift: rocket.longShift,
+        recentY: rocket.recentPostY,
+        heading: rocket.shiftHeading,
+        mines,
+        patches,
+        others: rockets.filter((other) => other !== rocket).map((other) => other.stancePoint),
+      }));
+    }
+  }
+
   private detonateNuclear(): void {
     this.callbacks.onFieldImpact?.({ kind: 'nuclear' });
     (this.enemies.getChildren() as EnemyUnit[]).forEach((unit) => {
@@ -415,6 +465,7 @@ export class CombatSystem implements CombatPort {
     if (allowFire) {
       this.handleFireInput(this.scene.input.activePointer, autoFire);
     }
+    this.shiftRocketPosts();
     this.shell.tick(delta);
     this.machineGun.tick(delta);
     this.laser.tick(delta);

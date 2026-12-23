@@ -5,7 +5,7 @@ import EventEmitter from 'eventemitter3';
 import { load } from '../load.mjs';
 
 globalThis.window = { location: { search: '' } };
-const { ABILITY_IDS, BattleClock, GameSceneFactory, GameObjects, abilityCombat, EmpFlash, combatBonuses } =
+const { ABILITY_IDS, BattleClock, GameSceneFactory, GameObjects, abilityCombat, EmpFlash, combatBonuses, soldier } =
   await load('./tests/gameFixture.mjs');
 
 function animations() {
@@ -86,8 +86,9 @@ function battle(search = '', keyboard) {
 
 test('автострельба действует только на текущий шаг и не требует нажатия ЛКМ', () => {
   for (const search of ['', '?debug']) {
-    const { game } = battle(search);
+    const { game, fixture } = battle(search);
     const { combat } = game.run;
+    fixture.units.splice(0, fixture.units.length, soldier(0));
     let shots = 0;
     combat.shoot = () => shots++;
     const pointer = { leftButtonDown: () => false };

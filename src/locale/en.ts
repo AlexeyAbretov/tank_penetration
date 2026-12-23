@@ -127,8 +127,31 @@ export const en: Locale = {
       veteran: 'VETERAN',
       nightmare: 'NIGHTMARE',
       sandbox: 'SANDBOX',
+      easy: 'EASY',
+      hard: 'HARD',
     },
     sandboxHint: 'All prices 1. Ends after wave 50. Separate save.',
+    briefTitle: 'BASICS',
+    brief:
+      'The tank stands on the left. The mouse aims the turret, the left button fires.\n'
+      + 'Enemies come in waves from the right. A wave ends when the field is empty.\n'
+      + 'Between waves the shop opens. Kills give coins.\n'
+      + 'The assault soldier walks to the base and hits it up close.\n'
+      + 'The rifleman stops in the middle of the field and shoots.\n'
+      + 'The pickup stops on the same line and fires the machine gun.\n'
+      + 'The rocket soldier kneels farther out and launches rockets.\n'
+      + 'The buggy stays at the right edge and launches rockets that steer toward the tank.\n'
+      + 'The helicopter flies on the right, hovers, and takes turns with rockets and the machine gun.\n'
+      + 'Every tenth wave is a boss.',
+    diffs: {
+      rookie: 'After a shot the rocket soldier stays in place.',
+      normal: 'After a shot the rocket soldier changes height and keeps away from other rocket soldiers.',
+      veteran: 'After a shot the rocket soldier changes height and steps back a little.',
+      nightmare: 'After a shot the rocket soldier changes height and steps back a little. After two shots he may move farther.',
+      sandbox: 'After a shot the rocket soldier changes height, the same as on Standard.',
+      easy: 'After a shot the rocket soldier changes height, the same as on Standard.',
+      hard: 'After a shot the rocket soldier changes height, the same as on Standard.',
+    },
   },
 
   specialization: {
@@ -284,10 +307,10 @@ export const en: Locale = {
 
   auto: {
     fire: 'autofire',
-    fireInfo: 'the tank fires on its own',
+    fireInfo: 'fires when an enemy is in view',
     aim: 'auto-aim',
     aimHeld: 'holds one target',
-    aimOffer: 'the turret holds an enemy',
+    aimOffer: 'the turret holds an enemy in view',
     shop: 'autobuy',
     shopHeld: 'next wave after 1 s',
     shopOffer: 'the wave shop spends coins',

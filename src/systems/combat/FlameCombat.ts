@@ -19,6 +19,7 @@ import type { WavePurchases } from '@/shops/wave/WavePurchases';
 import type { CombatBonuses } from './combatBonuses';
 import type { CombatCallbacks } from './CombatCallbacks';
 import { BurnSystem } from './BurnSystem';
+import { figureRects } from './unitHit';
 
 type FlamePoint = { x: number; y: number };
 
@@ -338,23 +339,24 @@ export class FlameCombat {
   }
 
   // Прямоугольный корпус засчитывается целиком: нос БТР уже в огне, пока середина ещё справа.
+  // У составной фигуры довольно одной части: ствол штурмовика уже в струе, пока каска ещё выше.
   private flameInStream(
     unit: EnemyUnit,
     from: { x: number; y: number },
     to: { x: number; y: number },
   ): boolean {
-    const rect = unit.hitRect();
-    if (rect) {
-      return streamHitsRect(from, to, rect);
+    const parts = figureRects(unit);
+    if (parts) {
+      return parts.some((rect) => streamHitsRect(from, to, rect));
     }
     const center = unit.hitCenter();
     return inStream(center.x, center.y, from, to);
   }
 
   private flameInPatch(unit: EnemyUnit, points: { x: number; y: number }[]): boolean {
-    const rect = unit.hitRect();
-    if (rect) {
-      return patchHitsRect(rect, points);
+    const parts = figureRects(unit);
+    if (parts) {
+      return parts.some((rect) => patchHitsRect(rect, points));
     }
     const center = unit.hitCenter();
     return inPatch(center.x, center.y, points);

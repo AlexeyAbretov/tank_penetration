@@ -392,6 +392,30 @@ test('выход снаряда из круга и прямоугольника 
   assert.ok(rect);
   assert.ok(Math.abs(rect.x - 180) < 1e-6);
   assert.ok(Math.abs(rect.y) < 1e-6);
+
+  const compound = {
+    target: 'штурмовик',
+    rects: [
+      { left: 140, top: -30, right: 180, bottom: -10 },
+      { left: 100, top: -10, right: 180, bottom: 10 },
+      { left: 130, top: 10, right: 180, bottom: 30 },
+    ],
+  };
+  assert.deepEqual(resolveShellHits({ x0: 50, y0: 0, x1: 250, y1: 0 }, [compound]), [
+    { target: 'штурмовик', along: 0.25 },
+  ]);
+  assert.deepEqual(resolveShellHits({ x0: 50, y0: -20, x1: 250, y1: -20 }, [compound]), [
+    { target: 'штурмовик', along: 0.45 },
+  ]);
+  assert.deepEqual(resolveShellHits({ x0: 50, y0: -40, x1: 250, y1: -40 }, [compound]), []);
+  const compoundExit = shellExit(
+    { x0: 50, y0: 0, x1: 250, y1: 0 },
+    compound,
+    0,
+  );
+  assert.ok(compoundExit);
+  assert.ok(Math.abs(compoundExit.x - 180) < 1e-6);
+  assert.ok(Math.abs(compoundExit.y) < 1e-6);
 });
 
 for (const [Unit, name, fit, scale, frame] of [

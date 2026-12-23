@@ -1033,3 +1033,40 @@ test('песочница сохраняется отдельно, на 50-й в�
   assert.equal(reloaded.campaign.isFinalWave(50), false);
   assert.ok(reloaded.campaign.canResumeCampaign(true));
 });
+
+test('старая запись ракетчика без фазы читается, новая хранит паузу и точку', async () => {
+  const data = new Map();
+  data.set(combatKey, JSON.stringify({
+    ...JSON.parse(oldRun),
+    wave: 21,
+    enemies: [{ kind: 'rocket', x: 960, y: 360, hp: 2, pace: 1 }],
+  }));
+  const { GameSceneFactory } = await loadGame(data);
+  const [, , { campaign }] = GameSceneFactory.scenes();
+  const old = campaign.combatSave.load()?.enemies[0];
+  assert.equal(old?.kind, 'rocket');
+  assert.equal(old?.shift, undefined);
+  assert.equal(old?.wait, undefined);
+
+  data.set(combatKey, JSON.stringify({
+    ...JSON.parse(oldRun),
+    wave: 21,
+    enemies: [{
+      kind: 'rocket', x: 972, y: 300, hp: 2, pace: 1,
+      shift: 'move', wait: 1400, postX: 980, postY: 240, shots: 2,
+    }],
+  }));
+  const next = campaign.combatSave.load()?.enemies[0];
+  assert.deepEqual(next, {
+    kind: 'rocket', x: 972, y: 300, hp: 2, pace: 1,
+    shift: 'move', wait: 1400, postX: 980, postY: 240, shots: 2,
+  });
+  campaign.combatSave.save({
+    ...campaign.combatSave.load(),
+    enemies: [next],
+  });
+  const again = campaign.combatSave.load()?.enemies[0];
+  assert.equal(again?.shift, 'move');
+  assert.equal(again?.wait, 1400);
+  assert.equal(again?.postY, 240);
+});

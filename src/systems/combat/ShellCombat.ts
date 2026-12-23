@@ -447,21 +447,31 @@ export class ShellCombat {
     }
   }
 
-  // Снаряд мог задеть круг попадания и пройти мимо тела. Кровь тогда садится на дальнюю грань тела.
+  // Кровь садится на дальнюю грань тела, даже если фигура попадания шире торса.
   private bodyRearExit(
     step: { x0: number; y0: number; x1: number; y1: number },
     box: ShellHitbox<EnemyUnit | StrikeDrone>,
     travelFallback: number,
   ): { x: number; y: number; travel: number } | null {
-    if (!('left' in box)) {
+    const rect = 'left' in box
+      ? box
+      : 'rects' in box
+        ? box.rects.reduce((hull, part) => ({
+          left: Math.min(hull.left, part.left),
+          top: Math.min(hull.top, part.top),
+          right: Math.max(hull.right, part.right),
+          bottom: Math.max(hull.bottom, part.bottom),
+        }))
+        : null;
+    if (!rect) {
       return null;
     }
     const dx = step.x1 - step.x0;
     const dy = step.y1 - step.y0;
     const travel = dx === 0 && dy === 0 ? travelFallback : Math.atan2(dy, dx);
-    const y = Math.min(box.bottom, Math.max(box.top, step.y0));
+    const y = Math.min(rect.bottom, Math.max(rect.top, step.y0));
     return {
-      x: Math.cos(travel) >= 0 ? box.right : box.left,
+      x: Math.cos(travel) >= 0 ? rect.right : rect.left,
       y,
       travel,
     };

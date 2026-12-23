@@ -1,5 +1,5 @@
 // Пулемёт башни одного боя: очередь, полёт пуль и попадания.
-// Урон начисляет бой. Попадания проверяются позже выстрела: между ними идут лазер, огнемёт и РСЗО.
+// Очередь ждёт врага в кадре. Урон начисляет бой. Попадания проверяются позже выстрела: между ними идут лазер, огнемёт и РСЗО.
 
 import Phaser from 'phaser';
 import { MachineGun } from '@/entities/MachineGun';
@@ -9,7 +9,7 @@ import { GAME } from '@/gameConfig';
 import type { BattleEffects } from '@/sounds/BattleEffects';
 import type { WavePurchases } from '@/shops/wave/WavePurchases';
 import type { CombatBonuses } from './combatBonuses';
-import { hitAlong, projectileStep, reachAlong } from './unitHit';
+import { hitAlong, onScreen, projectileStep, reachAlong } from './unitHit';
 
 export class MachineGunCombat {
   private readonly shots: Phaser.Physics.Arcade.Group;
@@ -39,6 +39,10 @@ export class MachineGunCombat {
     }
     this.cooldown = Math.max(0, this.cooldown - delta);
     if (this.cooldown > 0 || !this.live()) {
+      return;
+    }
+    // Пока враг ещё не вошёл в кадр, очередь не начинается и уже начатая ждёт.
+    if (!this.hasOnScreenEnemy()) {
       return;
     }
     if (this.burstLeft <= 0) {
@@ -135,6 +139,15 @@ export class MachineGunCombat {
         body.updateCenter();
       }
     }
+  }
+
+  private hasOnScreenEnemy(): boolean {
+    for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
+      if (onScreen(unit)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private fireBullet(x: number, y: number, angle: number): void {

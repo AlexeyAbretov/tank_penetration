@@ -30,11 +30,25 @@ export class GunnerInfantry extends RangedEnemy {
     bodyX: 22,
     bodyY: 10,
   };
+  // Объединение кадров шага: каска, винтовка в кадре, ноги.
+  static readonly hit = {
+    bodyX: 1,
+    bodyY: 1,
+    bodyW: 49,
+    bodyH: 62,
+  };
   // Стойка без рук, 64×64. Подошва на строке 63, опора сразу под ней.
   static readonly aimFrame = { w: 64, h: 64 };
   static readonly aimFit = {
     originX: 41 / 64,
     originY: 1,
+  };
+  // Тело стойки. Отдельная винтовка крутится и в прямоугольник не входит: иначе ствол тянул бы хитбокс далеко вперёд.
+  static readonly aimHit = {
+    bodyX: 15,
+    bodyY: 1,
+    bodyW: 34,
+    bodyH: 63,
   };
   // Каска, гимнастёрка и ноги стойки. Винтовка в этот кадр не входит: она летит своей картинкой.
   static readonly blastCuts: readonly GibCut[] = [
@@ -212,6 +226,13 @@ export class GunnerInfantry extends RangedEnemy {
       this.setOrigin(GunnerInfantry.fit.originX, GunnerInfantry.fit.originY);
     }
     this.syncRifle();
+  }
+
+  override hitRect(): { left: number; top: number; right: number; bottom: number } {
+    if (this.texture?.key === GunnerInfantry.aimKey) {
+      return this.rectFromFit(GunnerInfantry.aimFrame, GunnerInfantry.aimHit);
+    }
+    return this.rectFromFit(GunnerInfantry.frame, GunnerInfantry.hit);
   }
 
   protected override corpseTexture(): string | null {

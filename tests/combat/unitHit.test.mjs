@@ -55,7 +55,7 @@ function hullUnit({
   });
 }
 
-test('корпус берёт ширину setSize, а не масштаб тела до первого шага физики', () => {
+test('прямоугольник фигуры задаёт ширину корпуса, круглая цель берёт setSize', () => {
   const unit = hullUnit();
   assert.deepEqual(hullSpanX(unit), { left: 90, right: 130 });
   assert.equal(hullGapX(unit, 90), 0);
@@ -63,6 +63,7 @@ test('корпус берёт ширину setSize, а не масштаб те�
   assert.equal(hullGapX(unit, 140), 10);
   assert.equal(hullOverlapsStrip(unit, 120, 200), true);
   assert.equal(hullOverlapsStrip(unit, 131, 200), false);
+  assert.deepEqual(hullSpanX(circleUnit()), { left: 80, right: 120 });
 });
 
 test('круглая цель даёт круг вокруг hitCenter, прямоугольная — корпус', () => {

@@ -11,7 +11,8 @@ import type { WorldPoint } from '@/types/WorldPoint';
 
 export type Strike = 'shell' | 'mg' | 'ion' | 'nuclear' | 'ricochet' | 'other';
 
-// Прямоугольник попадания в пикселях поля. Его держат пикап, багги, вертолёт, тяжёлый танк, дрономатка и БТР.
+// Прямоугольник попадания в пикселях поля. Его держат пехота, суперсолдат и техника.
+// У штурмовика hitRects отдаёт части фигуры, hitRect остаётся габаритом.
 export type HitRect = { left: number; top: number; right: number; bottom: number };
 
 // Дополнение к полоске живёт вместе с ней. Восстановление здоровья не считается ударом.
@@ -94,8 +95,7 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
   abstract readonly reachesBase: boolean;
   // Урон базе при контакте с танком или с линией baseReachX. У стрелков 0: они бьют пулями.
   abstract readonly contactDamage: number;
-  // Насколько близко снаряд должен подлететь к торсу, чтобы засчитать попадание.
-  // У пикапа это поле переопределено и больше, потому что машина крупнее солдата.
+  // Запасной радиус круга. Пехота и техника держат фигуру попадания, круг остаётся у цели без неё.
   readonly hitRadius: number = EnemyUnit.shellHitRadius;
   // Сколько раз урон уже вырос: каждые 10 волн +1. Волна 9 даёт 0, 10 — 1, 20 — 2.
   private damageSteps = 0;
@@ -115,9 +115,16 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
     return difficultyDamage(this.contactDamage + this.extraDamage());
   }
 
-  // Прямоугольник корпуса для снаряда и пули. null — бой берёт круг вокруг hitCenter.
+  // Прямоугольник фигуры для снаряда и пули. null — бой берёт круг вокруг hitCenter.
+  // У составной фигуры это габарит: ширина для напалма и мин, центр для прицела.
   hitRect(): HitRect | null {
     return null;
+  }
+
+  // Части фигуры попадания. Один прямоугольник — тот же hitRect. null — круг.
+  hitRects(): readonly HitRect[] | null {
+    const rect = this.hitRect();
+    return rect ? [rect] : null;
   }
 
   // Центр фигуры попадания. Прицел и луч целятся в эту точку. Круглая цель для огня тоже.
@@ -144,7 +151,7 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
     };
   }
 
-  // Радиус круга для снаряда танка.
+  // Радиус круга для снаряда танка. У цели с прямоугольником бой этот радиус не читает.
   shellRadius(): number {
     return this.hitRadius;
   }
@@ -155,8 +162,7 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
     return null;
   }
 
-  // Пуля берёт тот же круг, что снаряд. Тесная середина торса оставляла винтовку,
-  // плечи и каску снаружи: очередь проходила фигуру насквозь и не снимала здоровье.
+  // Пуля берёт ту же фигуру, что снаряд. Радиус нужен только круглой цели без прямоугольника.
   mgReach(): number {
     return this.shellRadius();
   }
@@ -369,6 +375,11 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
   // Ранг скорости. У пехоты он же равен запасу. Пикап, багги и вертолёт запас считают сами.
   get paceRank(): number {
     return this.paceWave;
+  }
+
+  // Шаг без темпа. Смена позиции считает по нему, сколько пути ещё успеет пройти.
+  get stepSpeed(): number {
+    return this.baseSpeed;
   }
 
   // Текущее здоровье без вспышки попадания. maxHp остаётся здоровьем при появлении,

@@ -59,6 +59,7 @@ export class GameScene extends Phaser.Scene {
 
     this.run.hud.onBuildCard(() => this.syncMode());
     this.run.hud.onCombatInfo(() => this.syncMode());
+    this.run.hud.onDifficultyDiff(() => this.syncMode());
     this.continueRun(this.profile.campaign.combatSave.load());
     if (!this.defeatShop) {
       this.run.snapshot.enable();
@@ -81,10 +82,10 @@ export class GameScene extends Phaser.Scene {
   private updateFrame(delta: number): void {
     const { difficulty, commands, player, clock, combat, hud, projectiles, snapshot, shop } = this.run;
     const { pauses, progressShop, waves } = this.profile;
-    // Выбор сложности перекрывает паузу, поражение и бой. Esc возвращает назад, если назад есть куда.
+    // Выбор сложности перекрывает паузу, поражение и бой. Esc сначала закрывает справку, затем окно, если назад есть куда.
     if (difficulty.isOpen()) {
-      if (difficulty.canDismiss() && commands.pausePressed()) {
-        difficulty.hide();
+      if (commands.pausePressed()) {
+        difficulty.back();
       }
       return;
     }
@@ -123,6 +124,14 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    // Окно отличия сложности держит бой так же. Esc закрывает его раньше паузы.
+    if (hud.difficultyDiffOpen?.()) {
+      if (commands.pausePressed()) {
+        hud.closeDifficultyDiff?.();
+      }
+      return;
+    }
+
     const held = pauses.blocking;
     pauses.tick(commands.pausePressed());
     if (held || pauses.blocking) {
@@ -150,7 +159,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     // worldX/worldY — курсор в координатах поля, а не окна браузера.
-    // Включённое автонаведение подставляет живую цель и не бросает её, пока она не погибла.
+    // Включённое автонаведение подставляет живую цель в кадре и не бросает её, пока она не погибла.
     const pointer = this.input.activePointer;
     const locked = progressShop.autoAimEnabled() ? combat.aimPoint() : null;
     player.tick(delta, locked?.x ?? pointer.worldX, locked?.y ?? pointer.worldY, shop.aimSpeed());
@@ -169,6 +178,7 @@ export class GameScene extends Phaser.Scene {
         !this.settingsOpen &&
         !this.run.hud.buildCardOpen?.() &&
         !this.run.hud.combatInfoOpen?.() &&
+        !this.run.hud.difficultyDiffOpen?.() &&
         !this.run.player.isGameOver &&
         !this.defeatShop &&
         !this.run.shop.shopOpen &&
@@ -191,7 +201,7 @@ export class GameScene extends Phaser.Scene {
       this.run.clock.setMode('settings');
     } else if (this.run.hud.buildCardOpen?.()) {
       this.run.clock.setMode('build');
-    } else if (this.run.hud.combatInfoOpen?.()) {
+    } else if (this.run.hud.combatInfoOpen?.() || this.run.hud.difficultyDiffOpen?.()) {
       this.run.clock.setMode('info');
     } else if (this.run.choice.isOpen()) {
       this.run.clock.setMode('choice');
@@ -230,6 +240,7 @@ export class GameScene extends Phaser.Scene {
       this.settingsOpen ||
       this.run.hud.buildCardOpen?.() ||
       this.run.hud.combatInfoOpen?.() ||
+      this.run.hud.difficultyDiffOpen?.() ||
       this.run.player.isGameOver ||
       this.defeatShop
     );
@@ -241,6 +252,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.run.hud.closeBuildCard?.();
     this.run.hud.closeCombatInfo?.();
+    this.run.hud.closeDifficultyDiff?.();
     this.settingsOpen = true;
     this.syncMode();
     this.run.shop.panel.coverForPause(true);
@@ -513,6 +525,7 @@ export class GameScene extends Phaser.Scene {
     this.run.hud.hideKeys();
     this.run.hud.closeBuildCard?.();
     this.run.hud.closeCombatInfo?.();
+    this.run.hud.closeDifficultyDiff?.();
     this.closeSettings();
     this.run.music.stop();
     // Остальные звуки боя здесь уже не нужны. Взрыв базы этот вызов не обрывает.

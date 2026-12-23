@@ -26,6 +26,19 @@ export class AssaultInfantry extends EnemyUnit {
     bodyX: 24,
     bodyY: 6,
   };
+  // Габарит объединения кадров шага: каска, ствол, ноги. Ширина для напалма и мин.
+  static readonly hit = {
+    bodyX: 1,
+    bodyY: 1,
+    bodyW: 51,
+    bodyH: 62,
+  };
+  // Каска, ствол с грудью, ноги. Один прямоугольник оставлял воздух над стволом и под ним.
+  static readonly hitParts = [
+    { bodyX: 28, bodyY: 1, bodyW: 17, bodyH: 12 },
+    { bodyX: 1, bodyY: 12, bodyW: 45, bodyH: 14 },
+    { bodyX: 16, bodyY: 26, bodyW: 36, bodyH: 37 },
+  ] as const;
   // Лежащее тело шире шага. Низ крови и винтовки — та же земля, что у подошвы.
   // Рост стоящего — 61 px, длина лежащего — 89 px. Тот же масштаб делает труп крупнее.
   static readonly corpseFrame = { w: 91, h: 45 };
@@ -106,6 +119,14 @@ export class AssaultInfantry extends EnemyUnit {
     const body = this.body as Phaser.Physics.Arcade.Body;
     body.setSize(fit.bodyW, fit.bodyH);
     body.setOffset(fit.bodyX, fit.bodyY);
+  }
+
+  override hitRect(): { left: number; top: number; right: number; bottom: number } {
+    return this.rectFromFit(AssaultInfantry.frame, AssaultInfantry.hit);
+  }
+
+  override hitRects(): readonly { left: number; top: number; right: number; bottom: number }[] {
+    return AssaultInfantry.hitParts.map((part) => this.rectFromFit(AssaultInfantry.frame, part));
   }
 
   protected override corpseTexture(): string | null {

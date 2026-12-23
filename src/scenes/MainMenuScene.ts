@@ -143,8 +143,12 @@ export class MainMenuScene extends Phaser.Scene {
   }
 
   update(): void {
-    if (this.settingsOpen && this.pauseKey && Phaser.Input.Keyboard.JustDown(this.pauseKey)) {
-      this.closeSettings();
+    if (this.pauseKey && Phaser.Input.Keyboard.JustDown(this.pauseKey)) {
+      if (this.settingsOpen) {
+        this.closeSettings();
+      } else if (this.difficulty.isOpen()) {
+        this.difficulty.back();
+      }
     }
   }
 

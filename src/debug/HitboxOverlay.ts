@@ -1,7 +1,8 @@
 // Рамки хитбоксов живых врагов. Трупы не обводим: тело уже выключено.
 // Зелёная рамка — прямоугольник, которым враг упирается в проволоку.
 // Жёлтая фигура — куда должен долететь снаряд танка или пуля пулемёта, чтобы засчитать попадание.
-// У пехоты это круг. У пикапа, багги, вертолёта, тяжёлого танка, дрономатки и БТР — прямоугольник корпуса.
+// У стрелка, ракетчика, суперсолдата, пикапа, багги, вертолёта, тяжёлого танка, дрономатки и БТР — прямоугольник фигуры.
+// У штурмовика три прямоугольника: каска, ствол с грудью и ноги.
 // Голубой круг на снаряде — радиус взрыва. Тот же, которым бой задевает соседей.
 // Под ним тёмное кольцо: сам снаряд оранжевый и ярче тонкой линии того же цвета.
 
@@ -45,9 +46,11 @@ export class HitboxOverlay {
       this.pen.lineStyle(2, 0x3dff7a, 0.95);
       this.pen.strokeRect(body.x, body.y, body.width, body.height);
       this.pen.lineStyle(2, 0xffe14a, 0.9);
-      const rect = unit.hitRect();
-      if (rect) {
-        this.pen.strokeRect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
+      const parts = unit.hitRects();
+      if (parts?.length) {
+        for (const rect of parts) {
+          this.pen.strokeRect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
+        }
       } else {
         const center = unit.hitCenter();
         this.pen.strokeCircle(center.x, center.y, unit.shellRadius());

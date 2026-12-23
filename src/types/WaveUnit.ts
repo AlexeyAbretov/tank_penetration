@@ -18,6 +18,23 @@ export type WaveUnit = Phaser.GameObjects.GameObject & {
   slot: number;
   // Сколько солдат уже вышло из БТР. У остальных видов поля нет или оно ноль.
   routeMark?: number;
+  // Фаза ракетчика для снимка. Прочие виды метод не держат.
+  stanceSave?: () => {
+    shift?: 'recoil' | 'seek' | 'move' | 'aim';
+    wait?: number;
+    pause?: number;
+    postX?: number;
+    postY?: number;
+    shots?: number;
+  };
+  restoreStance?: (saved: {
+    shift?: 'recoil' | 'seek' | 'move' | 'aim';
+    wait?: number;
+    pause?: number;
+    postX?: number;
+    postY?: number;
+    shots?: number;
+  }) => void;
   // Включает скорость после появления или восстановления из сохранения.
   march(): void;
   // Смерть. Пропуск волны зовёт это, не зная класс врага.

@@ -434,3 +434,20 @@ test('иконка открывает окно характеристик с в�
   hud.closeCombatInfo();
   assert.equal(hud.combatInfoOpen(), false);
 });
+
+test('сложность стоит слева от названия и открывает отличие ступени', (context) => {
+  context.after(() => setLanguage('ru'));
+  const { hud, covers } = makeHud();
+  hud.title.width = 328;
+  hud.layout();
+  assert.equal(hud.difficultyText.text, 'СТАНДАРТ');
+  assert.ok(hud.difficultyText.x <= hud.title.x - hud.title.width / 2 - 16);
+  assert.equal(covers(hud.difficultyText.x, hud.difficultyText.y), true);
+  hud.difficultyText.emit('pointerup');
+  assert.equal(hud.difficultyDiffOpen(), true);
+  const texts = hud.difficultyDiffCard.overlay.list.map((node) => node.text).filter(Boolean);
+  assert.ok(texts.includes('СТАНДАРТ'));
+  assert.ok(texts.some((text) => text.includes('меняет высоту')));
+  hud.difficultyText.emit('pointerup');
+  assert.equal(hud.difficultyDiffOpen(), false);
+});

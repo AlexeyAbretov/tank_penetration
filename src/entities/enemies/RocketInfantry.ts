@@ -3,16 +3,20 @@
 // Она крутится вокруг плеча и отъезжает при пуске.
 
 import Phaser, { type Scene } from 'phaser';
-import { GAME } from '@/gameConfig';
+import { activeDifficulty } from '@/difficulty';
+import { enemyHasteOf, GAME } from '@/gameConfig';
 import { frameBits, imageBit, type GibCut } from '@/gfx/gibs';
 import { LAUNCHER_FRAME, ROCKET_FLASH_FRAME } from '@/gfx/looks';
 import { bake } from '@/gfx/bake';
 import { setTextureFilter } from '@/gfx/textureFilter';
 import { smokePuffKey } from '@/gfx/smokePuff';
 import { weaponOffset } from '@/gfx/weaponOffset';
+import type { EnemySave } from '@/types/EnemySave';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { RangedEnemy } from './RangedEnemy';
 import { Rocket } from '../projectiles/Rocket';
+
+type ShiftPhase = 'approach' | 'aim' | 'recoil' | 'seek' | 'move';
 
 export class RocketInfantry extends RangedEnemy {
   static readonly debutWave = 20;
@@ -31,6 +35,13 @@ export class RocketInfantry extends RangedEnemy {
     bodyX: 15,
     bodyY: 18,
   };
+  // Объединение кадров шага: каска, труба в кадре, ноги. Круг давал запас под подошвой и перед трубой.
+  static readonly hit = {
+    bodyX: 2,
+    bodyY: 1,
+    bodyW: 49,
+    bodyH: 58,
+  };
   // Стойка на колене без рук, 40×61. Подошва на строке 59.
   static readonly aimFrame = { w: 40, h: 61 };
   static readonly aimFit = {
@@ -40,6 +51,13 @@ export class RocketInfantry extends RangedEnemy {
     bodyH: 44,
     bodyX: 4,
     bodyY: 16,
+  };
+  // Тело стойки на колене. Труба почти не выходит за этот прямоугольник.
+  static readonly aimHit = {
+    bodyX: 1,
+    bodyY: 1,
+    bodyW: 38,
+    bodyH: 59,
   };
   // Каска, труба на плече, торс и ноги кадра rocketman-0. Труба шире каски и лежит отдельным куском.
   static readonly walkCuts: readonly GibCut[] = [
@@ -87,6 +105,12 @@ export class RocketInfantry extends RangedEnemy {
   static readonly flashPop = { x: 1, y: 0.9, ms: 180 };
   // Реже стрелка и пикапа. Три секунды — пауза между пусками.
   static readonly shotInterval = 3000;
+  // Пауза поведения после пуска. Труба к этому моменту уже вернулась: её откат 160 мс.
+  static readonly recoilHoldMs = 500;
+  // Запас на остановку и посадку. Бой по нему режет доступный путь.
+  static readonly sitMs = 350;
+  // Дальше этого назад от рубежа ветеран и кошмар не отходят.
+  static readonly maxBack = 40;
   // Медленнее пули, чтобы за ракетой успевал прочитаться дым.
   static readonly shotSpeed = 300;
 
@@ -109,6 +133,16 @@ export class RocketInfantry extends RangedEnemy {
   private launcher!: Phaser.GameObjects.Image;
   private readonly recoil = { x: 0, climb: 0 };
   private aim = 0;
+  // approach — ещё идёт к рубежу. Дальше цикл после посадки.
+  private phase: ShiftPhase = 'approach';
+  private recoilLeft = 0;
+  private destX = 0;
+  private destY = 0;
+  // Недавние высоты стойки: следующая точка не садится рядом с ними и не качается вверх-вниз.
+  private recentY: number[] = [];
+  private shotsSinceLong = 0;
+  // Бой уже дал точку или отказ. Пока нет, seek ждёт.
+  private postReady = false;
 
   // Шесть кадров бега с трубой, стойка без рук, руки с трубой поверх. Труп — последняя картинка.
   // Пути в public/. Строки буквальные: singlefile-сборка подменяет их на data:.
@@ -204,6 +238,13 @@ export class RocketInfantry extends RangedEnemy {
     this.syncLauncher();
   }
 
+  override hitRect(): { left: number; top: number; right: number; bottom: number } {
+    if (this.texture?.key === RocketInfantry.aimKey) {
+      return this.rectFromFit(RocketInfantry.aimFrame, RocketInfantry.aimHit);
+    }
+    return this.rectFromFit(RocketInfantry.frame, RocketInfantry.hit);
+  }
+
   private applyFit(fit: { bodyW: number; bodyH: number; bodyX: number; bodyY: number }): void {
     const body = this.body as Phaser.Physics.Arcade.Body | null;
     if (!body?.enable) {
@@ -240,6 +281,117 @@ export class RocketInfantry extends RangedEnemy {
       bits.push(imageBit(this.launcher));
     }
     return bits;
+  }
+
+  stanceSave(): Pick<EnemySave, 'shift' | 'wait' | 'pause' | 'postX' | 'postY' | 'shots'> {
+    if (this.phase === 'approach') {
+      return {};
+    }
+    const saved: Pick<EnemySave, 'shift' | 'wait' | 'pause' | 'postX' | 'postY' | 'shots'> = {
+      shift: this.phase === 'aim' ? 'aim' : this.phase,
+      wait: Math.max(0, Math.round(this.fireCooldown)),
+    };
+    if (this.phase === 'recoil') {
+      saved.pause = Math.max(0, Math.round(this.recoilLeft));
+    }
+    if (this.phase === 'move') {
+      saved.postX = this.destX;
+      saved.postY = this.destY;
+    }
+    if (this.shotsSinceLong > 0) {
+      saved.shots = this.shotsSinceLong;
+    }
+    return saved;
+  }
+
+  restoreStance(saved: Pick<EnemySave, 'shift' | 'wait' | 'pause' | 'postX' | 'postY' | 'shots'>): void {
+    if (saved.wait !== undefined) {
+      this.fireCooldown = saved.wait;
+    }
+    if (saved.shots !== undefined) {
+      this.shotsSinceLong = saved.shots;
+    }
+    // Старая запись без фазы: на рубеже садится, как раньше, и после первой ракеты входит в новый цикл.
+    if (!saved.shift) {
+      if (this.x <= this.holdX) {
+        this.plant();
+      }
+      return;
+    }
+    if (saved.shift === 'move' && saved.postX !== undefined && saved.postY !== undefined) {
+      this.destX = saved.postX;
+      this.destY = saved.postY;
+      this.phase = 'move';
+      this.shooting = true;
+      this.walkToPost();
+      return;
+    }
+    this.plant();
+    if (saved.shift === 'recoil') {
+      this.phase = 'recoil';
+      this.recoilLeft = saved.pause ?? RocketInfantry.recoilHoldMs;
+      return;
+    }
+    if (saved.shift === 'seek') {
+      this.phase = 'seek';
+      this.postReady = false;
+    }
+  }
+
+  get needsPost(): boolean {
+    return this.phase === 'seek' && !this.postReady;
+  }
+
+  get shiftMode(): 'still' | 'standard' | 'veteran' | 'nightmare' {
+    const id = activeDifficulty();
+    if (id === 'rookie') {
+      return 'still';
+    }
+    if (id === 'veteran' || id === 'nightmare') {
+      return id;
+    }
+    return 'standard';
+  }
+
+  get longShift(): boolean {
+    return this.shiftMode === 'nightmare' && this.shotsSinceLong >= 2;
+  }
+
+  get postWaitMs(): number {
+    return this.fireCooldown;
+  }
+
+  // Куда уже идёт или где стоит. Соседние ракетчики читают эту точку, а не старую высоту.
+  get stancePoint(): { x: number; y: number } {
+    if (this.phase === 'move') {
+      return { x: this.destX, y: this.destY };
+    }
+    return { x: this.x, y: this.y };
+  }
+
+  get recentPostY(): readonly number[] {
+    return this.recentY;
+  }
+
+  get shiftHeading(): number {
+    if (this.recentY.length < 2) {
+      return 0;
+    }
+    const prev = this.recentY[this.recentY.length - 2]!;
+    const cur = this.recentY[this.recentY.length - 1]!;
+    return Math.sign(cur - prev);
+  }
+
+  takePost(post: { x: number; y: number } | null): void {
+    this.postReady = true;
+    if (!post) {
+      this.plant();
+      return;
+    }
+    this.destX = post.x;
+    this.destY = post.y;
+    this.phase = 'move';
+    this.walkToPost();
   }
 
   // Лежащая картинка длиннее шага. Опора стоящего кадра поднимает её над землёй.
@@ -298,6 +450,138 @@ export class RocketInfantry extends RangedEnemy {
 
   protected override onFire(x: number, y: number, angle: number): void {
     RocketInfantry.playBackblast(this.scene, x, y, angle, this.scaleX, 'rocketman-flash');
+  }
+
+  // Свой цикл: рубеж, пуск, пауза отдачи, смена точки. Пауза 3 с тикает и на ходу.
+  protected override act(delta: number): void {
+    const haste = enemyHasteOf(this.scene.registry);
+    if (this.phase === 'approach' || this.returningToHold()) {
+      this.approachHold();
+      return;
+    }
+    this.fireCooldown -= delta * haste;
+    if (this.phase === 'recoil') {
+      this.recoilLeft -= delta * haste;
+      if (this.recoilLeft > 0) {
+        return;
+      }
+      this.beginSeek();
+      return;
+    }
+    if (this.phase === 'seek') {
+      if (this.fireCooldown <= RocketInfantry.sitMs) {
+        this.plant();
+      }
+      return;
+    }
+    if (this.phase === 'move') {
+      if (this.fireCooldown <= RocketInfantry.sitMs || this.arrived(delta)) {
+        this.plant();
+        return;
+      }
+      this.walkToPost();
+      return;
+    }
+    if (this.fireCooldown > 0) {
+      return;
+    }
+    this.fireCooldown = this.fireDelay;
+    this.fire();
+    this.afterShot();
+  }
+
+  override syncPace(): void {
+    if (this.phase === 'move') {
+      this.walkToPost();
+      return;
+    }
+    if (this.phase === 'approach' || this.returningToHold()) {
+      super.syncPace();
+    }
+  }
+
+  protected override resumeAfterWavePush(): void {
+    this.phase = 'approach';
+    this.shooting = false;
+    this.postReady = false;
+    super.resumeAfterWavePush();
+  }
+
+  override followWidth(previous: number): void {
+    const before = this.x;
+    super.followWidth(previous);
+    if (this.phase === 'move' && previous > 0) {
+      this.destX = (this.destX * GAME.width) / previous;
+    }
+    if (before !== this.x && this.phase === 'move') {
+      this.walkToPost();
+    }
+  }
+
+  private afterShot(): void {
+    this.shotsSinceLong += 1;
+    if (this.shiftMode === 'still') {
+      return;
+    }
+    this.phase = 'recoil';
+    this.recoilLeft = RocketInfantry.recoilHoldMs;
+    this.postReady = false;
+  }
+
+  private beginSeek(): void {
+    if (this.fireCooldown <= RocketInfantry.sitMs) {
+      this.plant();
+      return;
+    }
+    this.phase = 'seek';
+    this.postReady = false;
+  }
+
+  private approachHold(): void {
+    if (this.x <= this.holdX) {
+      this.plant();
+      return;
+    }
+    this.phase = 'approach';
+    this.shooting = false;
+    this.resumeMarch();
+  }
+
+  private returningToHold(): boolean {
+    const back = this.shiftMode === 'veteran' || this.shiftMode === 'nightmare' ? RocketInfantry.maxBack : 0;
+    return this.phase !== 'approach' && this.x > this.holdX + back + 2;
+  }
+
+  private plant(): void {
+    this.phase = 'aim';
+    this.shooting = true;
+    this.postReady = false;
+    this.body?.stop();
+    this.anims.stop();
+    this.setTexture(this.idleTexture);
+    this.recentY = [...this.recentY, this.y].slice(-4);
+    if (this.longShift) {
+      this.shotsSinceLong = 0;
+    }
+  }
+
+  private arrived(delta: number): boolean {
+    const dist = Phaser.Math.Distance.Between(this.x, this.y, this.destX, this.destY);
+    const step = this.stepSpeed * enemyHasteOf(this.scene.registry) * (delta / 1000);
+    return dist <= Math.max(8, step + 2);
+  }
+
+  private walkToPost(): void {
+    const haste = enemyHasteOf(this.scene.registry);
+    const angle = Phaser.Math.Angle.Between(this.x, this.y, this.destX, this.destY);
+    const speed = this.stepSpeed * haste;
+    const body = this.body as Phaser.Physics.Arcade.Body | null;
+    body?.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
+    // Уже идущий шаг не перезапускаем: следующий кадр шага сменит текстуру, и повторный play вернёт первую картинку.
+    if (!this.anims.isPlaying) {
+      this.play('rocketman-walk');
+    }
+    this.anims.timeScale = haste;
   }
 
   private kickLauncher(): void {

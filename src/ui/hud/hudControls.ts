@@ -4,7 +4,7 @@ import { setTextureFilter } from '@/gfx/textureFilter';
 import { fieldInk } from '../militaryDialog';
 
 export function covers(
-  item: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Container,
+  item: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Container | Phaser.GameObjects.Text,
   pointer: Phaser.Input.Pointer,
 ): boolean {
   return item.visible && item.getBounds().contains(pointer.worldX, pointer.worldY);

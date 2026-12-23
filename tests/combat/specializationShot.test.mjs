@@ -34,7 +34,7 @@ function fire({
     return Object.assign(Object.create(EnemyUnit.prototype), unit, {
       name, x, y: spriteY, displayHeight: unit.displayHeight ?? 100, hitRadius: radius,
       active: true, outOfCombat: false,
-      // Зелёная рамка тела уже круга попадания: кровь должна выйти с неё, не с круга.
+      // Зелёная рамка тела уже фигуры попадания: кровь должна выйти с неё, не с края фигуры.
       body: unit.body ?? { x: x - 8, y: -18, width: 16, height: 36 },
       hit(amount, _wire, critHit) {
         hits.push(name);

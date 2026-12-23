@@ -1,5 +1,6 @@
 // Общий предок врагов, которые не доходят до стены, а встают и стреляют по танку.
 // Конкретные числа (где встать, как часто стрелять) задают стрелок, ракетчик, пикап, багги, тяжёлый танк и БТР.
+// Ракетчик после пуска сам встаёт и меняет точку: этот класс даёт ему рубеж и ракету.
 // Суперсолдат сюда не входит: он бегает по полю и стреляет очередью из своего класса.
 
 import Phaser from 'phaser';
@@ -36,9 +37,9 @@ export abstract class RangedEnemy extends EnemyUnit {
   protected readonly shots: Phaser.Physics.Arcade.Group;
   protected readonly fireTarget: WorldPoint;
   // false, пока юнит ещё идёт к рубежу.
-  private shooting = false;
+  protected shooting = false;
   // Сколько миллисекунд осталось до следующего выстрела. Стартовые 350 — короткая задержка после остановки.
-  private fireCooldown = 350;
+  protected fireCooldown = 350;
   // Сколько пуль ещё осталось в текущей очереди. 0 — очередь не начата, ждём паузу.
   private burstLeft = 0;
 
@@ -113,7 +114,7 @@ export abstract class RangedEnemy extends EnemyUnit {
   }
 
   // Создаёт одну пулю из точки дула в сторону танка.
-  private fire(): void {
+  protected fire(): void {
     const shot = this.shotPose();
     this.spawnShot(shot.x, shot.y, shot.angle);
     this.onFire(shot.x, shot.y, shot.angle);

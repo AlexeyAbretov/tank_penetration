@@ -122,6 +122,7 @@ export class WaveManager<Waves extends EnemyWaves = EnemyWaves> {
         slot: unit.slot,
         // Ноль у всех, кроме БТР, который уже открыл дверь. Старая запись поля не ждёт.
         ...( (unit.routeMark ?? 0) > 0 ? { dropped: unit.routeMark } : {}),
+        ...(unit.stanceSave?.() ?? {}),
       });
     }
     return {
@@ -275,6 +276,7 @@ export class WaveManager<Waves extends EnemyWaves = EnemyWaves> {
     this.enemies.add(unit);
     // march включает скорость. Без него спрайт стоит в точке появления.
     unit.march();
+    unit.restoreStance?.(enemy);
   }
 
   // Наследник дебага зовёт ещё раз: клавиша A кладёт юнита сверх списка волны.

@@ -23,6 +23,7 @@ function unit({
     body: { offset: { x: 0 }, sourceWidth: 30 },
     takes: (kind) => (kind === 'other' ? takesOther : true),
     hitCenter() { return { x: this.x, y: this.y - 16 }; },
+    hitRect() { return null; },
     ionSole: () => null,
   };
 }

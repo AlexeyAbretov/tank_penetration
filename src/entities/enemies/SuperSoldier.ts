@@ -73,6 +73,13 @@ export class SuperSoldier extends EnemyUnit {
     bodyX: 52,
     bodyY: 22,
   };
+  // Объединение кадров бега: каска, пулемёт в кадре, ноги.
+  static readonly hit = {
+    bodyX: 0,
+    bodyY: 0,
+    bodyW: 97,
+    bodyH: 119,
+  };
   // Стойка без рук, 51×119. Подошва на строке 117.
   static readonly aimFrame = { w: 51, h: 119 };
   static readonly aimFit = {
@@ -82,6 +89,13 @@ export class SuperSoldier extends EnemyUnit {
     bodyH: 92,
     bodyX: 8,
     bodyY: 20,
+  };
+  // Тело стойки. Отдельный пулемёт крутится и в прямоугольник не входит.
+  static readonly aimHit = {
+    bodyX: 0,
+    bodyY: 0,
+    bodyW: 51,
+    bodyH: 118,
   };
   // Каска, броня и ноги стойки. Пулемёт в этот кадр не входит: рука со стволом летит своей картинкой.
   static readonly blastCuts: readonly GibCut[] = [
@@ -140,21 +154,17 @@ export class SuperSoldier extends EnemyUnit {
   // false: WaveManager и проволока не ждут, что он дойдёт до стены.
   readonly reachesBase = false;
   readonly contactDamage = 0;
-  // Запас над макушкой, в пикселях поля. Край каски тогда внутри круга.
-  private static readonly crownPad = 8;
 
-  // Круг между каской и подошвой. Общий центр на 0.42 роста оставляет шлем снаружи.
-  override hitCenter(): { x: number; y: number } {
-    const crown = this.y - this.displayHeight * this.originY;
-    return { x: this.x, y: (crown + this.y) / 2 };
-  }
-
-  override shellRadius(): number {
-    return this.displayHeight * this.originY * 0.5 + SuperSoldier.crownPad;
+  override hitRect(): { left: number; top: number; right: number; bottom: number } {
+    if (this.texture?.key === SuperSoldier.aimKey) {
+      return this.rectFromFit(SuperSoldier.aimFrame, SuperSoldier.aimHit);
+    }
+    return this.rectFromFit(SuperSoldier.frame, SuperSoldier.hit);
   }
 
   override ionSole(): number {
-    return this.shellRadius();
+    const rect = this.hitRect();
+    return (rect.right - rect.left) / 2;
   }
 
   // Урон одной пули этого выхода. Считается по номеру появления и дальше не меняется.
