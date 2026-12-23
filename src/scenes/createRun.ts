@@ -123,7 +123,9 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   // Покупка и досыпка монет пишутся сразу. Награды за всех убитых за кадр попадут в один снимок.
   const save = (): void => snapshot.write();
   const requestSave = (): void => snapshot.request();
-  const wallet = new RunWallet(hud, bonuses, requestSave, save);
+  const wallet = new RunWallet(hud, bonuses, requestSave, save, () => campaign.progressSave.load().score);
+  // Старт новой партии сразу рисует ноль и запас прогресса.
+  wallet.setBalance(0, 0);
   const specializations = new SpecializationBuild();
   const shop = new Shop(scene, hud, player.tank, wallet, bonuses, actions.nextWave, () => {
     base?.sync();

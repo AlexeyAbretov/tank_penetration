@@ -1,5 +1,7 @@
 // Пехота держит фигуру силуэта: круг больше не торчит под подошвой и перед стволом.
 // У штурмовика фигура из трёх прямоугольников: ствол больше не тянет воздух над собой и под собой.
+// У стрелка на шаге фигура из каски, груди, винтовки и ног: ствол больше не тянет воздух над собой и под собой.
+// На стрельбе винтовка входит в фигуру отдельными частями.
 // У ракетчика на шаге фигура из каски, трубы с грудью и ног: труба выдвигает фигуру вперёд.
 // У суперсолдата фигура из частей силуэта: на беге пулемёт не тянет воздух, на стрельбе ствол входит в фигуру.
 import assert from 'node:assert/strict';
@@ -103,11 +105,104 @@ test('снаряд над стволом и под стволом штурмов
   assert.equal(hits.length, 1);
 });
 
-test('стрелок на шаге и в стойке держит свой прямоугольник', () => {
-  const walk = placed(GunnerInfantry, GunnerInfantry.fit, EnemyUnit.placed.scale, 'gunner-0');
-  expectFit(walk, GunnerInfantry.frame, GunnerInfantry.hit, EnemyUnit.placed.scale);
-  const aim = placed(GunnerInfantry, GunnerInfantry.aimFit, EnemyUnit.placed.scale, GunnerInfantry.aimKey);
-  expectFit(aim, GunnerInfantry.aimFrame, GunnerInfantry.aimHit, EnemyUnit.placed.scale);
+test('стрелок на шаге держит габарит шага до подошвы', () => {
+  const unit = placed(GunnerInfantry, GunnerInfantry.fit, EnemyUnit.placed.scale, 'gunner-0');
+  expectFit(unit, GunnerInfantry.frame, GunnerInfantry.hit, EnemyUnit.placed.scale);
+});
+
+test('стрелок на шаге держит каску, грудь, винтовку и ноги отдельными прямоугольниками', () => {
+  const unit = placed(GunnerInfantry, GunnerInfantry.fit, EnemyUnit.placed.scale, 'gunner-0');
+  const parts = unit.hitRects();
+  assert.equal(parts.length, GunnerInfantry.hitParts.length);
+  for (let i = 0; i < parts.length; i += 1) {
+    const fit = GunnerInfantry.hitParts[i];
+    const left = unit.x + (fit.bodyX - unit.originX * GunnerInfantry.frame.w) * unit.scaleX;
+    const top = unit.y + (fit.bodyY - unit.originY * GunnerInfantry.frame.h) * unit.scaleY;
+    assert.ok(Math.abs(parts[i].left - left) < 1e-6);
+    assert.ok(Math.abs(parts[i].top - top) < 1e-6);
+    assert.ok(Math.abs(parts[i].right - (left + fit.bodyW * unit.scaleX)) < 1e-6);
+    assert.ok(Math.abs(parts[i].bottom - (top + fit.bodyH * unit.scaleY)) < 1e-6);
+  }
+  const box = unitHitbox(unit);
+  assert.equal('rects' in box, true);
+  assert.equal('radius' in box, false);
+});
+
+test('снаряд над винтовкой и под винтовкой шагающего стрелка проходит мимо фигуры', () => {
+  const unit = placed(GunnerInfantry, GunnerInfantry.fit, EnemyUnit.placed.scale, 'gunner-0');
+  const frame = GunnerInfantry.frame;
+  const above = spritePoint(unit, frame, 8, 16);
+  const below = spritePoint(unit, frame, 4, 50);
+  const rifle = spritePoint(unit, frame, 4, 36);
+  const helmet = spritePoint(unit, frame, 32, 6);
+  const legs = spritePoint(unit, frame, 32, 50);
+  const parts = unit.hitRects();
+  assert.equal(covers(parts, above), false);
+  assert.equal(covers(parts, below), false);
+  assert.equal(covers(parts, rifle), true);
+  assert.equal(covers(parts, helmet), true);
+  assert.equal(covers(parts, legs), true);
+  const aboveTop = spritePoint(unit, frame, 8, 8);
+  const aboveBottom = spritePoint(unit, frame, 8, 22);
+  const belowTop = spritePoint(unit, frame, 4, 46);
+  const belowBottom = spritePoint(unit, frame, 4, 58);
+  assert.equal(hitAlong({ x0: aboveTop.x, y0: aboveTop.y, x1: aboveBottom.x, y1: aboveBottom.y }, unit, 46), null);
+  assert.equal(hitAlong({ x0: belowTop.x, y0: belowTop.y, x1: belowBottom.x, y1: belowBottom.y }, unit, 46), null);
+  const rifleAlong = hitAlong({ x0: 100, y0: rifle.y, x1: 700, y1: rifle.y }, unit, 46);
+  assert.equal(rifleAlong !== null && rifleAlong > 0 && rifleAlong < 1, true);
+  const hits = resolveShellHits(
+    { x0: 100, y0: rifle.y, x1: 700, y1: rifle.y },
+    [unitHitbox(unit)],
+  );
+  assert.equal(hits.length, 1);
+});
+
+test('стрелок в стойке держит тело и винтовку отдельными прямоугольниками', () => {
+  const unit = placed(GunnerInfantry, GunnerInfantry.aimFit, EnemyUnit.placed.scale, GunnerInfantry.aimKey);
+  const parts = unit.hitRects();
+  assert.equal(parts.length, GunnerInfantry.aimHitParts.length + GunnerInfantry.rifleHitParts.length);
+  for (let i = 0; i < GunnerInfantry.aimHitParts.length; i += 1) {
+    const fit = GunnerInfantry.aimHitParts[i];
+    const left = unit.x + (fit.bodyX - unit.originX * GunnerInfantry.aimFrame.w) * unit.scaleX;
+    const top = unit.y + (fit.bodyY - unit.originY * GunnerInfantry.aimFrame.h) * unit.scaleY;
+    assert.ok(Math.abs(parts[i].left - left) < 1e-6);
+    assert.ok(Math.abs(parts[i].top - top) < 1e-6);
+    assert.ok(Math.abs(parts[i].right - (left + fit.bodyW * unit.scaleX)) < 1e-6);
+    assert.ok(Math.abs(parts[i].bottom - (top + fit.bodyH * unit.scaleY)) < 1e-6);
+  }
+  const rifle = GunnerInfantry.rifleHitRects(unit.x, unit.y, unit.scaleX, 0);
+  for (let i = 0; i < rifle.length; i += 1) {
+    const part = parts[GunnerInfantry.aimHitParts.length + i];
+    assert.ok(Math.abs(part.left - rifle[i].left) < 1e-6);
+    assert.ok(Math.abs(part.top - rifle[i].top) < 1e-6);
+    assert.ok(Math.abs(part.right - rifle[i].right) < 1e-6);
+    assert.ok(Math.abs(part.bottom - rifle[i].bottom) < 1e-6);
+  }
+  const box = unitHitbox(unit);
+  assert.equal('rects' in box, true);
+  const rect = unit.hitRect();
+  const body = GunnerInfantry.aimHit;
+  const bodyLeft = unit.x + (body.bodyX - unit.originX * GunnerInfantry.aimFrame.w) * unit.scaleX;
+  assert.equal(rect.left < bodyLeft, true);
+  assert.ok(Math.abs(rect.bottom - unit.y) < 1e-6);
+});
+
+test('снаряд по винтовке стреляющего стрелка попадает, воздух над стволом проходит мимо', () => {
+  const unit = placed(GunnerInfantry, GunnerInfantry.aimFit, EnemyUnit.placed.scale, GunnerInfantry.aimKey);
+  const muzzle = GunnerInfantry.muzzleAt(unit.x, unit.y, unit.scaleX, 0);
+  const barrel = { x: muzzle.x + 8, y: muzzle.y };
+  const above = { x: muzzle.x + 8, y: muzzle.y - 18 };
+  const parts = unit.hitRects();
+  assert.equal(covers(parts, barrel), true);
+  assert.equal(covers(parts, above), false);
+  const along = hitAlong({ x0: 100, y0: barrel.y, x1: 700, y1: barrel.y }, unit, 46);
+  assert.equal(along !== null && along > 0 && along < 1, true);
+  const hits = resolveShellHits(
+    { x0: 100, y0: barrel.y, x1: 700, y1: barrel.y },
+    [unitHitbox(unit)],
+  );
+  assert.equal(hits.length, 1);
+  assert.equal(hitAlong({ x0: above.x, y0: above.y - 8, x1: above.x, y1: above.y + 4 }, unit, 46), null);
 });
 
 test('ракетчик на шаге и на колене держит свой прямоугольник', () => {

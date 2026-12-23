@@ -12,13 +12,19 @@ export class RunWallet {
     private readonly bonuses: Pick<CombatBonuses, 'points' | 'coins'>,
     private readonly onReward: () => void,
     private readonly onGrant: () => void,
+    // Непотраченные очки прошлых партий. HUD показывает их вместе с текущим заработком.
+    private readonly bankedScore: () => number = () => 0,
   ) {}
 
   setBalance(score: number, coins: number): void {
     this.score = score;
     this.coins = coins;
-    this.hud.setScore(score);
+    this.paintScore();
     this.hud.setCoins(coins);
+  }
+
+  private paintScore(): void {
+    this.hud.setScore(this.score, this.score + this.bankedScore());
   }
 
   readonly reward = (coinReward: number, scoreReward: number): void => {

@@ -122,7 +122,13 @@ export function soldier(slot) {
 export function prepareSnapshot(game, bonuses) {
   const { campaign, waves } = game.profile;
   const run = game.run;
-  run.wallet = new RunWallet(run.hud, bonuses, () => run.snapshot.request(), () => run.snapshot.write());
+  run.wallet = new RunWallet(
+    run.hud,
+    bonuses,
+    () => run.snapshot.request(),
+    () => run.snapshot.write(),
+    () => campaign.progressSave.load().score,
+  );
   // Повторный снимок той же партии сохраняет уже восстановленную сборку.
   run.specializations ??= new SpecializationBuild();
   run.snapshot = new RunSnapshot(campaign.combatSave, { ...run, registry: game.registry, waves });

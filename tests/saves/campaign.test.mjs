@@ -772,6 +772,21 @@ test('сложность раздельно меняет здоровье, ур�
   }
 });
 
+test('кошелёк передаёт в HUD очки партии и сумму с запасом прогресса', async () => {
+  const { RunWallet } = await loadGame(new Map());
+  const painted = [];
+  const wallet = new RunWallet(
+    { setCoins() {}, setScore(run, total) { painted.push([run, total]); } },
+    { points: 0, coins: 0 },
+    () => {},
+    () => {},
+    () => 80,
+  );
+  wallet.setBalance(0, 0);
+  wallet.setBalance(25, 4);
+  assert.deepEqual(painted, [[0, 80], [25, 105]]);
+});
+
 test('старая партия без специализаций, запись слотов и открытого выбора переживают повторное чтение', async () => {
   const data = new Map([[combatKey, oldRun]]);
   const fixture = await loadGame(data);

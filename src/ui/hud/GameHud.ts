@@ -188,7 +188,7 @@ export class GameHud {
       .setOrigin(0, 0.5)
       .setDepth(51);
     this.scoreText = scene.add
-      .text(28, this.statusY, '0', { ...this.statusStyle, color: '#f3d56a' })
+      .text(28, this.statusY, '0 / 0', { ...this.statusStyle, color: '#f3d56a' })
       .setOrigin(0, 0.5)
       .setDepth(51);
     this.waveText = scene.add
@@ -378,8 +378,9 @@ export class GameHud {
     this.versionText.setPosition(Math.round(x), Math.round(y));
   }
 
-  setScore(score: number): void {
-    this.scoreText.setText(String(score));
+  // Слева очки этой партии, справа они же вместе с уже накопленным запасом.
+  setScore(run: number, total: number): void {
+    this.scoreText.setText(`${run} / ${total}`);
 
     this.layoutStatus();
   }

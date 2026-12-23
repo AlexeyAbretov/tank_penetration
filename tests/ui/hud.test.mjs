@@ -360,6 +360,14 @@ test('ряд сборки появляется после выбора, карт
   assert.equal(covers(first().x, first().y), false);
 });
 
+test('счёт показывает очки партии и всего через слэш', () => {
+  const { hud } = makeHud();
+  hud.setScore(0, 80);
+  assert.equal(hud.scoreText.text, '0 / 80');
+  hud.setScore(120, 450);
+  assert.equal(hud.scoreText.text, '120 / 450');
+});
+
 test('над полем остаётся урон без хвоста плавающей точки', () => {
   const { hud } = makeHud();
   hud.setTankStats(17 * 0.8, 10, 0, 1000, 2000);

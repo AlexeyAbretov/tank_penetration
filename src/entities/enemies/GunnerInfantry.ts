@@ -30,26 +30,47 @@ export class GunnerInfantry extends RangedEnemy {
     bodyX: 22,
     bodyY: 10,
   };
-  // Объединение кадров шага: каска, винтовка в кадре, ноги.
+  // Габарит объединения кадров шага: каска, винтовка в кадре, ноги. Ширина для напалма и мин.
   static readonly hit = {
     bodyX: 1,
     bodyY: 1,
     bodyW: 49,
     bodyH: 62,
   };
+  // Каска, грудь, винтовка и ноги. Ствол на шаге смотрит вниз-влево: один прямоугольник оставлял воздух над ним и под ним.
+  static readonly hitParts = [
+    { bodyX: 21, bodyY: 1, bodyW: 26, bodyH: 12 },
+    { bodyX: 16, bodyY: 12, bodyW: 31, bodyH: 10 },
+    { bodyX: 10, bodyY: 22, bodyW: 37, bodyH: 6 },
+    { bodyX: 1, bodyY: 27, bodyW: 46, bodyH: 16 },
+    { bodyX: 7, bodyY: 42, bodyW: 43, bodyH: 21 },
+  ] as const;
   // Стойка без рук, 64×64. Подошва на строке 63, опора сразу под ней.
   static readonly aimFrame = { w: 64, h: 64 };
   static readonly aimFit = {
     originX: 41 / 64,
     originY: 1,
   };
-  // Тело стойки. Отдельная винтовка крутится и в прямоугольник не входит: иначе ствол тянул бы хитбокс далеко вперёд.
+  // Габарит тела стойки без винтовки. Сам ствол крутится и входит в фигуру отдельными частями.
   static readonly aimHit = {
     bodyX: 15,
     bodyY: 1,
     bodyW: 34,
     bodyH: 63,
   };
+  // Каска, гимнастёрка и ноги стойки. Винтовка в этот кадр не входит: рука со стволом летит своей картинкой.
+  static readonly aimHitParts = [
+    { bodyX: 22, bodyY: 1, bodyW: 23, bodyH: 12 },
+    { bodyX: 18, bodyY: 12, bodyW: 31, bodyH: 29 },
+    { bodyX: 15, bodyY: 40, bodyW: 32, bodyH: 24 },
+  ] as const;
+  // Ствол, коробка, магазин и руки в пикселях картинки винтовки. Иначе один прямоугольник тянул бы воздух над стволом.
+  static readonly rifleHitParts = [
+    { x: 3, y: 36, w: 20, h: 9 },
+    { x: 16, y: 31, w: 40, h: 22 },
+    { x: 24, y: 48, w: 17, h: 13 },
+    { x: 50, y: 31, w: 35, h: 31 },
+  ] as const;
   // Каска, гимнастёрка и ноги стойки. Винтовка в этот кадр не входит: она летит своей картинкой.
   static readonly blastCuts: readonly GibCut[] = [
     { x: 22, y: 1, w: 18, h: 16 },
@@ -229,10 +250,15 @@ export class GunnerInfantry extends RangedEnemy {
   }
 
   override hitRect(): { left: number; top: number; right: number; bottom: number } {
+    return GunnerInfantry.unionRects(this.hitRects());
+  }
+
+  override hitRects(): readonly { left: number; top: number; right: number; bottom: number }[] {
     if (this.texture?.key === GunnerInfantry.aimKey) {
-      return this.rectFromFit(GunnerInfantry.aimFrame, GunnerInfantry.aimHit);
+      const body = GunnerInfantry.aimHitParts.map((part) => this.rectFromFit(GunnerInfantry.aimFrame, part));
+      return [...body, ...this.posedRifleRects()];
     }
-    return this.rectFromFit(GunnerInfantry.frame, GunnerInfantry.hit);
+    return GunnerInfantry.hitParts.map((part) => this.rectFromFit(GunnerInfantry.frame, part));
   }
 
   protected override corpseTexture(): string | null {
@@ -462,6 +488,82 @@ export class GunnerInfantry extends RangedEnemy {
       scale * GunnerInfantry.armsFit,
     );
     return { x: place.x + mouth.x, y: place.y + mouth.y };
+  }
+
+  // Части повёрнутой винтовки в координатах поля. Тест стойки читает ту же фигуру без спрайта.
+  static rifleHitRects(
+    anchorX: number,
+    anchorY: number,
+    scale: number,
+    aim: number,
+    recoil: { x: number; climb: number } = { x: 0, climb: 0 },
+  ): readonly { left: number; top: number; right: number; bottom: number }[] {
+    return GunnerInfantry.rifleHitParts.map((part) => (
+      GunnerInfantry.riflePartRect(anchorX, anchorY, scale, aim, recoil, part)
+    ));
+  }
+
+  private posedRifleRects(): readonly { left: number; top: number; right: number; bottom: number }[] {
+    return GunnerInfantry.rifleHitRects(
+      this.x,
+      this.y,
+      this.scaleX,
+      this.aim ?? 0,
+      this.recoil ?? { x: 0, climb: 0 },
+    );
+  }
+
+  private static riflePartRect(
+    anchorX: number,
+    anchorY: number,
+    scale: number,
+    aim: number,
+    recoil: { x: number; climb: number },
+    part: { x: number; y: number; w: number; h: number },
+  ): { left: number; top: number; right: number; bottom: number } {
+    const place = GunnerInfantry.riflePlace(anchorX, anchorY, scale, aim, recoil);
+    const gunScale = scale * GunnerInfantry.armsFit;
+    const corners = [
+      { x: part.x, y: part.y },
+      { x: part.x + part.w, y: part.y },
+      { x: part.x, y: part.y + part.h },
+      { x: part.x + part.w, y: part.y + part.h },
+    ];
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const corner of corners) {
+      const offset = weaponOffset(
+        place.rotation,
+        corner.x - GunnerInfantry.armsPivot.x,
+        corner.y - GunnerInfantry.armsPivot.y,
+        gunScale,
+      );
+      const x = place.x + offset.x;
+      const y = place.y + offset.y;
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
+    }
+    return { left, top, right, bottom };
+  }
+
+  private static unionRects(
+    parts: readonly { left: number; top: number; right: number; bottom: number }[],
+  ): { left: number; top: number; right: number; bottom: number } {
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const part of parts) {
+      left = Math.min(left, part.left);
+      top = Math.min(top, part.top);
+      right = Math.max(right, part.right);
+      bottom = Math.max(bottom, part.bottom);
+    }
+    return { left, top, right, bottom };
   }
 
   // Плечо картинки рук. Отдача уже в повороте: гильза выходит из того окна, которое видно.
