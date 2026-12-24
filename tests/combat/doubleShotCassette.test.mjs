@@ -43,8 +43,9 @@ function makeCombat({ owned = [], random = () => 0.99, damage = 10 } = {}) {
   const scene = {
     physics: {
       add: {
-        image(x, y) {
+        image(x, y, key) {
           const shell = Object.assign(new Physics.Arcade.Image(null, x, y), {
+            key,
             rotation: 0,
             destroy() { this.active = false; },
             setBlendMode() { return this; },
@@ -58,6 +59,9 @@ function makeCombat({ owned = [], random = () => 0.99, damage = 10 } = {}) {
     },
     add: {
       image(x, y) { return sprite(x, y); },
+    },
+    textures: {
+      exists: (key) => key === 'tank-shell' || key === 'tank-shell-cassette' || key === 'shell',
     },
     tweens: { add() {} },
   };
@@ -271,6 +275,30 @@ test('осколки кассеты выходят из длинного кор�
     assert.ok(battle.hits.some(([name]) => name === 'сзади'));
   } finally {
     battle.restore();
+  }
+});
+
+test('золотая картинка кассеты только у снаряда, который распадётся', () => {
+  const hit = makeCombat({
+    owned: [{ id: 'cassette', rank: 1 }],
+    random: () => 0,
+  });
+  try {
+    hit.combat.shoot();
+    assert.equal(hit.shells[0].key, 'tank-shell-cassette');
+  } finally {
+    hit.restore();
+  }
+
+  const miss = makeCombat({
+    owned: [{ id: 'cassette', rank: 1 }],
+    random: () => 0.99,
+  });
+  try {
+    miss.combat.shoot();
+    assert.equal(miss.shells[0].key, 'tank-shell');
+  } finally {
+    miss.restore();
   }
 });
 

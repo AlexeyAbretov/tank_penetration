@@ -141,6 +141,12 @@ export class ProjectileSystem {
     if (hull) {
       return hull;
     }
+    for (const box of this.tank.hullHitBoxes) {
+      const extra = this.entryNormal(localX, localY, box, vx, vy);
+      if (extra) {
+        return extra;
+      }
+    }
     const aimAngle = this.tank.aimAngle;
     const aim = Tank.intoAim(localX, localY, aimAngle);
     const vel = this.spinBack(vx, vy, aimAngle);

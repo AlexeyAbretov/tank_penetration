@@ -5,11 +5,14 @@ import Phaser, { GameObjects } from 'phaser';
 import {
   paintQuiet,
   SHELL_FRAME,
+  SHELL_SLUG_FRAME,
   SHELL_PAINT,
   TANK_GUN_FRAME,
   TANK_CRIT_FRAME,
   TANK_DOUBLE_SHOT_FRAME,
   TANK_CASSETTE_BARREL_FRAME,
+  TANK_INCENDIARY_CANS_FRAME,
+  TANK_INCENDIARY_STRIPE_FRAME,
   MUZZLE_FRAME,
   TANK_HULL_FRAME,
   TANK_TURRET_FRAME,
@@ -226,13 +229,35 @@ export class Tank extends GameObjects.Container {
     originX: 1 / TANK_CASSETTE_BARREL_FRAME.w,
     originY: 8 / TANK_CASSETTE_BARREL_FRAME.h,
   };
+  // Канистры и полоса на корпусе, в пикселях его кадра. Выхлоп на (18, 8) они не закрывают.
+  // Ствол не красим: двойной выстрел и кассета ставят свою трубу.
+  static readonly incendiaryLook = {
+    hullX: 3,
+    hullY: 13,
+    originX: 0,
+    originY: 0,
+    stripeHullX: 32,
+    stripeHullY: 16,
+    stripeOriginX: 0,
+    stripeOriginY: 0,
+  };
   static readonly critBeamKey = 'tank-crit-beam';
   // Крыша кормы башни, в пикселях кадра. Дуло справа, корма слева от оси.
   static readonly shellPort = { x: 16, y: 9 };
   // Гильза снаряда. Кадр 8×4 при масштабе 2 и множителе читаемости 1,5 даёт 24×12.
-  // Снаряд 54×22, башня 99×32. Короче снаряда и чуть тоньше, калибр всё ещё его.
+  // Свечение снаряда 54×22, башня 99×32. Гильза короче свечения и чуть тоньше.
   // heft 2: та же дуга, что у пули, но вдвое ленивее. Пульная гильза здесь была бы точкой.
   static readonly shellCasing = { scale: 2, heft: 2 };
+  // Вид летящего снаряда. slug — картинка болванки. glow — прежнее свечение.
+  static readonly shellLook: 'glow' | 'slug' = 'slug';
+  static readonly shellSlugKey = 'tank-shell';
+  static readonly shellCritKey = 'tank-shell-crit';
+  static readonly shellFireKey = 'tank-shell-fire';
+  static readonly shellHeKey = 'tank-shell-he';
+  static readonly shellApKey = 'tank-shell-ap';
+  static readonly shellCassetteKey = 'tank-shell-cassette';
+  // Кадр 123×40. Четверть оставляет на поле высоту 10: чуть толще трубы ствола.
+  static readonly shellSlugScale = 10 / SHELL_SLUG_FRAME.h;
 
   // Картинка с origin занимает прямоугольник (x, y, w, h) в системе своего родителя.
   private static boxAround(
@@ -297,6 +322,47 @@ export class Tank extends GameObjects.Container {
   static cassetteGunBox(imageX: number, imageY: number): PartBox {
     const look = Tank.cassetteLook;
     return Tank.boxAround(imageX, imageY, look.originX, look.originY, TANK_CASSETTE_BARREL_FRAME);
+  }
+
+  // Пиксель кадра корпуса в координатах танка, без тряски.
+  static hullPixel(px: number, py: number): { x: number; y: number } {
+    return {
+      x: Tank.layout.hullX + (px - TANK_HULL_FRAME.w / 2),
+      y: Tank.layout.hullY + (py - TANK_HULL_FRAME.h / 2),
+    };
+  }
+
+  // Крепление канистр в координатах танка. С башней они не крутятся.
+  static incendiaryCanAt(): { x: number; y: number } {
+    const look = Tank.incendiaryLook;
+    return Tank.hullPixel(look.hullX, look.hullY);
+  }
+
+  // Канистры в координатах танка. Тряску сюда не кладём: её вычитает containsPoint.
+  static incendiaryCanBox(): PartBox {
+    const at = Tank.incendiaryCanAt();
+    const look = Tank.incendiaryLook;
+    return Tank.boxAround(at.x, at.y, look.originX, look.originY, TANK_INCENDIARY_CANS_FRAME);
+  }
+
+  // Полоса на борту корпуса, в его координатах. С башней не крутится.
+  static incendiaryStripeAt(): { x: number; y: number } {
+    const look = Tank.incendiaryLook;
+    return Tank.hullPixel(look.stripeHullX, look.stripeHullY);
+  }
+
+  static incendiaryStripeBox(): PartBox {
+    const at = Tank.incendiaryStripeAt();
+    const look = Tank.incendiaryLook;
+    return Tank.boxAround(at.x, at.y, look.stripeOriginX, look.stripeOriginY, TANK_INCENDIARY_STRIPE_FRAME);
+  }
+
+  // Деталь вышла за текущий прямоугольник корпуса или ствола.
+  static sticksOut(inner: PartBox, outer: PartBox): boolean {
+    return inner.x < outer.x
+      || inner.y < outer.y
+      || inner.x + inner.w > outer.x + outer.w
+      || inner.y + inner.h > outer.y + outer.h;
   }
 
   // Дуло сидит у правого края нарисованной трубы с той же щелью, что у базового ствола.
@@ -381,6 +447,14 @@ export class Tank extends GameObjects.Container {
     'tank-crit-designator': 'assets/tank/tank-crit-designator.png',
     'tank-double-shot-barrel': 'assets/tank/tank-double-shot-barrel.png',
     'tank-cassette-barrel': 'assets/tank/tank-cassette-barrel.png',
+    'tank-incendiary-cans': 'assets/tank/tank-incendiary-cans.png',
+    'tank-incendiary-stripe': 'assets/tank/tank-incendiary-stripe.png',
+    'tank-shell': 'assets/tank/tank-shell.png',
+    'tank-shell-crit': 'assets/tank/tank-shell-crit.png',
+    'tank-shell-fire': 'assets/tank/tank-shell-fire.png',
+    'tank-shell-he': 'assets/tank/tank-shell-he.png',
+    'tank-shell-ap': 'assets/tank/tank-shell-ap.png',
+    'tank-shell-cassette': 'assets/tank/tank-shell-cassette.png',
   } as const;
 
   // GameScene и студия зовут до create.
@@ -420,6 +494,7 @@ export class Tank extends GameObjects.Container {
   // Взятые специализации, которые танк уже показывает. Сборку танк не читает.
   private lookIds: SpecializationId[] = [];
   // Картинки навесок. Двойной выстрел и кассета меняют саму трубу, отдельных спрайтов у них нет.
+  // Зажигательный держит канистры и полосу на корпусе.
   private readonly lookSprites = new Map<SpecializationId, Phaser.GameObjects.Image[]>();
   // Луч крита. Цель не выбирает и пули не ловит.
   private critBeam?: Phaser.GameObjects.Image;
@@ -519,6 +594,9 @@ export class Tank extends GameObjects.Container {
     if (Tank.inBox(localX, localY, Tank.hullBox())) {
       return true;
     }
+    if (this.hullHitBoxes.some((box) => Tank.inBox(localX, localY, box))) {
+      return true;
+    }
     const aim = Tank.intoAim(localX, localY, this.aim.rotation);
     if (Tank.inBox(aim.x, aim.y, Tank.turretBox())) {
       return true;
@@ -558,6 +636,15 @@ export class Tank extends GameObjects.Container {
   // Длина до дула той трубы, которая сейчас на стволе. Скорость полёта считает путь от базового muzzleLength.
   get shownMuzzleLength(): number {
     return Tank.muzzleAlong(this.shownGunBox, this.gun.x);
+  }
+
+  // Дополнительные прямоугольники корпуса. Деталь внутри hullBox сюда не входит.
+  get hullHitBoxes(): readonly PartBox[] {
+    if (!this.lookSprites.has('incendiary')) {
+      return [];
+    }
+    const hull = Tank.hullBox();
+    return [Tank.incendiaryCanBox(), Tank.incendiaryStripeBox()].filter((box) => Tank.sticksOut(box, hull));
   }
 
   // Дополнительные прямоугольники башни. Пуля в такую деталь тоже попадает в танк.
@@ -672,7 +759,30 @@ export class Tank extends GameObjects.Container {
     if (id === 'cassette') {
       return [];
     }
+    if (id === 'incendiary') {
+      return this.mountIncendiaryLook();
+    }
     return [];
+  }
+
+  // Канистры и полоса на корпусе. Нет файла — эта часть на поле не появляется.
+  private mountIncendiaryLook(): Phaser.GameObjects.Image[] {
+    const sprites: Phaser.GameObjects.Image[] = [];
+    const look = Tank.incendiaryLook;
+    const afterHull = this.getIndex(this.hull) + 1;
+    if (this.scene.textures.exists('tank-incendiary-cans')) {
+      const cans = this.scene.add.image(0, 0, 'tank-incendiary-cans');
+      cans.setOrigin(look.originX, look.originY);
+      this.addAt(cans, afterHull);
+      sprites.push(cans);
+    }
+    if (this.scene.textures.exists('tank-incendiary-stripe')) {
+      const stripe = this.scene.add.image(0, 0, 'tank-incendiary-stripe');
+      stripe.setOrigin(look.stripeOriginX, look.stripeOriginY);
+      this.addAt(stripe, this.getIndex(this.hull) + 1);
+      sprites.push(stripe);
+    }
+    return sprites;
   }
 
   private mountCritLook(): Phaser.GameObjects.Image[] {
@@ -762,7 +872,7 @@ export class Tank extends GameObjects.Container {
     beam.setCrop(0, 0, reach, look.beamH);
   }
 
-  // Ствол на откате увозит целеуказатель и начало луча.
+  // Ствол на откате увозит целеуказатель и начало луча. Канистры и полоса едут с корпусом.
   private syncLookMounts(): void {
     const gunX = this.gun.x;
     const gunY = this.gun.y;
@@ -776,6 +886,21 @@ export class Tank extends GameObjects.Container {
       this.critBeam.setPosition(from.x, from.y);
       // На паузе серый танк луч гасит: зелёная линия иначе спорила бы с тинтом.
       this.critBeam.setVisible(!this.quiet);
+    }
+    const incendiary = this.lookSprites.get('incendiary');
+    if (!incendiary) {
+      return;
+    }
+    const shift = this.shake;
+    const cans = incendiary.find((sprite) => sprite.texture.key === 'tank-incendiary-cans');
+    if (cans) {
+      const at = Tank.incendiaryCanAt();
+      cans.setPosition(at.x + shift.x, at.y + shift.y);
+    }
+    const stripe = incendiary.find((sprite) => sprite.texture.key === 'tank-incendiary-stripe');
+    if (stripe) {
+      const at = Tank.incendiaryStripeAt();
+      stripe.setPosition(at.x + shift.x, at.y + shift.y);
     }
   }
 
@@ -960,7 +1085,7 @@ export class Tank extends GameObjects.Container {
     };
   }
 
-  // Снаряд печётся здесь. Корпус, башня, ствол и обломки уже лежат файлами: ближайший пиксель, чтобы поворот не мылил.
+  // Свечение печётся здесь. Болванка уже лежит файлом. Корпус, башня, ствол и обломки — ближайший пиксель, чтобы поворот не мылил.
   protected static ensureTextures(scene: Phaser.Scene): void {
     if (!scene.textures.exists('shell')) {
       this.createShell(scene);
@@ -974,11 +1099,53 @@ export class Tank extends GameObjects.Container {
       'tank-crit-designator',
       'tank-double-shot-barrel',
       'tank-cassette-barrel',
+      'tank-incendiary-cans',
+      'tank-incendiary-stripe',
     ]) {
       if (scene.textures.exists(key)) {
         setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
       }
     }
+    // Линейный фильтр держит металл на косом угле. Ближайший пиксель собрал бы край ступенькой.
+    for (const key of [Tank.shellSlugKey, Tank.shellCritKey, Tank.shellFireKey, Tank.shellHeKey, Tank.shellApKey, Tank.shellCassetteKey]) {
+      if (scene.textures.exists(key)) {
+        setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.LINEAR);
+      }
+    }
+  }
+
+  // Нет файла — остаётся свечение. Огонь, крит, распад, фугас и бронебойный берут свою болванку, если она уже загружена.
+  // Бой передаёт готовые броски и признаки сборки: картинка сама шанс и сборку не считает.
+  // Удачный огонь держит свою картинку и на крите: вспышка попадания всё равно красная.
+  // Удачный крит и удачный огонь держат свою картинку и на распаде, фугасе и бронебойном.
+  // Удачный распад держит золотую картинку и вместе с фугасом или бронебойным.
+  static shellSprite(
+    scene: Phaser.Scene,
+    crit = false,
+    fire = false,
+    he = false,
+    ap = false,
+    cassette = false,
+  ): { key: string; scale: number; glow: boolean } {
+    if (Tank.shellLook === 'slug' && fire && scene.textures?.exists(Tank.shellFireKey)) {
+      return { key: Tank.shellFireKey, scale: Tank.shellSlugScale, glow: false };
+    }
+    if (Tank.shellLook === 'slug' && crit && scene.textures?.exists(Tank.shellCritKey)) {
+      return { key: Tank.shellCritKey, scale: Tank.shellSlugScale, glow: false };
+    }
+    if (Tank.shellLook === 'slug' && cassette && scene.textures?.exists(Tank.shellCassetteKey)) {
+      return { key: Tank.shellCassetteKey, scale: Tank.shellSlugScale, glow: false };
+    }
+    if (Tank.shellLook === 'slug' && he && scene.textures?.exists(Tank.shellHeKey)) {
+      return { key: Tank.shellHeKey, scale: Tank.shellSlugScale, glow: false };
+    }
+    if (Tank.shellLook === 'slug' && ap && scene.textures?.exists(Tank.shellApKey)) {
+      return { key: Tank.shellApKey, scale: Tank.shellSlugScale, glow: false };
+    }
+    if (Tank.shellLook === 'slug' && scene.textures?.exists(Tank.shellSlugKey)) {
+      return { key: Tank.shellSlugKey, scale: Tank.shellSlugScale, glow: false };
+    }
+    return { key: 'shell', scale: 1, glow: true };
   }
 
   // Широкое окно удлиняет поле. Старую короткую текстуру снимаем и печём заново.
@@ -1022,7 +1189,7 @@ export class Tank extends GameObjects.Container {
     });
   }
 
-  // Снаряд танка — вытянутое свечение, не металлическая болванка. 54×22.
+  // Прежнее свечение. 54×22. Болванка его не заменяет: вид выбирает Tank.shellLook.
   private static createShell(scene: Phaser.Scene): void {
     bake(scene, 'shell', SHELL_FRAME.w, SHELL_FRAME.h, (g) => this.renderShell(g));
   }

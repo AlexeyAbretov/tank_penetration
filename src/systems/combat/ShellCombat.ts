@@ -52,12 +52,14 @@ import { blastReaches, projectileStep, unitHitbox } from './unitHit';
 // piercedAny — была хотя бы одна прошивка: бронебойный тогда рвётся у края, если дальше никого нет.
 // crit — один бросок на весь полёт: пробитие, прямое попадание и осколки.
 // fire — один бросок зажигательного на весь полёт: пятно и поджог воздуха.
+// split — один бросок распада на весь полёт: золотая картинка и осколки после разрыва.
 type ShellFlight = {
   pierceLeft: number;
   passed: EnemyUnit[];
   piercedAny: boolean;
   crit: boolean;
   fire: boolean;
+  split: boolean;
 };
 
 // Осколок кассеты проходит первую цель, летит свой короткий путь за ней, рвётся своим радиусом и больше не распадается.
@@ -202,6 +204,7 @@ export class ShellCombat {
     const passed = flight?.passed ?? [];
     const crit = flight?.crit === true;
     const fire = flight?.fire === true;
+    const split = flight?.split === true;
     const angle = shell.rotation;
     this.shellFlights.delete(shell);
     shell.destroy();
@@ -230,7 +233,7 @@ export class ShellCombat {
       this.blastDrones(x, y, blastRadius);
     }
 
-    this.splitCassette(x, y, angle, crit, direct);
+    this.splitCassette(x, y, angle, crit, split, direct);
     // Огонь остаётся только после удачного броска и наземного разрыва. Осколок кассеты землю не поджигает.
     this.leaveIncendiary(x, y, fire && ground && !(direct instanceof FlyingEnemy));
     this.onBlast?.(x, y, blastRadius);
@@ -529,7 +532,7 @@ export class ShellCombat {
     return rollChance(this.shot().secondChance);
   }
 
-  // Распад кассеты после основного разрыва. Осколок этот бросок не повторяет.
+  // Один бросок распада на весь полёт снаряда. Картинка и осколки берут тот же бросок.
   private rollCassetteSplit(): boolean {
     return rollChance(this.shot().splitChance);
   }
@@ -537,6 +540,16 @@ export class ShellCombat {
   // Один бросок зажигательного на весь полёт снаряда.
   private rollIncendiary(): boolean {
     return rollChance(this.shot().fireChance);
+  }
+
+  // Фугас меняет каждый снаряд сборки. Картинка берёт уже готовый признак.
+  private heShell(): boolean {
+    return this.ownedSpecializations().some((slot) => slot.id === 'he');
+  }
+
+  // Бронебойный меняет каждый снаряд сборки. Картинка берёт уже готовый признак.
+  private apShell(): boolean {
+    return this.ownedSpecializations().some((slot) => slot.id === 'armorPiercing');
   }
 
   private playBlast(x: number, y: number, crit = false, radius = this.blastRadius()): void {
@@ -562,19 +575,43 @@ export class ShellCombat {
     });
   }
 
+  // Свечение светится режимом ADD. Болванка — обычная картинка: ADD выбелил бы металл.
+  // Крит и огонь уже брошены: картинка показывает тот же полёт, который потом ударит или подожжёт.
+  // Удачный распад, фугас и бронебойный держат свою болванку на обычном полёте. Крит и огонь её перекрывают.
+  private paintShell(
+    sprite: Phaser.GameObjects.Image,
+    scale = 1,
+    crit = false,
+    fire = false,
+    he = false,
+    ap = false,
+    cassette = false,
+  ): void {
+    const look = Tank.shellSprite(this.scene, crit, fire, he, ap, cassette);
+    sprite.setDepth(15);
+    sprite.setBlendMode(look.glow ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL);
+    sprite.setScale(look.scale * scale);
+  }
+
   private fireShell(x: number, y: number, angle: number): void {
-    const shell = this.scene.physics.add.image(x, y, 'shell');
+    const crit = this.rollCrit();
+    const fire = this.rollIncendiary();
+    const he = this.heShell();
+    const ap = this.apShell();
+    const split = this.rollCassetteSplit();
+    const look = Tank.shellSprite(this.scene, crit, fire, he, ap, split);
+    const shell = this.scene.physics.add.image(x, y, look.key);
     this.shells.add(shell);
     const shot = this.shot();
     this.shellFlights.set(shell, {
       pierceLeft: pierceLeftForShot(shot),
       passed: [],
       piercedAny: false,
-      crit: this.rollCrit(),
-      fire: this.rollIncendiary(),
+      crit,
+      fire,
+      split,
     });
-    shell.setDepth(15);
-    shell.setBlendMode(Phaser.BlendModes.ADD);
+    this.paintShell(shell, 1, crit, fire, he, ap, split);
     shell.setRotation(angle);
     const speed = Tank.shellSpeedFor(this.purchases.flightLevel, this.bonuses.flightLevel);
     shell.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
@@ -620,19 +657,20 @@ export class ShellCombat {
     y: number,
     angle: number,
     crit: boolean,
+    split: boolean,
     direct?: EnemyUnit,
   ): void {
     const shot = this.shot();
-    if (shot.fragmentCount <= 0 || !this.rollCassetteSplit()) {
+    if (shot.fragmentCount <= 0 || !split) {
       return;
     }
     const speed = Tank.shellSpeedFor(this.purchases.flightLevel, this.bonuses.flightLevel);
+    const he = this.heShell();
+    const ap = this.apShell();
     for (const fan of cassetteFanAngles(shot.fragmentCount, angle)) {
-      const sprite = this.scene.add.image(x, y, 'shell');
-      sprite.setDepth(15);
-      sprite.setBlendMode(Phaser.BlendModes.ADD);
+      const sprite = this.scene.add.image(x, y, Tank.shellSprite(this.scene, crit, false, he, ap, true).key);
+      this.paintShell(sprite, 0.55, crit, false, he, ap, true);
       sprite.setRotation(fan);
-      sprite.setScale(0.55);
       this.cassetteShards.push({
         sprite,
         angle: fan,

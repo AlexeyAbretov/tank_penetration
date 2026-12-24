@@ -25,7 +25,13 @@ export const TANK_CRIT_FRAME = { w: 14, h: 8 };
 export const TANK_DOUBLE_SHOT_FRAME = { w: 114, h: 14 };
 // Ствол кассеты из исходной картинки. Пропорция вложения, труба толще базовых 13.
 export const TANK_CASSETTE_BARREL_FRAME = { w: 112, h: 17 };
+// Две канистры зажигательного на корме корпуса.
+export const TANK_INCENDIARY_CANS_FRAME = { w: 24, h: 16 };
+// Оранжевая полоса на борту корпуса. Ствол она не трогает: трубы специализаций разные.
+export const TANK_INCENDIARY_STRIPE_FRAME = { w: 128, h: 3 };
 export const SHELL_FRAME = { w: 54, h: 22 };
+// Болванка после обрезки пустого поля. Кадр вчетверо больше поля: на поле высота 10 при стволе 13.
+export const SHELL_SLUG_FRAME = { w: 123, h: 40 };
 export const MUZZLE_FRAME = { w: 48, h: 48 };
 export const BULLET_FRAME = { w: 18, h: 8 };
 

@@ -97,6 +97,37 @@ test('двойной выстрел ставит картинку вложени
   assert.equal(Tank.muzzleAt(0).x, Tank.mounted(0, gunX + Tank.layout.muzzleLength, gunY).x);
 });
 
+test('зажигательный ставит канистры на корму корпуса и не закрывает выхлоп', () => {
+  const hull = Tank.hullBox();
+  const cans = Tank.incendiaryCanBox();
+  const exhaust = Tank.exhaustAnchor();
+  assert.equal(cans.w, 24);
+  assert.equal(cans.h, 16);
+  assert.ok(cans.x >= hull.x);
+  assert.ok(cans.y >= hull.y);
+  assert.ok(cans.x + cans.w <= hull.x + hull.w);
+  assert.ok(cans.y + cans.h <= hull.y + hull.h);
+  assert.equal(Tank.sticksOut(cans, hull), false);
+  assert.equal(Tank.inBox(exhaust.x, exhaust.y, cans), false);
+  assert.ok(cans.x < hull.x + hull.w / 2, 'канистры стоят на корме');
+});
+
+test('оранжевая полоса зажигательного лежит на борту корпуса и не закрывает выхлоп', () => {
+  const hull = Tank.hullBox();
+  const stripe = Tank.incendiaryStripeBox();
+  const exhaust = Tank.exhaustAnchor();
+  const cans = Tank.incendiaryCanBox();
+  assert.equal(stripe.w, 128);
+  assert.equal(stripe.h, 3);
+  assert.ok(stripe.x >= hull.x);
+  assert.ok(stripe.y >= hull.y);
+  assert.ok(stripe.x + stripe.w <= hull.x + hull.w);
+  assert.ok(stripe.y + stripe.h <= hull.y + hull.h);
+  assert.equal(Tank.sticksOut(stripe, hull), false);
+  assert.equal(Tank.inBox(exhaust.x, exhaust.y, stripe), false);
+  assert.ok(stripe.x >= cans.x + cans.w);
+});
+
 test('кассета ставит картинку ствола на место трубы и выносит дуло к её концу', () => {
   assert.equal(Tank.layout.muzzleLength, 54);
   const layout = Tank.layout;
