@@ -40,14 +40,14 @@ test('очки поднимают поворот до 25°/с, волна доб
   assert.equal(Tank.aimSpeedFor(0, 19), 24);
   assert.equal(Tank.aimSpeedFor(0, 20), 25);
   assert.equal(Tank.aimSpeedFor(0, 21), 25);
-  assert.equal(Tank.maxShopAimSpeedLevel(0), 28);
-  assert.equal(Tank.aimSpeedFor(1, 0), 7);
-  assert.equal(Tank.aimSpeedFor(27, 0), 59);
-  assert.equal(Tank.aimSpeedFor(28, 0), 60);
-  assert.equal(Tank.aimSpeedFor(29, 0), 60);
-  assert.equal(Tank.maxShopAimSpeedLevel(20), 18);
-  assert.equal(Tank.aimSpeedFor(17, 20), 59);
-  assert.equal(Tank.aimSpeedFor(18, 20), 60);
+  assert.equal(Tank.maxShopAimSpeedLevel(0), 55);
+  assert.equal(Tank.aimSpeedFor(1, 0), 6);
+  assert.equal(Tank.aimSpeedFor(54, 0), 59);
+  assert.equal(Tank.aimSpeedFor(55, 0), 60);
+  assert.equal(Tank.aimSpeedFor(56, 0), 60);
+  assert.equal(Tank.maxShopAimSpeedLevel(20), 35);
+  assert.equal(Tank.aimSpeedFor(34, 20), 59);
+  assert.equal(Tank.aimSpeedFor(35, 20), 60);
 });
 
 test('луч крита идёт вдоль ствола и в хитбокс не входит', () => {

@@ -60,10 +60,10 @@ test('загрузка ограничивает покупки остатком 
   });
   shop.restore({
     ...shop.capture(), fireRate: 40, flight: 16, mgFireRate: 140, mgFlight: 16,
-    knockback: 33, aimSpeed: 40, nuclear: true, nuclearCooldown: 60,
+    knockback: 33, aimSpeed: 70, nuclear: true, nuclearCooldown: 60,
   });
   const { fireRate, flight, mgFireRate, mgFlight, knockback, aimSpeed, nuclearCooldown } = shop.capture();
-  assert.deepEqual([fireRate, flight, mgFireRate, mgFlight, knockback, aimSpeed, nuclearCooldown], [15, 2, 15, 2, 30, 28, 40]);
+  assert.deepEqual([fireRate, flight, mgFireRate, mgFlight, knockback, aimSpeed, nuclearCooldown], [15, 2, 15, 2, 30, 55, 40]);
   assert.equal(Tank.knockbackPxFor(knockback, bonuses.knockback), 100);
   assert.equal(combat.abilities.status('nuclear').durationMs, 120000);
 });
