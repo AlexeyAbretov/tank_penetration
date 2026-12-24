@@ -25,6 +25,8 @@ export const TANK_CRIT_FRAME = { w: 14, h: 8 };
 export const TANK_DOUBLE_SHOT_FRAME = { w: 114, h: 14 };
 // Ствол кассеты из исходной картинки. Пропорция вложения, труба толще базовых 13.
 export const TANK_CASSETTE_BARREL_FRAME = { w: 112, h: 17 };
+// Ствол фугаса из второй строки листа. Дульный тормоз входит в кадр, труба толще базовых 13.
+export const TANK_HE_BARREL_FRAME = { w: 113, h: 24 };
 // Две канистры зажигательного на корме корпуса.
 export const TANK_INCENDIARY_CANS_FRAME = { w: 24, h: 16 };
 // Оранжевая полоса на борту корпуса. Ствол она не трогает: трубы специализаций разные.

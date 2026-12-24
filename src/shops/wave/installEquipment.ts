@@ -40,7 +40,8 @@ export function installEquipment(scene: Phaser.Scene, tank: Tank, shop: WavePurc
       flame.setPosition(hull.x + hull.w / 2, hull.y - FlameTank.mount.aboveRoof - FlameTank.layout.trackY);
       tank.add(flame);
       shop.flame = flame;
-      // РСЗО остаётся сверху независимо от порядка покупки.
+      // Длинный ствол иначе уходит под корпус огнемёта. РСЗО остаётся сверху.
+      tank.keepBarrelInFront();
       if (shop.salvo) {
         tank.bringToTop(shop.salvo);
       }

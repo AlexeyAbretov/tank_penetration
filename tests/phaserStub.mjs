@@ -49,7 +49,7 @@ const math = {
 
 export class Scene {}
 export const Scale = { Events: { RESIZE: 'resize' } };
-export const Scenes = { Events: { SHUTDOWN: 'shutdown', UPDATE: 'update', POST_UPDATE: 'postupdate' } };
+export const Scenes = { Events: { SHUTDOWN: 'shutdown', UPDATE: 'update', POST_UPDATE: 'postupdate', PRE_UPDATE: 'preupdate' } };
 export const GameObjects = {
   Container: class extends EventEmitter {
     constructor(scene, x, y) {
@@ -63,9 +63,27 @@ export const GameObjects = {
       this.list.push(...kids);
       return this;
     }
+    bringToTop(child) {
+      const index = this.list.indexOf(child);
+      if (index >= 0) {
+        this.list.splice(index, 1);
+        this.list.push(child);
+      }
+      return this;
+    }
+    sendToBack(child) {
+      const index = this.list.indexOf(child);
+      if (index >= 0) {
+        this.list.splice(index, 1);
+        this.list.unshift(child);
+      }
+      return this;
+    }
     setPosition(x, y) { Object.assign(this, { x, y }); }
+    setRotation(angle) { this.rotation = angle; return this; }
     setDepth() { return this; }
     setSize() { return this; }
+    setVisible(visible) { this.visible = visible; return this; }
   },
   Image: class {
     setDisplaySize() {}

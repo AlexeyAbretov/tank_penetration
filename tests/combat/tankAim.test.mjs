@@ -142,6 +142,8 @@ test('фугас ставит маркировку на борт башни и �
   assert.ok(mark.y + mark.h <= turret.y + turret.h);
   assert.equal(Tank.sticksOut(mark, turret), false);
   assert.ok(mark.x + mark.w <= gun.x, 'маркировка не закрывает ствол');
+  const heGun = Tank.heGunBox(gunX, gunY);
+  assert.ok(mark.x + mark.w <= heGun.x, 'маркировка не закрывает ствол фугаса');
 });
 
 test('бронебойный ставит маркировку на тот же борт башни и не закрывает ствол', () => {
@@ -161,6 +163,30 @@ test('бронебойный ставит маркировку на тот же 
   assert.ok(mark.y + mark.h <= turret.y + turret.h);
   assert.equal(Tank.sticksOut(mark, turret), false);
   assert.ok(mark.x + mark.w <= gun.x, 'маркировка не закрывает ствол');
+});
+
+test('фугас ставит картинку ствола на место базовой трубы и выносит дуло к её концу', () => {
+  assert.equal(Tank.layout.muzzleLength, 54);
+  const layout = Tank.layout;
+  const gunX = layout.gunX - layout.seatX;
+  const gunY = layout.gunY - layout.seatY;
+  const gun = Tank.gunBox(gunX, gunY);
+  const he = Tank.heGunBox(gunX, gunY);
+  const dual = Tank.doubleShotGunBox(gunX, gunY);
+  assert.equal(he.w, 113);
+  assert.equal(he.h, 24);
+  assert.equal(he.x, gun.x);
+  assert.ok(he.x + he.w > gun.x + gun.w);
+  assert.ok(he.y < gun.y);
+  assert.ok(he.y + he.h > gun.y + gun.h);
+  assert.equal(Tank.inBox(gunX, gunY, he), true);
+  const kicked = Tank.heGunBox(gunX - Tank.recoilSlide.kick, gunY);
+  assert.equal(kicked.x, he.x - Tank.recoilSlide.kick);
+  assert.equal(Tank.muzzleAlong(gun, gunX), Tank.layout.muzzleLength);
+  const inset = gun.x + gun.w - gunX - Tank.layout.muzzleLength;
+  assert.equal(Tank.muzzleAlong(he, gunX), he.x + he.w - gunX - inset);
+  assert.ok(Tank.muzzleAlong(he, gunX) > Tank.layout.muzzleLength);
+  assert.ok(dual.w > he.w);
 });
 
 test('кассета ставит картинку ствола на место трубы и выносит дуло к её концу', () => {

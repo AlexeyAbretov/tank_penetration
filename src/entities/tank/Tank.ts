@@ -1,5 +1,6 @@
 // Танк игрока. Это не один спрайт, а контейнер: корпус едет сам.
 // Башня и ствол крутятся вместе вокруг точки, где башня стоит на крыше.
+// Ствол рисуется своим слоем поверх огнемёта. Башня остаётся под ним.
 // Сборку танк не читает: сцена передаёт готовый список, навески и ствол показывают уже взятые слоты.
 
 import Phaser, { GameObjects } from 'phaser';
@@ -12,6 +13,7 @@ import {
   TANK_CRIT_FRAME,
   TANK_DOUBLE_SHOT_FRAME,
   TANK_CASSETTE_BARREL_FRAME,
+  TANK_HE_BARREL_FRAME,
   TANK_INCENDIARY_CANS_FRAME,
   TANK_INCENDIARY_STRIPE_FRAME,
   TANK_HE_MARK_FRAME,
@@ -232,8 +234,13 @@ export class Tank extends GameObjects.Container {
     originX: 1 / TANK_CASSETTE_BARREL_FRAME.w,
     originY: 8 / TANK_CASSETTE_BARREL_FRAME.h,
   };
+  // Ствол фугаса встаёт на место базовой трубы. originY держит середину трубы на оси прицела.
+  static readonly heBarrelLook = {
+    originX: 1 / TANK_HE_BARREL_FRAME.w,
+    originY: 12 / TANK_HE_BARREL_FRAME.h,
+  };
   // Канистры и полоса на корпусе, в пикселях его кадра. Выхлоп на (18, 8) они не закрывают.
-  // Ствол не красим: двойной выстрел и кассета ставят свою трубу.
+  // Ствол не красим: фугас, двойной выстрел и кассета ставят свою трубу.
   static readonly incendiaryLook = {
     hullX: 3,
     hullY: 13,
@@ -333,6 +340,12 @@ export class Tank extends GameObjects.Container {
   static cassetteGunBox(imageX: number, imageY: number): PartBox {
     const look = Tank.cassetteLook;
     return Tank.boxAround(imageX, imageY, look.originX, look.originY, TANK_CASSETTE_BARREL_FRAME);
+  }
+
+  // Ствол фугаса в координатах прицела. Дуло садится на правый край этой картинки.
+  static heGunBox(imageX: number, imageY: number): PartBox {
+    const look = Tank.heBarrelLook;
+    return Tank.boxAround(imageX, imageY, look.originX, look.originY, TANK_HE_BARREL_FRAME);
   }
 
   // Пиксель кадра корпуса в координатах танка, без тряски.
@@ -485,6 +498,7 @@ export class Tank extends GameObjects.Container {
     'tank-crit-designator': 'assets/tank/tank-crit-designator.png',
     'tank-double-shot-barrel': 'assets/tank/tank-double-shot-barrel.png',
     'tank-cassette-barrel': 'assets/tank/tank-cassette-barrel.png',
+    'tank-he-barrel': 'assets/tank/tank-he-barrel.png',
     'tank-incendiary-cans': 'assets/tank/tank-incendiary-cans.png',
     'tank-incendiary-stripe': 'assets/tank/tank-incendiary-stripe.png',
     'tank-he-mark': 'assets/tank/tank-he-mark.png',
@@ -504,8 +518,9 @@ export class Tank extends GameObjects.Container {
     }
   }
 
-  // Башня и ствол внутри. Крутится целиком, откат двигает только ствол.
+  // Башня внутри. Ствол в отдельном слое: крутится так же, но рисуется поверх огнемёта.
   private readonly aim: Phaser.GameObjects.Container;
+  private readonly barrel: Phaser.GameObjects.Container;
   private readonly hull: Phaser.GameObjects.Image;
   private readonly turret: Phaser.GameObjects.Image;
   private readonly gun: Phaser.GameObjects.Image;
@@ -533,8 +548,8 @@ export class Tank extends GameObjects.Container {
   private cooldown = 0;
   // Взятые специализации, которые танк уже показывает. Сборку танк не читает.
   private lookIds: SpecializationId[] = [];
-  // Картинки навесок. Двойной выстрел и кассета меняют саму трубу, отдельных спрайтов у них нет.
-  // Зажигательный держит канистры и полосу на корпусе. Фугас и бронебойный — маркировку на башне.
+  // Картинки навесок. Фугас, двойной выстрел и кассета меняют саму трубу, отдельных спрайтов у ствола нет.
+  // Зажигательный держит канистры и полосу на корпусе. Фугас и бронебойный ещё ставят маркировку на башне.
   private readonly lookSprites = new Map<SpecializationId, Phaser.GameObjects.Image[]>();
   // Луч крита. Цель не выбирает и пули не ловит.
   private critBeam?: Phaser.GameObjects.Image;
@@ -554,14 +569,16 @@ export class Tank extends GameObjects.Container {
     this.hull = scene.add.image(layout.hullX, layout.hullY, 'tank-hull');
     // Ось на днище башни. Дети заданы относительно неё, поэтому при наклоне низ стоит на месте.
     this.aim = scene.add.container(layout.seatX, layout.seatY);
+    this.barrel = scene.add.container(layout.seatX, layout.seatY);
     this.turret = scene.add.image(layout.turretX - layout.seatX, layout.turretY - layout.seatY, 'tank-turret');
     this.turret.setOrigin(layout.turretOriginX, layout.turretOriginY);
     this.gun = scene.add.image(layout.gunX - layout.seatX, layout.gunY - layout.seatY, 'tank-gun');
     this.gun.setOrigin(layout.gunOriginX, layout.gunOriginY);
-    // Ствол последним: маска на нём перекрывает лоб башни.
-    this.aim.add([this.turret, this.gun]);
+    this.aim.add(this.turret);
+    // Ствол отдельно: маска перекрывает лоб башни и не уходит под огнемёт на крыше.
+    this.barrel.add(this.gun);
 
-    this.add([this.hull, this.aim]);
+    this.add([this.hull, this.aim, this.barrel]);
     scene.add.existing(this);
     // Танк рисуется поверх солдат, снарядов и вспышек выстрела врага.
     this.setDepth(25);
@@ -597,6 +614,8 @@ export class Tank extends GameObjects.Container {
     const layout = Tank.layout;
     this.hull.setPosition(layout.hullX + shift.x, layout.hullY + shift.y);
     this.aim.setPosition(layout.seatX + shift.x, layout.seatY + shift.y);
+    this.barrel.setPosition(this.aim.x, this.aim.y);
+    this.barrel.setRotation(this.aim.rotation);
     const exhaust = Tank.exhaustAnchor();
     this.engine.setPosition(this.x + exhaust.x + shift.x, this.y + exhaust.y + shift.y);
     this.syncLookMounts();
@@ -662,13 +681,16 @@ export class Tank extends GameObjects.Container {
     return { x: this.gun.x, y: this.gun.y };
   }
 
-  // Прямоугольник той трубы, которая сейчас нарисована. Двойной выстрел и кассета подменяют картинку.
+  // Прямоугольник той трубы, которая сейчас нарисована. Фугас, двойной выстрел и кассета подменяют картинку.
   get shownGunBox(): PartBox {
     if (this.showsDoubleShotGun()) {
       return Tank.doubleShotGunBox(this.gun.x, this.gun.y);
     }
     if (this.showsCassetteGun()) {
       return Tank.cassetteGunBox(this.gun.x, this.gun.y);
+    }
+    if (this.showsHeGun()) {
+      return Tank.heGunBox(this.gun.x, this.gun.y);
     }
     return Tank.gunBox(this.gun.x, this.gun.y);
   }
@@ -834,7 +856,7 @@ export class Tank extends GameObjects.Container {
     sprite.setOrigin(look.originX, look.originY);
     const at = Tank.shellMarkAt();
     sprite.setPosition(at.x, at.y);
-    this.aim.addAt(sprite, this.aim.getIndex(this.gun));
+    this.aim.add(sprite);
     return [sprite];
   }
 
@@ -865,7 +887,7 @@ export class Tank extends GameObjects.Container {
     const look = Tank.critLook;
     const sprite = this.scene.add.image(0, 0, 'tank-crit-designator');
     sprite.setOrigin(look.originX, look.originY);
-    this.aim.add(sprite);
+    this.barrel.add(sprite);
     this.mountCritBeam();
     return [sprite];
   }
@@ -880,11 +902,24 @@ export class Tank extends GameObjects.Container {
     return this.lookIds.includes('cassette') && this.gunKey === 'tank-cassette-barrel';
   }
 
+  // Фугас меняет базовую трубу. Двойной выстрел и кассета эту трубу замещают.
+  private showsHeGun(): boolean {
+    return this.lookIds.includes('he') && this.gunKey === 'tank-he-barrel';
+  }
+
   // Пока картинки вложения нет, остаётся базовый ствол. Снятие слота возвращает tank-gun.
+  // Двойной выстрел и кассета стоят выше фугаса: они замещают и базовую трубу, и трубу фугаса.
   private syncGunLook(): void {
     const dual = this.lookIds.includes('doubleShot') && this.scene.textures.exists('tank-double-shot-barrel');
     const cassette = this.lookIds.includes('cassette') && this.scene.textures.exists('tank-cassette-barrel');
-    const key = dual ? 'tank-double-shot-barrel' : cassette ? 'tank-cassette-barrel' : 'tank-gun';
+    const he = this.lookIds.includes('he') && this.scene.textures.exists('tank-he-barrel');
+    const key = dual
+      ? 'tank-double-shot-barrel'
+      : cassette
+        ? 'tank-cassette-barrel'
+        : he
+          ? 'tank-he-barrel'
+          : 'tank-gun';
     if (this.gunKey !== key) {
       this.gun.setTexture(key);
       this.gunKey = key;
@@ -894,7 +929,7 @@ export class Tank extends GameObjects.Container {
       this.gun.setSizeToFrame();
     }
     const frame = this.gun.frame;
-    if ((dual || cassette) && frame && (!frame.cutWidth || !frame.cutHeight)) {
+    if ((dual || cassette || he) && frame && (!frame.cutWidth || !frame.cutHeight)) {
       this.gun.setTexture('tank-gun');
       this.gunKey = 'tank-gun';
       if (typeof this.gun.setSizeToFrame === 'function') {
@@ -911,10 +946,14 @@ export class Tank extends GameObjects.Container {
       this.gun.setOrigin(Tank.cassetteLook.originX, Tank.cassetteLook.originY);
       return;
     }
+    if (this.gunKey === 'tank-he-barrel') {
+      this.gun.setOrigin(Tank.heBarrelLook.originX, Tank.heBarrelLook.originY);
+      return;
+    }
     this.gun.setOrigin(Tank.layout.gunOriginX, Tank.layout.gunOriginY);
   }
 
-  // Луч сидит в контейнере прицела: крутится с башней и едет с тряской.
+  // Луч сидит на слое ствола: крутится с башней и едет с тряской.
   private mountCritBeam(): void {
     if (this.critBeam || !this.scene.textures.exists(Tank.critBeamKey)) {
       return;
@@ -923,7 +962,7 @@ export class Tank extends GameObjects.Container {
     this.critBeam.setOrigin(0, 0.5);
     // Луч тонкий и крутится с башней: округление вершин снова собрало бы край ступенькой.
     this.critBeam.setVertexRoundMode('off');
-    this.aim.add(this.critBeam);
+    this.barrel.add(this.critBeam);
     this.applyCritReach();
   }
 
@@ -1058,14 +1097,19 @@ export class Tank extends GameObjects.Container {
     }
     const desired = Phaser.Math.Clamp(angle, Tank.aimMin, Tank.aimMax);
     this.aim.setRotation(Tank.turnAim(this.aim.rotation, desired, deltaMs, speedDeg));
+    this.barrel.setRotation(this.aim.rotation);
   }
 
-  // Деталь под основным стволом: крутится вместе с башней, ствол рисуется поверх.
+  // Деталь на башне: крутится вместе с ней. Ствол в своём слое и рисуется поверх.
   // hit — прямоугольник в координатах башни, ещё без поворота.
   attachToTurret(part: Phaser.GameObjects.GameObject, hit: PartBox): void {
-    const gunIndex = this.aim.getIndex(this.gun);
-    this.aim.addAt(part, gunIndex);
+    this.aim.add(part);
     this.turretHits.push(hit);
+  }
+
+  // Огнемёт добавляется поверх башни. Ствол возвращается перед ним.
+  keepBarrelInFront(): void {
+    this.bringToTop(this.barrel);
   }
 
   // Сцена зовёт это каждый кадр, чтобы кулдаун уменьшался даже без выстрела.
@@ -1172,6 +1216,7 @@ export class Tank extends GameObjects.Container {
       'tank-crit-designator',
       'tank-double-shot-barrel',
       'tank-cassette-barrel',
+      'tank-he-barrel',
       'tank-incendiary-cans',
       'tank-incendiary-stripe',
       'tank-he-mark',

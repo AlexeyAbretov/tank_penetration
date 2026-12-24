@@ -81,7 +81,7 @@ function shops({ difficulty = 'normal', coins = 1000000, levels = {}, module = f
   };
   const tank = {
     attachToTurret: item => mounts.push(item), add: item => mounts.push(item),
-    sendToBack() {}, bringToTop() {},
+    sendToBack() {}, bringToTop() {}, keepBarrelInFront() {},
   };
   const hud = { setCoins() {}, setTankStats() {} };
   const wave = new game.profile.Shop(scene, hud, tank, wallet, module.combatBonuses(progress),
