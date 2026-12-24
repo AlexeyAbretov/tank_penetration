@@ -547,11 +547,6 @@ export class ShellCombat {
     return this.ownedSpecializations().some((slot) => slot.id === 'he');
   }
 
-  // Бронебойный меняет каждый снаряд сборки. Картинка берёт уже готовый признак.
-  private apShell(): boolean {
-    return this.ownedSpecializations().some((slot) => slot.id === 'armorPiercing');
-  }
-
   private playBlast(x: number, y: number, crit = false, radius = this.blastRadius()): void {
     const spark = Tank.blastSparkScale(radius);
     // Скорость искр задаём до выброса: эмиттер один на все разрывы партии.
@@ -576,8 +571,8 @@ export class ShellCombat {
   }
 
   // Свечение светится режимом ADD. Болванка — обычная картинка: ADD выбелил бы металл.
-  // Крит и огонь уже брошены: картинка показывает тот же полёт, который потом ударит или подожжёт.
-  // Удачный распад, фугас и бронебойный держат свою болванку на обычном полёте. Крит и огонь её перекрывают.
+  // Крит, огонь и пробитие уже брошены: картинка показывает тот же полёт, который потом ударит, подожжёт или прошьёт.
+  // Удачный распад, фугас и удачное пробитие держат свою болванку на обычном полёте. Крит и огонь её перекрывают.
   private paintShell(
     sprite: Phaser.GameObjects.Image,
     scale = 1,
@@ -597,14 +592,16 @@ export class ShellCombat {
     const crit = this.rollCrit();
     const fire = this.rollIncendiary();
     const he = this.heShell();
-    const ap = this.apShell();
     const split = this.rollCassetteSplit();
+    const shot = this.shot();
+    const pierceLeft = pierceLeftForShot(shot);
+    // Латунная картинка только если этот снаряд прошьёт первую цель.
+    const ap = pierceLeft > 0;
     const look = Tank.shellSprite(this.scene, crit, fire, he, ap, split);
     const shell = this.scene.physics.add.image(x, y, look.key);
     this.shells.add(shell);
-    const shot = this.shot();
     this.shellFlights.set(shell, {
-      pierceLeft: pierceLeftForShot(shot),
+      pierceLeft,
       passed: [],
       piercedAny: false,
       crit,
@@ -666,10 +663,10 @@ export class ShellCombat {
     }
     const speed = Tank.shellSpeedFor(this.purchases.flightLevel, this.bonuses.flightLevel);
     const he = this.heShell();
-    const ap = this.apShell();
     for (const fan of cassetteFanAngles(shot.fragmentCount, angle)) {
-      const sprite = this.scene.add.image(x, y, Tank.shellSprite(this.scene, crit, false, he, ap, true).key);
-      this.paintShell(sprite, 0.55, crit, false, he, ap, true);
+      // Осколок не пробивает: латунную картинку бронебойного он не берёт.
+      const sprite = this.scene.add.image(x, y, Tank.shellSprite(this.scene, crit, false, he, false, true).key);
+      this.paintShell(sprite, 0.55, crit, false, he, false, true);
       sprite.setRotation(fan);
       this.cassetteShards.push({
         sprite,

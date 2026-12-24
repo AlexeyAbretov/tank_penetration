@@ -128,6 +128,41 @@ test('оранжевая полоса зажигательного лежит н
   assert.ok(stripe.x >= cans.x + cans.w);
 });
 
+test('фугас ставит маркировку на борт башни и не выходит за её прямоугольник', () => {
+  const turret = Tank.turretBox();
+  const mark = Tank.heMarkBox();
+  const gunX = Tank.layout.gunX - Tank.layout.seatX;
+  const gunY = Tank.layout.gunY - Tank.layout.seatY;
+  const gun = Tank.gunBox(gunX, gunY);
+  assert.equal(mark.w, 21);
+  assert.equal(mark.h, 12);
+  assert.ok(mark.x >= turret.x);
+  assert.ok(mark.y >= turret.y);
+  assert.ok(mark.x + mark.w <= turret.x + turret.w);
+  assert.ok(mark.y + mark.h <= turret.y + turret.h);
+  assert.equal(Tank.sticksOut(mark, turret), false);
+  assert.ok(mark.x + mark.w <= gun.x, 'маркировка не закрывает ствол');
+});
+
+test('бронебойный ставит маркировку на тот же борт башни и не закрывает ствол', () => {
+  const turret = Tank.turretBox();
+  const mark = Tank.apMarkBox();
+  const he = Tank.heMarkBox();
+  const gunX = Tank.layout.gunX - Tank.layout.seatX;
+  const gunY = Tank.layout.gunY - Tank.layout.seatY;
+  const gun = Tank.gunBox(gunX, gunY);
+  assert.equal(mark.w, 23);
+  assert.equal(mark.h, 12);
+  assert.equal(mark.x, he.x);
+  assert.equal(mark.y, he.y);
+  assert.ok(mark.x >= turret.x);
+  assert.ok(mark.y >= turret.y);
+  assert.ok(mark.x + mark.w <= turret.x + turret.w);
+  assert.ok(mark.y + mark.h <= turret.y + turret.h);
+  assert.equal(Tank.sticksOut(mark, turret), false);
+  assert.ok(mark.x + mark.w <= gun.x, 'маркировка не закрывает ствол');
+});
+
 test('кассета ставит картинку ствола на место трубы и выносит дуло к её концу', () => {
   assert.equal(Tank.layout.muzzleLength, 54);
   const layout = Tank.layout;

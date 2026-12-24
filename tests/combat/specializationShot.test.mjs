@@ -185,6 +185,87 @@ test('цель прямого попадания фугаса второй ра�
   assert.equal(result.damages[1], 10);
 });
 
+function shootLook({ owned = [], random = () => 0.99 } = {}) {
+  const shells = [];
+  const build = new SpecializationBuild();
+  for (const slot of owned) {
+    build.grant(slot.id);
+    for (let rank = 1; rank < slot.rank; rank++) {
+      build.raise(slot.id);
+    }
+  }
+  const scene = {
+    physics: {
+      add: {
+        image(x, y, key) {
+          const shell = Object.assign(new Physics.Arcade.Image(null, x, y), {
+            key,
+            rotation: 0,
+            destroy() { this.active = false; },
+            setBlendMode() { return this; },
+          });
+          shells.push(shell);
+          return shell;
+        },
+      },
+    },
+    add: {
+      image() {
+        return {
+          setDepth() { return this; },
+          setBlendMode() { return this; },
+          setRotation() { return this; },
+          setScale() { return this; },
+          destroy() {},
+        };
+      },
+    },
+    textures: {
+      exists: (key) => key === 'tank-shell' || key === 'tank-shell-ap' || key === 'shell',
+    },
+    tweens: { add() {} },
+  };
+  const combat = Object.assign(Object.create(ShellCombat.prototype), {
+    scene,
+    tank: {
+      isDead: false,
+      tryFire() { return { x: 100, y: 360, angle: 0 }; },
+    },
+    shells: { add(shell) { return shell; } },
+    shellFlights: new Map(),
+    pendingSecondShotMs: 0,
+    specializations: build,
+    purchases: { fireRateLevel: 0, flightLevel: 0 },
+    bonuses: { speedLevel: 0, flightLevel: 0 },
+    effects: { tankShot: { play() {} } },
+    callbacks: { onTankShot() {} },
+  });
+  const previous = Math.random;
+  Math.random = random;
+  try {
+    combat.shoot();
+    return shells[0].key;
+  } finally {
+    Math.random = previous;
+  }
+}
+
+test('латунная картинка бронебойного только у снаряда, который прошьёт цель', () => {
+  assert.equal(shootLook({
+    owned: [{ id: 'armorPiercing', rank: 1 }],
+    random: () => 0,
+  }), 'tank-shell-ap');
+  assert.equal(shootLook({
+    owned: [{ id: 'armorPiercing', rank: 1 }],
+    random: () => 0.99,
+  }), 'tank-shell');
+  assert.equal(shootLook({
+    owned: [{ id: 'armorPiercing', rank: 5 }],
+    random: () => 0.99,
+  }), 'tank-shell-ap');
+  assert.equal(shootLook({ random: () => 0 }), 'tank-shell');
+});
+
 test('бронебойный прошивает первую цель по шансу ранга и режет радиус', () => {
   const pierced = fire({
     units: [soldier(170, 20), soldier(210, 20, 'второй')],

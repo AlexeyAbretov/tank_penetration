@@ -14,6 +14,8 @@ import {
   TANK_CASSETTE_BARREL_FRAME,
   TANK_INCENDIARY_CANS_FRAME,
   TANK_INCENDIARY_STRIPE_FRAME,
+  TANK_HE_MARK_FRAME,
+  TANK_AP_MARK_FRAME,
   MUZZLE_FRAME,
   TANK_HULL_FRAME,
   TANK_TURRET_FRAME,
@@ -242,6 +244,14 @@ export class Tank extends GameObjects.Container {
     stripeOriginX: 0,
     stripeOriginY: 0,
   };
+  // Маркировка фугаса и бронебойного на борту башни, в пикселях её кадра.
+  // Вместе они не встречаются: обе садятся на одну пластину.
+  static readonly shellMarkLook = {
+    turretX: 16,
+    turretY: 13,
+    originX: 0,
+    originY: 0,
+  };
   static readonly critBeamKey = 'tank-crit-beam';
   // Крыша кормы башни, в пикселях кадра. Дуло справа, корма слева от оси.
   static readonly shellPort = { x: 16, y: 9 };
@@ -358,6 +368,33 @@ export class Tank extends GameObjects.Container {
     return Tank.boxAround(at.x, at.y, look.stripeOriginX, look.stripeOriginY, TANK_INCENDIARY_STRIPE_FRAME);
   }
 
+  // Пиксель кадра башни в координатах контейнера прицеливания, ещё без поворота.
+  static turretPixel(px: number, py: number): { x: number; y: number } {
+    const layout = Tank.layout;
+    return {
+      x: layout.turretX - layout.seatX + (px - layout.turretOriginX * TANK_TURRET_FRAME.w),
+      y: layout.turretY - layout.seatY + (py - layout.turretOriginY * TANK_TURRET_FRAME.h),
+    };
+  }
+
+  // Маркировка на борту башни. Крутится вместе с ней.
+  static shellMarkAt(): { x: number; y: number } {
+    const look = Tank.shellMarkLook;
+    return Tank.turretPixel(look.turretX, look.turretY);
+  }
+
+  static heMarkBox(): PartBox {
+    const at = Tank.shellMarkAt();
+    const look = Tank.shellMarkLook;
+    return Tank.boxAround(at.x, at.y, look.originX, look.originY, TANK_HE_MARK_FRAME);
+  }
+
+  static apMarkBox(): PartBox {
+    const at = Tank.shellMarkAt();
+    const look = Tank.shellMarkLook;
+    return Tank.boxAround(at.x, at.y, look.originX, look.originY, TANK_AP_MARK_FRAME);
+  }
+
   // Деталь вышла за текущий прямоугольник корпуса или ствола.
   static sticksOut(inner: PartBox, outer: PartBox): boolean {
     return inner.x < outer.x
@@ -450,6 +487,8 @@ export class Tank extends GameObjects.Container {
     'tank-cassette-barrel': 'assets/tank/tank-cassette-barrel.png',
     'tank-incendiary-cans': 'assets/tank/tank-incendiary-cans.png',
     'tank-incendiary-stripe': 'assets/tank/tank-incendiary-stripe.png',
+    'tank-he-mark': 'assets/tank/tank-he-mark.png',
+    'tank-ap-mark': 'assets/tank/tank-ap-mark.png',
     'tank-shell': 'assets/tank/tank-shell.png',
     'tank-shell-crit': 'assets/tank/tank-shell-crit.png',
     'tank-shell-fire': 'assets/tank/tank-shell-fire.png',
@@ -495,7 +534,7 @@ export class Tank extends GameObjects.Container {
   // Взятые специализации, которые танк уже показывает. Сборку танк не читает.
   private lookIds: SpecializationId[] = [];
   // Картинки навесок. Двойной выстрел и кассета меняют саму трубу, отдельных спрайтов у них нет.
-  // Зажигательный держит канистры и полосу на корпусе.
+  // Зажигательный держит канистры и полосу на корпусе. Фугас и бронебойный — маркировку на башне.
   private readonly lookSprites = new Map<SpecializationId, Phaser.GameObjects.Image[]>();
   // Луч крита. Цель не выбирает и пули не ловит.
   private critBeam?: Phaser.GameObjects.Image;
@@ -613,7 +652,7 @@ export class Tank extends GameObjects.Container {
     return Tank.idleShift(this.engineMs);
   }
 
-  // Поворот башни. Ствол, целеуказатель и луч крутятся вместе с ней. Канистры и полоса едут с корпусом.
+  // Поворот башни. Ствол, целеуказатель, луч и маркировка крутятся вместе с ней. Канистры и полоса едут с корпусом.
   get aimAngle(): number {
     return this.aim.rotation;
   }
@@ -654,6 +693,19 @@ export class Tank extends GameObjects.Container {
     const extra: PartBox[] = [];
     if (this.lookSprites.has('crit')) {
       extra.push(Tank.critDesignatorBox(this.gun.x, this.gun.y));
+    }
+    const turret = Tank.turretBox();
+    if (this.lookSprites.has('he')) {
+      const mark = Tank.heMarkBox();
+      if (Tank.sticksOut(mark, turret)) {
+        extra.push(mark);
+      }
+    }
+    if (this.lookSprites.has('armorPiercing')) {
+      const mark = Tank.apMarkBox();
+      if (Tank.sticksOut(mark, turret)) {
+        extra.push(mark);
+      }
     }
     if (!extra.length) {
       return this.turretHits;
@@ -763,7 +815,27 @@ export class Tank extends GameObjects.Container {
     if (id === 'incendiary') {
       return this.mountIncendiaryLook();
     }
+    if (id === 'he') {
+      return this.mountTurretMark('tank-he-mark');
+    }
+    if (id === 'armorPiercing') {
+      return this.mountTurretMark('tank-ap-mark');
+    }
     return [];
+  }
+
+  // Маркировка на борту башни. Нет файла — на поле её нет. Ствол рисуется поверх.
+  private mountTurretMark(key: string): Phaser.GameObjects.Image[] {
+    if (!this.scene.textures.exists(key)) {
+      return [];
+    }
+    const look = Tank.shellMarkLook;
+    const sprite = this.scene.add.image(0, 0, key);
+    sprite.setOrigin(look.originX, look.originY);
+    const at = Tank.shellMarkAt();
+    sprite.setPosition(at.x, at.y);
+    this.aim.addAt(sprite, this.aim.getIndex(this.gun));
+    return [sprite];
   }
 
   // Канистры и полоса на корпусе. Нет файла — эта часть на поле не появляется.
@@ -1102,6 +1174,8 @@ export class Tank extends GameObjects.Container {
       'tank-cassette-barrel',
       'tank-incendiary-cans',
       'tank-incendiary-stripe',
+      'tank-he-mark',
+      'tank-ap-mark',
     ]) {
       if (scene.textures.exists(key)) {
         setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
@@ -1115,7 +1189,7 @@ export class Tank extends GameObjects.Container {
     }
   }
 
-  // Нет файла — остаётся свечение. Огонь, крит, распад, фугас и бронебойный берут свою болванку, если она уже загружена.
+  // Нет файла — остаётся свечение. Огонь, крит, распад, фугас и удачное пробитие берут свою болванку, если она уже загружена.
   // Бой передаёт готовые броски и признаки сборки: картинка сама шанс и сборку не считает.
   // Удачный огонь держит свою картинку и на крите: вспышка попадания всё равно красная.
   // Удачный крит и удачный огонь держат свою картинку и на распаде, фугасе и бронебойном.

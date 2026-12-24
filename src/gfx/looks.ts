@@ -29,6 +29,10 @@ export const TANK_CASSETTE_BARREL_FRAME = { w: 112, h: 17 };
 export const TANK_INCENDIARY_CANS_FRAME = { w: 24, h: 16 };
 // Оранжевая полоса на борту корпуса. Ствол она не трогает: трубы специализаций разные.
 export const TANK_INCENDIARY_STRIPE_FRAME = { w: 128, h: 3 };
+// Красные полосы и разрыв фугаса на борту башни.
+export const TANK_HE_MARK_FRAME = { w: 21, h: 12 };
+// Белые полосы и снаряд бронебойного на борту башни.
+export const TANK_AP_MARK_FRAME = { w: 23, h: 12 };
 export const SHELL_FRAME = { w: 54, h: 22 };
 // Болванка после обрезки пустого поля. Кадр вчетверо больше поля: на поле высота 10 при стволе 13.
 export const SHELL_SLUG_FRAME = { w: 123, h: 40 };
