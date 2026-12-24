@@ -15,6 +15,7 @@ import {
   TANK_CASSETTE_BARREL_FRAME,
   TANK_HE_BARREL_FRAME,
   TANK_AP_BARREL_FRAME,
+  TANK_INCENDIARY_BARREL_FRAME,
   TANK_INCENDIARY_CANS_FRAME,
   TANK_INCENDIARY_STRIPE_FRAME,
   TANK_HE_MARK_FRAME,
@@ -245,8 +246,12 @@ export class Tank extends GameObjects.Container {
     originX: 1 / TANK_AP_BARREL_FRAME.w,
     originY: 9 / TANK_AP_BARREL_FRAME.h,
   };
+  // Ствол зажигательного встаёт на место базовой трубы. originY держит середину трубы на оси прицела.
+  static readonly incendiaryBarrelLook = {
+    originX: 1 / TANK_INCENDIARY_BARREL_FRAME.w,
+    originY: 9 / TANK_INCENDIARY_BARREL_FRAME.h,
+  };
   // Канистры и полоса на корпусе, в пикселях его кадра. Выхлоп на (18, 8) они не закрывают.
-  // Ствол не красим: фугас, бронебойный, двойной выстрел и кассета ставят свою трубу.
   static readonly incendiaryLook = {
     hullX: 3,
     hullY: 13,
@@ -358,6 +363,12 @@ export class Tank extends GameObjects.Container {
   static apGunBox(imageX: number, imageY: number): PartBox {
     const look = Tank.apBarrelLook;
     return Tank.boxAround(imageX, imageY, look.originX, look.originY, TANK_AP_BARREL_FRAME);
+  }
+
+  // Ствол зажигательного в координатах прицела. Дуло садится на правый край этой картинки.
+  static incendiaryGunBox(imageX: number, imageY: number): PartBox {
+    const look = Tank.incendiaryBarrelLook;
+    return Tank.boxAround(imageX, imageY, look.originX, look.originY, TANK_INCENDIARY_BARREL_FRAME);
   }
 
   // Пиксель кадра корпуса в координатах танка, без тряски.
@@ -512,6 +523,7 @@ export class Tank extends GameObjects.Container {
     'tank-cassette-barrel': 'assets/tank/tank-cassette-barrel.png',
     'tank-he-barrel': 'assets/tank/tank-he-barrel.png',
     'tank-ap-barrel': 'assets/tank/tank-ap-barrel.png',
+    'tank-incendiary-barrel': 'assets/tank/tank-incendiary-barrel.png',
     'tank-incendiary-cans': 'assets/tank/tank-incendiary-cans.png',
     'tank-incendiary-stripe': 'assets/tank/tank-incendiary-stripe.png',
     'tank-he-mark': 'assets/tank/tank-he-mark.png',
@@ -561,8 +573,8 @@ export class Tank extends GameObjects.Container {
   private cooldown = 0;
   // Взятые специализации, которые танк уже показывает. Сборку танк не читает.
   private lookIds: SpecializationId[] = [];
-  // Картинки навесок. Фугас, бронебойный, двойной выстрел и кассета меняют саму трубу, отдельных спрайтов у ствола нет.
-  // Зажигательный держит канистры и полосу на корпусе. Фугас и бронебойный ещё ставят маркировку на башне.
+  // Картинки навесок. Фугас, бронебойный, зажигательный, двойной выстрел и кассета меняют саму трубу, отдельных спрайтов у ствола нет.
+  // Зажигательный ещё держит канистры и полосу на корпусе. Фугас и бронебойный ещё ставят маркировку на башне.
   private readonly lookSprites = new Map<SpecializationId, Phaser.GameObjects.Image[]>();
   // Луч крита. Цель не выбирает и пули не ловит.
   private critBeam?: Phaser.GameObjects.Image;
@@ -694,7 +706,7 @@ export class Tank extends GameObjects.Container {
     return { x: this.gun.x, y: this.gun.y };
   }
 
-  // Прямоугольник той трубы, которая сейчас нарисована. Фугас, бронебойный, двойной выстрел и кассета подменяют картинку.
+  // Прямоугольник той трубы, которая сейчас нарисована. Фугас, бронебойный, зажигательный, двойной выстрел и кассета подменяют картинку.
   get shownGunBox(): PartBox {
     if (this.showsDoubleShotGun()) {
       return Tank.doubleShotGunBox(this.gun.x, this.gun.y);
@@ -707,6 +719,9 @@ export class Tank extends GameObjects.Container {
     }
     if (this.showsApGun()) {
       return Tank.apGunBox(this.gun.x, this.gun.y);
+    }
+    if (this.showsIncendiaryGun()) {
+      return Tank.incendiaryGunBox(this.gun.x, this.gun.y);
     }
     return Tank.gunBox(this.gun.x, this.gun.y);
   }
@@ -918,23 +933,30 @@ export class Tank extends GameObjects.Container {
     return this.lookIds.includes('cassette') && this.gunKey === 'tank-cassette-barrel';
   }
 
-  // Фугас меняет базовую трубу. Двойной выстрел и кассета эту трубу замещают.
+  // Фугас меняет текущую трубу, в том числе трубу зажигательного. Двойной выстрел и кассета эту трубу замещают.
   private showsHeGun(): boolean {
     return this.lookIds.includes('he') && this.gunKey === 'tank-he-barrel';
   }
 
-  // Бронебойный меняет базовую трубу. Двойной выстрел и кассета эту трубу замещают.
+  // Бронебойный меняет текущую трубу, в том числе трубу зажигательного. Двойной выстрел и кассета эту трубу замещают.
   private showsApGun(): boolean {
     return this.lookIds.includes('armorPiercing') && this.gunKey === 'tank-ap-barrel';
   }
 
-  // Пока картинки вложения нет, остаётся базовый ствол. Снятие слота возвращает tank-gun.
+  // Зажигательный меняет базовую трубу. Фугас, бронебойный, двойной выстрел и кассета эту трубу замещают.
+  private showsIncendiaryGun(): boolean {
+    return this.lookIds.includes('incendiary') && this.gunKey === 'tank-incendiary-barrel';
+  }
+
+  // Пока картинки вложения нет, остаётся базовый ствол. Снятие слота возвращает текущую трубу сборки.
   // Двойной выстрел и кассета стоят выше фугаса и бронебойного: они замещают и базовую трубу, и эти трубы.
+  // Зажигательный стоит ниже фугаса и бронебойного: свою трубу он ставит только вместо базовой.
   private syncGunLook(): void {
     const dual = this.lookIds.includes('doubleShot') && this.scene.textures.exists('tank-double-shot-barrel');
     const cassette = this.lookIds.includes('cassette') && this.scene.textures.exists('tank-cassette-barrel');
     const he = this.lookIds.includes('he') && this.scene.textures.exists('tank-he-barrel');
     const ap = this.lookIds.includes('armorPiercing') && this.scene.textures.exists('tank-ap-barrel');
+    const incendiary = this.lookIds.includes('incendiary') && this.scene.textures.exists('tank-incendiary-barrel');
     const key = dual
       ? 'tank-double-shot-barrel'
       : cassette
@@ -943,7 +965,9 @@ export class Tank extends GameObjects.Container {
           ? 'tank-he-barrel'
           : ap
             ? 'tank-ap-barrel'
-            : 'tank-gun';
+            : incendiary
+              ? 'tank-incendiary-barrel'
+              : 'tank-gun';
     if (this.gunKey !== key) {
       this.gun.setTexture(key);
       this.gunKey = key;
@@ -953,7 +977,7 @@ export class Tank extends GameObjects.Container {
       this.gun.setSizeToFrame();
     }
     const frame = this.gun.frame;
-    if ((dual || cassette || he || ap) && frame && (!frame.cutWidth || !frame.cutHeight)) {
+    if ((dual || cassette || he || ap || incendiary) && frame && (!frame.cutWidth || !frame.cutHeight)) {
       this.gun.setTexture('tank-gun');
       this.gunKey = 'tank-gun';
       if (typeof this.gun.setSizeToFrame === 'function') {
@@ -976,6 +1000,10 @@ export class Tank extends GameObjects.Container {
     }
     if (this.gunKey === 'tank-ap-barrel') {
       this.gun.setOrigin(Tank.apBarrelLook.originX, Tank.apBarrelLook.originY);
+      return;
+    }
+    if (this.gunKey === 'tank-incendiary-barrel') {
+      this.gun.setOrigin(Tank.incendiaryBarrelLook.originX, Tank.incendiaryBarrelLook.originY);
       return;
     }
     this.gun.setOrigin(Tank.layout.gunOriginX, Tank.layout.gunOriginY);
@@ -1246,6 +1274,7 @@ export class Tank extends GameObjects.Container {
       'tank-cassette-barrel',
       'tank-he-barrel',
       'tank-ap-barrel',
+      'tank-incendiary-barrel',
       'tank-incendiary-cans',
       'tank-incendiary-stripe',
       'tank-he-mark',

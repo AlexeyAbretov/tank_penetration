@@ -215,6 +215,30 @@ test('бронебойный ставит картинку ствола на м�
   assert.ok(dual.w > ap.w);
 });
 
+test('зажигательный ставит картинку ствола на место базовой трубы и выносит дуло к её концу', () => {
+  assert.equal(Tank.layout.muzzleLength, 54);
+  const layout = Tank.layout;
+  const gunX = layout.gunX - layout.seatX;
+  const gunY = layout.gunY - layout.seatY;
+  const gun = Tank.gunBox(gunX, gunY);
+  const fire = Tank.incendiaryGunBox(gunX, gunY);
+  const dual = Tank.doubleShotGunBox(gunX, gunY);
+  assert.equal(fire.w, 101);
+  assert.equal(fire.h, 20);
+  assert.equal(fire.x, gun.x);
+  assert.ok(fire.x + fire.w > gun.x + gun.w);
+  assert.ok(fire.y < gun.y);
+  assert.ok(fire.y + fire.h > gun.y + gun.h);
+  assert.equal(Tank.inBox(gunX, gunY, fire), true);
+  const kicked = Tank.incendiaryGunBox(gunX - Tank.recoilSlide.kick, gunY);
+  assert.equal(kicked.x, fire.x - Tank.recoilSlide.kick);
+  assert.equal(Tank.muzzleAlong(gun, gunX), Tank.layout.muzzleLength);
+  const inset = gun.x + gun.w - gunX - Tank.layout.muzzleLength;
+  assert.equal(Tank.muzzleAlong(fire, gunX), fire.x + fire.w - gunX - inset);
+  assert.ok(Tank.muzzleAlong(fire, gunX) > Tank.layout.muzzleLength);
+  assert.ok(dual.w > fire.w);
+});
+
 test('кассета ставит картинку ствола на место трубы и выносит дуло к её концу', () => {
   assert.equal(Tank.layout.muzzleLength, 54);
   const layout = Tank.layout;

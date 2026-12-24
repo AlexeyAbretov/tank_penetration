@@ -29,9 +29,11 @@ export const TANK_CASSETTE_BARREL_FRAME = { w: 112, h: 17 };
 export const TANK_HE_BARREL_FRAME = { w: 113, h: 24 };
 // Ствол бронебойного из первой строки листа, вторая картинка. Дульный тормоз входит в кадр.
 export const TANK_AP_BARREL_FRAME = { w: 112, h: 20 };
+// Ствол зажигательного из второй строки листа, от метки вправо до края. Труба толще базовых 13.
+export const TANK_INCENDIARY_BARREL_FRAME = { w: 101, h: 20 };
 // Две канистры зажигательного на корме корпуса.
 export const TANK_INCENDIARY_CANS_FRAME = { w: 24, h: 16 };
-// Оранжевая полоса на борту корпуса. Ствол она не трогает: трубы специализаций разные.
+// Оранжевая полоса на борту корпуса.
 export const TANK_INCENDIARY_STRIPE_FRAME = { w: 128, h: 3 };
 // Красные полосы и разрыв фугаса на борту башни.
 export const TANK_HE_MARK_FRAME = { w: 21, h: 12 };
