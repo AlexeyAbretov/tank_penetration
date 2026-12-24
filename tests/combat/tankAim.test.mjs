@@ -82,11 +82,12 @@ test('двойной выстрел ставит картинку вложени
   const gunY = layout.gunY - layout.seatY;
   const gun = Tank.gunBox(gunX, gunY);
   const dual = Tank.doubleShotGunBox(gunX, gunY);
-  assert.equal(dual.w, gun.w * 2);
-  assert.equal(dual.h, 14);
+  assert.equal(dual.w, 91);
+  assert.equal(dual.h, 16);
   assert.equal(dual.x, gun.x);
   assert.ok(dual.x + dual.w > gun.x + gun.w);
-  assert.ok(Tank.doubleShotLook.originY < layout.gunOriginY);
+  assert.ok(dual.y < gun.y);
+  assert.equal(Tank.doubleShotLook.originY, 9 / 16);
   assert.equal(Tank.inBox(gunX, gunY, dual), true);
   const kicked = Tank.doubleShotGunBox(gunX - Tank.recoilSlide.kick, gunY);
   assert.equal(kicked.x, dual.x - Tank.recoilSlide.kick);
@@ -95,6 +96,29 @@ test('двойной выстрел ставит картинку вложени
   assert.equal(Tank.muzzleAlong(dual, gunX), dual.x + dual.w - gunX - inset);
   assert.ok(Tank.muzzleAlong(dual, gunX) > Tank.layout.muzzleLength);
   assert.equal(Tank.muzzleAt(0).x, Tank.mounted(0, gunX + Tank.layout.muzzleLength, gunY).x);
+  const designator = Tank.critDesignatorBox(
+    gunX,
+    gunY,
+    Tank.critLook.doubleShotAlong,
+    Tank.critLook.doubleShotRise,
+  );
+  const beam = Tank.critBeamAt(
+    gunX,
+    gunY,
+    Tank.critLook.doubleShotAlong,
+    Tank.critLook.doubleShotRise,
+  );
+  assert.ok(Tank.critLook.doubleShotRise > Tank.critLook.rise);
+  assert.ok(designator.y < dual.y, 'целеуказатель торчит над двойным стволом');
+  assert.ok(beam.y < dual.y, 'луч идёт над двойным стволом');
+  const kickedDesignator = Tank.critDesignatorBox(
+    gunX - Tank.recoilSlide.kick,
+    gunY,
+    Tank.critLook.doubleShotAlong,
+    Tank.critLook.doubleShotRise,
+  );
+  assert.equal(kickedDesignator.x, designator.x - Tank.recoilSlide.kick);
+  assert.equal(kickedDesignator.y, designator.y);
 });
 
 test('зажигательный ставит канистры на корму корпуса и не закрывает выхлоп', () => {
@@ -188,7 +212,7 @@ test('фугас ставит картинку ствола на место ба
   const inset = gun.x + gun.w - gunX - Tank.layout.muzzleLength;
   assert.equal(Tank.muzzleAlong(he, gunX), he.x + he.w - gunX - inset);
   assert.ok(Tank.muzzleAlong(he, gunX) > Tank.layout.muzzleLength);
-  assert.ok(dual.w > he.w);
+  assert.equal(dual.w, 91);
 });
 
 test('бронебойный ставит картинку ствола на место базовой трубы и выносит дуло к её концу', () => {
@@ -212,7 +236,7 @@ test('бронебойный ставит картинку ствола на м�
   const inset = gun.x + gun.w - gunX - Tank.layout.muzzleLength;
   assert.equal(Tank.muzzleAlong(ap, gunX), ap.x + ap.w - gunX - inset);
   assert.ok(Tank.muzzleAlong(ap, gunX) > Tank.layout.muzzleLength);
-  assert.ok(dual.w > ap.w);
+  assert.equal(dual.w, 91);
 });
 
 test('зажигательный ставит картинку ствола на место базовой трубы и выносит дуло к её концу', () => {
@@ -236,7 +260,39 @@ test('зажигательный ставит картинку ствола на
   const inset = gun.x + gun.w - gunX - Tank.layout.muzzleLength;
   assert.equal(Tank.muzzleAlong(fire, gunX), fire.x + fire.w - gunX - inset);
   assert.ok(Tank.muzzleAlong(fire, gunX) > Tank.layout.muzzleLength);
-  assert.ok(dual.w > fire.w);
+  assert.equal(dual.w, 91);
+});
+
+test('крит ставит картинку ствола на место базовой трубы и выносит дуло к её концу', () => {
+  assert.equal(Tank.layout.muzzleLength, 54);
+  const layout = Tank.layout;
+  const gunX = layout.gunX - layout.seatX;
+  const gunY = layout.gunY - layout.seatY;
+  const gun = Tank.gunBox(gunX, gunY);
+  const crit = Tank.critGunBox(gunX, gunY);
+  const dual = Tank.doubleShotGunBox(gunX, gunY);
+  assert.equal(crit.w, 106);
+  assert.equal(crit.h, 25);
+  assert.equal(crit.x, gun.x);
+  assert.ok(crit.x + crit.w > gun.x + gun.w);
+  assert.ok(crit.y < gun.y);
+  assert.ok(crit.y + crit.h > gun.y + gun.h);
+  assert.equal(Tank.inBox(gunX, gunY, crit), true);
+  const kicked = Tank.critGunBox(gunX - Tank.recoilSlide.kick, gunY);
+  assert.equal(kicked.x, crit.x - Tank.recoilSlide.kick);
+  assert.equal(Tank.muzzleAlong(gun, gunX), Tank.layout.muzzleLength);
+  const inset = gun.x + gun.w - gunX - Tank.layout.muzzleLength;
+  assert.equal(Tank.muzzleAlong(crit, gunX), crit.x + crit.w - gunX - inset);
+  assert.ok(Tank.muzzleAlong(crit, gunX) > Tank.layout.muzzleLength);
+  assert.equal(dual.w, 91);
+  const designator = Tank.critDesignatorBox(
+    gunX,
+    gunY,
+    Tank.critLook.barrelAlong,
+    Tank.critLook.barrelRise,
+  );
+  assert.ok(designator.y < crit.y, 'целеуказатель торчит над стволом крита');
+  assert.ok(designator.x > crit.x + 45, 'целеуказатель не закрывает метку CRIT');
 });
 
 test('кассета ставит картинку ствола на место трубы и выносит дуло к её концу', () => {

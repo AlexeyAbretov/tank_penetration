@@ -11,6 +11,7 @@ import {
   SHELL_PAINT,
   TANK_GUN_FRAME,
   TANK_CRIT_FRAME,
+  TANK_CRIT_BARREL_FRAME,
   TANK_DOUBLE_SHOT_FRAME,
   TANK_CASSETTE_BARREL_FRAME,
   TANK_HE_BARREL_FRAME,
@@ -220,16 +221,27 @@ export class Tank extends GameObjects.Container {
   static readonly critLook = {
     along: 10,
     rise: 5,
+    // На стволе крита целеуказатель садится на тонкую трубу после метки CRIT.
+    barrelAlong: 54,
+    barrelRise: 8,
+    // На двойном стволе картинка выше базовой трубы: целеуказатель поднимается вместе с ней.
+    doubleShotAlong: 10,
+    doubleShotRise: 10,
     originX: 1 / TANK_CRIT_FRAME.w,
     originY: 7 / TANK_CRIT_FRAME.h,
     beam: 'field' as 'field' | number,
     beamH: 5,
     lensY: 4,
   };
-  // Двойной ствол встаёт на место базовой трубы. originY держит верхнюю трубу на оси прицела.
+  // Ствол крита встаёт на место базовой трубы. originY держит середину трубы на оси прицела.
+  static readonly critBarrelLook = {
+    originX: 1 / TANK_CRIT_BARREL_FRAME.w,
+    originY: 14 / TANK_CRIT_BARREL_FRAME.h,
+  };
+  // Двойной ствол встаёт на место базовой трубы. originY поднимает картинку: ось прицела проходит по нижней трубе.
   static readonly doubleShotLook = {
     originX: 1 / TANK_DOUBLE_SHOT_FRAME.w,
-    originY: 6 / TANK_DOUBLE_SHOT_FRAME.h,
+    originY: 9 / TANK_DOUBLE_SHOT_FRAME.h,
   };
   // Ствол кассеты встаёт на место базовой трубы. originY держит середину трубы на оси прицела.
   static readonly cassetteLook = {
@@ -330,11 +342,16 @@ export class Tank extends GameObjects.Container {
   }
 
   // Целеуказатель едет со стволом, в том числе на откате. Луч в этот прямоугольник не входит.
-  static critDesignatorBox(gunX: number, gunY: number): PartBox {
+  static critDesignatorBox(
+    gunX: number,
+    gunY: number,
+    along = Tank.critLook.along,
+    rise = Tank.critLook.rise,
+  ): PartBox {
     const look = Tank.critLook;
     return Tank.boxAround(
-      gunX + look.along,
-      gunY - look.rise,
+      gunX + along,
+      gunY - rise,
       look.originX,
       look.originY,
       TANK_CRIT_FRAME,
@@ -369,6 +386,12 @@ export class Tank extends GameObjects.Container {
   static incendiaryGunBox(imageX: number, imageY: number): PartBox {
     const look = Tank.incendiaryBarrelLook;
     return Tank.boxAround(imageX, imageY, look.originX, look.originY, TANK_INCENDIARY_BARREL_FRAME);
+  }
+
+  // Ствол крита в координатах прицела. Дуло садится на правый край этой картинки.
+  static critGunBox(imageX: number, imageY: number): PartBox {
+    const look = Tank.critBarrelLook;
+    return Tank.boxAround(imageX, imageY, look.originX, look.originY, TANK_CRIT_BARREL_FRAME);
   }
 
   // Пиксель кадра корпуса в координатах танка, без тряски.
@@ -447,8 +470,13 @@ export class Tank extends GameObjects.Container {
   }
 
   // Линза на правом краю целеуказателя. Отсюда луч идёт вдоль ствола.
-  static critBeamAt(gunX: number, gunY: number): { x: number; y: number } {
-    const box = Tank.critDesignatorBox(gunX, gunY);
+  static critBeamAt(
+    gunX: number,
+    gunY: number,
+    along = Tank.critLook.along,
+    rise = Tank.critLook.rise,
+  ): { x: number; y: number } {
+    const box = Tank.critDesignatorBox(gunX, gunY, along, rise);
     return { x: box.x + box.w - 1, y: box.y + Tank.critLook.lensY };
   }
 
@@ -518,6 +546,7 @@ export class Tank extends GameObjects.Container {
     'tank-turret': 'assets/tank/tank-turret.png',
     'tank-gun': 'assets/tank/tank-gun.png',
     'tank-wreck': 'assets/tank/tank-wreck.png',
+    'tank-crit-barrel': 'assets/tank/tank-crit-barrel.png',
     'tank-crit-designator': 'assets/tank/tank-crit-designator.png',
     'tank-double-shot-barrel': 'assets/tank/tank-double-shot-barrel.png',
     'tank-cassette-barrel': 'assets/tank/tank-cassette-barrel.png',
@@ -573,7 +602,7 @@ export class Tank extends GameObjects.Container {
   private cooldown = 0;
   // Взятые специализации, которые танк уже показывает. Сборку танк не читает.
   private lookIds: SpecializationId[] = [];
-  // Картинки навесок. Фугас, бронебойный, зажигательный, двойной выстрел и кассета меняют саму трубу, отдельных спрайтов у ствола нет.
+  // Картинки навесок. Крит, фугас, бронебойный, зажигательный, двойной выстрел и кассета меняют саму трубу, отдельных спрайтов у ствола нет.
   // Зажигательный ещё держит канистры и полосу на корпусе. Фугас и бронебойный ещё ставят маркировку на башне.
   private readonly lookSprites = new Map<SpecializationId, Phaser.GameObjects.Image[]>();
   // Луч крита. Цель не выбирает и пули не ловит.
@@ -706,7 +735,7 @@ export class Tank extends GameObjects.Container {
     return { x: this.gun.x, y: this.gun.y };
   }
 
-  // Прямоугольник той трубы, которая сейчас нарисована. Фугас, бронебойный, зажигательный, двойной выстрел и кассета подменяют картинку.
+  // Прямоугольник той трубы, которая сейчас нарисована. Крит, фугас, бронебойный, зажигательный, двойной выстрел и кассета подменяют картинку.
   get shownGunBox(): PartBox {
     if (this.showsDoubleShotGun()) {
       return Tank.doubleShotGunBox(this.gun.x, this.gun.y);
@@ -722,6 +751,9 @@ export class Tank extends GameObjects.Container {
     }
     if (this.showsIncendiaryGun()) {
       return Tank.incendiaryGunBox(this.gun.x, this.gun.y);
+    }
+    if (this.showsCritGun()) {
+      return Tank.critGunBox(this.gun.x, this.gun.y);
     }
     return Tank.gunBox(this.gun.x, this.gun.y);
   }
@@ -745,7 +777,8 @@ export class Tank extends GameObjects.Container {
   get turretHitBoxes(): readonly PartBox[] {
     const extra: PartBox[] = [];
     if (this.lookSprites.has('crit')) {
-      extra.push(Tank.critDesignatorBox(this.gun.x, this.gun.y));
+      const mount = this.critMount();
+      extra.push(Tank.critDesignatorBox(this.gun.x, this.gun.y, mount.along, mount.rise));
     }
     const turret = Tank.turretBox();
     if (this.lookSprites.has('he')) {
@@ -772,7 +805,8 @@ export class Tank extends GameObjects.Container {
       return null;
     }
     const angle = this.aim.rotation;
-    const from = Tank.critBeamAt(this.gun.x, this.gun.y);
+    const mount = this.critMount();
+    const from = Tank.critBeamAt(this.gun.x, this.gun.y, mount.along, mount.rise);
     const point = Tank.mounted(angle, from.x, from.y);
     const shift = this.shake;
     return {
@@ -933,30 +967,50 @@ export class Tank extends GameObjects.Container {
     return this.lookIds.includes('cassette') && this.gunKey === 'tank-cassette-barrel';
   }
 
-  // Фугас меняет текущую трубу, в том числе трубу зажигательного. Двойной выстрел и кассета эту трубу замещают.
+  // Фугас меняет текущую трубу, в том числе трубу зажигательного и крита. Двойной выстрел и кассета эту трубу замещают.
   private showsHeGun(): boolean {
     return this.lookIds.includes('he') && this.gunKey === 'tank-he-barrel';
   }
 
-  // Бронебойный меняет текущую трубу, в том числе трубу зажигательного. Двойной выстрел и кассета эту трубу замещают.
+  // Бронебойный меняет текущую трубу, в том числе трубу зажигательного и крита. Двойной выстрел и кассета эту трубу замещают.
   private showsApGun(): boolean {
     return this.lookIds.includes('armorPiercing') && this.gunKey === 'tank-ap-barrel';
   }
 
-  // Зажигательный меняет базовую трубу. Фугас, бронебойный, двойной выстрел и кассета эту трубу замещают.
+  // Зажигательный меняет базовую трубу и трубу крита. Фугас, бронебойный, двойной выстрел и кассета эту трубу замещают.
   private showsIncendiaryGun(): boolean {
     return this.lookIds.includes('incendiary') && this.gunKey === 'tank-incendiary-barrel';
   }
 
+  // Крит меняет базовую трубу. Фугас, бронебойный, зажигательный, двойной выстрел и кассета эту трубу замещают.
+  private showsCritGun(): boolean {
+    return this.lookIds.includes('crit') && this.gunKey === 'tank-crit-barrel';
+  }
+
+  // На стволе крита целеуказатель стоит дальше по трубе и выше, иначе он закрывает метку CRIT.
+  // На двойном стволе картинка выше: целеуказатель и луч поднимаются вместе с ней.
+  private critMount(): { along: number; rise: number } {
+    const look = Tank.critLook;
+    if (this.showsDoubleShotGun()) {
+      return { along: look.doubleShotAlong, rise: look.doubleShotRise };
+    }
+    if (this.showsCritGun()) {
+      return { along: look.barrelAlong, rise: look.barrelRise };
+    }
+    return { along: look.along, rise: look.rise };
+  }
+
   // Пока картинки вложения нет, остаётся базовый ствол. Снятие слота возвращает текущую трубу сборки.
   // Двойной выстрел и кассета стоят выше фугаса и бронебойного: они замещают и базовую трубу, и эти трубы.
-  // Зажигательный стоит ниже фугаса и бронебойного: свою трубу он ставит только вместо базовой.
+  // Зажигательный стоит ниже фугаса и бронебойного: свою трубу он ставит вместо базовой и вместо трубы крита.
+  // Крит стоит ниже зажигательного: свою трубу он ставит только вместо базовой.
   private syncGunLook(): void {
     const dual = this.lookIds.includes('doubleShot') && this.scene.textures.exists('tank-double-shot-barrel');
     const cassette = this.lookIds.includes('cassette') && this.scene.textures.exists('tank-cassette-barrel');
     const he = this.lookIds.includes('he') && this.scene.textures.exists('tank-he-barrel');
     const ap = this.lookIds.includes('armorPiercing') && this.scene.textures.exists('tank-ap-barrel');
     const incendiary = this.lookIds.includes('incendiary') && this.scene.textures.exists('tank-incendiary-barrel');
+    const crit = this.lookIds.includes('crit') && this.scene.textures.exists('tank-crit-barrel');
     const key = dual
       ? 'tank-double-shot-barrel'
       : cassette
@@ -967,7 +1021,9 @@ export class Tank extends GameObjects.Container {
             ? 'tank-ap-barrel'
             : incendiary
               ? 'tank-incendiary-barrel'
-              : 'tank-gun';
+              : crit
+                ? 'tank-crit-barrel'
+                : 'tank-gun';
     if (this.gunKey !== key) {
       this.gun.setTexture(key);
       this.gunKey = key;
@@ -977,7 +1033,7 @@ export class Tank extends GameObjects.Container {
       this.gun.setSizeToFrame();
     }
     const frame = this.gun.frame;
-    if ((dual || cassette || he || ap || incendiary) && frame && (!frame.cutWidth || !frame.cutHeight)) {
+    if ((dual || cassette || he || ap || incendiary || crit) && frame && (!frame.cutWidth || !frame.cutHeight)) {
       this.gun.setTexture('tank-gun');
       this.gunKey = 'tank-gun';
       if (typeof this.gun.setSizeToFrame === 'function') {
@@ -1004,6 +1060,10 @@ export class Tank extends GameObjects.Container {
     }
     if (this.gunKey === 'tank-incendiary-barrel') {
       this.gun.setOrigin(Tank.incendiaryBarrelLook.originX, Tank.incendiaryBarrelLook.originY);
+      return;
+    }
+    if (this.gunKey === 'tank-crit-barrel') {
+      this.gun.setOrigin(Tank.critBarrelLook.originX, Tank.critBarrelLook.originY);
       return;
     }
     this.gun.setOrigin(Tank.layout.gunOriginX, Tank.layout.gunOriginY);
@@ -1046,11 +1106,12 @@ export class Tank extends GameObjects.Container {
     const gunY = this.gun.y;
     const crit = this.lookSprites.get('crit')?.[0];
     if (crit) {
-      const look = Tank.critLook;
-      crit.setPosition(gunX + look.along, gunY - look.rise);
+      const mount = this.critMount();
+      crit.setPosition(gunX + mount.along, gunY - mount.rise);
     }
     if (this.critBeam) {
-      const from = Tank.critBeamAt(gunX, gunY);
+      const mount = this.critMount();
+      const from = Tank.critBeamAt(gunX, gunY, mount.along, mount.rise);
       this.critBeam.setPosition(from.x, from.y);
       // На паузе серый танк луч гасит: зелёная линия иначе спорила бы с тинтом.
       this.critBeam.setVisible(!this.quiet);
@@ -1269,6 +1330,7 @@ export class Tank extends GameObjects.Container {
       'tank-turret',
       'tank-gun',
       Tank.wreckKey,
+      'tank-crit-barrel',
       'tank-crit-designator',
       'tank-double-shot-barrel',
       'tank-cassette-barrel',

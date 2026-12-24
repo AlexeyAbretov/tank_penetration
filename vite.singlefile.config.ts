@@ -18,6 +18,7 @@ const packedFiles = [
   ['assets/tank/tank-hull.png', 'image/png'],
   ['assets/tank/tank-turret.png', 'image/png'],
   ['assets/tank/tank-gun.png', 'image/png'],
+  ['assets/tank/tank-crit-barrel.png', 'image/png'],
   ['assets/tank/tank-crit-designator.png', 'image/png'],
   ['assets/tank/tank-double-shot-barrel.png', 'image/png'],
   ['assets/tank/tank-cassette-barrel.png', 'image/png'],
