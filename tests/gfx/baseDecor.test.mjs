@@ -160,6 +160,30 @@ test('лагерный хлам уходит с площадки вместе с
   base.destroy();
 });
 
+test('верх примятой травы у колючки не срезан ровной линией', () => {
+  const gear = new WavePurchases();
+  gear.wire = {};
+  const { frames, base } = position(gear);
+  const grass = frames.at(-1).filter((stroke) => stroke[0] === 'fillRect'
+    && (stroke[5] === '#76603866' || stroke[5] === '#4d432e66' || stroke[5] === '#ae905455'));
+  assert.ok(grass.length > 0);
+  const tops = new Map();
+  for (const [, x, y, w] of grass) {
+    for (let px = x; px < x + w; px++) {
+      tops.set(px, Math.min(tops.get(px) ?? y, y));
+    }
+  }
+  // Середина полосы: боковая кромка уже рваная, ровный срез виден внутри.
+  const edge = [];
+  for (let px = 190; px <= 220; px++) {
+    assert.ok(tops.has(px));
+    edge.push(tops.get(px));
+  }
+  assert.ok(new Set(edge).size > 1);
+  assert.ok(Math.max(...edge) - Math.min(...edge) >= 6);
+  base.destroy();
+});
+
 test('гильза остаётся только после выстрела танка, после восьмой холст не обновляется', () => {
   const { base, frames } = position(new WavePurchases());
   let ready = false;

@@ -102,11 +102,24 @@ export function paintBase(ctx: CanvasRenderingContext2D, gear: Equipment, count:
   const edge = '#292820';
   // Рваная кромка примятой травы привязана к месту, без случайных чисел боя.
   if (gear.wireOwned) {
-    for (let y = 74; y < 628; y += 4) {
+    const paintStrip = (y: number, height: number, from = 166, to = 235): void => {
       const inset = (y * 37 % 17);
-      rect('#76603866', 166 + inset, y, 67 - inset, 4);
-      rect('#4d432e66', 184 - inset, y, 36 + inset, 4);
-      rect('#ae905455', 226 - inset, y, 9, 3);
+      const clip = (x: number, w: number, color: string, h = height): void => {
+        const left = Math.max(x, from);
+        const right = Math.min(x + w, to);
+        if (right > left) rect(color, left, y, right - left, h);
+      };
+      clip(166 + inset, 67 - inset, '#76603866');
+      clip(184 - inset, 36 + inset, '#4d432e66');
+      clip(226 - inset, 9, '#ae905455', Math.min(3, height));
+    };
+    // Верх не идёт одной линией: иначе над спиралями остаётся ровный срез травы.
+    for (let x = 166; x < 235; x += 4) {
+      const top = 74 + (x * 29 % 7) + (x * 13 % 6);
+      paintStrip(top, 90 - top, x, x + 4);
+    }
+    for (let y = 90; y < 628; y += 4) {
+      paintStrip(y, 4);
     }
   } else {
     // Узкая тропа, колья и мотки лежат на месте будущей полосы и не держат пехоту.
