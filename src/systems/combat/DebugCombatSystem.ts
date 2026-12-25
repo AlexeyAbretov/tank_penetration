@@ -1,8 +1,9 @@
 // Дебаг-бой. Те же выстрелы, но двойное нажатие кнопки способности сбрасывает перезарядку.
 // Второе нажатие за короткое окно удар не вызывает. После сброса окно пустое.
-// Двойной щелчок по РСЗО, огнемёту, лазеру или танку глушит и снова включает их стрельбу.
+// Двойной щелчок по РСЗО, огнемёту или лазеру глушит и снова включает их стрельбу.
+// У танка круг из трёх шагов: пулемёт, затем ещё пушка, затем оба снова стреляют.
 // Флаг пишется в localStorage: перезагрузка оставляет технику в том же состоянии.
-// У танка вместе с пушкой замолкает пулемёт. Щелчок по машине сам выстрел не даёт.
+// Щелчок по машине сам выстрел не даёт.
 
 import Phaser from 'phaser';
 import type { AbilityId } from '@/abilities/abilityIds';
@@ -11,13 +12,14 @@ import { HitboxOverlay } from '@/debug/HitboxOverlay';
 import { PierceMarkOverlay } from '@/debug/PierceMarkOverlay';
 import { ShowGear } from '@/debug/ShowGear';
 import { ShowWire } from '@/debug/ShowWire';
-import { WeaponQuiet, type QuietWeapon } from '@/debug/WeaponQuiet';
+import { WeaponQuiet } from '@/debug/WeaponQuiet';
 import type { WavePurchases } from '@/shops/wave/WavePurchases';
 import { CombatSystem } from './CombatSystem';
 
 const DOUBLE_MS = 400;
 
-type WeaponTap = QuietWeapon;
+type WeaponTap = 'tank' | 'laser' | 'flame' | 'salvo';
+type LiveWeapon = WeaponTap | 'machineGun';
 
 export class DebugCombatSystem extends CombatSystem {
   private readonly tappedAt: Partial<Record<AbilityId, number>> = {};
@@ -94,14 +96,14 @@ export class DebugCombatSystem extends CombatSystem {
       }
     }
     this.tank.setQuiet(WeaponQuiet.isQuiet('tank'));
-    this.purchases.machineGun?.setQuiet(WeaponQuiet.isQuiet('tank'));
+    this.purchases.machineGun?.setQuiet(WeaponQuiet.isQuiet('machineGun'));
     this.purchases.laser?.setQuiet(WeaponQuiet.isQuiet('laser'));
     this.purchases.flame?.setQuiet(WeaponQuiet.isQuiet('flame'));
     this.purchases.salvo?.setQuiet(WeaponQuiet.isQuiet('salvo'));
     this.paintHiddenPurchases();
   }
 
-  protected override weaponLive(kind: WeaponTap): boolean {
+  protected override weaponLive(kind: LiveWeapon): boolean {
     return !WeaponQuiet.isQuiet(kind);
   }
 
@@ -139,7 +141,11 @@ export class DebugCombatSystem extends CombatSystem {
     const doubled = last >= 0 && now - last <= DOUBLE_MS;
     this.weaponAt[weapon] = doubled ? -1 : now;
     if (doubled) {
-      WeaponQuiet.toggle(weapon);
+      if (weapon === 'tank') {
+        WeaponQuiet.cycleTank();
+      } else {
+        WeaponQuiet.toggle(weapon);
+      }
     }
   }
 

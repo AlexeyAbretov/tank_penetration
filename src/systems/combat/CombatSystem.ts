@@ -157,7 +157,7 @@ export class CombatSystem implements CombatPort {
     this.machineGun = new MachineGunCombat(
       scene, enemies, enemyShots, purchases, bonuses, effects,
       (unit, damage) => this.hurtEnemy(unit, damage, false, undefined, 'mg'),
-      () => this.weaponLive('tank'),
+      () => this.weaponLive('machineGun'),
     );
     this.laser = new LaserCombat(
       scene, enemyShots, purchases, bonuses, effects, () => this.weaponLive('laser'),
@@ -254,9 +254,9 @@ export class CombatSystem implements CombatPort {
     this.purchases.machineGun?.wreck();
   }
 
-  // Дебаг глушит пушку с пулемётом, лазер, огнемёт или РСЗО. В обычной партии все стреляют.
-  protected weaponLive(kind: 'tank' | 'laser' | 'flame' | 'salvo'): boolean {
-    const live = { tank: true, laser: true, flame: true, salvo: true };
+  // Дебаг глушит пушку, пулемёт, лазер, огнемёт или РСЗО. В обычной партии все стреляют.
+  protected weaponLive(kind: 'tank' | 'machineGun' | 'laser' | 'flame' | 'salvo'): boolean {
+    const live = { tank: true, machineGun: true, laser: true, flame: true, salvo: true };
     return live[kind];
   }
 
