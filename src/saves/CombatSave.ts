@@ -33,6 +33,7 @@ import {
   type WavePhase,
 } from '@/types/EnemySave';
 import { requiredInt, requiredNumber } from './requiredInt';
+import { readRunStats, type RunStatsSave } from './runStatsSave';
 
 export type { EnemySave, WavePhase } from '@/types/EnemySave';
 
@@ -148,6 +149,8 @@ export type SavedRun = {
   specializationPool: SpecializationSave['specializationPool'];
   // Волна, на которой выбор уже взят или пропущен. Старая запись без поля ещё не отвечала.
   specializationAnsweredWave: SpecializationSave['specializationAnsweredWave'];
+  // Счётчики этой партии. Старая запись без поля читается как нули.
+  stats?: RunStatsSave;
 };
 
 export class CombatSave {
@@ -308,6 +311,7 @@ function parseRun(value: unknown, hpMax: number, maxHaste: number): SavedRun | n
       value.specializationPool,
       value.specializationAnsweredWave,
     ),
+    stats: readRunStats(value.stats),
   };
 }
 

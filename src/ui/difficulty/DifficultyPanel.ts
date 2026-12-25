@@ -135,7 +135,7 @@ export class DifficultyPanel {
     return this.container.visible;
   }
 
-  // Крестик и Esc есть только когда под окном уже идёт партия или магазин очков.
+  // Крестик и Esc есть только когда под окном уже идёт партия, отчёт или магазин очков.
   canDismiss(): boolean {
     return this.onCancel !== undefined;
   }

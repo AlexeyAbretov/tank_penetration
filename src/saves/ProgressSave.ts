@@ -16,6 +16,12 @@ import { RocketSalvo } from '@/entities/RocketSalvo';
 import { Tank } from '@/entities/tank/Tank';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
 import { requiredInt, requiredNumber } from './requiredInt';
+import {
+  readDefeatReport,
+  readPreviousRun,
+  type DefeatReport,
+  type PreviousRunSave,
+} from './runStatsSave';
 
 const CAMPAIGN_KEY = 'tank-penetration-progress:v1';
 const SCORE_MAX = 100_000_000;
@@ -143,6 +149,16 @@ export type SavedProgress = {
   autoPushOn: boolean;
   autoNapalm: boolean;
   autoNapalmOn: boolean;
+  // Отчёт последней гибели или победы. Старая запись без поля открывает магазин как раньше.
+  defeatReport: DefeatReport | null;
+  // Пока true, перезагрузка снова открывает отчёт, а не магазин.
+  reportOpen: boolean;
+  // Рекорд волны этой ступени. 0 — партий ещё не было.
+  recordWave: number;
+  // Лучшие очки одной партии этой ступени.
+  bestScore: number;
+  // Краткая прошлая партия этой ступени. null — сравнивать не с чем.
+  previousRun: PreviousRunSave | null;
 };
 
 export class ProgressSave {
@@ -266,6 +282,11 @@ export class ProgressSave {
       autoPushOn: false,
       autoNapalm: false,
       autoNapalmOn: false,
+      defeatReport: null,
+      reportOpen: false,
+      recordWave: 0,
+      bestScore: 0,
+      previousRun: null,
     };
   }
 
@@ -400,6 +421,11 @@ function parseProgress(value: unknown): SavedProgress | null {
     autoPushOn: value.autoPush === true && value.autoPushOn !== false,
     autoNapalm: value.autoNapalm === true,
     autoNapalmOn: value.autoNapalm === true && value.autoNapalmOn !== false,
+    defeatReport: readDefeatReport(value.defeatReport),
+    reportOpen: value.reportOpen === true,
+    recordWave: requiredInt(value.recordWave, 0, 10_000) ?? 0,
+    bestScore: requiredNumber(value.bestScore, 0, SCORE_MAX) ?? 0,
+    previousRun: readPreviousRun(value.previousRun),
   };
 }
 

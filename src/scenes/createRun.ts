@@ -29,6 +29,7 @@ import { ProjectileSystem } from '@/systems/combat/ProjectileSystem';
 import type { WaveManager } from '@/systems/waves/WaveManager';
 import type { CombatCallbacks } from '@/systems/combat/CombatCallbacks';
 import type { CombatPort } from '@/systems/combat/CombatPort';
+import { DefeatReportPanel } from '@/ui/DefeatReportPanel';
 import { DifficultyPanel } from '@/ui/difficulty/DifficultyPanel';
 import type { GameHud } from '@/ui/hud/GameHud';
 import type { SettingsPanel } from '@/ui/settings/SettingsPanel';
@@ -36,6 +37,7 @@ import type { ShopPanel } from '@/ui/shops/ShopPanel';
 import { SpecializationChoicePanel } from '@/ui/SpecializationChoicePanel';
 import type { CommandActions, RunCommands } from './RunCommands';
 import { RunSnapshot } from './RunSnapshot';
+import { RunStats } from './RunStats';
 import { RunWallet } from './RunWallet';
 
 export type GameProfile = {
@@ -80,6 +82,10 @@ type RunActions = CommandActions & {
   nextWave(): void;
   onBaseHit(amount: number): void;
   applyChoiceLanguage(): void;
+  closeReportToShop(): void;
+  pressReport(): void;
+  dismissReport(): void;
+  applyReportLanguage(): void;
 };
 
 export type GameRun = ReturnType<typeof createRun>;
@@ -104,6 +110,10 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   hud.bindFieldStages(createFieldStages(scene, isSandbox()));
   const difficulty = new DifficultyPanel(scene, GAME);
   const choice = new SpecializationChoicePanel(scene, GAME);
+  const report = new DefeatReportPanel(scene, {
+    press: () => actions.pressReport(),
+    dismiss: () => actions.dismissReport(),
+  }, GAME);
   progressShop.bind(scene, actions.continueAfterDefeat, actions.askDifficulty, () => commands.syncAutoFire());
   hud.setHaste?.(1);
 
@@ -127,6 +137,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   // Старт новой партии сразу рисует ноль и запас прогресса.
   wallet.setBalance(0, 0);
   const specializations = new SpecializationBuild();
+  const stats = new RunStats();
   const shop = new Shop(scene, hud, player.tank, wallet, bonuses, actions.nextWave, () => {
     base?.sync();
     save();
@@ -134,11 +145,11 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const base = createBaseDecor(scene, isSandbox(), profile.fieldLook?.(shop.purchases) ?? shop.purchases);
   const combat = new Combat(scene, player.tank, enemies, shop.purchases, bonuses, enemyShots,
     { onKill: wallet.reward, onBaseHit: actions.onBaseHit, baseHealthRatio: () => player.healthRatio,
-      onTankShot: base?.shot, markGround: ground?.mark, onFieldImpact: landmarks?.impact }, fx,
+      onTankShot: base?.shot, markGround: ground?.mark, onFieldImpact: landmarks?.impact, stats }, fx,
     specializations);
   const snapshot = new RunSnapshot(campaign.combatSave, {
     registry: scene.registry, wallet, player, shop, combat, waves, hud, ground, base, landmarks,
-    specializations,
+    specializations, stats,
   });
   const settings = createSettings(scene, profile.SettingsView, music, fx, actions.closeSettings);
   const commands = new Commands({ scene, hud, combat, progress: progressShop, actions });
@@ -156,7 +167,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   );
   const projectiles = new ProjectileSystem(
     scene, player.tank, enemyShots, bonuses.absorbChance, actions.onBaseHit, fx,
-    () => combat.shieldFace(), y => combat.shieldGlint(y),
+    () => combat.shieldFace(), y => combat.shieldGlint(y), stats,
   );
   applyCameraFx(scene);
 
@@ -186,6 +197,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
     hud.layout();
     difficulty.layout();
     choice.layout();
+    report.layout();
     settings.layout();
     shop.panel.place();
     progressShop.layout();
@@ -200,6 +212,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
     shop.applyLanguage();
     progressShop.applyLanguage();
     actions.applyChoiceLanguage();
+    actions.applyReportLanguage();
   });
   scene.scale.on(Phaser.Scale.Events.RESIZE, layout);
   // Настройки держат кадр боя, а декор должен смениться сразу после скрытия покупок.
@@ -226,7 +239,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
 
   return {
     hud, player, combat, projectiles, shop, settings, difficulty, clock, music, fx,
-    commands, snapshot, wallet, cycleHaste, specializations, choice,
+    commands, snapshot, wallet, cycleHaste, specializations, choice, stats, report,
   };
 }
 

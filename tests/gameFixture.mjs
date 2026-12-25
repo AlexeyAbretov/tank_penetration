@@ -5,6 +5,7 @@ import { RunWallet } from '@/scenes/RunWallet';
 import { GameSceneFactory } from '@/scenes/GameSceneFactory';
 import { SpecializationBuild } from '@/specializations/specializationBuild';
 import { combatBonuses } from '@/systems/combat/combatBonuses';
+import { emptyRunStats } from '@/saves/runStatsSave';
 
 export { GameSceneFactory, combatBonuses, RunWallet, SpecializationBuild };
 export { difficultyHealth, difficultyDamage, difficultyPrice, difficultyReward, setDifficulty } from '@/difficulty';
@@ -193,5 +194,53 @@ export function prepareCombat(units, shop, progress = {}) {
     captureFlameWall: () => null,
   });
   prepareSnapshot(game, bonuses);
+  stubFinishRun(run);
   return game;
+}
+
+// Заглушка сцены после гибели: счётчики, окно отчёта и покупки, которых нет у короткого прогона.
+export function stubFinishRun(run) {
+  run.stats ??= {
+    markOwned() {},
+    addFightMs() {},
+    noteWaveCleared() {},
+    buildReport(input) {
+      return stubDefeatReport(input);
+    },
+  };
+  run.report ??= { show() {}, hide() {}, isOpen: () => false, applyLanguage() {}, layout() {} };
+  run.specializations ??= { owned: () => [] };
+  run.wallet ??= { score: 0 };
+  run.wallet.getCoins ??= () => 0;
+  run.player ??= { isGameOver: false };
+  run.player.health ??= 0;
+  run.shop ??= {};
+  run.shop.purchases ??= {};
+  run.shop.purchases.ownedAbilities ??= () => [];
+  run.choice ??= { hide() {}, isOpen: () => false };
+  return run;
+}
+
+export function stubDefeatReport(input) {
+  const stats = emptyRunStats();
+  return {
+    ...stats,
+    victory: input.victory,
+    forfeit: input.forfeit,
+    difficulty: input.difficulty,
+    wave: input.wave,
+    clearedWaves: input.victory ? input.wave : stats.clearedWaves,
+    score: input.score,
+    coins: input.coins,
+    hp: input.hp,
+    recordWave: Math.max(input.recordWave ?? 0, input.wave),
+    bestScore: Math.max(input.bestScore ?? 0, input.score),
+    beatWaveRecord: input.wave > (input.recordWave ?? 0),
+    beatScoreRecord: input.score > (input.bestScore ?? 0),
+    lastHit: null,
+    ownedAbilities: [...(input.ownedAbilities ?? [])],
+    laserOwned: Boolean(input.laserOwned),
+    build: input.build ?? [],
+    previous: input.previous ?? null,
+  };
 }

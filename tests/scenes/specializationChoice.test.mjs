@@ -43,9 +43,9 @@ function choiceBattle(fixture, { wave = 10, boss = true } = {}) {
     game.profile.waves.awaitingClear = true;
   };
   game.run = {
-    player: { isGameOver: false, tank: fixture.lookTank() },
+    player: { isGameOver: false, health: 100, tank: fixture.lookTank() },
     snapshot: { write() {}, stop() {}, restore() {} },
-    wallet: { score: 0 },
+    wallet: { score: 0, getCoins: () => 0 },
     shop: {
       shopOpen: false,
       open() { this.shopOpen = true; shops += 1; },
@@ -53,7 +53,7 @@ function choiceBattle(fixture, { wave = 10, boss = true } = {}) {
       syncTankStats() {},
       spendTankThenGun() {},
       closeAndContinue() { this.shopOpen = false; },
-      purchases: {},
+      purchases: { ownedAbilities: () => [] },
       panel: { coverForPause() {} },
     },
     hud: { hideKeys() {}, setPaused() {} },
@@ -75,6 +75,15 @@ function choiceBattle(fixture, { wave = 10, boss = true } = {}) {
     },
     difficulty: { isOpen: () => false },
     settings: { setOpen() {} },
+    stats: {
+      markOwned() {},
+      addFightMs() {},
+      noteWaveCleared() {},
+      buildReport(input) {
+        return fixture.stubDefeatReport(input);
+      },
+    },
+    report: { show() {}, hide() {}, isOpen: () => false },
   };
   game.defeatShop = false;
   game.settingsOpen = false;
@@ -170,13 +179,13 @@ test('победа песочницы выбор не открывает, пос
 
   const last = choiceBattle(fixture, { wave: 50, boss: true });
   last.game.profile.campaign.startNewCampaign('sandbox');
-  last.game.profile.progressShop.bank = () => {};
   last.game.profile.campaign.combatSave.clear = () => {};
   last.game.profile.progressShop.open = () => {};
   last.game.showWaveResult();
   assert.equal(last.game.run.choice.isOpen(), false);
   assert.equal(last.shops(), 0);
-  assert.equal(last.game.defeatShop, true);
+  assert.equal(last.game.defeatReport, true);
+  assert.equal(last.game.defeatShop, false);
 });
 
 test('в дебаге пропуск босса открывает выбор, обычная волна идёт дальше', async () => {

@@ -336,7 +336,7 @@ test('в режиме gift все карточки стоят единицу д�
     assert.equal(value, typeof value === 'boolean' ? true : 1, key);
   }
   for (const [key, value] of Object.entries(progress)) {
-    if (!['score', 'version', 'awaitingShop', 'victory'].includes(key)) {
+    if (!['score', 'version', 'awaitingShop', 'victory', 'defeatReport', 'reportOpen', 'recordWave', 'bestScore', 'previousRun'].includes(key)) {
       assert.equal(value, typeof value === 'boolean' ? true : 1, key);
     }
   }

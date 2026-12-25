@@ -25,6 +25,7 @@ export class PushAbility extends AutoAbility {
     private readonly bonuses: Pick<CombatBonuses, 'pushCooldownLevel'>,
     private readonly visibleEnemies: (automatic: boolean) => EnemyUnit[],
     private readonly playSound: () => void,
+    private readonly onPush?: (count: number) => void,
   ) {
     super();
   }
@@ -66,6 +67,7 @@ export class PushAbility extends AutoAbility {
     this.elapsedMs = 0;
     this.front = this.scene.add.graphics().setDepth(40);
     this.startCooldown();
+    this.onPush?.(units.length);
     this.playSound();
   }
 

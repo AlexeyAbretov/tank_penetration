@@ -9,6 +9,8 @@ import { Tank, type PartBox } from '@/entities/tank/Tank';
 import { GAME } from '@/gameConfig';
 import { createArmorSparks, emitArmorSparks } from '@/gfx/sparks';
 import type { BattleEffects } from '@/sounds/BattleEffects';
+import type { BaseHitKind } from '@/saves/runStatsSave';
+import type { CombatStats } from './CombatStats';
 
 export class ProjectileSystem {
   private readonly armorSparks: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -22,6 +24,7 @@ export class ProjectileSystem {
     private readonly effects: BattleEffects,
     private readonly shieldFace: () => number | null,
     private readonly onShield: (y: number) => void,
+    private readonly stats?: CombatStats,
   ) {
     this.armorSparks = createArmorSparks(scene);
   }
@@ -43,10 +46,15 @@ export class ProjectileSystem {
         const y = shot.y;
         const x = shot.x;
         const drone = shot instanceof StrikeDrone;
+        const rocket = shot instanceof Rocket;
         shot.destroy();
         if (drone) {
           StrikeDrone.burstAt(this.scene, x, y);
+          this.stats?.noteAirDown('drone');
+        } else if (rocket) {
+          this.stats?.noteAirDown('rocket');
         }
+        this.stats?.noteWallBlock();
         this.onShield(y);
         return;
       }
@@ -64,14 +72,18 @@ export class ProjectileSystem {
       const travel = shot.rotation;
       const isRocket = shot instanceof Rocket;
       const isDrone = shot instanceof StrikeDrone;
+      const kind = this.hitKind(shot, isRocket, isDrone);
       const turned = this.absorbed();
       if (isDrone && !turned) {
         shot.destroy();
         StrikeDrone.burstAt(this.scene, x, y);
+        this.stats?.noteBaseHit(kind, damage);
         this.onTankDamage(damage);
         return;
       }
       if (turned) {
+        this.stats?.noteAbsorb(damage);
+        this.stats?.noteRicochet();
         this.ricochet(shot, x, y, travel, isRocket);
         return;
       }
@@ -88,8 +100,22 @@ export class ProjectileSystem {
         emitArmorSparks(this.armorSparks, x, y, travel);
         this.effects.bulletHit.play();
       }
+      this.stats?.noteBaseHit(kind, damage);
       this.onTankDamage(damage);
     });
+  }
+
+  private hitKind(shot: EnemyShot, rocket: boolean, drone: boolean): BaseHitKind {
+    if (drone) {
+      return 'drone';
+    }
+    if (rocket) {
+      return 'rocket';
+    }
+    if (shot instanceof HeavyShell) {
+      return 'heavy';
+    }
+    return 'bullet';
   }
 
   // Свой бросок на каждый патрон, снаряд и дрон. Очередь общий шанс не делит.

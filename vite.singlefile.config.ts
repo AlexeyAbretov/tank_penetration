@@ -87,6 +87,7 @@ const packedFiles = [
   ['assets/field/banner.png', 'image/png'],
   ['assets/ui/coin-mark.png', 'image/png'],
   ['assets/ui/score-mark.png', 'image/png'],
+  ['assets/ui/record-mark.png', 'image/png'],
   ['assets/ui/spec-he.png', 'image/png'],
   ['assets/ui/spec-armor-piercing.png', 'image/png'],
   ['assets/ui/spec-incendiary.png', 'image/png'],

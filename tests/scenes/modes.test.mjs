@@ -55,6 +55,7 @@ function battle(search = '', keyboard) {
     },
     choice: { isOpen: () => false, hide() {}, open() {}, applyLanguage() {} },
     specializations: { reset() {}, pending: () => null },
+    report: { hide() {}, show() {}, isOpen: () => false },
   };
   game.run.clock = new BattleClock(game, game.run.music, game.run.fx);
   game.profile.progressShop.panel = { setPaused() {} };
@@ -109,6 +110,21 @@ test('настройки останавливают поле и оставляю
   check({ frozen: true });
   game.run.commands.pausePressed = () => true;
   game.updateFrame(16);
+  check({ fighting: true });
+});
+
+test('живая статистика останавливает часы и Esc закрывает её без паузы', () => {
+  const { game, check } = battle();
+  game.liveStats = true;
+  game.run.report.hide = () => {
+    game.run.report.hidden = true;
+  };
+  game.syncMode();
+  check({ frozen: true });
+  game.run.commands.pausePressed = () => true;
+  game.updateFrame(16);
+  assert.equal(game.liveStats, false);
+  assert.equal(game.run.report.hidden, true);
   check({ fighting: true });
 });
 

@@ -15,7 +15,7 @@ type DefeatDeps = {
 };
 
 export class PlayerController {
-  // После того как спрайт взрыва базы уже погас, магазин ещё ждёт эту паузу.
+  // После того как спрайт взрыва базы уже погас, отчёт ещё ждёт эту паузу.
   // Огонь и дым над обломками к этому моменту можно рассмотреть.
   static readonly defeatShopDelayMs = 2400;
 
@@ -24,7 +24,7 @@ export class PlayerController {
   private baseHp: number;
   private gameOver = false;
   private unwatch = (): void => {};
-  // Ожидание магазина после взрыва. SHUTDOWN снимает его, чтобы старая партия не открыла витрину.
+  // Ожидание отчёта после взрыва. SHUTDOWN снимает его, чтобы старая партия не открыла окно.
   private defeatTimer?: Phaser.Time.TimerEvent;
 
   // Запас новой партии. Дебаг-наследник подставляет число из настроек.

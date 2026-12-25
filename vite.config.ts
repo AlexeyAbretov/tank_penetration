@@ -95,6 +95,8 @@ export default defineConfig(({ mode }) => {
         globPatterns: ['**/*.{js,css,html,png,jpg,jpeg,svg,ico,webmanifest,mp3,ogg,wav,woff2}'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
+        // Скрипт игры уже больше стандартных 2 МиБ: иначе worker его не кладёт в кэш.
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },
     }),
       ],

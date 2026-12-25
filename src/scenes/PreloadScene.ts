@@ -6,6 +6,7 @@ import Phaser from 'phaser';
 import { preloadImages } from '@/images/imagePreloader';
 import type { Campaign } from '@/saves/campaignResume';
 import { preloadSounds } from '@/sounds/soundPreloader';
+import { DefeatReportPanel } from '@/ui/DefeatReportPanel';
 import type { GameHud } from '@/ui/hud/GameHud';
 import { GAME_SCENE, MENU_SCENE, PRELOAD_SCENE } from './sceneKeys';
 
@@ -25,6 +26,7 @@ export class PreloadScene extends Phaser.Scene {
     preloadImages(this);
     preloadSounds(this);
     this.Hud.preload(this);
+    DefeatReportPanel.preload(this);
   }
 
   create(): void {

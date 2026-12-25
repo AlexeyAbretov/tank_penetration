@@ -22,6 +22,10 @@ export class LaserCombat {
     private readonly bonuses: CombatBonuses,
     private readonly effects: BattleEffects,
     private readonly live: () => boolean,
+    private readonly stats?: {
+      noteLaserBurst(): void;
+      noteLaserDown(target: 'rocket' | 'drone'): void;
+    },
   ) {}
 
   // Очередь лучей. Между лучами короткая пауза, после последнего — перезарядка установки.
@@ -43,6 +47,7 @@ export class LaserCombat {
         return;
       }
       this.burstLeft = this.bonuses.laserShots;
+      this.stats?.noteLaserBurst();
     }
     if (target) {
       this.shoot(laser, target);
@@ -73,9 +78,11 @@ export class LaserCombat {
     target.destroy();
     if (target instanceof StrikeDrone) {
       StrikeDrone.burstAt(this.scene, x, y);
+      this.stats?.noteLaserDown('drone');
       return;
     }
     airBurstAt(this.scene, x, y);
     this.effects.rocketBurst.play();
+    this.stats?.noteLaserDown('rocket');
   }
 }

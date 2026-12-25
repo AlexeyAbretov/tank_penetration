@@ -19,6 +19,7 @@ import { IonCannon } from '@/abilities/ion/IonCannon';
 import { Mines } from '@/abilities/mines/Mines';
 import { RocketSalvo } from '@/entities/RocketSalvo';
 import { AssaultInfantry } from '@/entities/enemies/AssaultInfantry';
+import { EnemyFactory } from '@/entities/enemies/EnemyFactory';
 import { EnemyUnit, type Strike } from '@/entities/enemies/EnemyUnit';
 import { RocketInfantry } from '@/entities/enemies/RocketInfantry';
 import { Rocket } from '@/entities/projectiles/Rocket';
@@ -30,6 +31,7 @@ import { craterReach } from '@/gfx/craters';
 import { playBoom } from '@/sounds/BoomSounds';
 import type { BattleEffects } from '@/sounds/BattleEffects';
 import type { WavePurchases } from '@/shops/wave/WavePurchases';
+import type { DamageSource } from '@/saves/runStatsSave';
 import type { SpecializationBuild } from '@/specializations/specializationBuild';
 import type { WorldPoint } from '@/types/WorldPoint';
 import type { CombatCallbacks } from './CombatCallbacks';
@@ -94,14 +96,14 @@ export class CombatSystem implements CombatPort {
     );
     this.mines = new MinesAbility(
       scene, purchases, bonuses, () => aim.mineKeepOut(), (mine) => aim.stepsOn(mine),
-      (x, y) => this.blastEnemies(x, y, Mines.shop.blastRadius, this.minesDamage()),
+      (x, y) => this.blastEnemies(x, y, Mines.shop.blastRadius, this.minesDamage(), 'mines'),
     );
     this.nuclear = new NuclearAbility(
       scene, purchases, bonuses, () => this.detonateNuclear(), () => aim.shouldDropNuclear(),
     );
     this.bomber = new BomberAbility(
       scene, purchases, bonuses, EnergyWall.outerFace(wallX), (automatic) => aim.bomberHeight(automatic),
-      (x, y) => this.blastEnemies(x, y, BomberStrike.shop.blastRadius, this.bomberDamage()),
+      (x, y) => this.blastEnemies(x, y, BomberStrike.shop.blastRadius, this.bomberDamage(), 'bomber'),
       () => aim.shouldFlyBomber(),
     );
     // ЭМИ проверяется первым. Уже начатый эффект блокирует только автопуск второго.
@@ -116,11 +118,12 @@ export class CombatSystem implements CombatPort {
         return (enemies.getChildren() as EnemyUnit[]).filter(unit => onScreen(unit) && unit.hp > 0);
       },
       () => effects.forceField.play(),
+      (count) => this.callbacks.stats?.notePush(count),
     );
     this.abilities = new BattleAbilities(scene.input.keyboard, {
       artillery: new ArtilleryAbility(
         scene, purchases, bonuses, () => Math.ceil(BarbedWire.bounds.face + craterReach()),
-        (x, y) => this.blastEnemies(x, y, artilleryRules.blastRadius, this.artilleryDamage()),
+        (x, y) => this.blastEnemies(x, y, artilleryRules.blastRadius, this.artilleryDamage(), 'artillery'),
         () => aim.shouldFireArtillery(),
       ),
       mines: this.mines,
@@ -139,35 +142,38 @@ export class CombatSystem implements CombatPort {
         scene, purchases, bonuses, () => enemies.getChildren() as EnemyUnit[],
         unit => this.flameTarget(unit) && unit.hp > 0 && unit.takes('other'),
         (unit, left, right) => hullOverlapsStrip(unit, left, right),
-        (unit, damage) => this.hurtEnemy(unit, damage),
+        (unit, damage) => this.hurtEnemy(unit, damage, false, undefined, 'other', false, 'napalm'),
         (center, width) => this.callbacks.onFieldImpact?.({ kind: 'napalm', center, width }),
       ),
-    }, () => this.purchases.ownedAbilities(), (id) => this.acceptAbilityRequest(id));
+    }, () => this.purchases.ownedAbilities(), (id) => this.acceptAbilityRequest(id),
+    (id) => this.callbacks.stats?.noteAbilityLaunch(id));
     this.burns = new BurnSystem(scene);
     this.flame = new FlameCombat(
       scene, enemies, purchases, bonuses, this.burns, callbacks,
-      (unit, damage) => this.hurtEnemy(unit, damage),
+      (unit, damage) => this.hurtEnemy(unit, damage, false, undefined, 'other', false, 'flame'),
       () => this.weaponLive('flame'),
     );
     this.shell = new ShellCombat(
       scene, tank, enemies, enemyShots, purchases, bonuses, callbacks, effects, specializations,
-      (unit, damage, wire, blastAt, strike, crit) => this.hurtEnemy(unit, damage, wire, blastAt, strike, crit),
+      (unit, damage, wire, blastAt, strike, crit, source) =>
+        this.hurtEnemy(unit, damage, wire, blastAt, strike, crit, source ?? 'tank'),
       (x, y, radius) => this.scareAssault(x, y, radius),
     );
     this.machineGun = new MachineGunCombat(
       scene, enemies, enemyShots, purchases, bonuses, effects,
-      (unit, damage) => this.hurtEnemy(unit, damage, false, undefined, 'mg'),
+      (unit, damage) => this.hurtEnemy(unit, damage, false, undefined, 'mg', false, 'mg'),
       () => this.weaponLive('machineGun'),
+      callbacks.stats,
     );
     this.laser = new LaserCombat(
-      scene, enemyShots, purchases, bonuses, effects, () => this.weaponLive('laser'),
+      scene, enemyShots, purchases, bonuses, effects, () => this.weaponLive('laser'), callbacks.stats,
     );
     this.salvo = new SalvoCombat(
       purchases, bonuses, (x, y) => this.detonateSalvo(x, y), () => this.weaponLive('salvo'),
     );
     this.ricochet = new RicochetHits(
       scene, enemies, enemyShots, effects,
-      (unit, damage) => this.hurtEnemy(unit, damage, false, undefined, 'ricochet'),
+      (unit, damage) => this.hurtEnemy(unit, damage, false, undefined, 'ricochet', false, 'ricochet'),
     );
     // Дебаг-наследник здесь включает рамки хитбоксов. В обычной партии метод пуст.
     this.afterConstruct();
@@ -285,23 +291,28 @@ export class CombatSystem implements CombatPort {
 
   // Купол уже погас. Пехота и техника стоят. Ракеты и ударные дроны рвутся без урона по танку.
   private pulseEmp(ms: number): void {
+    let stunned = 0;
     for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
       if (!unit.active || unit.outOfCombat) {
         continue;
       }
       unit.hold(ms);
+      stunned += 1;
     }
-    if (this.burstRockets()) {
+    const rockets = this.burstRockets();
+    if (rockets.burst) {
       this.effects.rocketBurst.play();
     }
-    if (this.burstDrones()) {
+    const drones = this.burstDrones();
+    if (drones > 0) {
       playBoom(this.scene);
     }
+    this.callbacks.stats?.noteEmp(stunned, rockets.enemy, drones);
   }
 
   // Ударные дроны. Картинка на каждом, разрыв артиллерии один на пачку.
-  private burstDrones(): boolean {
-    let burst = false;
+  private burstDrones(): number {
+    let burst = 0;
     for (const obj of [...this.enemyShots.getChildren()]) {
       if (!(obj instanceof StrikeDrone) || !obj.active) {
         continue;
@@ -310,13 +321,15 @@ export class CombatSystem implements CombatPort {
       const y = obj.y;
       obj.destroy();
       StrikeDrone.burstAt(this.scene, x, y, false);
-      burst = true;
+      this.callbacks.stats?.noteAirDown('drone');
+      burst += 1;
     }
     return burst;
   }
 
   // Ракеты защиты и нападения. Пули и снаряд тяжёлого танка не ракеты: они летят дальше.
-  private burstRockets(): boolean {
+  private burstRockets(): { enemy: number; burst: boolean } {
+    let enemy = 0;
     let burst = false;
     const salvo = this.purchases.salvo?.burstInFlight() ?? [];
     for (const point of salvo) {
@@ -331,9 +344,11 @@ export class CombatSystem implements CombatPort {
       const y = obj.y;
       obj.destroy();
       airBurstAt(this.scene, x, y);
+      this.callbacks.stats?.noteAirDown('rocket');
+      enemy += 1;
       burst = true;
     }
-    return burst;
+    return { enemy, burst };
   }
 
   // Луч не передаёт центр разрыва: убитый режется пополам, а не разлетается осколками.
@@ -341,7 +356,10 @@ export class CombatSystem implements CombatPort {
     if (unit.outOfCombat || !unit.takes('ion')) {
       return;
     }
-    if (!unit.hit(this.ionDamage())) {
+    const before = unit.hp;
+    const slain = unit.hit(this.ionDamage());
+    this.noteDealt('ion', before - unit.hp, slain, unit);
+    if (!slain) {
       return;
     }
     this.playEnemyDeath(unit);
@@ -349,14 +367,14 @@ export class CombatSystem implements CombatPort {
     this.callbacks.onKill(unit.coinReward, unit.scoreReward);
   }
 
-  private blastEnemies(x: number, y: number, radius: number, damage: number): void {
+  private blastEnemies(x: number, y: number, radius: number, damage: number, source: DamageSource): void {
     this.callbacks.onFieldImpact?.({ kind: 'blast', x, y, radius });
     (this.enemies.getChildren() as EnemyUnit[]).forEach((unit) => {
       if (!unit.active || unit.outOfCombat) {
         return;
       }
       if (inBlast(unit, x, y, radius)) {
-        this.hurtEnemy(unit, damage, false, { x, y });
+        this.hurtEnemy(unit, damage, false, { x, y }, 'other', false, source);
       }
     });
     this.scareAssault(x, y, radius);
@@ -510,7 +528,9 @@ export class CombatSystem implements CombatPort {
       if (!unit.takes('nuclear')) {
         return;
       }
+      const before = unit.hp;
       if (unit.hit(1_000_000)) {
+        this.noteDealt('nuclear', before, true, unit);
         unit.kill();
         this.callbacks.onKill(unit.coinReward, unit.scoreReward);
       }
@@ -518,6 +538,7 @@ export class CombatSystem implements CombatPort {
     for (const obj of [...this.enemyShots.getChildren()]) {
       if (obj instanceof StrikeDrone && obj.active) {
         obj.destroy();
+        this.callbacks.stats?.noteAirDown('drone');
       }
     }
   }
@@ -580,7 +601,7 @@ export class CombatSystem implements CombatPort {
   // Тот же разрыв, что у артиллерии: кадры, воронка, звук и тряска камеры.
   private detonateSalvo(x: number, y: number): void {
     ArtilleryAbility.effects.boom(this.scene, x, y);
-    this.blastEnemies(x, y, RocketSalvo.shop.blastRadius, this.salvoDamage());
+    this.blastEnemies(x, y, RocketSalvo.shop.blastRadius, this.salvoDamage(), 'salvo');
   }
 
   private snareOnWire(delta: number): void {
@@ -593,7 +614,7 @@ export class CombatSystem implements CombatPort {
         return;
       }
       if (unit.snare(BarbedWire.bounds.face, delta, BarbedWire.shop.hurtIntervalMs)) {
-        this.hurtEnemy(unit, this.wireDamage(), true);
+        this.hurtEnemy(unit, this.wireDamage(), true, undefined, 'other', false, 'wire');
       }
     });
   }
@@ -638,15 +659,23 @@ export class CombatSystem implements CombatPort {
     blastAt?: WorldPoint,
     strike: Strike = 'other',
     crit = false,
+    source: DamageSource = 'tank',
   ): void {
     if (unit.outOfCombat || !unit.takes(strike)) {
       return;
     }
-    if (unit.hit(damage, wire, crit)) {
+    const before = unit.hp;
+    const slain = unit.hit(damage, wire, crit);
+    this.noteDealt(source, before - unit.hp, slain, unit);
+    if (slain) {
       this.playEnemyDeath(unit);
       unit.kill(blastAt);
       this.callbacks.onKill(unit.coinReward, unit.scoreReward);
     }
+  }
+
+  private noteDealt(source: DamageSource, dealt: number, killed: boolean, unit: EnemyUnit): void {
+    this.callbacks.stats?.noteDamage(source, dealt, killed, EnemyFactory.kindOf(unit));
   }
 
   private hitBase(unit: EnemyUnit): void {
@@ -657,11 +686,15 @@ export class CombatSystem implements CombatPort {
       this.effects.assaultExplosion.play();
     }
     unit.kill();
+    // Касание тоже выбытие: награду не дают, в «убито» и свой вид оно входит.
+    this.callbacks.stats?.noteKill(EnemyFactory.kindOf(unit));
     // Завеса забирает удар целиком: солдат всё равно сгорает о броню, здоровье базы стоит.
     if (this.wall.up()) {
       return;
     }
-    this.callbacks.onBaseHit(unit.touchDamage());
+    const amount = unit.touchDamage();
+    this.callbacks.stats?.noteBaseHit('assault', amount);
+    this.callbacks.onBaseHit(amount);
   }
 
   private shellDamage(): number {

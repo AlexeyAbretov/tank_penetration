@@ -5,6 +5,7 @@ import type { AutoApplyId } from '@/abilities/abilityIds';
 import { GAME } from '@/gameConfig';
 import type { Campaign } from '@/saves/campaignResume';
 import type { SavedProgress } from '@/saves/ProgressSave';
+import type { DefeatReport } from '@/saves/runStatsSave';
 import { ProgressShopPanel, type ProgressShopDelegate, type ProgressShopView } from '@/ui/shops/ProgressShopPanel';
 import type { WavePurchases } from '../wave/WavePurchases';
 import {
@@ -142,6 +143,33 @@ export class ProgressShopController {
     return this.progress.awaitingShop;
   }
 
+  isReportOpen(): boolean {
+    return this.progress.awaitingShop && this.progress.reportOpen && this.progress.defeatReport !== null;
+  }
+
+  defeatReport(): DefeatReport | null {
+    return this.progress.defeatReport;
+  }
+
+  storeReport(report: DefeatReport): void {
+    this.progress.defeatReport = report;
+    this.progress.reportOpen = true;
+    this.progress.recordWave = report.recordWave;
+    this.progress.bestScore = report.bestScore;
+    this.progress.previousRun = {
+      wave: report.wave,
+      fightMs: report.fightMs,
+      kills: report.kills,
+      score: report.score,
+    };
+    this.campaign.progressSave.save(this.progress);
+  }
+
+  closeReport(): void {
+    this.progress.reportOpen = false;
+    this.campaign.progressSave.save(this.progress);
+  }
+
   bank(runScore: number, victory = false): void {
     if (this.progress.awaitingShop) {
       return;
@@ -187,6 +215,7 @@ export class ProgressShopController {
   closeAndRestart(): void {
     this.progress.awaitingShop = false;
     this.progress.victory = false;
+    this.progress.reportOpen = false;
     this.campaign.progressSave.save(this.progress);
     this.panel.hide();
     this.onContinue();

@@ -47,6 +47,8 @@ export class GameHud {
   private readonly infoPlate: Phaser.GameObjects.Rectangle;
   private readonly infoFace: Phaser.GameObjects.Graphics;
   private readonly infoMark: Phaser.GameObjects.Text;
+  private readonly statsPlate: Phaser.GameObjects.Rectangle;
+  private readonly statsFace: Phaser.GameObjects.Graphics;
   // Числа окна характеристик. Над полем остаётся только урон.
   private combatInfo: CombatInfoStats = {
     damage: 0,
@@ -110,6 +112,7 @@ export class GameHud {
   private maxHp: number;
   private pauseRequest?: () => void;
   private settingsRequest?: () => void;
+  private statsRequest?: () => void;
 
   protected readonly statusY = 28;
   // Ряд плашек у полоски HP.
@@ -235,6 +238,20 @@ export class GameHud {
     this.drawInfoMark(this.infoFace);
     this.infoPlate.on('pointerup', () => {
       this.toggleCombatInfo();
+    });
+    // Столбики статистики стоят сразу после «i» и зовут сцену: само окно отчёта HUD не рисует.
+    this.statsPlate = scene.add
+      .rectangle(0, this.tankStatsText.y, 24, 24, 0x000000, 0)
+      .setDepth(53)
+      .setInteractive({ useHandCursor: true });
+    this.statsFace = scene.add.graphics().setDepth(53);
+    this.drawStatsMark(this.statsFace);
+    this.statsPlate.on('pointerup', () => {
+      this.hideKeys();
+      this.closeBuildCard();
+      this.closeCombatInfo();
+      this.closeDifficultyDiff();
+      this.statsRequest?.();
     });
     this.placeStatsRow();
 
@@ -588,6 +605,8 @@ export class GameHud {
     this.infoPlate.setPosition(x + 12, y);
     this.infoFace.setPosition(x + 12, y);
     this.infoMark.setPosition(x + 12, y);
+    this.statsPlate.setPosition(x + 40, y);
+    this.statsFace.setPosition(x + 40, y);
   }
 
   private drawInfoMark(g: Phaser.GameObjects.Graphics): void {
@@ -595,6 +614,17 @@ export class GameHud {
     g.fillCircle(0, 0, 11);
     g.fillStyle(0x1a1814, 1);
     g.fillCircle(0, 0, 8);
+  }
+
+  private drawStatsMark(g: Phaser.GameObjects.Graphics): void {
+    g.fillStyle(0xc4a15a, 1);
+    g.fillCircle(0, 0, 11);
+    g.fillStyle(0x1a1814, 1);
+    g.fillCircle(0, 0, 8);
+    g.fillStyle(0xf0d56a, 1);
+    g.fillRect(-6, 1, 3, 5);
+    g.fillRect(-1, -2, 3, 8);
+    g.fillRect(4, -5, 3, 11);
   }
 
   // Уже нарисованные надписи. Открытый список клавиш собирается заново.
@@ -633,6 +663,10 @@ export class GameHud {
     this.settingsRequest = request;
   }
 
+  onStats(request: () => void): void {
+    this.statsRequest = request;
+  }
+
   setPaused(paused: boolean): void {
     this.pauseScreen.setPaused(paused);
     if (paused) {
@@ -660,6 +694,7 @@ export class GameHud {
       || covers(this.difficultyText, pointer)
       || this.specializationRow.covers(pointer)
       || covers(this.infoPlate, pointer)
+      || covers(this.statsPlate, pointer)
       || this.plates.some(plate => covers(plate, pointer))
       || this.abilityRow.coversPointer(pointer);
   }

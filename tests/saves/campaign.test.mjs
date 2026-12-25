@@ -182,6 +182,73 @@ test('открытый магазин не начисляет награду д�
   assert.equal(menu.campaign.canResumeCampaign(), false);
 });
 
+test('старый прогресс без отчёта открывает магазин, новая игра стирает только свою ступень', async () => {
+  const data = new Map([
+    [slotProgress('normal'), oldProgress],
+    [slotProgress('veteran'), oldProgress],
+  ]);
+  const { GameSceneFactory } = await loadGame(data);
+  const [, , { campaign }] = GameSceneFactory.scenes();
+  const old = campaign.progressSave.load();
+  assert.equal(old.defeatReport, null);
+  assert.equal(old.reportOpen, false);
+  assert.equal(old.recordWave, 0);
+  assert.equal(old.previousRun, null);
+
+  const { RunStats } = await load('./src/scenes/RunStats.ts');
+  const stats = new RunStats();
+  stats.noteKill('assault');
+  const report = stats.buildReport({
+    victory: false,
+    forfeit: false,
+    difficulty: 'normal',
+    wave: 4,
+    score: 40,
+    coins: 3,
+    hp: 0,
+    recordWave: 0,
+    bestScore: 0,
+    build: [],
+    ownedAbilities: [],
+    laserOwned: false,
+    previous: null,
+  });
+  const shop = GameSceneFactory.scenes()[3].profile.progressShop;
+  shop.bank(40);
+  shop.storeReport(report);
+  const saved = JSON.parse(data.get(slotProgress('normal')));
+  assert.equal(saved.reportOpen, true);
+  assert.equal(saved.defeatReport.wave, 4);
+  assert.equal(saved.recordWave, 4);
+  assert.equal(saved.bestScore, 40);
+  assert.equal(saved.previousRun.kills, 1);
+
+  const again = GameSceneFactory.scenes()[2].campaign.progressSave.load();
+  assert.equal(again.defeatReport.kills, 1);
+  assert.equal(again.reportOpen, true);
+  shop.closeReport();
+  assert.equal(JSON.parse(data.get(slotProgress('normal'))).reportOpen, false);
+
+  campaign.startNewCampaign('normal');
+  const cleared = JSON.parse(data.get(slotProgress('normal')));
+  assert.equal(cleared.defeatReport, null);
+  assert.equal(cleared.recordWave, 0);
+  assert.equal(cleared.previousRun, null);
+  assert.equal(JSON.parse(data.get(slotProgress('veteran'))).score, 1200);
+});
+
+test('старая партия без поля статистики начинает с нулей', async () => {
+  const data = new Map([[combatKey, oldRun]]);
+  const { GameSceneFactory } = await loadGame(data);
+  const saved = GameSceneFactory.scenes()[2].campaign.combatSave.load();
+  assert.equal(saved.stats.kills, 0);
+  assert.equal(saved.stats.fightMs, 0);
+  saved.stats.kills = 2;
+  GameSceneFactory.scenes()[2].campaign.combatSave.save(saved);
+  const again = GameSceneFactory.scenes()[2].campaign.combatSave.load();
+  assert.equal(again.stats.kills, 2);
+});
+
 test('старый прогресс начинает с узкой полосы напалма и сохраняет купленную ширину', async () => {
   const data = new Map([[progressKey, oldProgress]]);
   const { GameSceneFactory, WavePurchases } = await loadGame(data);
@@ -1021,7 +1088,7 @@ test('в дебаге сброс слотов очищает сборку и з�
 
 test('песочница сохраняется отдельно, на 50-й волне открывает победу вместо волны 51', async () => {
   const data = new Map([[slotCombat('hard'), oldRun], [difficultyKey, 'hard'], [slotProgress('hard'), oldProgress]]);
-  const { GameSceneFactory, difficultyPrice } = await loadGame(data);
+  const { GameSceneFactory, difficultyPrice, stubDefeatReport } = await loadGame(data);
   const [, , { campaign }, game] = GameSceneFactory.scenes();
   campaign.startNewCampaign('sandbox');
   const { waves, progressShop } = game.profile;
@@ -1040,10 +1107,18 @@ test('песочница сохраняется отдельно, на 50-й в�
   campaign.resume('sandbox');
   let shops = 0;
   game.run = {
-    snapshot: { stop() {}, restore() {} }, wallet: { score: 250 },
-    shop: { open: () => shops++, dismiss() {}, purchases: {} },
+    snapshot: { stop() {}, restore() {} }, wallet: { score: 250, getCoins: () => 0 },
+    shop: { open: () => shops++, dismiss() {}, purchases: { ownedAbilities: () => [] } },
     hud: { hideKeys() {}, closeBuildCard() {} }, music: { stop() {} }, fx: { stop() {} },
-    clock: { setMode() {} }, player: { isGameOver: false },
+    clock: { setMode() {} }, player: { isGameOver: false, health: 100 },
+    stats: {
+      markOwned() {},
+      buildReport(input) {
+        return stubDefeatReport(input);
+      },
+    },
+    report: { show() {}, hide() {} },
+    choice: { hide() {} },
   };
   waves.wave = 40;
   waves.isBossWave = () => true;
@@ -1073,6 +1148,8 @@ test('песочница сохраняется отдельно, на 50-й в�
   progressShop.panel = { show(view) { assert.equal(view.victory, true); } };
   game.continueRun({ phase: 'shop', wave: 50 });
   assert.equal(shops, 0);
+  assert.equal(game.defeatReport, true);
+  assert.equal(game.defeatShop, false);
   assert.equal(choiceOpen, false);
   assert.equal(progressShop.progress.score, 250);
   assert.equal(campaign.combatSave.load(), null);

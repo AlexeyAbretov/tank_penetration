@@ -16,6 +16,7 @@ export class BattleAbilities implements AbilityController {
     private readonly handlers: Handlers,
     private readonly ownedOrderOf: () => readonly AbilityId[],
     private readonly acceptRequest: (id: AbilityId) => boolean,
+    private readonly onLaunch?: (id: AbilityId) => void,
   ) {
     if (!keyboard) {
       return;
@@ -70,12 +71,17 @@ export class BattleAbilities implements AbilityController {
     const requested = this.pending.delete(id);
     const ability = this.handlers[id];
     ability.tick(deltaMs, canActivate);
+    const before = ability.status().remainingMs;
     // Повторное нажатие оценивается после шага отката, в том числе в магазине.
     if (requested && ability.owned && this.acceptRequest(id) && canActivate) {
       ability.request();
     }
     if (canActivate) {
       ability.tickAuto();
+    }
+    // Откат начинается только при успешном пуске: стена и мины могут отказать.
+    if (before === 0 && ability.status().remainingMs > 0) {
+      this.onLaunch?.(id);
     }
   }
 

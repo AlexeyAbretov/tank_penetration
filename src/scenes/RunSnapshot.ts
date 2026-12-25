@@ -10,6 +10,7 @@ import type { SpecializationBuild } from '@/specializations/specializationBuild'
 import type { CombatPort } from '@/systems/combat/CombatPort';
 import type { Landmarks } from '@/systems/combat/Landmarks';
 import type { GameHud } from '@/ui/hud/GameHud';
+import type { RunStats } from './RunStats';
 import type { RunWallet } from './RunWallet';
 
 type RunState = {
@@ -24,6 +25,7 @@ type RunState = {
   hud: GameHud;
   wallet: RunWallet;
   specializations: SpecializationBuild;
+  stats?: RunStats;
 };
 
 export class RunSnapshot {
@@ -53,6 +55,7 @@ export class RunSnapshot {
     this.state.ground?.restore(saved.ground ?? []);
     this.state.landmarks?.restore(saved.landmarks ?? {});
     combat.restoreFlameWall(saved.flameWall);
+    this.state.stats?.restore(saved.stats);
     registry.set(ENEMY_HASTE.key, saved.haste);
     hud.setHaste?.(saved.haste);
   }
@@ -111,6 +114,7 @@ export class RunSnapshot {
       ...wave,
       shop: shop.capture(),
       ...this.state.specializations.capture(),
+      stats: this.state.stats?.capture(),
     });
   };
 }

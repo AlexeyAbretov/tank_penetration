@@ -443,6 +443,37 @@ test('иконка открывает окно характеристик с в�
   assert.equal(hud.combatInfoOpen(), false);
 });
 
+test('иконка статистики стоит сразу после иконки характеристик', () => {
+  const { hud, covers } = makeHud();
+  hud.setCombatInfo({
+    damage: 13.6,
+    blastRadius: 11,
+    pierceChance: 20,
+    fireDelayMs: 1000,
+    flightMs: 2000,
+    aimSpeed: 5,
+    knockback: 0,
+    absorb: 0,
+    gunOwned: false,
+    gunDamage: 1,
+    gunBullets: 1,
+    gunFireDelayMs: 3000,
+    gunFlightMs: 2000,
+    coins: 2,
+    points: 3,
+  });
+  assert.equal(hud.statsPlate.y, hud.infoPlate.y);
+  assert.equal(hud.statsPlate.x, hud.infoPlate.x + 28);
+  assert.equal(covers(hud.statsPlate.x, hud.statsPlate.y), true);
+  let opened = 0;
+  hud.onStats(() => {
+    opened += 1;
+  });
+  hud.statsPlate.emit('pointerup');
+  assert.equal(opened, 1);
+  assert.equal(hud.combatInfoOpen(), false);
+});
+
 test('сложность стоит слева от названия и открывает отличие ступени', (context) => {
   context.after(() => setLanguage('ru'));
   const { hud, covers } = makeHud();

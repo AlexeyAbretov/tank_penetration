@@ -59,6 +59,9 @@ type ShellFlight = {
   crit: boolean;
   fire: boolean;
   split: boolean;
+  // Снаряд уже коснулся фигуры или дрона: уход с поля тогда не промах.
+  touched: boolean;
+  second: boolean;
 };
 
 // Осколок кассеты проходит первую цель, летит свой короткий путь за ней, рвётся своим радиусом и больше не распадается.
@@ -79,6 +82,7 @@ export type ShellHurt = (
   blastAt: WorldPoint | undefined,
   strike: Strike,
   crit: boolean,
+  source?: 'tank' | 'incendiary',
 ) => void;
 
 export class ShellCombat {
@@ -119,7 +123,7 @@ export class ShellCombat {
     );
     const shot = this.tank.tryFire(this.purchases.fireRateLevel, this.bonuses.speedLevel, delay);
     if (shot) {
-      this.fireShell(shot.x, shot.y, shot.angle);
+      this.fireShell(shot.x, shot.y, shot.angle, false);
       this.effects.tankShot.play();
       this.callbacks.onTankShot?.();
       this.queueSecondShot();
@@ -214,6 +218,7 @@ export class ShellCombat {
         this.callbacks.markGround?.('shell', x, y, blastRadius);
         this.callbacks.onFieldImpact?.({ kind: 'blast', x, y, radius: blastRadius });
       }
+      this.markTouched(flight);
       this.shellHit(direct, true, crit, fire);
     }
 
@@ -257,6 +262,7 @@ export class ShellCombat {
     const y = drone.y;
     drone.destroy();
     StrikeDrone.burstAt(this.scene, x, y, sound);
+    this.callbacks.stats?.noteAirDown('drone');
   }
 
   // Урон снаряда и отталкивание из магазинов. Сдвиг до удара: добитый тоже уезжает,
@@ -303,6 +309,7 @@ export class ShellCombat {
         if (flight && flight.pierceLeft > 0) {
           flight.pierceLeft -= 1;
           flight.piercedAny = true;
+          this.markTouched(flight);
           if (target instanceof StrikeDrone) {
             const box = { target, x: target.x, y: target.y, radius: StrikeDrone.reach };
             this.downDrone(target, true);
@@ -321,6 +328,7 @@ export class ShellCombat {
         // Дрон рвётся в своём центре. По юниту осколки расходятся от точки входа в фигуру.
         if (target instanceof StrikeDrone) {
           const { x, y } = target;
+          this.markTouched(flight);
           this.downDrone(target, false);
           this.detonateShell(shell, x, y, undefined, false);
         } else {
@@ -338,6 +346,9 @@ export class ShellCombat {
         if (flight?.piercedAny && this.shot().explodeAtEdge) {
           this.detonateShell(shell, x1, y1);
         } else {
+          if (!flight?.touched) {
+            this.callbacks.stats?.noteTankMiss();
+          }
           this.shellFlights.delete(shell);
           shell.destroy();
         }
@@ -359,7 +370,7 @@ export class ShellCombat {
     );
     for (const hit of hits) {
       // Вертолёт и дрономатка принимают урон снаряда, но не удар категории other.
-      this.hurt(hit.unit, hit.damage, false, undefined, 'shell', false);
+      this.hurt(hit.unit, hit.damage, false, undefined, 'shell', false, 'incendiary');
     }
   }
 
@@ -502,7 +513,7 @@ export class ShellCombat {
     if (damage <= 0) {
       return;
     }
-    this.hurt(unit, damage, false, undefined, 'shell', crit);
+    this.hurt(unit, damage, false, undefined, 'shell', crit, 'tank');
     if (fire) {
       this.igniteAir(unit);
     }
@@ -578,13 +589,14 @@ export class ShellCombat {
     sprite.setScale(look.scale * scale);
   }
 
-  private fireShell(x: number, y: number, angle: number): void {
+  private fireShell(x: number, y: number, angle: number, second: boolean): void {
     const crit = this.rollCrit();
     const fire = this.rollIncendiary();
     const he = this.heShell();
     const split = this.rollCassetteSplit();
     const shot = this.shot();
     const pierceLeft = pierceLeftForShot(shot);
+    this.callbacks.stats?.noteTankShot({ second, crit, pierce: pierceLeft > 0 });
     // Латунная картинка только если этот снаряд прошьёт первую цель.
     const ap = pierceLeft > 0;
     const look = Tank.shellSprite(this.scene, crit, fire, he, ap, split);
@@ -597,6 +609,8 @@ export class ShellCombat {
       crit,
       fire,
       split,
+      touched: false,
+      second,
     });
     this.paintShell(shell, 1, crit, fire, he, ap, split);
     shell.setRotation(angle);
@@ -634,8 +648,16 @@ export class ShellCombat {
     }
     const muzzle = this.tank.currentMuzzle();
     const angle = muzzle.angle + spreadOffset(this.shot().spreadDeg);
-    this.fireShell(muzzle.x, muzzle.y, angle);
+    this.fireShell(muzzle.x, muzzle.y, angle, true);
     this.effects.tankShot.play();
+  }
+
+  private markTouched(flight: ShellFlight | undefined): void {
+    if (!flight || flight.touched) {
+      return;
+    }
+    flight.touched = true;
+    this.callbacks.stats?.noteTankHit();
   }
 
   // Распад только у основного разрыва. Осколок снова не делится и землю кампании не метит.
@@ -651,6 +673,7 @@ export class ShellCombat {
     if (shot.fragmentCount <= 0 || !split) {
       return;
     }
+    this.callbacks.stats?.noteCassetteSplit();
     const speed = Tank.shellSpeedFor(this.purchases.flightLevel, this.bonuses.flightLevel);
     const he = this.heShell();
     for (const fan of cassetteFanAngles(shot.fragmentCount, angle)) {
@@ -775,7 +798,7 @@ export class ShellCombat {
       crit,
     });
     const damage = specializationDamage(raw);
-    this.hurt(unit, damage, false, undefined, 'shell', crit);
+    this.hurt(unit, damage, false, undefined, 'shell', crit, 'tank');
   }
 
   private removeCassetteShard(shard: CassetteShard): void {

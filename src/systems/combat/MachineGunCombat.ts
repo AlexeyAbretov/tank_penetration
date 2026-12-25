@@ -26,6 +26,7 @@ export class MachineGunCombat {
     private readonly effects: BattleEffects,
     private readonly hurt: (unit: EnemyUnit, damage: number) => void,
     private readonly live: () => boolean,
+    private readonly stats?: { noteMgShot(): void; noteMgHit(): void; noteAirDown(target: 'drone'): void },
   ) {
     this.shots = scene.physics.add.group();
   }
@@ -51,6 +52,7 @@ export class MachineGunCombat {
     this.burstLeft -= 1;
     const shot = mg.muzzle();
     this.fireBullet(shot.x, shot.y, shot.angle);
+    this.stats?.noteMgShot();
     mg.dropCasing();
     this.effects.tankMgShot.play();
     this.cooldown = this.burstLeft > 0
@@ -102,10 +104,12 @@ export class MachineGunCombat {
       if (drone && (struck === null || droneAlong <= along)) {
         StrikeDrone.burstAt(this.scene, drone.x, drone.y);
         drone.destroy();
+        this.stats?.noteAirDown('drone');
         continue;
       }
       // Пуля долетела до фигуры попадания.
       this.effects.impacts.play();
+      this.stats?.noteMgHit();
       this.hurt(struck as EnemyUnit, this.damage());
     }
   }

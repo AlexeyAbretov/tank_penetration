@@ -25,7 +25,7 @@ import { levelOffer, onceOffer, type LevelOffer } from '../offer';
 
 export type ProgressLevel = {
   [K in keyof SavedProgress]: SavedProgress[K] extends number ? K : never;
-}[keyof SavedProgress] & Exclude<keyof SavedProgress, 'version' | 'score'>;
+}[keyof SavedProgress] & Exclude<keyof SavedProgress, 'version' | 'score' | 'recordWave' | 'bestScore'>;
 
 export type AutoMode = Exclude<Extract<keyof SavedProgress, `auto${string}`>, `${string}On`>;
 
