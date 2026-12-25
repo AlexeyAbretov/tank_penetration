@@ -25,7 +25,7 @@ import {
   incendiaryPatchRadius,
   incendiaryTickDamage,
   rankStats,
-  roundDamage,
+  specializationDamage,
 } from '@/specializations/specializationRules';
 import {
   fragmentHitRaw,
@@ -37,7 +37,6 @@ import {
   shotShellDamage,
   specializationShot,
   spreadOffset,
-  takeShellDamage,
   type SpecializationShot,
 } from '@/specializations/specializationShot';
 import type { WorldPoint } from '@/types/WorldPoint';
@@ -92,9 +91,6 @@ export class ShellCombat {
   private pendingSecondShotMs = 0;
   readonly cassetteShards: CassetteShard[] = [];
   readonly incendiaryPatches: IncendiaryPatches;
-  // Дробный остаток урона снаряда. Прямое попадание фугаса копится отдельно от осколков и прошивки.
-  private shellRemainder = 0;
-  private directRemainder = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -494,7 +490,7 @@ export class ShellCombat {
     return specializationShot(this.ownedSpecializations());
   }
 
-  // Прошивка, прямое попадание и осколки берут один крит полёта. Нулевой остаток удар не рисует.
+  // Прошивка, прямое попадание и осколки берут один крит полёта. Нулевой удар не рисует.
   private hurtShell(unit: EnemyUnit, direct: boolean, crit: boolean, fire: boolean): void {
     const raw = shellHitRaw(this.shellDamage(), this.shot(), {
       direct,
@@ -502,17 +498,11 @@ export class ShellCombat {
       boss: unit.bossPhase !== undefined,
       crit,
     });
-    const slot = direct && this.shot().directHitMul !== 1 ? 'direct' : 'shell';
-    const taken = takeShellDamage(raw, slot === 'direct' ? this.directRemainder : this.shellRemainder);
-    if (slot === 'direct') {
-      this.directRemainder = taken.remainder;
-    } else {
-      this.shellRemainder = taken.remainder;
-    }
-    if (taken.damage <= 0) {
+    const damage = specializationDamage(raw);
+    if (damage <= 0) {
       return;
     }
-    this.hurt(unit, taken.damage, false, undefined, 'shell', crit);
+    this.hurt(unit, damage, false, undefined, 'shell', crit);
     if (fire) {
       this.igniteAir(unit);
     }
@@ -784,7 +774,7 @@ export class ShellCombat {
       boss: unit.bossPhase !== undefined,
       crit,
     });
-    const damage = roundDamage(raw);
+    const damage = specializationDamage(raw);
     this.hurt(unit, damage, false, undefined, 'shell', crit);
   }
 

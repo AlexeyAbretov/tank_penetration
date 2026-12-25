@@ -105,6 +105,14 @@ test('десант и восстановление получают подпис
   assert.equal(labels[3].text, '3');
 });
 
+test('урон 10,5 по врагу пишется во всплывающей цифре как 10.5', () => {
+  const { enemies, ctx, labels } = field(true);
+  ctx.wave = 11;
+  const unit = enemies.restore('assault', ctx, 21, 11);
+  unit.hit(10.5);
+  assert.equal(labels.at(-1).text, '10.5');
+});
+
 test('дробный урон сложности пишется во всплывающей цифре и в запасе врага', () => {
   setDifficulty('rookie');
   try {

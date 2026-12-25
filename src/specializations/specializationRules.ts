@@ -1,4 +1,4 @@
-// Правила специализаций без Phaser: ранги, запрещённые пары, сбор карточек и округление выстрела.
+// Правила специализаций без Phaser: ранги, запрещённые пары, сбор карточек и числа выстрела.
 import {
   FIRST_SPECIALIZATION_WAVE,
   MAX_SPECIALIZATION_RANK,
@@ -177,23 +177,14 @@ export function isSpecializationChoiceWave(wave: number): boolean {
     && wave % SPECIALIZATION_CHOICE_EVERY === 0;
 }
 
-// Ближайшее целое, половина вверх. Для урона без накопления остатка результат не ниже 1.
+// Ближайшее целое, половина вверх. Радиус, перезарядка и полёт остаются целыми.
 export function roundHalfUp(value: number): number {
   return Math.floor(value + 0.5);
 }
 
-export function roundDamage(value: number): number {
-  return Math.max(1, roundHalfUp(value));
-}
-
-// Удар специализации целый: дробный остаток переходит в следующий удар, как у напалма.
-export function takeAccumulatedDamage(
-  raw: number,
-  remainder: number,
-): { damage: number; remainder: number } {
-  const total = raw + remainder;
-  const damage = Math.floor(total);
-  return { damage, remainder: total - damage };
+// Урон специализации до целого не округляем: 10,5 так и снимает 10,5. Сотые снимают двоичный хвост.
+export function specializationDamage(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 export function applyBlastRadius(radius: number, multiplier: number): number {

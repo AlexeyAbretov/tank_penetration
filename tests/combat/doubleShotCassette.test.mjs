@@ -97,8 +97,6 @@ function makeCombat({ owned = [], random = () => 0.99, damage = 10 } = {}) {
     },
     bonuses: { blast: 0, damage: 0, knockback: 0, speedLevel: 0, flightLevel: 0 },
     specializations: build,
-    shellRemainder: 0,
-    directRemainder: 0,
     blast: {
       speed: null,
       setParticleTint() {},
@@ -178,7 +176,7 @@ test('без шанса второго снаряда выстрел остаё�
     assert.equal(battle.shells.filter((shell) => shell.active).length, 1);
     fly(battle.shells[0], 240);
     battle.combat.tick(16, false, false);
-    assert.deepEqual(battle.hits, [['цель', 7]]);
+    assert.deepEqual(battle.hits, [['цель', 7.5]]);
   } finally {
     battle.restore();
   }

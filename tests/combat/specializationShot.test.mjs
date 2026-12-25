@@ -75,8 +75,6 @@ function fire({
     purchases: { blastLevel: 0, damageLevel: damage - 1, knockbackLevel: 0 },
     bonuses: { blast: 0, damage: 0, knockback: 0 },
     specializations: build,
-    shellRemainder: 0,
-    directRemainder: 0,
     shellKnockback: () => 0,
     blastRadius: blastRadius === undefined ? undefined : () => blastRadius,
     playBlast: (x, y) => blasts.push([x, y]),
@@ -146,14 +144,24 @@ test('сборка фугаса, бронебойного и крита даёт
   assert.equal(pierceLeftForShot(specializationShot([]), () => 0), 0);
 });
 
+test('двойной выстрел ранга 1 при уроне 14 снимает 10,5', () => {
+  const result = fire({
+    units: [soldier(200, 46, 'цель')],
+    owned: [{ id: 'doubleShot', rank: 1 }],
+    damage: 14,
+    steps: [240],
+  });
+  assert.deepEqual(result.damages, [10.5]);
+});
+
 test('фугас режет прямое попадание и оставляет полный урон осколкам', () => {
   const first = fire({
     units: [soldier(200, 46, 'передний'), soldier(200, 46, 'сбоку', 32)],
     owned: [{ id: 'he', rank: 1 }],
     steps: [240],
   });
-  assert.deepEqual(first.hits, ['сбоку']);
-  assert.deepEqual(first.damages, [1]);
+  assert.deepEqual(first.hits, ['передний', 'сбоку']);
+  assert.deepEqual(first.damages, [0.8, 1]);
   assert.equal(first.blasts.length, 1);
 });
 
@@ -372,7 +380,7 @@ test('крит множит пробитие и разрыв одним брос
     steps: [220],
   });
   assert.deepEqual(pierced.hits, ['первый', 'второй']);
-  assert.deepEqual(pierced.damages, [2, 3]);
+  assert.deepEqual(pierced.damages, [2.5, 2.5]);
 
   const burst = fire({
     units: [soldier(200, 46, 'передний'), soldier(200, 46, 'сбоку', 32)],
@@ -382,7 +390,7 @@ test('крит множит пробитие и разрыв одним брос
     steps: [240],
   });
   assert.deepEqual(burst.hits, ['передний', 'сбоку']);
-  assert.deepEqual(burst.damages, [2, 3]);
+  assert.deepEqual(burst.damages, [2.5, 2.5]);
   assert.deepEqual(pierced.crits, [true, true]);
   assert.deepEqual(burst.crits, [true, true]);
 });

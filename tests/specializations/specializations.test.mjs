@@ -15,8 +15,7 @@ const {
   offeredCompatible,
   specializationOffer,
   offerForOwned,
-  takeAccumulatedDamage,
-  roundDamage,
+  specializationDamage,
   applyBlastRadius,
   applyReloadMs,
   applyFlightMs,
@@ -247,20 +246,12 @@ test('специализация кладётся в свободный слот
   assert.equal(build.raiseOwned(), false);
 });
 
-test('урон копит дробный остаток, радиус перезарядка и полёт держат пол', () => {
-  let remainder = 0;
-  const hits = [];
-  for (let i = 0; i < 4; i++) {
-    const next = takeAccumulatedDamage(1 * 0.75, remainder);
-    hits.push(next.damage);
-    remainder = next.remainder;
-  }
-  assert.deepEqual(hits, [0, 1, 1, 1]);
-  assert.equal(hits.reduce((sum, hit) => sum + hit, 0), 3);
-  assert.equal(remainder, 0);
-
-  assert.equal(roundDamage(0.4), 1);
-  assert.equal(roundDamage(1.5), 2);
+test('урон специализации хранит дробь, радиус перезарядка и полёт держат пол', () => {
+  assert.equal(specializationDamage(1 * 0.75), 0.75);
+  assert.equal(specializationDamage(10.5), 10.5);
+  assert.equal(specializationDamage(14 * 0.75), 10.5);
+  assert.equal(specializationDamage(0.4), 0.4);
+  assert.equal(specializationDamage(1.5), 1.5);
   assert.equal(applyBlastRadius(10, 1.5), 15);
   assert.equal(applyBlastRadius(10, 0.65), 7);
   assert.equal(applyBlastRadius(10, 0.5), 6);

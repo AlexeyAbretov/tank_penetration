@@ -3,7 +3,6 @@ import {
   applyBlastRadius,
   applyReloadMs,
   rankStats,
-  takeAccumulatedDamage,
   type OwnedSpecialization,
 } from './specializationRules';
 
@@ -169,11 +168,4 @@ export function fragmentHitRaw(
     raw *= critMultiplier(shot, hit.boss);
   }
   return raw;
-}
-
-export function takeShellDamage(
-  raw: number,
-  remainder: number,
-): { damage: number; remainder: number } {
-  return takeAccumulatedDamage(raw, remainder);
 }

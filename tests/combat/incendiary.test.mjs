@@ -118,8 +118,6 @@ function makeCombat({ owned = [{ id: 'incendiary', rank: 1 }], damage = 10, rand
     },
     bonuses: { blast: 0, damage: 0, knockback: 0, speedLevel: 0, flightLevel: 0 },
     specializations: build,
-    shellRemainder: 0,
-    directRemainder: 0,
     blast: { speed: null, setParticleTint() {}, emitParticleAt() {} },
     incendiaryPatches: new IncendiaryPatches(scene),
     shellKnockback: () => 0,

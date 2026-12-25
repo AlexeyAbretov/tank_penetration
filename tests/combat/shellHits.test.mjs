@@ -39,8 +39,6 @@ function fire({ steps, units = [], target, pierce = false, blastRadius = 0, mark
     shellDamage: () => 1,
     shellKnockback: () => 0,
     blastRadius: () => blastRadius,
-    shellRemainder: 0,
-    directRemainder: 0,
     playBlast: (x, y) => blasts.push([x, y]),
     hurt(unit, damage, wire, blastAt, strike = 'other', crit = false) {
       if (unit.outOfCombat || !unit.takes(strike)) {
