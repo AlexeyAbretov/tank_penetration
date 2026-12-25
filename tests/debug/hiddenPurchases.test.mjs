@@ -75,3 +75,56 @@ test('после гибели базы дебаг не возвращает те
   paint.call(combat);
   assert.deepEqual(shown, { machineGun: false, laser: false, flame: false, salvo: false, wire: true });
 });
+
+test('двойной щелчок по колючке прячет полосу и возвращает её', async t => {
+  const data = new Map();
+  useStorage(t, {
+    getItem: key => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+  });
+  const { DebugCombatSystem, ShowWire, BarbedWire } = await load('./tests/debug/hiddenPurchases.mjs');
+  t.after(() => {
+    if (!ShowWire.isEnabled) ShowWire.toggle();
+  });
+  const wire = {
+    visible: true,
+    containsPoint: BarbedWire.prototype.containsPoint,
+    setVisible(on) { this.visible = on; },
+  };
+  const combat = {
+    tank: { isDead: false, containsPoint: () => false },
+    purchases: { wire },
+    scene: {
+      registry: { get: () => true },
+      time: { paused: false },
+      input: { hitTestPointer: () => [] },
+    },
+    wireAt: -1,
+    blockShot: false,
+    weaponAt: { tank: -1, laser: -1, flame: -1, salvo: -1 },
+    weaponUnder: DebugCombatSystem.prototype.weaponUnder,
+    wireUnder: DebugCombatSystem.prototype.wireUnder,
+    paintHiddenPurchases: DebugCombatSystem.prototype.paintHiddenPurchases,
+  };
+  const tap = DebugCombatSystem.prototype.onWeaponDown;
+  const onWire = {
+    button: 0,
+    worldX: (BarbedWire.bounds.x + BarbedWire.bounds.face) / 2,
+    worldY: (BarbedWire.bounds.top + BarbedWire.bounds.bottom) / 2,
+  };
+  tap.call(combat, onWire);
+  assert.equal(ShowWire.isEnabled, true);
+  assert.equal(wire.visible, true);
+  assert.equal(combat.blockShot, true);
+  tap.call(combat, onWire);
+  assert.equal(ShowWire.isEnabled, false);
+  assert.equal(wire.visible, false);
+  combat.blockShot = false;
+  tap.call(combat, { button: 0, worldX: 400, worldY: 300 });
+  assert.equal(ShowWire.isEnabled, false);
+  assert.equal(combat.blockShot, false);
+  tap.call(combat, onWire);
+  tap.call(combat, onWire);
+  assert.equal(ShowWire.isEnabled, true);
+  assert.equal(wire.visible, true);
+});

@@ -2,8 +2,9 @@
 // Второе нажатие за короткое окно удар не вызывает. После сброса окно пустое.
 // Двойной щелчок по РСЗО, огнемёту или лазеру глушит и снова включает их стрельбу.
 // У танка круг из трёх шагов: пулемёт, затем ещё пушка, затем оба снова стреляют.
-// Флаг пишется в localStorage: перезагрузка оставляет технику в том же состоянии.
-// Щелчок по машине сам выстрел не даёт.
+// Двойной щелчок по колючке прячет полосу и возвращает её. Скрытая полоса ловит тот же щелчок.
+// Флаг пишется в localStorage: перезагрузка оставляет технику и колючку в том же состоянии.
+// Щелчок по машине или колючке сам выстрел не даёт.
 
 import Phaser from 'phaser';
 import type { AbilityId } from '@/abilities/abilityIds';
@@ -29,7 +30,8 @@ export class DebugCombatSystem extends CombatSystem {
     flame: -1,
     salvo: -1,
   };
-  // Зажатая кнопка началась на машине: пока её не отпустили, ЛКМ не стреляет.
+  private wireAt = -1;
+  // Зажатая кнопка началась на машине или колючке: пока её не отпустили, ЛКМ не стреляет.
   private blockShot = false;
 
   protected override afterConstruct(): void {
@@ -132,21 +134,37 @@ export class DebugCombatSystem extends CombatSystem {
       return;
     }
     const weapon = this.weaponUnder(pointer.worldX, pointer.worldY);
-    if (!weapon) {
+    if (weapon) {
+      this.blockShot = true;
+      const now = performance.now();
+      const last = this.weaponAt[weapon];
+      const doubled = last >= 0 && now - last <= DOUBLE_MS;
+      this.weaponAt[weapon] = doubled ? -1 : now;
+      if (doubled) {
+        if (weapon === 'tank') {
+          WeaponQuiet.cycleTank();
+        } else {
+          WeaponQuiet.toggle(weapon);
+        }
+      }
+      return;
+    }
+    if (!this.wireUnder(pointer.worldX, pointer.worldY)) {
       return;
     }
     this.blockShot = true;
     const now = performance.now();
-    const last = this.weaponAt[weapon];
-    const doubled = last >= 0 && now - last <= DOUBLE_MS;
-    this.weaponAt[weapon] = doubled ? -1 : now;
+    const doubled = this.wireAt >= 0 && now - this.wireAt <= DOUBLE_MS;
+    this.wireAt = doubled ? -1 : now;
     if (doubled) {
-      if (weapon === 'tank') {
-        WeaponQuiet.cycleTank();
-      } else {
-        WeaponQuiet.toggle(weapon);
-      }
+      ShowWire.toggle();
+      this.paintHiddenPurchases();
     }
+  }
+
+  // Скрытая полоса остаётся на месте: иначе включить её обратно можно только из настроек.
+  private wireUnder(x: number, y: number): boolean {
+    return !!this.purchases.wire?.containsPoint(x, y);
   }
 
   // РСЗО выше всех, огнемёт между ней и танком, лазер — под корпусом.

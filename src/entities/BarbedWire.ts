@@ -104,6 +104,12 @@ export class BarbedWire extends GameObjects.Image {
     setTextureFilter(scene.textures.get(this.textureKey), Phaser.Textures.FilterMode.LINEAR);
   }
 
+  // Полоса от левого края витка до линии упора. Скрытая картинка тот же прямоугольник оставляет.
+  containsPoint(x: number, y: number): boolean {
+    const box = BarbedWire.bounds;
+    return x >= box.x && x <= box.face && y >= box.top && y <= box.bottom;
+  }
+
   // true, если этот юнит идёт к базе и его передний край уже на линии проволоки.
   blocks(unit: WireBlockTarget): boolean {
     if (!unit.reachesBase || !unit.active || unit.outOfCombat) {
