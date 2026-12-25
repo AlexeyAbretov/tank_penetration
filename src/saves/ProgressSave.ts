@@ -1,5 +1,6 @@
 // Улучшения между проигрышами. Партия стирается со смертью базы,
 // а эти уровни и непотраченный score остаются в localStorage.
+// Отчёт, рекорды ступени и краткая прошлая партия тоже здесь. Старый прогресс без отчёта открывает магазин как раньше.
 
 import { artilleryRules } from '@/abilities/artillery/artilleryRules';
 import { empRules } from '@/abilities/emp/empRules';

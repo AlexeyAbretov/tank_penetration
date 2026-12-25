@@ -1,4 +1,5 @@
 // Клик и обе клавиши слота дают одну команду на текущий кадр.
+// Успешный пуск считается, когда откат только начался: стена и мины могут отказать.
 
 import Phaser from 'phaser';
 import type { AbilityController, AbilityStatus } from '@/abilities/AbilityController';

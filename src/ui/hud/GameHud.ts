@@ -1,4 +1,5 @@
 // Счёт, здоровье, баннер и кнопки боя. HUD объединяет свои зоны ввода для сцены.
+// Иконка статистики зовёт сцену: само окно отчёта HUD не рисует.
 import Phaser from 'phaser';
 import { t, type KeyLine } from '@/locale';
 import type { FieldStages } from '@/gfx/fieldStages';

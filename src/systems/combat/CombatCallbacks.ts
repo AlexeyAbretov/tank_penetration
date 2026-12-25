@@ -1,4 +1,5 @@
 // Что сцена сообщает бою. Тип отдельно, чтобы его можно было прочитать, не импортируя класс боя.
+// Сюда же сцена кладёт CombatStats: бой пишет уже случившиеся события учёта.
 
 import type { CombatStats } from './CombatStats';
 import type { FieldImpact } from './Landmarks';

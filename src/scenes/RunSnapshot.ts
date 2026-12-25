@@ -1,4 +1,5 @@
 // Снимок одной партии объединяет изменения кадра и восстанавливает их в порядке зависимостей.
+// Счётчики партии пишутся вместе со снимком и после загрузки продолжают тот же счёт.
 import type Phaser from 'phaser';
 import type { PlayerController } from '@/controllers/PlayerController';
 import type { ShopController } from '@/shops/wave/ShopController';
