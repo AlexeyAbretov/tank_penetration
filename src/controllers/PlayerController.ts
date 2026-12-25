@@ -74,7 +74,8 @@ export class PlayerController {
   }
 
   restoreHealth(hp: number): void {
-    this.hp = Math.min(this.baseHp, Math.max(1, Math.round(hp)));
+    // Дробный остаток урона сложности сохраняем: округление снова подняло бы 0,6 до 1.
+    this.hp = Math.min(this.baseHp, Math.max(0, hp));
     this.gameOver = false;
     this.hud.setHp(this.hp);
   }
@@ -98,6 +99,10 @@ export class PlayerController {
     }
     const before = this.hp;
     this.hp = Math.max(0, this.hp - amount);
+    // Дробный множитель иногда оставляет хвост меньше тысячной. Такой запас уже ноль.
+    if (this.hp < 1e-9) {
+      this.hp = 0;
+    }
     if (before > this.hp) {
       this.onDamage?.(amount, before - this.hp);
     }

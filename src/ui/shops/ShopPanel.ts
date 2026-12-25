@@ -4,6 +4,7 @@
 
 import type Phaser from 'phaser';
 import { coinMarkKey } from '@/gfx/coinMark';
+import { shownAmount } from '@/gfx/damageFloat';
 import { specializationIconSize } from '@/gfx/specializationIcons';
 import { t } from '@/locale';
 import type { SpecializationIconSlot } from '../specializationIconRow';
@@ -210,7 +211,7 @@ export class ShopPanel {
   }
 
   refresh(view: ShopView): void {
-    this.coinsText.setText(String(view.coins));
+    this.coinsText.setText(shownAmount(view.coins));
     this.placeCoinBalance();
     this.nextHint.setText(view.nextHint ?? '');
     this.nextHint.setVisible(Boolean(view.nextHint));

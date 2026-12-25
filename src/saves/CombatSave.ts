@@ -32,7 +32,7 @@ import {
   type EnemySaveKind,
   type WavePhase,
 } from '@/types/EnemySave';
-import { requiredInt } from './requiredInt';
+import { requiredInt, requiredNumber } from './requiredInt';
 
 export type { EnemySave, WavePhase } from '@/types/EnemySave';
 
@@ -231,10 +231,10 @@ function parseRun(value: unknown, hpMax: number, maxHaste: number): SavedRun | n
   if (!isRecord(value) || value.version !== 1) {
     return null;
   }
-  const score = requiredInt(value.score, 0, 1_000_000);
-  const coins = requiredInt(value.coins, 0, 1_000_000);
+  const score = requiredNumber(value.score, 0, 1_000_000);
+  const coins = requiredNumber(value.coins, 0, 1_000_000);
   const hp =
-    typeof value.hp === 'number' && value.hp >= 1 ? requiredInt(value.hp, 1, hpMax) : null;
+    typeof value.hp === 'number' && value.hp > 0 ? requiredNumber(value.hp, Number.MIN_VALUE, hpMax) : null;
   const wave = requiredInt(value.wave, 1, 10_000);
   const phase = value.phase === 'combat' || value.phase === 'shop' ? value.phase : null;
   const shop = parseShop(value.shop);
@@ -500,7 +500,7 @@ function parseEnemies(value: unknown): EnemySave[] {
     const kind = enemyKind(entry.kind);
     const x = finite(entry.x, -200, GAME.width + 400);
     const y = finite(entry.y, 0, GAME.height);
-    const hp = requiredInt(entry.hp, 0, 100_000);
+    const hp = requiredNumber(entry.hp, 0, 100_000);
     const pace = requiredInt(entry.pace, 1, 10_000);
     if (!kind || x === null || y === null || hp === null || pace === null) {
       continue;

@@ -63,11 +63,11 @@ test('старая запись пробивания читается и бол�
   assert.equal('pierce' in JSON.parse(data.get(progressKey)), false);
 });
 
-test('старые записи округляют очки в пределах своего счётчика', async () => {
+test('старые записи держат очки в пределах своего счётчика', async () => {
   const data = new Map();
   const { GameSceneFactory } = await loadGame(data);
   for (const [score, run, progress] of [
-    [-1, 0, 0], [0, 0, 0], [1.5, 2, 2],
+    [-1, 0, 0], [0, 0, 0], [1.5, 1.5, 1.5],
     [1_000_000, 1_000_000, 1_000_000], [1_000_001, 1_000_000, 1_000_001],
     [100_000_000, 1_000_000, 100_000_000], [100_000_001, 1_000_000, 100_000_000],
     ['3', null, 0],
@@ -762,7 +762,7 @@ test('ускорение старой партии сохраняется тол
 });
 
 test('сложность раздельно меняет здоровье, урон, цены и обе награды до бонусов', async () => {
-  const { GameSceneFactory, difficultyHealth, difficultyDamage, difficultyPrice, RunWallet } = await loadGame(new Map());
+  const { GameSceneFactory, difficultyHealth, difficultyDamage, difficultyPrice, difficultyReward, RunWallet } = await loadGame(new Map());
   const [, , { campaign }] = GameSceneFactory.scenes();
   for (const [id, hp, damage, price, reward] of [
     ['rookie', 75, 60, 80, 100], ['normal', 100, 100, 100, 100],
@@ -772,11 +772,45 @@ test('сложность раздельно меняет здоровье, ур�
     campaign.startNewCampaign(id);
     assert.deepEqual([difficultyHealth(100), difficultyDamage(100), difficultyPrice(100)], [hp, damage, price]);
     assert.equal(difficultyDamage(0), 0);
-    assert.equal(difficultyHealth(1), id === 'nightmare' ? 2 : 1);
+    assert.equal(difficultyHealth(1), hp / 100);
+    assert.equal(difficultyDamage(1), damage / 100);
+    assert.equal(difficultyDamage(4), 4 * damage / 100);
+    assert.equal(difficultyPrice(3), id === 'sandbox' ? 1 : 3 * price / 100);
+    assert.equal(difficultyReward(1), reward / 100);
     const wallet = new RunWallet({ setCoins() {}, setScore() {} }, { points: 3, coins: 5 }, () => {});
     wallet.reward(100, 200);
     assert.deepEqual([wallet.getCoins(), wallet.score], [reward + 5, reward * 2 + 3]);
+    wallet.reward(1, 1);
+    assert.deepEqual([wallet.getCoins(), wallet.score], [reward + 5 + reward / 100 + 5, reward * 2 + 3 + reward / 100 + 3]);
   }
+});
+
+test('дробное здоровье партии и врага переживает запись и повторное чтение', async () => {
+  const data = new Map();
+  data.set(combatKey, JSON.stringify({
+    ...JSON.parse(oldRun),
+    hp: 99.4,
+    coins: 1.25,
+    score: 2.5,
+    enemies: [{ kind: 'assault', x: 640, y: 360, hp: 0.4, pace: 4 }],
+  }));
+  data.set(progressKey, JSON.stringify({ ...JSON.parse(oldProgress), score: 12.5 }));
+  const { GameSceneFactory } = await loadGame(data);
+  const [, , { campaign }] = GameSceneFactory.scenes();
+  const saved = campaign.combatSave.load();
+  assert.equal(saved.hp, 99.4);
+  assert.equal(saved.coins, 1.25);
+  assert.equal(saved.score, 2.5);
+  assert.equal(saved.enemies[0].hp, 0.4);
+  assert.equal(campaign.progressSave.load().score, 12.5);
+  campaign.combatSave.save(saved);
+  campaign.progressSave.save(campaign.progressSave.load());
+  const again = campaign.combatSave.load();
+  assert.equal(again.hp, 99.4);
+  assert.equal(again.coins, 1.25);
+  assert.equal(again.score, 2.5);
+  assert.equal(again.enemies[0].hp, 0.4);
+  assert.equal(campaign.progressSave.load().score, 12.5);
 });
 
 test('кошелёк передаёт в HUD очки партии и сумму с запасом прогресса', async () => {

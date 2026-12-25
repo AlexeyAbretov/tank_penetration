@@ -146,7 +146,7 @@ export class ProgressShopController {
     if (this.progress.awaitingShop) {
       return;
     }
-    const gained = Math.max(0, Math.round(runScore));
+    const gained = Math.max(0, runScore);
     this.progress.score = Math.min(SCORE_MAX, this.progress.score + gained);
     this.progress.awaitingShop = true;
     this.progress.victory = victory;
@@ -206,6 +206,9 @@ export class ProgressShopController {
       return;
     }
     this.progress.score -= offer.price;
+    if (this.progress.score < 1e-9) {
+      this.progress.score = 0;
+    }
     this.progress[key] = offer.level + 1;
     if (key === 'hp') {
       this.campaign.baseHp.set(offer.next);
@@ -223,6 +226,9 @@ export class ProgressShopController {
       return;
     }
     this.progress.score -= offer.price;
+    if (this.progress.score < 1e-9) {
+      this.progress.score = 0;
+    }
     this.progress[key] = true;
     this.progress[`${key}On`] = true;
     this.campaign.progressSave.save(this.progress);

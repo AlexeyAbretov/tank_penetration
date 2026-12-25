@@ -560,6 +560,10 @@ export abstract class EnemyUnit extends Phaser.Physics.Arcade.Sprite {
     const before = this.hp;
     // Ниже нуля здоровье не опускаем.
     this.hp = Math.max(0, this.hp - damage);
+    // Рикошет со сложностью может оставить хвост меньше тысячной. Такой запас уже ноль.
+    if (this.hp < 1e-9) {
+      this.hp = 0;
+    }
     if (before > this.hp) {
       this.healthOverlay?.hit(damage, before - this.hp, crit);
     }

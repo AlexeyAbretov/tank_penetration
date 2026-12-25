@@ -4,7 +4,7 @@ import { shopPrice } from './shopPrice';
 
 export function onceOffer(owned: boolean, cost: number, balance: number) {
   const price = shopPrice(cost);
-  return { owned, price, open: !owned, canBuy: !owned && balance >= price };
+  return { owned, price, open: !owned, canBuy: !owned && balance + 1e-9 >= price };
 }
 
 export function levelOffer(
@@ -21,7 +21,7 @@ export function levelOffer(
   // Общий предел двух магазинов может остановить рост раньше собственного предела кнопки.
   const maxed = !locked && (level >= limit || current === next);
   const open = !locked && !maxed;
-  return { level, price, current, next, locked, maxed, open, canBuy: open && balance >= price };
+  return { level, price, current, next, locked, maxed, open, canBuy: open && balance + 1e-9 >= price };
 }
 
 export type LevelOffer = ReturnType<typeof levelOffer>;

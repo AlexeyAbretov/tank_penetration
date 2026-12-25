@@ -4,11 +4,16 @@ import test from 'node:test';
 import { load } from '../load.mjs';
 
 globalThis.window = { location: { search: '' } };
+const stored = new Map();
 Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
-  value: { getItem: () => null },
+  value: {
+    getItem: (key) => stored.get(key) ?? null,
+    setItem: (key, value) => stored.set(key, String(value)),
+    removeItem: (key) => stored.delete(key),
+  },
 });
-const { GameSceneFactory } = await load('./src/scenes/GameSceneFactory.ts');
+const { GameSceneFactory, setDifficulty } = await load('./tests/gameFixture.mjs');
 
 class Mark {
   active = true;
@@ -98,6 +103,24 @@ test('десант и восстановление получают подпис
   assert.equal(labels[1].text, '3');
   saved.hit(1_000_000);
   assert.equal(labels[3].text, '3');
+});
+
+test('дробный урон сложности пишется во всплывающей цифре и в запасе врага', () => {
+  setDifficulty('rookie');
+  try {
+    const { enemies, ctx, player, labels } = field(true);
+    ctx.wave = 11;
+    const unit = enemies.restore('assault', ctx, 10, 11);
+    unit.hit(2.4);
+    assert.equal(labels.at(-1).text, '2.4');
+    assert.equal(labels[0].text, '5.85');
+    player.damage(2.4);
+    assert.equal(player.health, 97.6);
+    assert.equal(labels.at(-1).text, '2.4');
+    assert.equal(labels.at(-1).depth, 32);
+  } finally {
+    setDifficulty('normal');
+  }
 });
 
 test('цифра над башней в дебаге появляется только при потере здоровья', () => {

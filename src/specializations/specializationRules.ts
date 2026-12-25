@@ -186,7 +186,7 @@ export function roundDamage(value: number): number {
   return Math.max(1, roundHalfUp(value));
 }
 
-// Здоровье целое: дробный остаток переходит в следующий удар, как у напалма.
+// Удар специализации целый: дробный остаток переходит в следующий удар, как у напалма.
 export function takeAccumulatedDamage(
   raw: number,
   remainder: number,

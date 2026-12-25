@@ -1,5 +1,6 @@
 // Карточки между волнами. Подписи и команды используют одни и те же ключи покупок.
 
+import { shownAmount } from '@/gfx/damageFloat';
 import { t } from '@/locale';
 import type { CombatBonuses } from '@/systems/combat/combatBonuses';
 import { cooldownLabel } from '@/ui/cooldownLabel';
@@ -34,7 +35,7 @@ export function waveShopView(
     return {
       title,
       info: offer.locked ? locked : levelLabel(offer, format),
-      cost: offer.maxed ? card.max : costPrefix + offer.price,
+      cost: offer.maxed ? card.max : costPrefix + shownAmount(offer.price),
       open: offer.open,
       canBuy: offer.canBuy,
       owned: false,
@@ -47,7 +48,7 @@ export function waveShopView(
     return {
       title, owned, open, canBuy,
       info: owned ? held : info,
-      cost: owned ? '' : costPrefix + price,
+      cost: owned ? '' : costPrefix + shownAmount(price),
       buy: () => buyGear(key),
     };
   }

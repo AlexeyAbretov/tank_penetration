@@ -41,10 +41,14 @@ export class RunWallet {
 
   // После серии покупок магазин сам обновит счёт и запросит запись один раз.
   spendCoins(amount: number): boolean {
-    if (this.coins < amount) {
+    // Дробная цена и дробный остаток награды могут чуть разойтись в двоичной дроби.
+    if (this.coins + 1e-9 < amount) {
       return false;
     }
     this.coins -= amount;
+    if (this.coins < 1e-9) {
+      this.coins = 0;
+    }
     return true;
   }
 

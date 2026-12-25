@@ -1,6 +1,7 @@
 // Порядок вкладок и подписи покупок за очки. Кнопка запоминает только ключ покупки.
 
 import { AUTO_APPLY_DELAY_MS } from '@/abilities/BattleAbility';
+import { shownAmount } from '@/gfx/damageFloat';
 import { t } from '@/locale';
 import type { SavedProgress } from '@/saves/ProgressSave';
 import { levelLabel, titleMinutes, titleSeconds, titleTenths, type LevelFormat } from '@/ui/shops/levelLabel';
@@ -32,7 +33,7 @@ export function progressShopView(
     return {
       title,
       info: levelLabel(offer, format),
-      cost: offer.maxed ? card.maxShort : costPrefix + offer.price,
+      cost: offer.maxed ? card.maxShort : costPrefix + shownAmount(offer.price),
       open: offer.open,
       canBuy: offer.canBuy,
       buy: () => buyLevel(key),
@@ -44,7 +45,7 @@ export function progressShopView(
     return {
       title, owned, open, canBuy,
       info: owned ? held : info,
-      cost: costPrefix + price,
+      cost: costPrefix + shownAmount(price),
       buy: () => buyAuto(key),
     };
   }

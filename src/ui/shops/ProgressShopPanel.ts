@@ -5,6 +5,7 @@
 // Покупки и тексты карточек приходят из контроллера: окно их список не знает.
 
 import Phaser from 'phaser';
+import { shownAmount } from '@/gfx/damageFloat';
 import { scoreMarkKey } from '@/gfx/scoreMark';
 import { t } from '@/locale';
 import {
@@ -174,7 +175,7 @@ export class ProgressShopPanel {
 
   refresh(view: ProgressShopView): void {
     this.titleText.setText(view.victory ? t().defeat.victory : t().defeat.title);
-    this.scoreText.setText(String(view.score));
+    this.scoreText.setText(shownAmount(view.score));
     this.placeScoreBalance();
     this.tabs.refresh(view.tabs, this.tabHeight(view.tabs.length));
   }

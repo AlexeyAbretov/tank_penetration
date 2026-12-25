@@ -1,14 +1,14 @@
 // В дебаге над полоской врага видно текущее здоровье, а при попадании всплывает урон. Крит дописывает «!».
 import type Phaser from 'phaser';
 import type { HealthOverlay, EnemyUnit } from '@/entities/enemies/EnemyUnit';
-import { floatDamage } from '@/gfx/damageFloat';
+import { floatDamage, shownAmount } from '@/gfx/damageFloat';
 
 export class EnemyHealthOverlay implements HealthOverlay {
   private readonly label: Phaser.GameObjects.Text;
 
   constructor(private readonly unit: EnemyUnit) {
     this.label = unit.scene.add
-      .text(unit.x, unit.y, String(unit.hp), {
+      .text(unit.x, unit.y, shownAmount(unit.hp), {
         fontSize: '13px',
         color: '#fff4e8',
         stroke: '#1a0808',
@@ -21,7 +21,7 @@ export class EnemyHealthOverlay implements HealthOverlay {
     const { x, hp, depth } = this.unit;
     this.label.setPosition(x, barY - 5);
     this.label.setDepth(depth + 0.04);
-    const digits = String(hp);
+    const digits = shownAmount(hp);
     if (this.label.text !== digits) {
       this.label.setText(digits);
     }

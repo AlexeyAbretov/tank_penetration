@@ -89,9 +89,10 @@ export function activeDifficulty(): StoredId {
   return sandbox ? 'sandbox' : picked ?? 'normal';
 }
 
+// До целого не округляем: иначе 125% от 1 снова даёт 1. Сотые снимают двоичный хвост процента.
 function scaled(amount: number, scale: number): number {
   if (amount <= 0 || scale === 1) return amount;
-  return Math.max(1, Math.round(amount * scale));
+  return Math.round(amount * scale * 100) / 100;
 }
 
 export function difficultyPrice(amount: number): number {

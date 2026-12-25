@@ -7,7 +7,7 @@ import { SpecializationBuild } from '@/specializations/specializationBuild';
 import { combatBonuses } from '@/systems/combat/combatBonuses';
 
 export { GameSceneFactory, combatBonuses, RunWallet, SpecializationBuild };
-export { difficultyHealth, difficultyDamage, difficultyPrice, setDifficulty } from '@/difficulty';
+export { difficultyHealth, difficultyDamage, difficultyPrice, difficultyReward, setDifficulty } from '@/difficulty';
 export { GAME } from '@/gameConfig';
 export { GroundDamage, readGround } from '@/systems/combat/GroundDamage';
 export { createGroundMarks } from '@/gfx/groundMarks';

@@ -4,6 +4,7 @@ import { t, type KeyLine } from '@/locale';
 import type { FieldStages } from '@/gfx/fieldStages';
 import { coinMarkKey } from '@/gfx/coinMark';
 import { scoreMarkKey } from '@/gfx/scoreMark';
+import { shownAmount } from '@/gfx/damageFloat';
 import { hpMarkColor } from '@/gfx/textures';
 import { gameVersion } from '@/gameVersion';
 import type { OwnedSpecialization } from '@/specializations/specializationRules';
@@ -380,7 +381,7 @@ export class GameHud {
 
   // Слева очки этой партии, справа они же вместе с уже накопленным запасом.
   setScore(run: number, total: number): void {
-    this.scoreText.setText(`${run} / ${total}`);
+    this.scoreText.setText(`${shownAmount(run)} / ${shownAmount(total)}`);
 
     this.layoutStatus();
   }
@@ -394,7 +395,7 @@ export class GameHud {
   }
 
   setCoins(coins: number): void {
-    this.coinsText.setText(String(coins));
+    this.coinsText.setText(shownAmount(coins));
 
     this.layoutStatus();
   }

@@ -8,6 +8,11 @@ const RISE_PX = 36;
 const RISE_MS = 1400;
 const FADE_MS = 450;
 
+// Подпись числа на экране: целое без хвоста, дробь сложности до сотых.
+export function shownAmount(value: number): string {
+  return String(Math.round(value * 100) / 100);
+}
+
 // headY — верх картинки. Цифра стартует выше полоски здоровья и запаса.
 // depth — слой. У пехоты хватает 16, танк рисуется выше и передаёт свой.
 export function floatDamage(
@@ -20,8 +25,8 @@ export function floatDamage(
   crit = false,
 ): void {
   // Ядерный удар передаёт миллион. Для такого удара показываем только снятое здоровье.
-  const damage = amount < 10_000 ? amount : lost;
-  const text = crit ? `${damage}!` : String(damage);
+  const damage = shownAmount(amount < 10_000 ? amount : lost);
+  const text = crit ? `${damage}!` : damage;
   const label = scene.add
     .text(x + Phaser.Math.Between(-10, 10), headY - 36 - Phaser.Math.Between(0, 12), text, {
       fontSize: '16px',

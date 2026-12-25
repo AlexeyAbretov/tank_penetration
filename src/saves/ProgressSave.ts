@@ -15,7 +15,7 @@ import { napalmRules } from '@/abilities/napalm/napalmRules';
 import { RocketSalvo } from '@/entities/RocketSalvo';
 import { Tank } from '@/entities/tank/Tank';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
-import { requiredInt } from './requiredInt';
+import { requiredInt, requiredNumber } from './requiredInt';
 
 const CAMPAIGN_KEY = 'tank-penetration-progress:v1';
 const SCORE_MAX = 100_000_000;
@@ -302,7 +302,7 @@ function parseProgress(value: unknown): SavedProgress | null {
   }
   return {
     version: 1,
-    score: requiredInt(value.score, 0, SCORE_MAX) ?? 0,
+    score: requiredNumber(value.score, 0, SCORE_MAX) ?? 0,
     awaitingShop: value.awaitingShop === true,
     victory: value.awaitingShop === true && value.victory === true,
     coins: requiredInt(value.coins, 0, LEVEL_MAX) ?? 0,

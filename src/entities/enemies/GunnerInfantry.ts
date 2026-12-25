@@ -126,7 +126,7 @@ export class GunnerInfantry extends RangedEnemy {
     const extra = Math.floor(Math.max(0, wave) / GunnerInfantry.burstEvery);
     return Math.min(GunnerInfantry.burstMax, GunnerInfantry.burstMin + extra);
   }
-  // Медленнее пули пикапа, но урон выше.
+  // Медленнее пули пикапа. Урон одной пули тот же.
   static readonly shotSpeed = 420;
 
   // Рубеж остановки. 640 — центр поля шириной 1280.
@@ -135,7 +135,7 @@ export class GunnerInfantry extends RangedEnemy {
   protected override readonly burstGap = GunnerInfantry.burstGap;
   protected readonly bulletSpeed = GunnerInfantry.shotSpeed;
   // База выстрела. Прибавку волны добавляет предок.
-  protected readonly shotDamage = 4;
+  protected readonly shotDamage = 2;
   // Стойка стрельбы: тело без винтовки. Пока идёт, в кадрах шага ствол уже нарисован.
   protected readonly idleTexture = GunnerInfantry.aimKey;
   protected readonly muzzle = GunnerInfantry.muzzleOffset;

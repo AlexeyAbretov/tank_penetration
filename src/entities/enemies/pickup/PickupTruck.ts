@@ -123,7 +123,7 @@ export class PickupTruck extends RangedEnemy {
   protected override readonly burstCount = PickupTruck.burstCount;
   protected override readonly burstGap = PickupTruck.burstGap;
   protected readonly bulletSpeed = PickupTruck.shotSpeed;
-  // Слабее винтовки стрелка, но выстрелов много. Прибавку волны добавляет предок.
+  // Тот же урон пули, что у стрелка, но выстрелов больше. Прибавку волны добавляет предок.
   protected readonly shotDamage = 2;
   // На рубеже кузов без пулемёта. Пока едет, ствол уже нарисован в кадрах колёс.
   protected readonly idleTexture = 'pickup-aim';
