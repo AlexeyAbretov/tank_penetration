@@ -1,10 +1,10 @@
-// Пикап, багги, вертолёт, тяжёлый танк и БТР держат фигуру силуэта: один прямоугольник оставлял воздух над капотом,
-// перед носом, под винтом, над лбом танка и между колёсами БТР, и луч крита обрывался далеко от корпуса.
+// Пикап, багги, вертолёт, тяжёлый танк, БТР и САУ держат фигуру силуэта: один прямоугольник оставлял воздух над капотом,
+// перед носом, под винтом, над лбом танка, между колёсами БТР и под стволом САУ, и луч крита обрывался далеко от корпуса.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from '../load.mjs';
 
-const { PickupTruck, RocketBuggy, Helicopter, HeavyTank, Btr } = await load('./tests/gameFixture.mjs');
+const { PickupTruck, RocketBuggy, Helicopter, HeavyTank, Btr, Howitzer } = await load('./tests/gameFixture.mjs');
 const { hitAlong, unitHitbox } = await load('./src/systems/combat/unitHit.ts');
 const { resolveShellHits } = await load('./src/systems/combat/resolveShellHits.ts');
 const { critBeamReach } = await load('./src/systems/combat/critBeamReach.ts');
@@ -300,6 +300,58 @@ test('снаряд над носом БТР и между колёсами пр�
   const reach = critBeamReach(100, hull.y, 0, 600, [unitHitbox(unit)]);
   const nose = Math.min(...parts
     .filter((part) => part.top <= hull.y && part.bottom >= hull.y)
+    .map((part) => part.left));
+  assert.ok(Math.abs(100 + reach - nose) < 1e-6);
+});
+
+test('САУ держит ступени ствола, рубку, скос корпуса и гусеницу', () => {
+  const unit = placed(Howitzer, Howitzer.placed, Howitzer.placed.scale);
+  const parts = unit.hitRects();
+  assert.equal(parts.length, Howitzer.hitParts.length);
+  for (let i = 0; i < parts.length; i += 1) {
+    const fit = Howitzer.hitParts[i];
+    const left = unit.x + (fit.bodyX - unit.originX * Howitzer.frame.w) * unit.scaleX;
+    const top = unit.y + (fit.bodyY - unit.originY * Howitzer.frame.h) * unit.scaleY;
+    assert.ok(Math.abs(parts[i].left - left) < 1e-6);
+    assert.ok(Math.abs(parts[i].top - top) < 1e-6);
+    assert.ok(Math.abs(parts[i].right - (left + fit.bodyW * unit.scaleX)) < 1e-6);
+    assert.ok(Math.abs(parts[i].bottom - (top + fit.bodyH * unit.scaleY)) < 1e-6);
+  }
+  const box = unitHitbox(unit);
+  assert.equal('rects' in box, true);
+});
+
+test('снаряд под стволом САУ и над носом корпуса проходит мимо фигуры, луч крита встаёт у рубки', () => {
+  const unit = placed(Howitzer, Howitzer.placed, Howitzer.placed.scale);
+  const frame = Howitzer.frame;
+  const underBarrel = spritePoint(unit, frame, 70, 40);
+  const underLowerBarrel = spritePoint(unit, frame, 100, 50);
+  const aboveHull = spritePoint(unit, frame, 80, 62);
+  const muzzle = spritePoint(unit, frame, 52, 14);
+  const barrel = spritePoint(unit, frame, 80, 32);
+  const casemate = spritePoint(unit, frame, 160, 68);
+  const hull = spritePoint(unit, frame, 140, 88);
+  const track = spritePoint(unit, frame, 140, 104);
+  const parts = unit.hitRects();
+  assert.equal(covers(parts, underBarrel), false);
+  assert.equal(covers(parts, underLowerBarrel), false);
+  assert.equal(covers(parts, aboveHull), false);
+  assert.equal(covers(parts, muzzle), true);
+  assert.equal(covers(parts, barrel), true);
+  assert.equal(covers(parts, casemate), true);
+  assert.equal(covers(parts, hull), true);
+  assert.equal(covers(parts, track), true);
+  assert.equal(hitAlong({ x0: underBarrel.x, y0: underBarrel.y - 8, x1: underBarrel.x, y1: underBarrel.y + 4 }, unit, 46), null);
+  const along = hitAlong({ x0: 100, y0: casemate.y, x1: 700, y1: casemate.y }, unit, 46);
+  assert.equal(along !== null && along > 0 && along < 1, true);
+  const hits = resolveShellHits(
+    { x0: 100, y0: casemate.y, x1: 700, y1: casemate.y },
+    [unitHitbox(unit)],
+  );
+  assert.equal(hits.length, 1);
+  const reach = critBeamReach(100, casemate.y, 0, 600, [unitHitbox(unit)]);
+  const nose = Math.min(...parts
+    .filter((part) => part.top <= casemate.y && part.bottom >= casemate.y)
     .map((part) => part.left));
   assert.ok(Math.abs(100 + reach - nose) < 1e-6);
 });

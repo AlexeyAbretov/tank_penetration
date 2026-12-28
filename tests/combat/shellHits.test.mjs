@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from '../load.mjs';
 
-const { ShellCombat, EnemyUnit, Helicopter, DroneCarrier, HeavyTank, Btr, PickupTruck, RocketBuggy, Physics, StrikeDrone } = await load('./tests/gameFixture.mjs');
+const { ShellCombat, EnemyUnit, Helicopter, DroneCarrier, HeavyTank, Btr, Howitzer, PickupTruck, RocketBuggy, Physics, StrikeDrone } = await load('./tests/gameFixture.mjs');
 const { resolveShellHits, shellExit } = await load('./src/systems/combat/resolveShellHits.ts');
 
 const soldier = (x, radius = EnemyUnit.shellHitRadius, name = 'солдат', y = 0) => ({ name, x, y, radius });
@@ -521,4 +521,27 @@ test('фигура БТР закрывает башенку, корпус и к�
   assert.equal(covers(at(99, 93)), false);
   const muzzle = Btr.gunHitRects(unit.x, unit.y, Btr.scale, 0)[0];
   assert.equal(covers({ x: (muzzle.left + muzzle.right) / 2, y: (muzzle.top + muzzle.bottom) / 2 }), true);
+});
+
+test('фигура САУ закрывает ступени ствола, рубку, скос корпуса и гусеницу', () => {
+  const placed = Howitzer.placed;
+  const unit = Object.assign(Object.create(Howitzer.prototype), {
+    x: 400, y: 300,
+    originX: placed.originX, originY: placed.originY,
+    scaleX: placed.scale, scaleY: placed.scale,
+  });
+  const parts = unit.hitRects();
+  const at = (fx, fy) => ({
+    x: unit.x + (fx - placed.originX * Howitzer.frame.w) * placed.scale,
+    y: unit.y + (fy - placed.originY * Howitzer.frame.h) * placed.scale,
+  });
+  const covers = (point) => parts.some((rect) => (
+    point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom
+  ));
+  for (const [fx, fy] of [[52, 14], [80, 32], [160, 68], [140, 88], [140, 104]]) {
+    assert.equal(covers(at(fx, fy)), true);
+  }
+  assert.equal(covers(at(70, 40)), false);
+  assert.equal(covers(at(100, 50)), false);
+  assert.equal(covers(at(80, 62)), false);
 });

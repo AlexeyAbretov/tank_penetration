@@ -133,11 +133,31 @@ export class Howitzer extends EnemyUnit {
   static readonly exhaustPort = { x: 205, y: 89 };
   // Крупнее гильзы танка игрока: болванка толще, дуга ленивее.
   static readonly shellCasing = { scale: 2, heft: 3 };
+  // Ступени поднятого ствола, рубка, скос корпуса и гусеница.
+  // Один прямоугольник ствола оставлял воздух под трубой, один прямоугольник корпуса — воздух над носом.
   static readonly hitParts = [
-    { bodyX: 47, bodyY: 11, bodyW: 78, bodyH: 28 },
-    { bodyX: 96, bodyY: 36, bodyW: 116, bodyH: 28 },
-    { bodyX: 70, bodyY: 58, bodyW: 142, bodyH: 36 },
-    { bodyX: 50, bodyY: 94, bodyW: 162, bodyH: 24 },
+    { bodyX: 48, bodyY: 11, bodyW: 14, bodyH: 6 },
+    { bodyX: 47, bodyY: 17, bodyW: 21, bodyH: 4 },
+    { bodyX: 50, bodyY: 21, bodyW: 25, bodyH: 4 },
+    { bodyX: 62, bodyY: 25, bodyW: 21, bodyH: 4 },
+    { bodyX: 69, bodyY: 29, bodyW: 22, bodyH: 4 },
+    { bodyX: 76, bodyY: 33, bodyW: 23, bodyH: 4 },
+    { bodyX: 83, bodyY: 37, bodyW: 23, bodyH: 4 },
+    { bodyX: 91, bodyY: 41, bodyW: 25, bodyH: 4 },
+    { bodyX: 98, bodyY: 45, bodyW: 30, bodyH: 4 },
+    { bodyX: 105, bodyY: 49, bodyW: 30, bodyH: 4 },
+    { bodyX: 110, bodyY: 53, bodyW: 35, bodyH: 4 },
+    { bodyX: 116, bodyY: 57, bodyW: 32, bodyH: 3 },
+    { bodyX: 173, bodyY: 57, bodyW: 29, bodyH: 3 },
+    { bodyX: 118, bodyY: 60, bodyW: 36, bodyH: 3 },
+    { bodyX: 150, bodyY: 60, bodyW: 59, bodyH: 3 },
+    { bodyX: 122, bodyY: 63, bodyW: 89, bodyH: 13 },
+    { bodyX: 107, bodyY: 76, bodyW: 12, bodyH: 2 },
+    { bodyX: 127, bodyY: 76, bodyW: 85, bodyH: 2 },
+    { bodyX: 88, bodyY: 78, bodyW: 124, bodyH: 3 },
+    { bodyX: 62, bodyY: 81, bodyW: 150, bodyH: 6 },
+    { bodyX: 49, bodyY: 87, bodyW: 164, bodyH: 7 },
+    { bodyX: 48, bodyY: 94, bodyW: 165, bodyH: 24 },
   ] as const;
 
   readonly coinReward: number;
