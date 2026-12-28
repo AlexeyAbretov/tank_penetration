@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { inflateSync } from 'node:zlib';
 import { load } from '../load.mjs';
 
 const { createBattlefield, preloadBattlefield } = await load('./src/gfx/battlefield.ts');
@@ -427,6 +428,118 @@ test('Эскиз кампании меняется на волне после б
   assert.equal(campaignFieldStage(100), 9);
   assert.equal(campaignFieldStage(101), 10);
   assert.equal(campaignFieldStage(120), 10);
+});
+
+test('После волны САУ эскиз кладёт останки и продолжает колеи на широком поле', async () => {
+  const sheet = frame('assets/field/field-studies.png');
+  assert.deepEqual(sheet, { width: 2048, height: 1536 });
+  const decode = (path) => {
+    const buf = readFileSync(path);
+    const width = buf.readUInt32BE(16);
+    const height = buf.readUInt32BE(20);
+    const chunks = [];
+    for (let off = 8; off < buf.length; ) {
+      const len = buf.readUInt32BE(off);
+      if (buf.toString('ascii', off + 4, off + 8) === 'IDAT') chunks.push(buf.subarray(off + 8, off + 8 + len));
+      off += 12 + len;
+    }
+    const raw = inflateSync(Buffer.concat(chunks));
+    const stride = width * 4;
+    const data = Buffer.alloc(width * height * 4);
+    let src = 0;
+    let prev = Buffer.alloc(stride);
+    for (let y = 0; y < height; y += 1) {
+      const filter = raw[src];
+      src += 1;
+      const row = Buffer.from(raw.subarray(src, src + stride));
+      src += stride;
+      for (let i = 0; i < stride; i += 1) {
+        const a = i >= 4 ? row[i - 4] : 0;
+        const b = prev[i];
+        const c = i >= 4 ? prev[i - 4] : 0;
+        if (filter === 1) row[i] = (row[i] + a) & 255;
+        else if (filter === 2) row[i] = (row[i] + b) & 255;
+        else if (filter === 3) row[i] = (row[i] + Math.floor((a + b) / 2)) & 255;
+        else if (filter === 4) {
+          const pa = Math.abs(b - c);
+          const pb = Math.abs(a - c);
+          const pc = Math.abs(a + b - 2 * c);
+          row[i] = (row[i] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 255;
+        }
+      }
+      row.copy(data, y * stride);
+      prev = row;
+    }
+    return { width, height, data };
+  };
+  const sheetPx = decode('public/assets/field/field-studies.png');
+  const wreck = decode('public/assets/enemies/howitzer/howitzer-wreck.png');
+  const colors = new Set();
+  for (let i = 0; i < wreck.data.length; i += 4) {
+    if (wreck.data[i + 3] > 16) colors.add(`${wreck.data[i]},${wreck.data[i + 1]},${wreck.data[i + 2]}`);
+  }
+  let debris = 0;
+  for (let y = 0; y < 256; y += 1) {
+    for (let x = 0; x < 280; x += 1) {
+      const i = ((5 * 256 + y) * sheetPx.width + x) * 4;
+      if (sheetPx.data[i + 3] <= 16) continue;
+      if (colors.has(`${sheetPx.data[i]},${sheetPx.data[i + 1]},${sheetPx.data[i + 2]}`)) debris += 1;
+    }
+  }
+  // Целый остов дал бы больше восьми тысяч пикселей. На эскизе остаются ствол и обломок башни.
+  assert.ok(debris > 400 && debris < 4000);
+  const frameAt = (n, x, y) => {
+    const i = ((Math.floor(n / 4) * 256 + y) * sheetPx.width + (n % 4) * 512 + x) * 4;
+    return [sheetPx.data[i], sheetPx.data[i + 1], sheetPx.data[i + 2], sheetPx.data[i + 3]];
+  };
+  let cover = 0;
+  let low = 0;
+  for (let y = 0; y < 256; y += 1) {
+    for (let x = 0; x < 512; x += 1) {
+      const pix = frameAt(20, x, y);
+      if (pix[3] <= 16) continue;
+      if (400 + y >= 558) low += 1;
+      if (!colors.has(`${pix[0]},${pix[1]},${pix[2]}`)) continue;
+      const bx = 512 + x - 768;
+      const by = 400 + y - 389;
+      if (bx >= 0 && by >= 0 && bx < 512 && by < 256 && frameAt(7, bx, by)[3] > 16) cover += 1;
+    }
+  }
+  // Ствол и обломок лежат левее останков БТР и выше ряда иконок.
+  assert.equal(cover, 0);
+  assert.equal(low, 0);
+
+  const { createFieldStages } = await load('./src/gfx/fieldStages.ts');
+  const images = [];
+  const scene = {
+    add: {
+      image(x, y, key, index) {
+        const image = {
+          x, y, key, index,
+          setOrigin() { return this; },
+          setDepth() { return this; },
+          destroy() {
+            const at = images.indexOf(this);
+            if (at >= 0) images.splice(at, 1);
+          },
+        };
+        images.push(image);
+        return image;
+      },
+    },
+    events: { once() {} },
+  };
+  const field = createFieldStages(scene, false);
+  const marks = () => images.map(image => [image.index, image.x, image.y]);
+  field.setWave(50);
+  assert.equal(marks().some(mark => mark[0] === 20), false);
+  field.setWave(51);
+  assert.deepEqual(marks().find(mark => mark[0] === 20), [20, 512, 400]);
+  assert.deepEqual(marks().find(mark => mark[0] === 21), [21, 1024, 400]);
+  field.resize(1800);
+  assert.deepEqual(marks().filter(mark => mark[0] === 21).map(mark => [mark[1], mark[2]]), [[1024, 400], [1280, 400], [1792, 400]]);
+  field.setWave(50);
+  assert.equal(marks().some(mark => mark[0] === 20 || mark[0] === 21), false);
 });
 
 test('Кадры воронок сохраняют размеры для отступов и масштаба взрывов', () => {

@@ -1,7 +1,8 @@
 // Струя — лист из восьми кадров: выбросы с просветами, кладётся от среза и повторяется по лучу.
 // Костёр на конце струи — свой лист. Под дугой костров фотографическая выжженная полоса.
 // Огонь на юните — уменьшенные костры по контуру.
-// У пехоты они идут по задней части, у машины — по капоту. Над ними поднимается дым.
+// У пехоты они идут по задней части, у машины — по капоту, у САУ — по башне и корпусу.
+// Над ними поднимается дым.
 
 import Phaser from 'phaser';
 import { setTextureFilter } from './textureFilter';
@@ -10,9 +11,13 @@ import { smokePuffKey } from './smokePuff';
 type Point = { x: number; y: number };
 
 type Body = Phaser.GameObjects.Sprite & {
-  // Машина помечает капот. У пехоты поля нет: огонь садится на задний контур.
-  flameSeat?: 'hood';
+  // Машина помечает капот. САУ помечает башню и корпус: капот взял бы конец ствола.
+  // У пехоты поля нет: огонь садится на задний контур.
+  flameSeat?: 'hood' | 'hull';
 };
+
+type FramePixels = { data: Uint8ClampedArray; width: number; height: number };
+type FlameSeat = 'back' | 'hood' | 'hull';
 
 // Полуширина струи у среза и у дальнего конца.
 const STREAM_MUZZLE = 16;
@@ -476,24 +481,25 @@ export class BurnEffect {
   private readonly smoke: Phaser.GameObjects.Particles.ParticleEmitter;
 
   constructor(scene: Phaser.Scene, private readonly unit: Body) {
-    const hood = unit.flameSeat === 'hood';
-    this.tongues = tonguesAt(scene, hood ? 3 : 4);
-    this.smoke = burnSmokeAt(scene, unit.x, unit.y, hood);
+    const roof = vehicleRoof(unit);
+    this.tongues = tonguesAt(scene, tongueCount(unit));
+    this.smoke = burnSmokeAt(scene, unit.x, unit.y, roof);
   }
 
   // Языки едут вместе с юнитом: основание на контуре, верх клонится наружу.
   follow(leftMs: number): void {
-    const hood = this.unit.flameSeat === 'hood';
-    const seats = pick(contour(this.unit, hood ? 'hood' : 'back'), Math.max(1, this.tongues.length));
+    const roof = vehicleRoof(this.unit);
+    const seats = pick(contour(this.unit, this.unit.flameSeat ?? 'back'), Math.max(1, this.tongues.length));
     this.tongues.forEach((tongue, index) => {
       const seat = seats[Math.min(index, seats.length - 1)];
-      const scale = (hood ? 0.58 : 0.46) + (index % 3) * 0.08 + Math.sin(leftMs * 0.02 + index * 1.7) * 0.04;
+      const scale = (roof ? 0.58 : 0.46) + (index % 3) * 0.08 + Math.sin(leftMs * 0.02 + index * 1.7) * 0.04;
       tongue.setPosition(seat.x, seat.y);
-      tongue.setRotation(hood ? -0.12 : 0.4);
+      tongue.setRotation(roof ? -0.12 : 0.4);
       tongue.setScale(scale);
     });
-    const anchor = seats[Math.min(hood ? 1 : 0, seats.length - 1)];
-    this.smoke.setPosition(anchor.x + (hood ? 0 : 8), anchor.y - (hood ? 16 : 6));
+    const smokeAt = this.unit.flameSeat === 'hull' ? 0 : roof ? 1 : 0;
+    const anchor = seats[Math.min(smokeAt, seats.length - 1)];
+    this.smoke.setPosition(anchor.x + (roof ? 0 : 8), anchor.y - (roof ? 16 : 6));
   }
 
   destroy(): void {
@@ -558,30 +564,50 @@ function pick(points: Point[], count: number): Point[] {
 const contourCache = new Map<string, Point[]>();
 const imageCache = new Map<string, ImageData>();
 
-// Точки контура в мире. Спина — правый край фигуры, капот — верх переда.
-function contour(unit: Body, seat: 'back' | 'hood'): Point[] {
+function vehicleRoof(unit: Body): boolean {
+  return unit.flameSeat === 'hood' || unit.flameSeat === 'hull';
+}
+
+function tongueCount(unit: Body): number {
+  if (unit.flameSeat === 'hood') {
+    return 3;
+  }
+  return 4;
+}
+
+// Точки контура кадра. Спина — правый край, капот — верх переда, корпус — башня и палуба.
+export function burnContour(pixels: FramePixels, seat: FlameSeat): Point[] {
+  if (seat === 'hood') {
+    return hoodEdge(pixels);
+  }
+  if (seat === 'hull') {
+    return hullEdge(pixels);
+  }
+  return backEdge(pixels);
+}
+
+// Точки контура в мире. Спина — правый край фигуры, капот — верх переда, корпус — крыша.
+function contour(unit: Body, seat: FlameSeat): Point[] {
   const key = `${unit.texture.key}:${unit.frame.name}:${seat}`;
   let local = contourCache.get(key);
   if (!local) {
-    local = seat === 'hood' ? hoodEdge(unit) : backEdge(unit);
+    const pixels = framePixels(unit);
+    local = pixels ? burnContour(pixels, seat) : [];
     contourCache.set(key, local);
   }
   if (local.length === 0) {
     return [{ x: unit.x, y: unit.y - unit.displayHeight * 0.55 }];
   }
-  const outward = seat === 'hood' ? 0 : 4;
-  const lift = seat === 'hood' ? 3 : 0;
+  const roof = seat !== 'back';
+  const outward = roof ? 0 : 4;
+  const lift = roof ? 3 : 0;
   return local.map((point) => ({
     x: worldX(unit, point.x) + outward,
     y: worldY(unit, point.y) - lift,
   }));
 }
 
-function backEdge(unit: Body): Point[] {
-  const pixels = framePixels(unit);
-  if (!pixels) {
-    return [];
-  }
+function backEdge(pixels: FramePixels): Point[] {
   const { data, width, height } = pixels;
   let minY = height;
   let maxY = 0;
@@ -618,11 +644,7 @@ function backEdge(unit: Body): Point[] {
   return edge;
 }
 
-function hoodEdge(unit: Body): Point[] {
-  const pixels = framePixels(unit);
-  if (!pixels) {
-    return [];
-  }
+function hoodEdge(pixels: FramePixels): Point[] {
   const { data, width, height } = pixels;
   let minX = width;
   let maxX = 0;
@@ -665,7 +687,77 @@ function hoodEdge(unit: Body): Point[] {
   return edge;
 }
 
-function framePixels(unit: Body): { data: Uint8ClampedArray; width: number; height: number } | null {
+// Башня — сплошной верх задней половины. Корпус — палуба под стволом, вторая непрозрачная полоса.
+function hullEdge(pixels: FramePixels): Point[] {
+  const { data, width, height } = pixels;
+  const turret: Point[] = [];
+  const deck: Point[] = [];
+  for (let x = 0; x < width; x += 1) {
+    const spans = opaqueRuns(data, width, height, x);
+    const upper = spans[0];
+    const lower = spans[1];
+    if (upper && upper.bottom - upper.top >= 40 && upper.top >= height * 0.4 && upper.top <= height * 0.55) {
+      turret.push({ x, y: upper.top });
+    }
+    if (lower && lower.bottom - lower.top >= 12 && lower.top < height * 0.75) {
+      deck.push({ x, y: lower.top });
+    }
+  }
+  const roof = sample(turret, 2);
+  const hull = sample(deck, 2);
+  const edge: Point[] = [];
+  const count = Math.max(roof.length, hull.length);
+  for (let index = 0; index < count; index += 1) {
+    if (roof[index]) {
+      edge.push(roof[index]);
+    }
+    if (hull[index]) {
+      edge.push(hull[index]);
+    }
+  }
+  return edge;
+}
+
+function opaqueRuns(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  x: number,
+): { top: number; bottom: number }[] {
+  const runs: { top: number; bottom: number }[] = [];
+  let top = -1;
+  for (let y = 0; y < height; y += 1) {
+    const solid = data[(y * width + x) * 4 + 3] > 32;
+    if (solid && top < 0) {
+      top = y;
+    }
+    if (!solid && top >= 0) {
+      runs.push({ top, bottom: y - 1 });
+      top = -1;
+    }
+  }
+  if (top >= 0) {
+    runs.push({ top, bottom: height - 1 });
+  }
+  return runs;
+}
+
+function sample(points: Point[], count: number): Point[] {
+  if (points.length === 0 || count < 1) {
+    return [];
+  }
+  if (points.length <= count) {
+    return points;
+  }
+  const chosen: Point[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const at = Math.round(((points.length - 1) * index) / (count - 1));
+    chosen.push(points[at]);
+  }
+  return chosen;
+}
+
+function framePixels(unit: Body): FramePixels | null {
   const image = sourceImage(unit.texture);
   if (!image) {
     return null;

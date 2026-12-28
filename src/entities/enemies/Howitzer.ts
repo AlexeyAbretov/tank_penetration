@@ -1,0 +1,558 @@
+// САУ впервые выходит на 50-й волне. С 60-й одна машина может стоять рядом с любыми другими боссами.
+// Цельный спрайт, ствол уже поднят и не крутится. Цикл: выезд на рубеж справа, выстрел сразу по дуге,
+// пауза 1 с, отход за правый край и новый въезд на другой высоте.
+// Гусеница оставляет две колеи на текущей высоте. После отхода за край они гаснут.
+// При гибели колеи держатся, пока виден остов, и гаснут уже после него.
+// Ход пока на одном кадре. При гибели остаётся сгоревший остов.
+
+import Phaser, { type Scene } from 'phaser';
+import { enemyHasteOf, GAME } from '@/gameConfig';
+import { blastAlong } from '@/gfx/blastAlong';
+import { ensureShellBurst, preloadShellBurst } from '@/gfx/shellBurst';
+import { setTextureFilter } from '@/gfx/textureFilter';
+import { ensureTrackRut, trackRutFadeMs, trackRutKey } from '@/gfx/trackRut';
+import { wreckSmokeAt } from '@/gfx/wreckSmoke';
+import { playArtilleryShot } from '@/sounds/BoomSounds';
+import type { WorldPoint } from '@/types/WorldPoint';
+import { HowitzerShell } from '../projectiles/HowitzerShell';
+import { EnemyUnit } from './EnemyUnit';
+
+type Phase = 'in' | 'pause' | 'out';
+
+type RutPass = {
+  y: number;
+  left: number;
+  right: number;
+  ribbons: Phaser.GameObjects.TileSprite[];
+};
+
+export class Howitzer extends EnemyUnit {
+  override bossPhase: 'approach' | 'attack' = 'approach';
+
+  override get bossAttacking(): boolean {
+    return this.bossPhase === 'attack';
+  }
+
+  override get wavePushFraction(): number {
+    return 0.4;
+  }
+
+  override mechanical(): boolean {
+    return true;
+  }
+
+  // Смешение начинается со следующей босс-волны после знакомства.
+  // planWave сравнивает это число со сдвинутой шкалой: 60-я считается как 20-я.
+  static readonly debutWave = 20;
+  static readonly baseHp = 500;
+  static readonly shotDamage = 15;
+  // После выстрела стоит 1 с и только потом откатывается. На рубеже перед выстрелом не ждёт.
+  static readonly fireDelay = 1000;
+  static readonly coinReward = 200;
+  static readonly scoreReward = 200;
+  static readonly cruise = 46;
+  // Корма на 6 px внутри текущего правого края. Нос смотрит влево, к танку.
+  // Край читается каждый кадр: сузившееся окно не оставляет машину за кадром.
+  static get holdX(): number {
+    const fit = Howitzer.placed;
+    return GAME.width - Howitzer.frame.w * (1 - fit.originX) * fit.scale - 6;
+  }
+  // Нос смотрит влево. Отход кончается, когда дуло уже за правым краем, а не когда за край ушла только ось.
+  static get offscreenX(): number {
+    return GAME.width + Howitzer.frame.w * Howitzer.placed.originX * Howitzer.placed.scale;
+  }
+  // Центр иконок способностей на 48 px выше баннера, картинка 64 px.
+  // Подошва на origin. Зазор 16 px держит гусеницу чуть выше верхнего края круга.
+  static get laneFloor(): number {
+    return GAME.bannerY - 48 - 32 - 16;
+  }
+  // Волна может поставить ниже этой линии. Тогда машина встаёт на нижнюю границу.
+  static seatY(y: number): number {
+    return Math.min(y, Howitzer.laneFloor);
+  }
+  static get lanes(): readonly number[] {
+    return [196, 292, 388, Howitzer.laneFloor];
+  }
+
+  static readonly textureKey = 'howitzer';
+  static readonly corpseKey = 'howitzer-wreck';
+  static readonly flashKey = 'howitzer-shot';
+  static readonly imagePath = 'assets/enemies/howitzer/howitzer.png';
+  static readonly wreckPath = 'assets/enemies/howitzer/howitzer-wreck.png';
+  static readonly flashPath = 'assets/enemies/howitzer/howitzer-shot.png';
+  static readonly flashFrame = { w: 414, h: 328 };
+  static readonly flashFrames = 6;
+  static readonly flashFps = 10;
+  static readonly flashAnim = 'howitzer-shot';
+  // Яркое ядро первого кадра. Вспышка садится этой точкой на дульный срез.
+  static readonly flashOrigin = { x: 294 / 414, y: 156 / 328 };
+  // Кадр крупный. 0.28 сажает вспышку на ствол, не закрывая полполя.
+  static readonly flashScale = 0.28;
+
+  static readonly frame = { w: 256, h: 128 };
+  // Подошва гусеницы на строке 117. Масштаб поднимает крышу над каской солдата.
+  static readonly placed = {
+    scale: 1.35,
+    originX: 132 / 256,
+    originY: 117 / 128,
+    bodyW: 166,
+    bodyH: 78,
+    bodyX: 48,
+    bodyY: 36,
+  };
+  // Остов на том же холсте, подошва на строке 118.
+  static readonly wreckFit = { originX: 132 / 256, originY: 118 / 128, scale: 1 };
+  // Контакт гусеницы с землёй. Перед ленты выше подошвы, колея начинается с точки касания.
+  // На строке 117 непрозрачный ход идёт с 79 по 188.
+  static readonly trackBand = { x: 79, y: 94, w: 110, h: 13 };
+  // Верх гусеницы. Подошва — строка origin, 117.
+  static readonly rutTop = 96;
+  static readonly rutSole = 117;
+  static readonly wreckFlame = { x: 150, y: 48 };
+  static readonly wreckMs = 5000;
+  static readonly deathBlasts = 4;
+  // Дульный срез и казённик на кадре. Угол ствола задаёт поворот вспышки.
+  static readonly muzzle = { x: 50, y: 16 };
+  static readonly breech = { x: 120, y: 58 };
+  static readonly hitParts = [
+    { bodyX: 47, bodyY: 11, bodyW: 78, bodyH: 28 },
+    { bodyX: 96, bodyY: 36, bodyW: 116, bodyH: 28 },
+    { bodyX: 70, bodyY: 58, bodyW: 142, bodyH: 36 },
+    { bodyX: 50, bodyY: 94, bodyW: 162, bodyH: 24 },
+  ] as const;
+
+  readonly coinReward: number;
+  readonly reachesBase = false;
+  readonly contactDamage = 0;
+  override readonly hitRadius = 96 * Howitzer.placed.scale;
+  // Капот взял бы конец поднятого ствола. Огонь распределяется по башне и корпусу.
+  readonly flameSeat = 'hull' as const;
+
+  private readonly shots: Phaser.Physics.Arcade.Group;
+  private readonly fireTarget: WorldPoint;
+  private phase: Phase = 'in';
+  private pauseLeft = Howitzer.fireDelay;
+  private smoke?: Phaser.GameObjects.Particles.ParticleEmitter;
+  // Колеи текущего проезда. Отход за край гасит их сразу. Гибель держит их до снятия остова.
+  private rutPasses: RutPass[] = [];
+
+  static preload(scene: Scene): void {
+    scene.load.image(this.textureKey, this.imagePath);
+    scene.load.image(this.corpseKey, this.wreckPath);
+    scene.load.image(HowitzerShell.textureKey, HowitzerShell.imagePath);
+    preloadShellBurst(scene);
+    scene.load.spritesheet(this.flashKey, this.flashPath, {
+      frameWidth: this.flashFrame.w,
+      frameHeight: this.flashFrame.h,
+    });
+  }
+
+  static ensureTextures(scene: Scene): void {
+    for (const key of [this.textureKey, this.corpseKey, HowitzerShell.textureKey, this.flashKey]) {
+      if (!scene.textures.exists(key)) {
+        continue;
+      }
+      setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
+    }
+    ensureShellBurst(scene);
+    if (scene.anims.exists('howitzer-hold')) {
+      scene.anims.remove('howitzer-hold');
+    }
+    if (scene.textures.exists(this.textureKey)) {
+      scene.anims.create({
+        key: 'howitzer-hold',
+        frames: [{ key: this.textureKey }],
+        frameRate: 1,
+        repeat: -1,
+      });
+    }
+    if (scene.textures.exists(this.flashKey) && !scene.anims.exists(this.flashAnim)) {
+      scene.anims.create({
+        key: this.flashAnim,
+        frames: scene.anims.generateFrameNumbers(this.flashKey, {
+          start: 0,
+          end: this.flashFrames - 1,
+        }),
+        frameRate: this.flashFps,
+        repeat: 0,
+      });
+    }
+  }
+
+  constructor(
+    scene: Phaser.Scene,
+    x: number,
+    y: number,
+    hp: number,
+    shots: Phaser.Physics.Arcade.Group,
+    fireTarget: WorldPoint,
+    slot = 0,
+    coins = Howitzer.coinReward,
+    score = Howitzer.scoreReward,
+  ) {
+    super(scene, x, y, hp, Howitzer.textureKey, 'howitzer-hold', 0xc4a15a);
+    this.shots = shots;
+    this.fireTarget = fireTarget;
+    this.slot = Math.max(0, Math.floor(slot));
+    this.coinReward = coins;
+    this.scoreReward = score;
+    const fit = Howitzer.placed;
+    this.setScale(fit.scale);
+    this.setOrigin(fit.originX, fit.originY);
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    body.setSize(fit.bodyW, fit.bodyH);
+    body.setOffset(fit.bodyX, fit.bodyY);
+    this.hpBarWidth = Math.round(78 * fit.scale);
+    this.syncBar();
+    this.once('destroy', () => {
+      this.smoke?.destroy();
+      this.releaseRuts();
+    });
+  }
+
+  override preUpdate(time: number, delta: number): void {
+    super.preUpdate(time, delta);
+    // Живая машина кладёт колею и стоя, и на паузе: после загрузки путь от правого края уже известен.
+    if (this.active && !this.outOfCombat) {
+      this.layRuts();
+    }
+  }
+
+  // Колея, ушедшая за новый край, сжимается вместе с полем.
+  override followWidth(previous: number): void {
+    if (previous > GAME.width) {
+      for (const pass of this.rutPasses) {
+        if (pass.left > GAME.width) {
+          pass.left *= GAME.width / previous;
+        }
+        if (pass.right > GAME.width) {
+          pass.right *= GAME.width / previous;
+        }
+      }
+    }
+    super.followWidth(previous);
+  }
+
+  override hitRect(): { left: number; top: number; right: number; bottom: number } {
+    return Howitzer.unionRects(this.hitRects());
+  }
+
+  override hitRects(): readonly { left: number; top: number; right: number; bottom: number }[] {
+    return Howitzer.hitParts.map((part) => this.rectFromFit(Howitzer.frame, part));
+  }
+
+  override ionSole(): number {
+    const rect = this.hitRect();
+    return (rect.right - rect.left) / 2;
+  }
+
+  override march(): void {
+    this.phase = 'in';
+    this.syncPace();
+  }
+
+  override syncPace(): void {
+    if (this.outOfCombat) {
+      return;
+    }
+    const body = this.body as Phaser.Physics.Arcade.Body | null;
+    if (!body?.enable) {
+      return;
+    }
+    if (this.held()) {
+      body.setVelocityX(0);
+      return;
+    }
+    const haste = enemyHasteOf(this.scene.registry);
+    if (this.phase === 'in') {
+      body.setVelocityX(-Howitzer.cruise * haste);
+      return;
+    }
+    if (this.phase === 'out') {
+      body.setVelocityX(Howitzer.cruise * haste);
+      return;
+    }
+    body.setVelocityX(0);
+  }
+
+  protected override resumeMarch(): void {
+    this.syncPace();
+  }
+
+  protected override act(delta: number): void {
+    if (this.phase === 'in') {
+      if (this.x > Howitzer.holdX) {
+        this.syncPace();
+        return;
+      }
+      this.body?.stop();
+      this.anims.stop();
+      this.setTexture(Howitzer.textureKey);
+      this.shoot();
+      this.bossPhase = 'attack';
+      this.phase = 'pause';
+      this.pauseLeft = Howitzer.fireDelay;
+      this.syncPace();
+      return;
+    }
+    if (this.phase === 'pause') {
+      this.pauseLeft -= delta * enemyHasteOf(this.scene.registry);
+      if (this.pauseLeft > 0) {
+        return;
+      }
+      this.phase = 'out';
+      this.syncPace();
+      return;
+    }
+    if (this.x < Howitzer.offscreenX) {
+      this.syncPace();
+      return;
+    }
+    this.relocate();
+  }
+
+  protected override corpseTexture(): string | null {
+    return Howitzer.corpseKey;
+  }
+
+  protected override prepareSever(): void {
+    if (!this.scene.textures.exists(Howitzer.corpseKey)) {
+      return;
+    }
+    this.setTexture(Howitzer.corpseKey);
+    this.seatWreck();
+  }
+
+  protected override severGear(): readonly Phaser.GameObjects.Image[] {
+    return [];
+  }
+
+  protected override severGround(): number | null {
+    return null;
+  }
+
+  override kill(blastAt?: WorldPoint): void {
+    const wasAlive = !this.outOfCombat;
+    super.kill(blastAt);
+    if (wasAlive && this.active && this.texture.key === Howitzer.corpseKey) {
+      this.seatWreck();
+    }
+  }
+
+  protected override onDie(slain: boolean): void {
+    if (slain) {
+      this.holdRutsForWreck();
+    }
+    if (!slain) {
+      return;
+    }
+    if (this.texture.key === Howitzer.corpseKey) {
+      this.seatWreck();
+    }
+    blastAlong(this.scene, this, Howitzer.deathBlasts);
+    const at = this.wreckPoint();
+    this.smoke = wreckSmokeAt(this.scene, at.x, at.y, this.scaleX);
+    this.scene.time.delayedCall(Howitzer.wreckMs, () => {
+      if (this.smoke?.scene) {
+        this.smoke.destroy();
+      }
+    });
+  }
+
+  private shoot(): void {
+    const muzzle = this.muzzlePoint();
+    const shell = new HowitzerShell(this.scene, muzzle.x, muzzle.y, Howitzer.shotDamage);
+    this.shots.add(shell);
+    shell.launchArc(muzzle, this.fireTarget);
+    playArtilleryShot(this.scene);
+    this.flashAt(muzzle);
+  }
+
+  private flashAt(muzzle: WorldPoint): void {
+    if (!this.scene.textures.exists(Howitzer.flashKey) || !this.scene.anims.exists(Howitzer.flashAnim)) {
+      return;
+    }
+    const flash = this.scene.add.sprite(muzzle.x, muzzle.y, Howitzer.flashKey);
+    flash.setOrigin(Howitzer.flashOrigin.x, Howitzer.flashOrigin.y);
+    flash.setRotation(this.barrelAngle());
+    flash.setScale(Howitzer.flashScale * this.scaleX);
+    flash.setDepth(20);
+    flash.play(Howitzer.flashAnim);
+    flash.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => flash.destroy());
+  }
+
+  // Ноль — ствол смотрит строго влево. Поднятый ствол даёт отрицательный угол.
+  private barrelAngle(): number {
+    const muzzle = Howitzer.muzzle;
+    const breech = Howitzer.breech;
+    return Phaser.Math.Angle.Wrap(
+      Math.atan2(muzzle.y - breech.y, muzzle.x - breech.x) - Math.PI,
+    );
+  }
+
+  private muzzlePoint(): WorldPoint {
+    const fit = Howitzer.placed;
+    const muzzle = Howitzer.muzzle;
+    return {
+      x: this.x + (muzzle.x - fit.originX * Howitzer.frame.w) * this.scaleX,
+      y: this.y + (muzzle.y - fit.originY * Howitzer.frame.h) * this.scaleY,
+    };
+  }
+
+  private relocate(): void {
+    // Машина уже за краем. След прошлого проезда гаснет до новой высоты.
+    this.fadeRuts();
+    const next = Howitzer.lanes.find((lane) => Math.abs(lane - this.y) > 40)
+      ?? Howitzer.lanes[0];
+    const pick = Howitzer.lanes[Phaser.Math.Between(0, Howitzer.lanes.length - 1)] ?? next;
+    const lane = Math.abs(pick - this.y) > 40 ? pick : next;
+    this.setY(lane);
+    this.setX(Howitzer.offscreenX);
+    const body = this.body as Phaser.Physics.Arcade.Body | null;
+    if (body) {
+      body.reset(this.x, this.y);
+    }
+    this.phase = 'in';
+    this.syncPace();
+  }
+
+  private seatWreck(): void {
+    const fit = Howitzer.wreckFit;
+    this.setOrigin(fit.originX, fit.originY);
+    this.setScale(Howitzer.placed.scale * fit.scale);
+  }
+
+  private wreckPoint(): { x: number; y: number } {
+    const frame = Howitzer.frame;
+    const fit = Howitzer.wreckFit;
+    const flame = Howitzer.wreckFlame;
+    return {
+      x: this.x + (flame.x - fit.originX * frame.w) * this.scaleX,
+      y: this.y + (flame.y - fit.originY * frame.h) * this.scaleY,
+    };
+  }
+
+  // Обе колеи на всю длину ленты. Полоса растёт в обе стороны проезда и не стирается на отходе.
+  // Когда машина ушла за край, relocate гасит эту пару.
+  private layRuts(): void {
+    ensureTrackRut(this.scene, Howitzer.trackBand.h);
+    const front = this.trackFront();
+    const rear = this.trackRear();
+    const lanes = this.rutLanes();
+    let pass = this.rutPasses.find((item) => Math.abs(item.y - this.y) < 4);
+    if (!pass) {
+      const right = Math.max(rear, GAME.width);
+      pass = {
+        y: this.y,
+        left: front,
+        // После загрузки машина уже на поле. След дорисовывается от правого края.
+        right,
+        ribbons: lanes.map((y) => this.rutRibbonAt(front, y, Math.max(Howitzer.trackBand.w * this.scaleX, right - front))),
+      };
+      this.rutPasses.push(pass);
+    }
+    pass.left = Math.min(pass.left, front);
+    pass.right = Math.max(pass.right, rear);
+    const width = Math.max(Howitzer.trackBand.w * this.scaleX, pass.right - pass.left);
+    pass.ribbons.forEach((ribbon, i) => {
+      ribbon.setPosition(pass.left, lanes[i] ?? ribbon.y);
+      ribbon.setSize(width, Howitzer.trackBand.h);
+      // Левый край едет с пройденным путём, рисунок на земле стоит.
+      ribbon.tilePositionX = pass.left;
+    });
+  }
+
+  private rutLanes(): number[] {
+    return [this.trackRow(Howitzer.rutTop), this.trackRow(Howitzer.rutSole)];
+  }
+
+  private rutRibbonAt(x: number, y: number, width: number): Phaser.GameObjects.TileSprite {
+    const ribbon = this.scene.add.tileSprite(x, y, width, Howitzer.trackBand.h, trackRutKey);
+    ribbon.setOrigin(0, 0.5);
+    ribbon.setScale(1, this.scaleY);
+    ribbon.setDepth(3);
+    return ribbon;
+  }
+
+  // Пока лежит остов, след остаётся на земле. Снятие спрайта эти полосы уже не держит.
+  private holdRutsForWreck(): void {
+    const scene = this.scene;
+    const passes = this.rutPasses;
+    this.rutPasses = [];
+    scene.time.delayedCall(Howitzer.wreckMs, () => {
+      this.fadePasses(scene, passes);
+    });
+  }
+
+  // След хода гаснет после отхода за край. Дальше полосы живут своим твином.
+  private fadeRuts(): void {
+    const passes = this.rutPasses;
+    this.rutPasses = [];
+    this.fadePasses(this.scene, passes);
+  }
+
+  private fadePasses(scene: Phaser.Scene, passes: RutPass[]): void {
+    for (const pass of passes) {
+      for (const ribbon of pass.ribbons) {
+        if (!ribbon.active) {
+          continue;
+        }
+        scene.tweens.add({
+          targets: ribbon,
+          alpha: 0,
+          duration: trackRutFadeMs,
+          onComplete: () => {
+            if (ribbon.scene) {
+              ribbon.destroy();
+            }
+          },
+        });
+      }
+    }
+  }
+
+  // Живая машина при снятии с поля уносит свои колеи. После гибели полосы уже отвязаны и ждут конца остова.
+  private releaseRuts(): void {
+    for (const pass of this.rutPasses) {
+      for (const ribbon of pass.ribbons) {
+        if (!ribbon.active) {
+          continue;
+        }
+        this.scene.tweens.killTweensOf(ribbon);
+        ribbon.destroy();
+      }
+    }
+    this.rutPasses = [];
+  }
+
+  // Левый край ленты: машина смотрит влево, это начало гусеницы.
+  private trackFront(): number {
+    const fit = Howitzer.placed;
+    return this.x + (Howitzer.trackBand.x - fit.originX * Howitzer.frame.w) * this.scaleX;
+  }
+
+  private trackRear(): number {
+    return this.trackFront() + Howitzer.trackBand.w * this.scaleX;
+  }
+
+  private trackRow(textureY: number): number {
+    const fit = Howitzer.placed;
+    return this.y + (textureY - fit.originY * Howitzer.frame.h) * this.scaleY;
+  }
+
+  private static unionRects(
+    parts: readonly { left: number; top: number; right: number; bottom: number }[],
+  ): { left: number; top: number; right: number; bottom: number } {
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const part of parts) {
+      left = Math.min(left, part.left);
+      top = Math.min(top, part.top);
+      right = Math.max(right, part.right);
+      bottom = Math.max(bottom, part.bottom);
+    }
+    return { left, top, right, bottom };
+  }
+}

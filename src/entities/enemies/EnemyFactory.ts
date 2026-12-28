@@ -10,6 +10,7 @@ import { DroneCarrier } from './DroneCarrier';
 import { GunnerInfantry } from './GunnerInfantry';
 import { EnemyUnit } from './EnemyUnit';
 import { HeavyTank } from './HeavyTank';
+import { Howitzer } from './Howitzer';
 import { Helicopter } from './Helicopter';
 import { PickupTruck } from './pickup/PickupTruck';
 import { cutPickupWreck } from './pickup/pickupWreck';
@@ -33,6 +34,7 @@ const ENEMIES = {
   tank: HeavyTank,
   carrier: DroneCarrier,
   btr: Btr,
+  howitzer: Howitzer,
 } satisfies Record<EnemySaveKind, { readonly prototype: EnemyUnit }>;
 
 export type EnemyKind = (typeof ENEMIES)[EnemySaveKind];
@@ -58,6 +60,7 @@ export class EnemyFactory {
     tank: { hp: 600, coins: 100, score: 100 },
     carrier: { hp: 400, coins: 100, score: 100 },
     btr: { hp: 400, coins: 125, score: 125 },
+    howitzer: { hp: 500, coins: 200, score: 200 },
   };
 
   protected static meetAt(wave: number) {
@@ -130,6 +133,7 @@ export class EnemyFactory {
     if (units.includes('tank')) names.push(boss.heavy);
     if (units.includes('carrier')) names.push(boss.carrier);
     if (units.includes('btr')) names.push(boss.btr);
+    if (units.includes('howitzer')) names.push(boss.howitzer);
     return boss.join(names);
   }
 
@@ -206,6 +210,9 @@ export class EnemyFactory {
     if (kind === 'btr') {
       return this.spawnBtr(ctx, slot, dropped);
     }
+    if (kind === 'howitzer') {
+      return this.spawnHowitzer(ctx, slot, true);
+    }
     let unit: EnemyUnit;
     if (kind === 'assault') {
       unit = new AssaultInfantry(scene, x, y, rankHp);
@@ -245,10 +252,10 @@ export class EnemyFactory {
   // Здоровье и ранг скорости. Штурмовик растёт от номера волны, на мясорубке запас половинный.
   // Стрелок и ракетчик на своей первой волне получают ранг 1, дальше +1 за волну.
   // Пикап, багги и вертолёт скорость считают тем же рангом, запас — номер волны плюс дебют.
-  // На 50-й волне у суперсолдата 100 здоровья и 2 урона. Каждые 10 волн здоровье растёт на 500, урон — на 1.
+  // На 70-й волне у суперсолдата 1100 здоровья и 4 урона. Каждые 10 волн здоровье растёт на 500, урон — на 1.
   // Тяжёлый танк: запас и урон от своего выхода шкалы. Первый — 2000 и 50, дальше +500 и +1.
-  // Ознакомительные 10, 20, 30 и 40 подставляют свой запас и свою награду.
-  // С 50-й у каждого тела свои монеты и очки, касса волны не делится.
+  // Ознакомительные 10, 20, 30, 40 и 50 подставляют свой запас и свою награду.
+  // С 60-й у каждого тела свои монеты и очки, касса волны не делится.
   // Скорость боссов остаётся на ранге 1.
   // Остальные прибавляют 1 урона каждые 10 волн: на 10-й уже +1, на 20-й +2.
   // Дебаг-наследник считает ранг по номеру своей волны, без дебюта обычной партии.
@@ -269,6 +276,10 @@ export class EnemyFactory {
 
     if (kind === Btr) {
       return this.spawnBtr(ctx, slot, dropped);
+    }
+
+    if (kind === Howitzer) {
+      return this.spawnHowitzer(ctx, slot);
     }
 
     if (kind === AssaultInfantry) {
@@ -395,6 +406,21 @@ export class EnemyFactory {
     const unit = new Btr(scene, x, y, hp, shots, fireTarget, ctx.deploy, dropped, slot, coins, score);
     unit.setPaceWave(1);
     unit.setDamageWave(this.bossDamageWave(wave));
+    return unit;
+  }
+
+  // Запас, урон и награда пока одни и на знакомстве, и на следующих выходах.
+  // Первый выход ставит нос за край: общая точка волны иначе оставляет ствол уже в кадре.
+  // Загрузка держит сохранённый x.
+  private static spawnHowitzer(ctx: SpawnContext, slot: number, saved = false): Howitzer {
+    const { scene, shots, fireTarget } = ctx;
+    const x = saved ? ctx.x : Math.max(ctx.x, Howitzer.offscreenX);
+    // Первый выход берёт высоту волны. Ниже иконок способностей САУ не встаёт.
+    const y = Howitzer.seatY(ctx.y);
+    const unit = new Howitzer(
+      scene, x, y, Howitzer.baseHp, shots, fireTarget, slot, Howitzer.coinReward, Howitzer.scoreReward,
+    );
+    unit.setPaceWave(1);
     return unit;
   }
 

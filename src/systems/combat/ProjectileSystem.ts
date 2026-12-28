@@ -1,13 +1,15 @@
-// Чужие пули, ракеты, снаряды тяжёлого танка и ударные дроны: уборка за экраном, урон по танку, поглощение и гашение на завесе.
+// Чужие пули, ракеты, снаряды тяжёлого танка, снаряды САУ и ударные дроны: уборка за экраном, урон по танку, поглощение и гашение на завесе.
 // Попадание по базе пишется вместе с источником. Поглощение, рикошет, стена и сбитая на завесе цель идут в CombatStats.
 
 import type Phaser from 'phaser';
 import type { EnemyShot } from '@/entities/projectiles/EnemyShot';
 import { HeavyShell } from '@/entities/projectiles/HeavyShell';
+import { HowitzerShell } from '@/entities/projectiles/HowitzerShell';
 import { Rocket } from '@/entities/projectiles/Rocket';
 import { StrikeDrone } from '@/entities/projectiles/StrikeDrone';
 import { Tank, type PartBox } from '@/entities/tank/Tank';
 import { GAME } from '@/gameConfig';
+import { shellBurstAt } from '@/gfx/shellBurst';
 import { createArmorSparks, emitArmorSparks } from '@/gfx/sparks';
 import type { BattleEffects } from '@/sounds/BattleEffects';
 import type { BaseHitKind } from '@/saves/runStatsSave';
@@ -36,7 +38,9 @@ export class ProjectileSystem {
       if (!shot.active) {
         return;
       }
-      if (shot.x < 0 || shot.x > GAME.width || shot.y < 0 || shot.y > GAME.bannerY) {
+      // Снаряд САУ с верхней позиции уходит за верх поля и возвращается. Пока он над сценой, его не снимают.
+      const howitzerAbove = shot instanceof HowitzerShell && shot.y < 0 && shot.y > -GAME.height;
+      if (shot.x < 0 || shot.x > GAME.width || shot.y > GAME.bannerY || (shot.y < 0 && !howitzerAbove)) {
         shot.destroy();
         return;
       }
@@ -48,7 +52,12 @@ export class ProjectileSystem {
         const x = shot.x;
         const drone = shot instanceof StrikeDrone;
         const rocket = shot instanceof Rocket;
-        shot.destroy();
+        const howitzer = shot instanceof HowitzerShell;
+        if (howitzer) {
+          shot.down();
+        } else {
+          shot.destroy();
+        }
         if (drone) {
           StrikeDrone.burstAt(this.scene, x, y);
           this.stats?.noteAirDown('drone');
@@ -73,11 +82,23 @@ export class ProjectileSystem {
       const travel = shot.rotation;
       const isRocket = shot instanceof Rocket;
       const isDrone = shot instanceof StrikeDrone;
+      const isHowitzer = shot instanceof HowitzerShell;
       const kind = this.hitKind(shot, isRocket, isDrone);
       const turned = this.absorbed();
       if (isDrone && !turned) {
         shot.destroy();
         StrikeDrone.burstAt(this.scene, x, y);
+        this.stats?.noteBaseHit(kind, damage);
+        this.onTankDamage(damage);
+        return;
+      }
+      if (isHowitzer && !turned) {
+        // Крупная болванка входит в силуэт центром, пока тело ещё правее корпуса.
+        // Разрыв садится на середину танка, не на точку снаряда.
+        shot.destroy();
+        const at = this.tank.armorPoint();
+        shellBurstAt(this.scene, at.x, at.y);
+        this.effects.boomSounds.playTankHit();
         this.stats?.noteBaseHit(kind, damage);
         this.onTankDamage(damage);
         return;
@@ -115,6 +136,9 @@ export class ProjectileSystem {
     }
     if (shot instanceof HeavyShell) {
       return 'heavy';
+    }
+    if (shot instanceof HowitzerShell) {
+      return 'howitzer';
     }
     return 'bullet';
   }

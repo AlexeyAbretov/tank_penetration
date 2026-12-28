@@ -1,0 +1,535 @@
+// Дуга снаряда САУ с нижних позиций остаётся на поле, с верхней уходит за верх сцены и возвращается.
+// Запас снаряда и очередь босса совпадают с главой.
+// На рубеже выстрел сразу, затем 1 с паузы. Отход кончается, когда нос уже за правым краем.
+// Сбитая болванка рвётся уже после destroy, поэтому разрыв берёт сцену до снятия снаряда.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { inflateSync } from 'node:zlib';
+import { load } from '../load.mjs';
+
+const { Howitzer, HowitzerShell, ProjectileSystem, Tank, GAME } = await load('./tests/gameFixture.mjs');
+
+function peakOf(from, to) {
+  const flight = HowitzerShell.arc(from, to);
+  let y = from.y;
+  let vy = flight.vy;
+  let x = from.x;
+  let peak = y;
+  const dt = 0.016;
+  for (let step = 0; step < 800; step += 1) {
+    y += vy * dt;
+    x += flight.vx * dt;
+    vy += HowitzerShell.gravity * dt;
+    peak = Math.min(peak, y);
+    if (x <= to.x) {
+      break;
+    }
+  }
+  return peak;
+}
+
+function muzzleOf(lane) {
+  const fit = Howitzer.placed;
+  return {
+    x: Howitzer.holdX + (Howitzer.muzzle.x - fit.originX * Howitzer.frame.w) * fit.scale,
+    y: lane + (Howitzer.muzzle.y - fit.originY * Howitzer.frame.h) * fit.scale,
+  };
+}
+
+test('дуга снаряда САУ с нижних позиций не уходит выше линии поля', () => {
+  const near = peakOf({ x: 900, y: 220 }, { x: 160, y: 420 });
+  const far = peakOf({ x: 1100, y: 180 }, { x: 80, y: 500 });
+  assert.ok(near >= HowitzerShell.peakMin);
+  assert.ok(far >= HowitzerShell.peakMin);
+
+  const aim = Tank.aimPoint();
+  for (const lane of Howitzer.lanes.slice(1)) {
+    assert.ok(peakOf(muzzleOf(lane), aim) >= HowitzerShell.peakMin);
+  }
+});
+
+test('с верхней позиции снаряд САУ уходит за верх сцены и возвращается по дуге', () => {
+  const from = muzzleOf(Howitzer.lanes[0]);
+  const to = Tank.aimPoint();
+  const flight = HowitzerShell.arc(from, to);
+  assert.ok(flight.vy < 0);
+
+  let y = from.y;
+  let vy = flight.vy;
+  let x = from.x;
+  let peak = y;
+  let left = false;
+  let back = false;
+  const dt = 0.016;
+  for (let step = 0; step < 800; step += 1) {
+    y += vy * dt;
+    x += flight.vx * dt;
+    vy += HowitzerShell.gravity * dt;
+    peak = Math.min(peak, y);
+    if (y < 0) {
+      left = true;
+    }
+    if (left && y >= 0) {
+      back = true;
+    }
+    if (x <= to.x) {
+      break;
+    }
+  }
+  assert.ok(peak < 0);
+  assert.equal(left, true);
+  assert.equal(back, true);
+  assert.ok(Math.abs(y - to.y) < 20);
+});
+
+test('нижняя граница САУ чуть выше иконок способностей', () => {
+  const iconTop = GAME.bannerY - 48 - 32;
+  assert.equal(Howitzer.laneFloor, iconTop - 16);
+  assert.ok(Howitzer.laneFloor < iconTop);
+  assert.equal(Howitzer.lanes[Howitzer.lanes.length - 1], Howitzer.laneFloor);
+  assert.equal(Howitzer.seatY(544), Howitzer.laneFloor);
+  assert.equal(Howitzer.seatY(400), 400);
+  assert.equal(Howitzer.seatY(Howitzer.laneFloor), Howitzer.laneFloor);
+});
+
+test('запас САУ и снаряда совпадает с главой', () => {
+  assert.equal(Howitzer.baseHp, 500);
+  assert.equal(Howitzer.shotDamage, 15);
+  assert.equal(Howitzer.fireDelay, 1000);
+  assert.equal(Howitzer.coinReward, 200);
+  assert.equal(Howitzer.scoreReward, 200);
+  assert.equal(HowitzerShell.baseHp, 50);
+});
+
+test('САУ встаёт у правого края, кормой внутрь на 6 px', (t) => {
+  const width = GAME.width;
+  t.after(() => { GAME.width = width; });
+  const rearOf = () =>
+    Howitzer.holdX + Howitzer.frame.w * (1 - Howitzer.placed.originX) * Howitzer.placed.scale;
+  assert.equal(rearOf(), GAME.width - 6);
+  GAME.width = 1920;
+  assert.equal(rearOf(), 1920 - 6);
+  GAME.width = 1280;
+  assert.equal(rearOf(), 1280 - 6);
+});
+
+function noseOf(x) {
+  return x - Howitzer.frame.w * Howitzer.placed.originX * Howitzer.placed.scale;
+}
+
+function leavingHowitzer(x) {
+  let relocated = false;
+  const unit = Object.assign(Object.create(Howitzer.prototype), {
+    x,
+    y: 292,
+    phase: 'out',
+    outOfCombat: false,
+    scene: { registry: new Map() },
+    body: {
+      enable: true,
+      setVelocityX() {},
+      stop() {},
+    },
+    held() {
+      return false;
+    },
+    relocate() {
+      relocated = true;
+    },
+  });
+  return { unit, relocated: () => relocated };
+}
+
+function holdingHowitzer(x) {
+  let shots = 0;
+  const unit = Object.assign(Object.create(Howitzer.prototype), {
+    x,
+    y: 292,
+    phase: 'in',
+    pauseLeft: 0,
+    bossPhase: 'approach',
+    outOfCombat: false,
+    scene: { registry: new Map() },
+    body: {
+      enable: true,
+      setVelocityX() {},
+      stop() {},
+    },
+    anims: { stop() {} },
+    setTexture() {},
+    held() {
+      return false;
+    },
+    shoot() {
+      shots += 1;
+    },
+  });
+  return { unit, shots: () => shots };
+}
+
+test('САУ на рубеже стреляет сразу и откатывается после 1 с', () => {
+  const beforeHold = holdingHowitzer(Howitzer.holdX + 1);
+  beforeHold.unit.act(16);
+  assert.equal(beforeHold.shots(), 0);
+  assert.equal(beforeHold.unit.phase, 'in');
+
+  const atHold = holdingHowitzer(Howitzer.holdX);
+  atHold.unit.act(16);
+  assert.equal(atHold.shots(), 1);
+  assert.equal(atHold.unit.phase, 'pause');
+
+  atHold.unit.act(Howitzer.fireDelay - 1);
+  assert.equal(atHold.unit.phase, 'pause');
+  atHold.unit.act(1);
+  assert.equal(atHold.unit.phase, 'out');
+  assert.equal(atHold.shots(), 1);
+});
+
+test('САУ отходит, пока нос не уйдёт за правый край', () => {
+  assert.equal(noseOf(Howitzer.offscreenX), GAME.width);
+
+  const stillOnField = leavingHowitzer(GAME.width + 48);
+  stillOnField.unit.act(16);
+  assert.equal(stillOnField.relocated(), false);
+  assert.ok(noseOf(stillOnField.unit.x) < GAME.width);
+
+  const cleared = leavingHowitzer(Howitzer.offscreenX);
+  cleared.unit.act(16);
+  assert.equal(cleared.relocated(), true);
+});
+
+// Стена, танк и лазер снимают снаряд через down или burst. Phaser после destroy обнуляет scene.
+function doomedShell() {
+  let boomAsked = false;
+  const scene = {
+    textures: {
+      exists() {
+        boomAsked = true;
+        return false;
+      },
+    },
+  };
+  const shell = Object.assign(Object.create(HowitzerShell.prototype), {
+    active: true,
+    x: 420,
+    y: 180,
+    hp: HowitzerShell.baseHp,
+    scene,
+    destroy() {
+      this.active = false;
+      this.scene = undefined;
+    },
+  });
+  return { shell, boomed: () => boomAsked };
+}
+
+test('сбитый снаряд САУ рвётся на ещё живой сцене', () => {
+  const wall = doomedShell();
+  wall.shell.down();
+  assert.equal(wall.shell.active, false);
+  assert.equal(wall.boomed(), true);
+
+  const tank = doomedShell();
+  tank.shell.burst();
+  assert.equal(tank.shell.active, false);
+  assert.equal(tank.boomed(), true);
+});
+
+test('попадание снаряда САУ рвётся на танке, не на точке болванки', () => {
+  const bursts = [];
+  const texture = {
+    get: () => ({ width: 96, height: 96 }),
+    source: [{ scaleMode: 0 }],
+    setFilter() {},
+  };
+  const scene = {
+    textures: {
+      exists: () => true,
+      get: () => texture,
+    },
+    anims: {
+      exists: () => true,
+      create() {},
+      generateFrameNumbers: () => [],
+    },
+    add: {
+      particles: () => ({ setDepth() {} }),
+      sprite(x, y, key) {
+        bursts.push({ x, y, key });
+        const boom = {
+          setOrigin() { return boom; },
+          setScale() { return boom; },
+          setDepth() { return boom; },
+          play() { return boom; },
+          once() { return boom; },
+          destroy() {},
+        };
+        return boom;
+      },
+    },
+  };
+  const shell = Object.assign(Object.create(HowitzerShell.prototype), {
+    active: true,
+    x: 140,
+    y: 360,
+    damage: Howitzer.shotDamage,
+    rotation: Math.PI,
+    hasBounced: () => false,
+    destroy() {
+      this.active = false;
+    },
+  });
+  const tank = {
+    containsPoint: () => true,
+    armorPoint: () => ({ x: 84, y: 394 }),
+  };
+  const hits = [];
+  const projectiles = new ProjectileSystem(
+    scene,
+    tank,
+    { getChildren: () => [shell] },
+    0,
+    (amount) => hits.push(amount),
+    { boomSounds: { playTankHit() {} } },
+    () => null,
+    () => {},
+  );
+
+  projectiles.tick();
+
+  assert.equal(shell.active, false);
+  assert.deepEqual(hits, [Howitzer.shotDamage]);
+  assert.deepEqual(bursts, [{ x: 84, y: 394, key: 'shell-burst' }]);
+});
+
+test('снаряд САУ над верхом поля не снимается, пока дуга не вернётся', () => {
+  const scene = {
+    textures: { exists: () => true },
+    add: { particles: () => ({ setDepth() {} }) },
+  };
+  const shell = Object.assign(Object.create(HowitzerShell.prototype), {
+    active: true,
+    x: 640,
+    y: -40,
+    hasBounced: () => false,
+    destroy() {
+      this.active = false;
+    },
+  });
+  const projectiles = new ProjectileSystem(
+    scene,
+    { containsPoint: () => false },
+    { getChildren: () => [shell] },
+    0,
+    () => {},
+    {},
+    () => null,
+    () => {},
+  );
+
+  projectiles.tick();
+  assert.equal(shell.active, true);
+
+  shell.x = -1;
+  projectiles.tick();
+  assert.equal(shell.active, false);
+});
+
+function rutScene() {
+  const ribbons = [];
+  const fades = [];
+  const holds = [];
+  return {
+    textures: { exists: () => true },
+    add: {
+      tileSprite(x, y, width, height, key) {
+        const ribbon = {
+          x,
+          y,
+          width,
+          height,
+          key,
+          alpha: 1,
+          active: true,
+          scene: {},
+          tilePositionX: 0,
+          setOrigin() {
+            return this;
+          },
+          setScale() {
+            return this;
+          },
+          setDepth() {
+            return this;
+          },
+          setPosition(nextX, nextY) {
+            this.x = nextX;
+            this.y = nextY;
+            return this;
+          },
+          setSize(nextW, nextH) {
+            this.width = nextW;
+            this.height = nextH;
+            return this;
+          },
+          destroy() {
+            this.active = false;
+            this.scene = null;
+          },
+        };
+        ribbons.push(ribbon);
+        return ribbon;
+      },
+    },
+    tweens: {
+      add(config) {
+        fades.push(config);
+      },
+      killTweensOf() {},
+    },
+    time: {
+      delayedCall(delay, fire) {
+        holds.push({ delay, fire });
+      },
+    },
+    ribbons,
+    fades,
+    holds,
+  };
+}
+
+function howitzerSole() {
+  const buf = readFileSync('public/assets/enemies/howitzer/howitzer.png');
+  const width = buf.readUInt32BE(16);
+  const height = buf.readUInt32BE(20);
+  const chunks = [];
+  for (let off = 8; off < buf.length; ) {
+    const len = buf.readUInt32BE(off);
+    if (buf.toString('ascii', off + 4, off + 8) === 'IDAT') {
+      chunks.push(buf.subarray(off + 8, off + 8 + len));
+    }
+    off += 12 + len;
+  }
+  const raw = inflateSync(Buffer.concat(chunks));
+  const stride = width * 4;
+  const data = new Uint8ClampedArray(width * height * 4);
+  let src = 0;
+  let prev = Buffer.alloc(stride);
+  for (let y = 0; y < height; y += 1) {
+    const filter = raw[src];
+    src += 1;
+    const row = Buffer.from(raw.subarray(src, src + stride));
+    src += stride;
+    for (let i = 0; i < stride; i += 1) {
+      const a = i >= 4 ? row[i - 4] : 0;
+      const b = prev[i];
+      const c = i >= 4 ? prev[i - 4] : 0;
+      if (filter === 1) row[i] = (row[i] + a) & 255;
+      else if (filter === 2) row[i] = (row[i] + b) & 255;
+      else if (filter === 3) row[i] = (row[i] + Math.floor((a + b) / 2)) & 255;
+      else if (filter === 4) {
+        const pa = Math.abs(b - c);
+        const pb = Math.abs(a - c);
+        const pc = Math.abs(a + b - 2 * c);
+        row[i] = (row[i] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 255;
+      }
+    }
+    data.set(row, y * stride);
+    prev = row;
+  }
+  const y = Howitzer.rutSole;
+  let left = width;
+  let right = -1;
+  for (let x = 0; x < width; x += 1) {
+    if (data[(y * width + x) * 4 + 3] > 32) {
+      if (x < left) left = x;
+      right = x;
+    }
+  }
+  return { left, right };
+}
+
+function howitzerRuts(scene, x, y) {
+  const unit = Object.assign(Object.create(Howitzer.prototype), {
+    scene,
+    x,
+    y,
+    scaleX: Howitzer.placed.scale,
+    scaleY: Howitzer.placed.scale,
+    active: true,
+    outOfCombat: false,
+    rutPasses: [],
+  });
+  return unit;
+}
+
+test('САУ оставляет две колеи, отход их не стирает, уход за край гасит', () => {
+  const scene = rutScene();
+  const lane = Howitzer.lanes[1];
+  const unit = howitzerRuts(scene, 1000, lane);
+  unit.layRuts();
+  assert.equal(scene.ribbons.length, 2);
+  const sole = lane;
+  const top = lane + (Howitzer.rutTop - Howitzer.rutSole) * Howitzer.placed.scale;
+  assert.equal(scene.ribbons[0].y, top);
+  assert.equal(scene.ribbons[1].y, sole);
+  const fit = Howitzer.placed;
+  const front = 1000 + (Howitzer.trackBand.x - fit.originX * Howitzer.frame.w) * fit.scale;
+  assert.equal(scene.ribbons[0].x, front);
+  assert.ok(scene.ribbons[0].width > Howitzer.trackBand.w * Howitzer.placed.scale);
+  assert.equal(scene.ribbons[0].x + scene.ribbons[0].width, GAME.width);
+
+  unit.x = 900;
+  unit.layRuts();
+  const left = scene.ribbons[0].x;
+  const width = scene.ribbons[0].width;
+  assert.ok(left < 900);
+
+  unit.x = 980;
+  unit.layRuts();
+  assert.equal(scene.ribbons[0].x, left);
+  assert.equal(scene.ribbons[0].width, width);
+
+  unit.setY = (next) => {
+    unit.y = next;
+  };
+  unit.setX = (next) => {
+    unit.x = next;
+  };
+  unit.body = { reset() {} };
+  unit.syncPace = () => {};
+  unit.relocate();
+  assert.equal(unit.rutPasses.length, 0);
+  assert.equal(scene.fades.length, 2);
+  assert.equal(scene.fades[0].duration, 500);
+  for (const fade of scene.fades) {
+    fade.onComplete();
+  }
+  assert.equal(scene.ribbons.every((ribbon) => ribbon.active === false), true);
+});
+
+test('колея САУ начинается там, где гусеница касается земли', () => {
+  const sole = howitzerSole();
+  assert.equal(Howitzer.trackBand.x, sole.left);
+  assert.equal(Howitzer.trackBand.x + Howitzer.trackBand.w, sole.right + 1);
+});
+
+test('при гибели САУ колеи держатся пока виден остов и гаснут после него', () => {
+  const scene = rutScene();
+  const unit = howitzerRuts(scene, 1000, Howitzer.lanes[0]);
+  unit.layRuts();
+  unit.holdRutsForWreck();
+  assert.equal(unit.rutPasses.length, 0);
+  assert.equal(scene.holds.length, 1);
+  assert.equal(scene.holds[0].delay, Howitzer.wreckMs);
+  assert.equal(scene.fades.length, 0);
+  assert.equal(scene.ribbons.every((ribbon) => ribbon.active === true), true);
+  scene.holds[0].fire();
+  assert.equal(scene.fades.length, 2);
+  assert.equal(scene.fades[0].duration, 500);
+  for (const fade of scene.fades) {
+    fade.onComplete();
+  }
+  assert.equal(scene.ribbons.every((ribbon) => ribbon.active === false), true);
+});

@@ -17,6 +17,7 @@ type WaveKinds = Record<(typeof REINFORCEMENTS)[number], Debut> & {
   super: Boss;
   carrier: Boss & Debut & { readonly maxOnField: number };
   btr: Debut;
+  howitzer: Debut;
 };
 
 // До начала общей шкалы выходит ровно один босс с особыми запасом и наградой.
@@ -29,6 +30,10 @@ export const LAST_INTRO_WAVE = Math.max(...Object.keys(INTRO).map(Number));
 export const SANDBOX_LAST_WAVE = LAST_INTRO_WAVE + 10;
 
 export function introBoss(wave: number) {
+  // 50-я — знакомство с САУ. В INTRO её нет: иначе LAST_INTRO_WAVE станет 50 и сдвинет шкалу.
+  if (wave === 50) {
+    return 'howitzer' as const;
+  }
   return Object.hasOwn(INTRO, wave) ? INTRO[wave as keyof typeof INTRO] : null;
 }
 
@@ -46,7 +51,8 @@ export function meatAssaultHp(wave: number): number {
   return Math.max(1, Math.round(wave / 2));
 }
 
-// После четырёх ознакомительных волн 50-я считается как 10-я и для состава, и для урона.
+// После четырёх ознакомительных волн шкала сдвигается на 40. 50-я считается как 10-я,
+// но на поле в этот номер выходит САУ, а не суперсолдат.
 export function scaledBossWave(wave: number): number {
   return wave - LAST_INTRO_WAVE;
 }
@@ -79,6 +85,10 @@ function planBosses(wave: number, kinds: WaveKinds): EnemySaveKind[] {
   }
   if (scaled >= btr.debutWave) {
     units.push('btr');
+  }
+  // С 60-й одна САУ стоит рядом с теми боссами, кто на этой волне уже есть.
+  if (scaled >= kinds.howitzer.debutWave) {
+    units.push('howitzer');
   }
   return units;
 }

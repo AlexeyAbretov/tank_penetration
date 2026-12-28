@@ -185,6 +185,7 @@ export const ru = {
         tank: 'тяжёлый танк',
         carrier: 'дрономатка',
         btr: 'БТР',
+        howitzer: 'САУ',
       },
       sources: {
         tank: 'танк',
@@ -206,6 +207,7 @@ export const ru = {
         bullet: 'пули',
         rocket: 'ракеты',
         heavy: 'снаряд тяжёлого танка',
+        howitzer: 'снаряд САУ',
         drone: 'ударный дрон',
       },
       abilityNames: {
@@ -495,6 +497,7 @@ export const ru = {
     heavy: 'ТЯЖЁЛЫЙ ТАНК',
     carrier: 'ДРОНОМАТКА',
     btr: 'БТР',
+    howitzer: 'САУ',
     all: 'ВСЕ БОССЫ',
     join: (names: readonly string[]): string => {
       if (names.length === 0) {

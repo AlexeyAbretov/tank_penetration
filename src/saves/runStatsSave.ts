@@ -23,7 +23,7 @@ export const DAMAGE_SOURCES = [
 ] as const;
 export type DamageSource = (typeof DAMAGE_SOURCES)[number];
 
-export const BASE_HIT_KINDS = ['assault', 'bullet', 'rocket', 'heavy', 'drone'] as const;
+export const BASE_HIT_KINDS = ['assault', 'bullet', 'rocket', 'heavy', 'howitzer', 'drone'] as const;
 export type BaseHitKind = (typeof BASE_HIT_KINDS)[number];
 
 export type BaseHitSave = {

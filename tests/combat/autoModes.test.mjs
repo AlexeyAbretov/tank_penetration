@@ -4,7 +4,7 @@ import test from 'node:test';
 import { load } from '../load.mjs';
 
 globalThis.window = { location: { search: '' } };
-const { GAME, GameSceneFactory, WavePurchases, abilityCombat, combatBonuses, soldier } =
+const { GAME, GameSceneFactory, WavePurchases, abilityCombat, combatBonuses, soldier, Howitzer } =
   await load('./tests/gameFixture.mjs');
 
 function battle() {
@@ -36,6 +36,38 @@ test('автонаведение не берёт врага, который ещ
   assert.equal(combat.aimPoint(), null);
 
   waiting.x = GAME.width - 20;
+  assert.deepEqual(combat.aimPoint(), waiting.hitCenter());
+});
+
+function howitzerAt(x, y) {
+  const fit = Howitzer.placed;
+  return Object.assign(Object.create(Howitzer.prototype), {
+    x,
+    y,
+    hp: Howitzer.baseHp,
+    active: true,
+    outOfCombat: false,
+    scaleX: fit.scale,
+    scaleY: fit.scale,
+    originX: fit.originX,
+    originY: fit.originY,
+    displayWidth: Howitzer.frame.w * fit.scale,
+    displayHeight: Howitzer.frame.h * fit.scale,
+  });
+}
+
+test('автонаведение не ведёт ствол к САУ, пока её фигура ещё за краем', () => {
+  const { combat, units } = battle();
+  const fit = Howitzer.placed;
+  // Картинка уже задевает край, ствол и корпус ещё справа от поля.
+  const x = GAME.width - 8 + Howitzer.frame.w * fit.originX * fit.scale;
+  const waiting = howitzerAt(x, Howitzer.laneFloor);
+  units.push(waiting);
+  assert.ok(waiting.hitRect().left > GAME.width);
+  assert.equal(combat.aimPoint(), null);
+
+  waiting.x -= waiting.hitRect().left - GAME.width + 1;
+  assert.ok(waiting.hitRect().left < GAME.width);
   assert.deepEqual(combat.aimPoint(), waiting.hitCenter());
 });
 

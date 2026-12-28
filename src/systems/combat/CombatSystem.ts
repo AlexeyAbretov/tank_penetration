@@ -23,6 +23,7 @@ import { EnemyFactory } from '@/entities/enemies/EnemyFactory';
 import { EnemyUnit, type Strike } from '@/entities/enemies/EnemyUnit';
 import { RocketInfantry } from '@/entities/enemies/RocketInfantry';
 import { Rocket } from '@/entities/projectiles/Rocket';
+import { HowitzerShell } from '@/entities/projectiles/HowitzerShell';
 import { StrikeDrone } from '@/entities/projectiles/StrikeDrone';
 import { Tank } from '@/entities/tank/Tank';
 import { GAME } from '@/gameConfig';
@@ -540,6 +541,9 @@ export class CombatSystem implements CombatPort {
         obj.destroy();
         this.callbacks.stats?.noteAirDown('drone');
       }
+      if (obj instanceof HowitzerShell && obj.active) {
+        obj.down();
+      }
     }
   }
 
@@ -568,7 +572,7 @@ export class CombatSystem implements CombatPort {
     if (!start) {
       return;
     }
-    const hitboxes: ShellHitbox<EnemyUnit | StrikeDrone>[] = [];
+    const hitboxes: ShellHitbox<EnemyUnit | StrikeDrone | HowitzerShell>[] = [];
     for (const unit of this.enemies.getChildren() as EnemyUnit[]) {
       if (onScreen(unit)) {
         hitboxes.push(unitHitbox(unit));
@@ -577,6 +581,9 @@ export class CombatSystem implements CombatPort {
     for (const shot of this.enemyShots.getChildren()) {
       if (shot instanceof StrikeDrone && shot.active) {
         hitboxes.push({ target: shot, x: shot.x, y: shot.y, radius: StrikeDrone.reach });
+      }
+      if (shot instanceof HowitzerShell && shot.active) {
+        hitboxes.push({ target: shot, x: shot.x, y: shot.y, radius: HowitzerShell.reach });
       }
     }
     const beam = Tank.critLook.beam;

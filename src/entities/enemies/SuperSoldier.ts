@@ -37,7 +37,7 @@ export class SuperSoldier extends EnemyUnit {
     return Math.max(1, Math.floor(wave / 10));
   }
 
-  // На 50-й волне запас равен baseHp, на 70-й к нему прибавляются два шага.
+  // На 70-й волне к baseHp прибавляются два шага: суперсолдат на 50-й уже не выходит.
   static hpForAppearance(appearance: number): number {
     const extra = Math.max(0, appearance - 1);
     return this.baseHp + extra * this.hpPerAppearance;
@@ -49,7 +49,7 @@ export class SuperSoldier extends EnemyUnit {
   static readonly scoreReward = 100;
 
   // Урон растёт с каждым шагом той же шкалы, что и запас здоровья.
-  // На 50-й волне пуля снимает 2 здоровья, на 70-й — 4, на 90-й — 6.
+  // На 70-й волне пуля снимает 4 здоровья, на 90-й — 6. На 50-й суперсолдат не выходит.
   static damageForAppearance(appearance: number): number {
     const extra = Math.max(0, appearance - 1);
     return this.shotDamage + extra * this.damagePerAppearance;

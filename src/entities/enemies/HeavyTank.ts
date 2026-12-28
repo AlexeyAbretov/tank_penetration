@@ -9,8 +9,8 @@ import Phaser, { type Scene } from 'phaser';
 import { GAME, enemyHasteOf } from '@/gameConfig';
 import { ejectCasing } from '@/gfx/casing';
 import { exhaustAt, idleShift } from '@/gfx/engine';
-import { bake } from '@/gfx/bake';
 import { blastAlong } from '@/gfx/blastAlong';
+import { ensureTrackRut, trackRutFadeMs, trackRutKey } from '@/gfx/trackRut';
 import { setTextureFilter } from '@/gfx/textureFilter';
 import { weaponOffset } from '@/gfx/weaponOffset';
 import { wreckSmokeAt } from '@/gfx/wreckSmoke';
@@ -100,12 +100,10 @@ export class HeavyTank extends RangedEnemy {
   ];
   // Середины колей: верх катков и подошва. Между ними высота хода, не две полоски вплотную.
   // Толщина отпечатка — высота нижней ветви. Уже ленты след читается ниткой.
-  static readonly rutKey = 'heavy-tank-rut';
+  static readonly rutKey = trackRutKey;
   static readonly rutTop = 70;
-  // Повтор башмаков. Полоса длиннее этого куска и кладёт его встык.
-  static readonly rutStep = 16;
   // След живого хода. После гибели он гаснет и не остаётся следующим волнам.
-  static readonly rutFadeMs = 500;
+  static readonly rutFadeMs = trackRutFadeMs;
   // Правый край ядра у среза ствола. Середина ядра на оси орудия, не на кончике звезды.
   static readonly flashOrigin = { x: 217 / 256, y: 64 / 128 };
   static readonly flashScale = 0.5;
@@ -900,27 +898,9 @@ export class HeavyTank extends RangedEnemy {
     return this.y + (textureY - fit.originY * HeavyTank.frame.h) * this.scaleY;
   }
 
-  // Один отпечаток трака той же толщины, что лента: грунт по краям, вдавленные башмаки внутри.
+  // Один отпечаток трака той же толщины, что лента.
   private static ensureRut(scene: Scene): void {
-    if (scene.textures.exists(this.rutKey)) {
-      return;
-    }
-    const h = this.trackBand.h;
-    bake(scene, this.rutKey, this.rutStep, h, (g) => {
-      const w = this.rutStep;
-      g.fillStyle(0x3a2818, 0.92);
-      g.fillRect(0, 0, w, h);
-      g.fillStyle(0x24180f, 0.95);
-      for (let x = 0; x < w; x += 8) {
-        g.fillRect(x, 2, 5, h - 4);
-      }
-      g.fillStyle(0x8d7356, 0.7);
-      g.fillRect(0, 0, w, 1);
-      g.fillRect(0, h - 1, w, 1);
-      g.fillStyle(0xc4a882, 0.65);
-      g.fillRect(2, 0, 2, 1);
-      g.fillRect(11, h - 1, 2, 1);
-    });
+    ensureTrackRut(scene, this.trackBand.h);
   }
 
   // Части повёрнутой пушки в координатах поля. Тест читает ту же фигуру без спрайта.

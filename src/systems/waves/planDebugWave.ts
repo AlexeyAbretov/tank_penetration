@@ -3,7 +3,7 @@ import type { EnemySaveKind } from '@/types/EnemySave';
 import { bossGroupSize } from './planWave';
 
 const REGULAR = ['assault', 'gunner', 'truck', 'rocket', 'buggy', 'heli'] as const;
-const BOSSES = ['super', 'tank', 'carrier', 'btr'] as const;
+const BOSSES = ['super', 'tank', 'carrier', 'btr', 'howitzer'] as const;
 const CYCLE = REGULAR.length + 1 + BOSSES.length + 1;
 
 export const LAST_DEBUG_INTRO = CYCLE - 1;

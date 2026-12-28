@@ -694,6 +694,16 @@ export class Tank extends GameObjects.Container {
     };
   }
 
+  // Середина корпуса вместе с тряской. Разрыв крупного снаряда садится сюда, не на точку болванки.
+  armorPoint(): { x: number; y: number } {
+    const layout = Tank.layout;
+    const shift = this.shake;
+    return {
+      x: this.x + layout.hullX + shift.x,
+      y: this.y + layout.hullY + shift.y,
+    };
+  }
+
   // Попала ли точка (пуля) в корпус, башню или ствол. Пустота между ними не считается.
   // Башня и ствол крутятся вместе с прицелом, ствол ещё отъезжает при откате.
   // Мёртвый танк пуль уже не ловит: на его месте только обломки.

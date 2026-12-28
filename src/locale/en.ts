@@ -176,6 +176,7 @@ export const en: Locale = {
         tank: 'heavy tank',
         carrier: 'drone carrier',
         btr: 'APC',
+        howitzer: 'howitzer',
       },
       sources: {
         tank: 'tank',
@@ -197,6 +198,7 @@ export const en: Locale = {
         bullet: 'bullets',
         rocket: 'rockets',
         heavy: 'heavy tank shell',
+        howitzer: 'howitzer shell',
         drone: 'strike drone',
       },
       abilityNames: {
@@ -477,6 +479,7 @@ export const en: Locale = {
     heavy: 'HEAVY TANK',
     carrier: 'DRONE CARRIER',
     btr: 'APC',
+    howitzer: 'HOWITZER',
     all: 'ALL BOSSES',
     join: (names) => {
       if (names.length === 0) {

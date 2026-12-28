@@ -297,6 +297,7 @@ function pushUnit(Type, scene, x = 500) {
   return Object.assign(Object.create(Type.prototype), {
     scene, x, y: 300, active: true, outOfCombat: false, hp: 100, holdLeft: 0,
     displayHeight: 50, displayWidth: 40, originX: 0.5, originY: 1,
+    scaleX: 1, scaleY: 1,
     getBounds() { return { left: this.x - 20 }; },
     syncBar() {}, anims: { isPlaying: false, stop() {} }, texture: {},
     body: {

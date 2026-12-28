@@ -125,3 +125,14 @@ test('на экране живой, кто пересекает кадр; тру
   assert.equal(onScreen(circleUnit({ x: GAME.width + 40, displayWidth: 40 })), false);
   assert.equal(onScreen(circleUnit({ outOfCombat: true })), false);
 });
+
+test('пустой край картинки ещё не кадр, пока фигура не вошла', () => {
+  const unit = hullUnit({
+    x: GAME.width + 10,
+    rect: { left: GAME.width + 4, top: 160, right: GAME.width + 40, bottom: 200 },
+  });
+  assert.equal(onScreen(unit), false);
+
+  unit.hitRect = () => ({ left: GAME.width - 2, top: 160, right: GAME.width + 36, bottom: 200 });
+  assert.equal(onScreen(unit), true);
+});

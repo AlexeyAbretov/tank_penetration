@@ -1,10 +1,11 @@
 // Лазерная установка одного боя: очередь лучей и выбор воздушной цели.
-// Ракету и ударный дрон сбивает сам луч. Урон по врагу этот класс не наносит.
-// Очередь и сбитую цель лазер пишет в CombatStats.
+// Ракету, ударный дрон и снаряд САУ сбивает сам луч. Снаряд САУ над верхом поля луч не берёт.
+// Урон по врагу этот класс не наносит. Очередь и сбитую цель лазер пишет в CombatStats.
 
 import Phaser from 'phaser';
 import { LaserDefense } from '@/entities/LaserDefense';
 import { AirShot } from '@/entities/projectiles/AirShot';
+import { HowitzerShell } from '@/entities/projectiles/HowitzerShell';
 import { StrikeDrone } from '@/entities/projectiles/StrikeDrone';
 import { airBurstAt } from '@/gfx/airBurst';
 import type { BattleEffects } from '@/sounds/BattleEffects';
@@ -58,24 +59,38 @@ export class LaserCombat {
   }
 
   // Ракета или ударный дрон, которые уже летят minFlightMs.
-  randomAirTarget(): AirShot | null {
-    const flying: AirShot[] = [];
+  randomAirTarget(): AirShot | HowitzerShell | null {
+    const flying: Array<AirShot | HowitzerShell> = [];
     for (const obj of this.enemyShots.getChildren()) {
       if (obj instanceof AirShot && obj.active && obj.flownMs() >= LaserDefense.shop.minFlightMs) {
+        flying.push(obj);
+      }
+      // Над верхом поля снаряд не виден: луч его не берёт, пока дуга не вернётся.
+      if (
+        obj instanceof HowitzerShell &&
+        obj.active &&
+        obj.y >= 0 &&
+        obj.flownMs() >= LaserDefense.shop.minFlightMs
+      ) {
         flying.push(obj);
       }
     }
     if (flying.length === 0) {
       return null;
     }
-    return flying[Phaser.Math.Between(0, flying.length - 1)];
+    return flying[Phaser.Math.Between(0, flying.length - 1)] ?? null;
   }
 
-  private shoot(laser: LaserDefense, target: AirShot): void {
+  private shoot(laser: LaserDefense, target: AirShot | HowitzerShell): void {
     const x = target.x;
     const y = target.y;
     laser.fireAt(x, y);
     this.effects.laserShot.play();
+    if (target instanceof HowitzerShell) {
+      target.down();
+      this.effects.boomSounds.playTankHit();
+      return;
+    }
     target.destroy();
     if (target instanceof StrikeDrone) {
       StrikeDrone.burstAt(this.scene, x, y);

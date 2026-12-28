@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { MachineGun } from '@/entities/MachineGun';
 import type { EnemyUnit } from '@/entities/enemies/EnemyUnit';
+import { HowitzerShell } from '@/entities/projectiles/HowitzerShell';
 import { StrikeDrone } from '@/entities/projectiles/StrikeDrone';
 import { GAME } from '@/gameConfig';
 import type { BattleEffects } from '@/sounds/BattleEffects';
@@ -87,25 +88,37 @@ export class MachineGunCombat {
       }
       let drone: StrikeDrone | null = null;
       let droneAlong = Infinity;
+      let slug: HowitzerShell | null = null;
+      let slugAlong = Infinity;
       for (const obj of this.enemyShots.getChildren()) {
-        if (!(obj instanceof StrikeDrone) || !obj.active) {
-          continue;
+        if (obj instanceof StrikeDrone && obj.active) {
+          const at = reachAlong(step, obj.x, obj.y, StrikeDrone.reach);
+          if (at !== null && at < droneAlong) {
+            droneAlong = at;
+            drone = obj;
+          }
         }
-        const at = reachAlong(step, obj.x, obj.y, StrikeDrone.reach);
-        if (at === null || at >= droneAlong) {
-          continue;
+        if (obj instanceof HowitzerShell && obj.active) {
+          const at = reachAlong(step, obj.x, obj.y, HowitzerShell.reach);
+          if (at !== null && at < slugAlong) {
+            slugAlong = at;
+            slug = obj;
+          }
         }
-        droneAlong = at;
-        drone = obj;
       }
-      if (!struck && !drone) {
+      if (!struck && !drone && !slug) {
         continue;
       }
       bullet.destroy();
-      if (drone && (struck === null || droneAlong <= along)) {
+      if (drone && (struck === null || droneAlong <= along) && (slug === null || droneAlong <= slugAlong)) {
         StrikeDrone.burstAt(this.scene, drone.x, drone.y);
         drone.destroy();
         this.stats?.noteAirDown('drone');
+        continue;
+      }
+      if (slug && (struck === null || slugAlong <= along)) {
+        slug.hurt(this.damage());
+        this.effects.impacts.play();
         continue;
       }
       // Пуля долетела до фигуры попадания.

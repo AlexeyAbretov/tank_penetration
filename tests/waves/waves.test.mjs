@@ -31,7 +31,7 @@ test('дебют на босс-волне входит в отряд со сле
   assert.equal(regular(501).length, 100);
   assert.equal(SANDBOX_LAST_WAVE, 50);
   assert.ok(regular(41).includes('heli'));
-  assert.deepEqual(regular(50), ['super']);
+  assert.deepEqual(regular(50), ['howitzer']);
 });
 
 test('сдвиг дебюта на очередной шаг заменяет его, порядок круга зависит от дебюта', () => {
@@ -45,15 +45,16 @@ test('сдвиг дебюта на очередной шаг заменяет е
 test('после знакомства ведущий чередуется, второй танк уступает место суперсолдату', () => {
   const bosses = wave => queue(EnemyFactory, wave);
   assert.deepEqual([10, 20, 30, 40].map(bosses), [['super'], ['tank'], ['carrier'], ['btr']]);
-  assert.deepEqual(bosses(50), ['super']);
-  assert.deepEqual(bosses(60), ['tank']);
-  assert.deepEqual(bosses(80), ['tank', 'super']);
-  assert.deepEqual(bosses(90), ['super', 'tank', 'carrier']);
-  assert.deepEqual(bosses(100), ['tank', 'super', 'carrier', 'btr']);
-  assert.deepEqual(bosses(120), ['tank', 'super', 'super', 'carrier', 'carrier', 'btr']);
-  assert.deepEqual(bosses(170), ['super', 'tank', 'super', 'super', 'super', 'carrier', 'carrier', 'btr']);
-  assert.equal(EnemyFactory.bossTitle(80), boss.join([boss.super, boss.heavy]));
-  assert.equal(EnemyFactory.bossTitle(120), boss.join([boss.super, boss.heavy, boss.carrier, boss.btr]));
+  assert.deepEqual(bosses(50), ['howitzer']);
+  assert.deepEqual(bosses(60), ['tank', 'howitzer']);
+  assert.deepEqual(bosses(70), ['super', 'howitzer']);
+  assert.deepEqual(bosses(80), ['tank', 'super', 'howitzer']);
+  assert.deepEqual(bosses(90), ['super', 'tank', 'carrier', 'howitzer']);
+  assert.deepEqual(bosses(100), ['tank', 'super', 'carrier', 'btr', 'howitzer']);
+  assert.deepEqual(bosses(120), ['tank', 'super', 'super', 'carrier', 'carrier', 'btr', 'howitzer']);
+  assert.deepEqual(bosses(170), ['super', 'tank', 'super', 'super', 'super', 'carrier', 'carrier', 'btr', 'howitzer']);
+  assert.equal(EnemyFactory.bossTitle(80), boss.join([boss.super, boss.heavy, boss.howitzer]));
+  assert.equal(EnemyFactory.bossTitle(120), boss.join([boss.super, boss.heavy, boss.carrier, boss.btr, boss.howitzer]));
 });
 
 test('пятёрки выпускают мясорубку, соседние волны и боссы остаются прежними', () => {
@@ -121,14 +122,14 @@ test('дебаг повторяет смешанный отряд для доб�
   const regular = ['assault', 'gunner', 'truck', 'rocket', 'buggy', 'heli'];
   assert.deepEqual(debug(7), regular);
   assert.equal(DebugEnemyFactory.kindAt(7, 7), 'gunner');
-  assert.deepEqual(debug(12), ['super', 'tank', 'carrier', 'btr']);
-  assert.deepEqual(debug(44), ['super', 'super']);
-  assert.deepEqual(debug(45), ['tank']);
-  assert.deepEqual(debug(46), ['carrier', 'carrier']);
-  assert.deepEqual(debug(48), debug(12));
-  assert.equal(DebugEnemyFactory.bossTitle(48), boss.all);
+  assert.deepEqual(debug(13), ['super', 'tank', 'carrier', 'btr', 'howitzer']);
+  assert.deepEqual(debug(47), ['super', 'super']);
+  assert.deepEqual(debug(48), ['tank']);
+  assert.deepEqual(debug(49), ['carrier', 'carrier']);
+  assert.deepEqual(debug(52), debug(13));
+  assert.equal(DebugEnemyFactory.bossTitle(52), boss.all);
   assert.deepEqual(DebugEnemyFactory.rewardAt(7, 1), { coins: 2, score: 10 });
-  assert.deepEqual(DebugEnemyFactory.rewardAt(12, 1), { coins: 200, score: 200 });
+  assert.deepEqual(DebugEnemyFactory.rewardAt(13, 4), { coins: 200, score: 200 });
 });
 
 test('волны как в игре берут очередь, паузу и мясорубку обычной партии', () => {

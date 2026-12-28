@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { EnemyUnit, type Strike } from '@/entities/enemies/EnemyUnit';
 import { FlyingEnemy } from '@/entities/enemies/FlyingEnemy';
+import { HowitzerShell } from '@/entities/projectiles/HowitzerShell';
 import { StrikeDrone } from '@/entities/projectiles/StrikeDrone';
 import { Tank } from '@/entities/tank/Tank';
 import { GAME } from '@/gameConfig';
@@ -233,6 +234,7 @@ export class ShellCombat {
         }
       });
       this.blastDrones(x, y, blastRadius);
+      this.blastHowitzerShells(x, y, blastRadius, crit);
     }
 
     this.splitCassette(x, y, angle, crit, split, direct);
@@ -252,6 +254,44 @@ export class ShellCombat {
       }
       this.downDrone(obj, false);
     }
+  }
+
+  // Осколки снимают здоровье снаряда САУ в радиусе. Сбитый снаряд рвётся сам.
+  private blastHowitzerShells(x: number, y: number, radius: number, crit: boolean): void {
+    const damage = specializationDamage(shellHitRaw(this.shellDamage(), this.shot(), {
+      direct: false,
+      vehicle: true,
+      boss: true,
+      crit,
+    }));
+    for (const obj of [...this.enemyShots.getChildren()]) {
+      if (!(obj instanceof HowitzerShell) || !obj.active) {
+        continue;
+      }
+      if (Phaser.Math.Distance.Between(x, y, obj.x, obj.y) > radius) {
+        continue;
+      }
+      obj.hurt(damage);
+    }
+  }
+
+  private hurtHowitzer(shell: HowitzerShell, direct: boolean, crit: boolean): void {
+    if (!shell.active) {
+      return;
+    }
+    const raw = direct
+      ? shellHitRaw(this.shellDamage(), this.shot(), {
+        direct: true,
+        vehicle: true,
+        boss: true,
+        crit,
+      })
+      : fragmentHitRaw(this.shellDamage(), this.shot(), {
+        vehicle: true,
+        boss: true,
+        crit,
+      });
+    shell.hurt(specializationDamage(raw));
   }
 
   // Пушка сбивает дрон. Свой разрыв звучит только у прошивки: обычный снаряд уже играет попадание.
@@ -294,7 +334,7 @@ export class ShellCombat {
       const flight = this.shellFlights.get(shell);
       const step = projectileStep(shell);
       // Предыдущий снаряд мог сдвинуть или уничтожить цель. При равном входе юниты идут раньше дронов.
-      const hitboxes: ShellHitbox<EnemyUnit | StrikeDrone>[] = [];
+      const hitboxes: ShellHitbox<EnemyUnit | StrikeDrone | HowitzerShell>[] = [];
       for (const unit of units) {
         if (unit.active && !unit.outOfCombat && !flight?.passed.includes(unit)) {
           hitboxes.push(unitHitbox(unit));
@@ -303,6 +343,9 @@ export class ShellCombat {
       for (const shot of shots) {
         if (shot instanceof StrikeDrone && shot.active) {
           hitboxes.push({ target: shot, x: shot.x, y: shot.y, radius: StrikeDrone.reach });
+        }
+        if (shot instanceof HowitzerShell && shot.active) {
+          hitboxes.push({ target: shot, x: shot.x, y: shot.y, radius: HowitzerShell.reach });
         }
       }
 
@@ -314,6 +357,10 @@ export class ShellCombat {
           if (target instanceof StrikeDrone) {
             const box = { target, x: target.x, y: target.y, radius: StrikeDrone.reach };
             this.downDrone(target, true);
+            this.sprayPierceExit(step, box, true, shell.rotation);
+          } else if (target instanceof HowitzerShell) {
+            const box = { target, x: target.x, y: target.y, radius: HowitzerShell.reach };
+            this.hurtHowitzer(target, false, flight.crit);
             this.sprayPierceExit(step, box, true, shell.rotation);
           } else {
             flight.passed.push(target);
@@ -331,6 +378,12 @@ export class ShellCombat {
           const { x, y } = target;
           this.markTouched(flight);
           this.downDrone(target, false);
+          this.detonateShell(shell, x, y, undefined, false);
+        } else if (target instanceof HowitzerShell) {
+          const x = step.x0 + (step.x1 - step.x0) * along;
+          const y = step.y0 + (step.y1 - step.y0) * along;
+          this.markTouched(flight);
+          this.hurtHowitzer(target, true, flight?.crit === true);
           this.detonateShell(shell, x, y, undefined, false);
         } else {
           const x = step.x0 + (step.x1 - step.x0) * along;
@@ -442,7 +495,7 @@ export class ShellCombat {
   // Бронебойный в точке выхода из прошитой цели: у пехоты кровь, у техники искры.
   private sprayPierceExit(
     step: { x0: number; y0: number; x1: number; y1: number },
-    box: ShellHitbox<EnemyUnit | StrikeDrone>,
+    box: ShellHitbox<EnemyUnit | StrikeDrone | HowitzerShell>,
     vehicle: boolean,
     travelFallback: number,
   ): void {
@@ -463,7 +516,7 @@ export class ShellCombat {
   // Кровь садится на дальнюю грань тела, даже если фигура попадания шире торса.
   private bodyRearExit(
     step: { x0: number; y0: number; x1: number; y1: number },
-    box: ShellHitbox<EnemyUnit | StrikeDrone>,
+    box: ShellHitbox<EnemyUnit | StrikeDrone | HowitzerShell>,
     travelFallback: number,
   ): { x: number; y: number; travel: number } | null {
     const rect = 'left' in box
@@ -731,7 +784,7 @@ export class ShellCombat {
       shard.sprite.setPosition(x1, y1);
       shard.leftPx -= stepPx;
 
-      const hitboxes: ShellHitbox<EnemyUnit | StrikeDrone>[] = [];
+      const hitboxes: ShellHitbox<EnemyUnit | StrikeDrone | HowitzerShell>[] = [];
       for (const unit of units) {
         if (unit.active && !unit.outOfCombat && unit !== shard.ignore) {
           hitboxes.push(unitHitbox(unit));
@@ -741,6 +794,9 @@ export class ShellCombat {
         if (shot instanceof StrikeDrone && shot.active) {
           hitboxes.push({ target: shot, x: shot.x, y: shot.y, radius: StrikeDrone.reach });
         }
+        if (shot instanceof HowitzerShell && shot.active) {
+          hitboxes.push({ target: shot, x: shot.x, y: shot.y, radius: HowitzerShell.reach });
+        }
       }
       const hit = resolveShellHits({ x0, y0, x1, y1 }, hitboxes)[0];
       if (hit) {
@@ -748,6 +804,9 @@ export class ShellCombat {
         const hy = y0 + (y1 - y0) * hit.along;
         if (hit.target instanceof StrikeDrone) {
           this.downDrone(hit.target, false);
+          this.detonateCassetteShard(shard, hit.target.x, hit.target.y);
+        } else if (hit.target instanceof HowitzerShell) {
+          this.hurtHowitzer(hit.target, false, shard.crit);
           this.detonateCassetteShard(shard, hit.target.x, hit.target.y);
         } else {
           this.detonateCassetteShard(shard, hx, hy, hit.target);
@@ -780,6 +839,7 @@ export class ShellCombat {
       }
     });
     this.blastDrones(x, y, shard.radius);
+    this.blastHowitzerShells(x, y, shard.radius, shard.crit);
     this.onBlast?.(x, y, shard.radius);
     this.removeCassetteShard(shard);
   }

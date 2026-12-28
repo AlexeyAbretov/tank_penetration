@@ -16,6 +16,7 @@ import { GunnerInfantry } from '@/entities/enemies/GunnerInfantry';
 import { PickupTruck } from '@/entities/enemies/pickup/PickupTruck';
 import { HeavyTank } from '@/entities/enemies/HeavyTank';
 import { Btr } from '@/entities/enemies/Btr';
+import { Howitzer } from '@/entities/enemies/Howitzer';
 import { Helicopter } from '@/entities/enemies/Helicopter';
 import { DroneCarrier } from '@/entities/enemies/DroneCarrier';
 import { RocketBuggy } from '@/entities/enemies/RocketBuggy';
@@ -56,4 +57,5 @@ export function ensureGameTextures(scene: Phaser.Scene): void {
   DroneCarrier.ensureTextures(scene);
   HeavyTank.ensureTextures(scene);
   Btr.ensureTextures(scene);
+  Howitzer.ensureTextures(scene);
 }

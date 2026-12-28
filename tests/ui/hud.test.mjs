@@ -73,7 +73,7 @@ test('Эскиз меняется после боссов, ручной выбо
   const keyboard = scene.input.keyboard;
   const preview = hud.preview;
   for (const [wave, stage] of [[1, 1], [8, 1], [9, 10], [10, 20], [11, 30], [12, 40],
-    [13, 50], [20, 50], [21, 60], [22, 70], [23, 80], [24, 90], [25, 100], [120, 100]]) {
+    [13, 50], [20, 60], [21, 60], [22, 70], [23, 80], [24, 90], [25, 100], [120, 100]]) {
     hud.setWave(wave);
     assert.equal(preview.previewWave, stage);
   }

@@ -128,14 +128,28 @@ export function projectileStep(bullet: Phaser.Physics.Arcade.Image): Step {
   return { x0: bullet.x, y0: bullet.y, x1: bullet.x + dx, y1: bullet.y + dy };
 }
 
-// Правее кадра враг ещё не вошёл: взрыв его не берёт. Труп уже не боец.
+// Кадр считает фигуру попадания. Пустой край картинки ещё не вход:
+// у САУ ствол сидит внутри холста, и автонаведение иначе берёт её до появления.
+// Круглая цель без прямоугольника остаётся на габарите спрайта. Труп уже не боец.
 export function onScreen(unit: EnemyUnit): boolean {
   if (!unit.active || unit.outOfCombat) {
     return false;
   }
+  const box = frameBox(unit);
+  return box.right > 0 && box.left < GAME.width && box.bottom > 0 && box.top < GAME.bannerY;
+}
+
+function frameBox(unit: EnemyUnit): HitRect {
+  const rect = typeof unit.hitRect === 'function' ? unit.hitRect() : null;
+  if (rect) {
+    return rect;
+  }
   const left = unit.x - unit.displayWidth * unit.originX;
-  const right = left + unit.displayWidth;
   const top = unit.y - unit.displayHeight * unit.originY;
-  const bottom = top + unit.displayHeight;
-  return right > 0 && left < GAME.width && bottom > 0 && top < GAME.bannerY;
+  return {
+    left,
+    top,
+    right: left + unit.displayWidth,
+    bottom: top + unit.displayHeight,
+  };
 }
