@@ -1,5 +1,6 @@
 // Голос тяжёлого танка: мотор и гусеницы.
 // public/audio/bosses/heavy-tank-boss-engine.mp3 — гул, пока корпус жив. Рубеж и ЭМИ его не глушат.
+// Тот же файл берёт САУ, пока она на сцене.
 // public/audio/bosses/heavy-tank-boss-tracks.mp3 — лязг, только пока гусеница крутится.
 // На рубеже и под ЭМИ корпус стоит, гусеницы молчат.
 // Пауза и гибель базы глушат оба. После гибели базы кадр танка их снова не включает.
@@ -77,7 +78,7 @@ export class HeavyTankSounds {
   }
 
   private apply(): void {
-    this.engine = this.keep(this.engine, this.engineOn, 'heavy-tank-engine', ENGINE_GAIN);
+    this.engine = this.keep(this.engine, this.engineOn, 'tracked-engine', ENGINE_GAIN);
     this.tracks = this.keep(this.tracks, this.tracksOn, 'heavy-tank-tracks', TRACKS_GAIN);
   }
 

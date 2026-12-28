@@ -47,6 +47,7 @@
    - `HeavyTankSounds` — гул мотора тяжёлого танка, пока корпус жив (`public/audio/bosses/heavy-tank-boss-engine.mp3`), и лязг гусениц, только пока он едет (`public/audio/bosses/heavy-tank-boss-tracks.mp3`). На рубеже и под ЭМИ гусеницы молчат.
    - `DroneCarrierSounds` — шум винтов дрономатки, пока корпус жив и винты крутятся (`public/audio/bosses/drone-carrier-boss.wav`). Две матки делят один клип. Под ЭМИ и после гибели его нет.
    - `BtrSounds` — гул мотора БТР, пока корпус жив (`public/audio/bosses/btr-engine.mp3`). На рубеже пулемёта и под ЭМИ он не смолкает. После гибели его нет.
+   - `HowitzerSounds` — гул мотора САУ, пока машина на сцене (`public/audio/bosses/heavy-tank-boss-engine.mp3`, тот же клип, что у тяжёлого танка). За правым краем поля и после гибели его нет.
    - `RocketSounds` — пуск ракеты и взрыв о броню. `RocketBurst` — разрыв ракеты, сбитой лазером.
    - `BoomSounds` — хлопок артиллерии и общий разрыв `public/audio/abilities/artillery_explosion.mp3`: артиллерия, мины, бомбардировщик, попадание снаряда тяжёлого танка, попадание снаряда САУ и взрыв ударного дрона.
    - `NuclearExplosion`, `AssaultExplosion`, `VehicleExplosion`, `TankDeath` — атомный взрыв, штурмовик о броню, гибель пикапа, багги, вертолёта, тяжёлого танка, дрономатки, БТР и САУ, гибель базы.

@@ -1,7 +1,7 @@
 // Звуки боя, кроме музыки. Пауза и рестарт сцены глушат их одним вызовом.
 // stop при гибели базы взрыв базы не трогает: он доигрывает.
 // Новый клип добавляется здесь: поле и строка в clips. Сцена список не знает.
-// gunnerShot, boomSounds, nuclearExplosion, голос тяжёлого танка, шум винтов дрономатки, гул БТР и пуск ракеты сами кладут себя в registry.
+// gunnerShot, boomSounds, nuclearExplosion, голос тяжёлого танка, шум винтов дрономатки, гул БТР, гул САУ и пуск ракеты сами кладут себя в registry.
 // Их всё равно создаём здесь, иначе пауза и destroy их не найдут.
 
 import type Phaser from 'phaser';
@@ -15,6 +15,7 @@ import { DroneCarrierSounds } from './DroneCarrierSounds';
 import { ForceFieldSound } from './ForceFieldSound';
 import { GunnerShot } from './GunnerShot';
 import { HeavyTankSounds } from './HeavyTankSounds';
+import { HowitzerSounds } from './HowitzerSounds';
 import { ImpactSounds } from './ImpactSounds';
 import { InfantryDeath } from './InfantryDeath';
 import { IonCannonSounds } from './IonCannonSounds';
@@ -53,6 +54,7 @@ export class BattleEffects {
   readonly heavyTank: HeavyTankSounds;
   readonly droneCarrier: DroneCarrierSounds;
   readonly btr: BtrSounds;
+  readonly howitzer: HowitzerSounds;
   readonly infantryDeath: InfantryDeath;
   readonly tankDeath: TankDeath;
   private readonly clips: EffectClip[];
@@ -76,6 +78,7 @@ export class BattleEffects {
     this.heavyTank = new HeavyTankSounds(scene, this.gain);
     this.droneCarrier = new DroneCarrierSounds(scene, this.gain);
     this.btr = new BtrSounds(scene, this.gain);
+    this.howitzer = new HowitzerSounds(scene, this.gain);
     this.infantryDeath = new InfantryDeath(scene, this.gain);
     this.tankDeath = new TankDeath(scene, this.gain);
     // Взрыв базы сюда не входит: пауза до него не доходит, stop при гибели его не обрывает.
@@ -98,6 +101,7 @@ export class BattleEffects {
       this.heavyTank,
       this.droneCarrier,
       this.btr,
+      this.howitzer,
       this.infantryDeath,
     ];
   }

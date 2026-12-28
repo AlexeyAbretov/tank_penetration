@@ -244,6 +244,32 @@ for (const [field, key, gain] of [
   });
 }
 
+test('гул САУ идёт только пока машина на сцене, пауза и гибель базы его глушат', async () => {
+  const { HowitzerSounds, syncHowitzerEngine } = await load('./src/sounds/HowitzerSounds.ts');
+  const game = {};
+  const clips = recordClips(game);
+  const volume = new EffectsVolume();
+  const fx = new HowitzerSounds(game, volume);
+  syncHowitzerEngine(game, true);
+  const engine = clips.get('tracked-engine');
+  assert.ok(engine.isPlaying);
+  assert.equal(engine.volume, 0.5);
+  fx.setPaused(true);
+  assert.equal(engine.isPaused, true);
+  fx.setPaused(false);
+  assert.equal(engine.isPlaying, true);
+  syncHowitzerEngine(game, false);
+  assert.equal(clips.size, 0);
+  syncHowitzerEngine(game, true);
+  assert.equal(clips.get('tracked-engine').isPlaying, true);
+  fx.stop();
+  assert.equal(clips.size, 0);
+  syncHowitzerEngine(game, true);
+  assert.equal(clips.size, 0);
+  fx.destroy();
+  assert.equal(game.registry.has('howitzerSounds'), false);
+});
+
 test('старый GunnerShot при уничтожении сохраняет в registry плеер новой партии', async () => {
   const { GunnerShot, playGunnerShot } = await load('./src/sounds/GunnerShot.ts');
   const [, , menu, game] = GameSceneFactory.scenes();

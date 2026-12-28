@@ -16,7 +16,7 @@ export const preloadSounds = (scene: Phaser.Scene) => {
     // forceField_000 — раскрытие полусферы ЭМИ и запуск отталкивающей волны.
     // lowFrequency_explosion_000 — удар подошвы.
     // thrusterFire_000 — шипение, пока столб идёт.
-    // heavy-tank-boss-engine — гул мотора тяжёлого танка, пока корпус жив.
+    // heavy-tank-boss-engine — гул мотора гусеничной машины: тяжёлый танк, пока корпус жив, САУ, пока она на сцене.
     // heavy-tank-boss-tracks — лязг гусениц, только пока танк едет.
     // drone-carrier-boss — шум винтов дрономатки. Плотный луп, без тишины по краям.
     // btr-engine — гул мотора БТР, пока корпус жив.
@@ -45,7 +45,7 @@ export const preloadSounds = (scene: Phaser.Scene) => {
     scene.load.audio('force-field', 'audio/abilities/forceField_000.ogg');
     scene.load.audio('ion-impact', 'audio/abilities/lowFrequency_explosion_000.ogg');
     scene.load.audio('ion-sweep', 'audio/abilities/thrusterFire_000.ogg');
-    scene.load.audio('heavy-tank-engine', 'audio/bosses/heavy-tank-boss-engine.mp3');
+    scene.load.audio('tracked-engine', 'audio/bosses/heavy-tank-boss-engine.mp3');
     scene.load.audio('heavy-tank-tracks', 'audio/bosses/heavy-tank-boss-tracks.mp3');
     scene.load.audio('drone-carrier-rotor', 'audio/bosses/drone-carrier-boss.wav');
     scene.load.audio('btr-engine', 'audio/bosses/btr-engine.mp3');

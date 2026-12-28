@@ -4,15 +4,19 @@
 // Гусеница оставляет две колеи на текущей высоте. После отхода за край они гаснут.
 // При гибели колеи держатся, пока виден остов, и гаснут уже после него.
 // Ход пока на одном кадре. При гибели остаётся сгоревший остов.
+// Пока машина на сцене, мотор гудит тем же клипом, что у тяжёлого танка. За краем поля гул молчит.
+// При выстреле с кормы рубки вылетает гильза.
 
 import Phaser, { type Scene } from 'phaser';
 import { enemyHasteOf, GAME } from '@/gameConfig';
 import { blastAlong } from '@/gfx/blastAlong';
+import { ejectCasing } from '@/gfx/casing';
 import { ensureShellBurst, preloadShellBurst } from '@/gfx/shellBurst';
 import { setTextureFilter } from '@/gfx/textureFilter';
 import { ensureTrackRut, trackRutFadeMs, trackRutKey } from '@/gfx/trackRut';
 import { wreckSmokeAt } from '@/gfx/wreckSmoke';
 import { playArtilleryShot } from '@/sounds/BoomSounds';
+import { syncHowitzerEngine } from '@/sounds/HowitzerSounds';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { HowitzerShell } from '../projectiles/HowitzerShell';
 import { EnemyUnit } from './EnemyUnit';
@@ -114,6 +118,10 @@ export class Howitzer extends EnemyUnit {
   // Дульный срез и казённик на кадре. Угол ствола задаёт поворот вспышки.
   static readonly muzzle = { x: 50, y: 16 };
   static readonly breech = { x: 120, y: 58 };
+  // Корма рубки на кадре. Гильза выходит отсюда, не из ствола.
+  static readonly casingPort = { x: 200, y: 64 };
+  // Крупнее гильзы танка игрока: болванка толще, дуга ленивее.
+  static readonly shellCasing = { scale: 2, heft: 3 };
   static readonly hitParts = [
     { bodyX: 47, bodyY: 11, bodyW: 78, bodyH: 28 },
     { bodyX: 96, bodyY: 36, bodyW: 116, bodyH: 28 },
@@ -205,6 +213,7 @@ export class Howitzer extends EnemyUnit {
     this.hpBarWidth = Math.round(78 * fit.scale);
     this.syncBar();
     this.once('destroy', () => {
+      syncHowitzerEngine(scene, false);
       this.smoke?.destroy();
       this.releaseRuts();
     });
@@ -216,6 +225,7 @@ export class Howitzer extends EnemyUnit {
     if (this.active && !this.outOfCombat) {
       this.layRuts();
     }
+    this.voice();
   }
 
   // Колея, ушедшая за новый край, сжимается вместе с полем.
@@ -365,7 +375,48 @@ export class Howitzer extends EnemyUnit {
     this.shots.add(shell);
     shell.launchArc(muzzle, this.fireTarget);
     playArtilleryShot(this.scene);
+    this.dropCasing();
     this.flashAt(muzzle);
+  }
+
+  // Корма рубки. Угол полёта снаряда: гильза сама идёт вверх и к корме.
+  private dropCasing(): void {
+    const fit = Howitzer.placed;
+    const port = Howitzer.casingPort;
+    const brass = Howitzer.shellCasing;
+    ejectCasing(
+      this.scene,
+      this.x + (port.x - fit.originX * Howitzer.frame.w) * this.scaleX,
+      this.y + (port.y - fit.originY * Howitzer.frame.h) * this.scaleY,
+      this.barrelTravel(),
+      this.depth + 1,
+      brass.scale * this.scaleX,
+      brass.heft,
+    );
+  }
+
+  // Направление ствола: от казённика к дулу. Ноль смотрит вправо.
+  private barrelTravel(): number {
+    return Math.atan2(Howitzer.muzzle.y - Howitzer.breech.y, Howitzer.muzzle.x - Howitzer.breech.x);
+  }
+
+  // Мотор гудит, пока машина на сцене. За краем поля и на остове его нет.
+  private voice(): void {
+    syncHowitzerEngine(this.scene, this.onStage());
+  }
+
+  // Картинка пересекает поле. Пустой край за правой границей ещё не сцена:
+  // на старте нос стоит ровно на крае, и гул иначе начался бы до въезда.
+  private onStage(): boolean {
+    if (!this.active || this.outOfCombat) {
+      return false;
+    }
+    const fit = Howitzer.placed;
+    const left = this.x - Howitzer.frame.w * fit.originX * this.scaleX;
+    const right = left + Howitzer.frame.w * this.scaleX;
+    const top = this.y - Howitzer.frame.h * fit.originY * this.scaleY;
+    const bottom = top + Howitzer.frame.h * this.scaleY;
+    return right > 0 && left < GAME.width && bottom > 0 && top < GAME.bannerY;
   }
 
   private flashAt(muzzle: WorldPoint): void {
@@ -383,11 +434,7 @@ export class Howitzer extends EnemyUnit {
 
   // Ноль — ствол смотрит строго влево. Поднятый ствол даёт отрицательный угол.
   private barrelAngle(): number {
-    const muzzle = Howitzer.muzzle;
-    const breech = Howitzer.breech;
-    return Phaser.Math.Angle.Wrap(
-      Math.atan2(muzzle.y - breech.y, muzzle.x - breech.x) - Math.PI,
-    );
+    return Phaser.Math.Angle.Wrap(this.barrelTravel() - Math.PI);
   }
 
   private muzzlePoint(): WorldPoint {

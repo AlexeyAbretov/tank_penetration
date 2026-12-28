@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { inflateSync } from 'node:zlib';
+import EventEmitter from 'eventemitter3';
 import { load } from '../load.mjs';
 
 const { Howitzer, HowitzerShell, ProjectileSystem, Tank, GAME } = await load('./tests/gameFixture.mjs');
@@ -513,6 +514,68 @@ test('колея САУ начинается там, где гусеница к�
   const sole = howitzerSole();
   assert.equal(Howitzer.trackBand.x, sole.left);
   assert.equal(Howitzer.trackBand.x + Howitzer.trackBand.w, sole.right + 1);
+});
+
+function stagedHowitzer(x, extra = {}) {
+  return Object.assign(Object.create(Howitzer.prototype), {
+    x,
+    y: Howitzer.lanes[1],
+    scaleX: Howitzer.placed.scale,
+    scaleY: Howitzer.placed.scale,
+    active: true,
+    outOfCombat: false,
+    ...extra,
+  });
+}
+
+test('мотор САУ слышен только пока картинка на сцене', () => {
+  const spawn = stagedHowitzer(Howitzer.offscreenX);
+  assert.equal(spawn.onStage(), false);
+
+  const entered = stagedHowitzer(Howitzer.offscreenX - 1);
+  assert.equal(entered.onStage(), true);
+
+  const hold = stagedHowitzer(Howitzer.holdX);
+  assert.equal(hold.onStage(), true);
+
+  const wreck = stagedHowitzer(Howitzer.holdX, { outOfCombat: true });
+  assert.equal(wreck.onStage(), false);
+});
+
+test('выстрел САУ выпускает гильзу с кормы рубки', () => {
+  const images = [];
+  const scene = {
+    events: new EventEmitter(),
+    time: { paused: false },
+    textures: { exists: () => true, get: () => ({ getSourceImage: () => ({ width: 8 }) }) },
+    add: {
+      image(x, y, key) {
+        const image = {
+          x, y, key, active: true,
+          setDepth() { return this; },
+          setScale() {},
+          setRotation() {},
+          setAlpha() {},
+          destroy() { this.active = false; },
+        };
+        images.push(image);
+        return image;
+      },
+    },
+  };
+  const unit = stagedHowitzer(Howitzer.holdX, { scene, depth: 12 });
+  unit.dropCasing();
+  assert.equal(images.length, 1);
+  assert.equal(images[0].key, 'spent-casing');
+  const fit = Howitzer.placed;
+  assert.equal(
+    images[0].x,
+    Howitzer.holdX + (Howitzer.casingPort.x - fit.originX * Howitzer.frame.w) * fit.scale,
+  );
+  assert.equal(
+    images[0].y,
+    Howitzer.lanes[1] + (Howitzer.casingPort.y - fit.originY * Howitzer.frame.h) * fit.scale,
+  );
 });
 
 test('при гибели САУ колеи держатся пока виден остов и гаснут после него', () => {
