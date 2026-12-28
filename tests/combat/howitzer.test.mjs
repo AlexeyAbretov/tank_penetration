@@ -2,6 +2,8 @@
 // Запас снаряда и очередь босса совпадают с главой.
 // На рубеже выстрел сразу, затем 1 с паузы. Отход кончается, когда нос уже за правым краем.
 // Сбитая болванка рвётся уже после destroy, поэтому разрыв берёт сцену до снятия снаряда.
+// После загрузки машина остаётся на сохранённом месте: первый выход за край сюда не относится.
+// Отход и пауза после загрузки продолжаются, старая запись без фазы едет вперёд.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -10,6 +12,8 @@ import EventEmitter from 'eventemitter3';
 import { load } from '../load.mjs';
 
 const { Howitzer, HowitzerShell, ProjectileSystem, Tank, GAME } = await load('./tests/gameFixture.mjs');
+const { EnemyFactory } = await load('./src/entities/enemies/EnemyFactory.ts');
+const { DebugEnemyFactory } = await load('./src/entities/enemies/DebugEnemyFactory.ts');
 
 function peakOf(from, to) {
   const flight = HowitzerShell.arc(from, to);
@@ -698,4 +702,108 @@ test('при гибели САУ колеи держатся пока виден
     fade.onComplete();
   }
   assert.equal(scene.ribbons.every((ribbon) => ribbon.active === false), true);
+});
+
+function howitzerScene() {
+  const bar = () => {
+    const item = {
+      active: true,
+      setOrigin() { return item; },
+      setSize() {},
+      setPosition() {},
+      setDepth() { return item; },
+      setVisible() {},
+      setText() {},
+      destroy() {},
+    };
+    return item;
+  };
+  return {
+    add: { existing() {}, rectangle: bar, text: bar },
+    physics: { add: { existing() {} } },
+    time: { delayedCall() {} },
+    tweens: { add() {} },
+  };
+}
+
+function howitzerSave(x, y) {
+  return {
+    scene: howitzerScene(),
+    wave: 50,
+    x,
+    y,
+    shots: {},
+    fireTarget: { x: 80, y: 400 },
+  };
+}
+
+function cyclingHowitzer(phase, pauseLeft = 0) {
+  const velocity = { x: 0 };
+  const unit = Object.assign(Object.create(Howitzer.prototype), {
+    x: Howitzer.holdX + 40,
+    y: Howitzer.lanes[1],
+    phase,
+    pauseLeft,
+    outOfCombat: false,
+    scene: { registry: new Map() },
+    body: {
+      enable: true,
+      setVelocityX(x) {
+        velocity.x = x;
+      },
+      stop() {
+        velocity.x = 0;
+      },
+    },
+    held() {
+      return false;
+    },
+  });
+  return { unit, velocity };
+}
+
+test('после загрузки САУ продолжает отход, а не едет вперёд', () => {
+  const leaving = cyclingHowitzer('out');
+  const leavingSave = leaving.unit.stanceSave();
+  assert.deepEqual(leavingSave, { shift: 'out' });
+  leaving.unit.march();
+  assert.equal(leaving.unit.phase, 'in');
+  assert.ok(leaving.velocity.x < 0);
+  leaving.unit.restoreStance(leavingSave);
+  assert.equal(leaving.unit.phase, 'out');
+  assert.ok(leaving.velocity.x > 0);
+
+  const waiting = cyclingHowitzer('pause', 400);
+  const waitingSave = waiting.unit.stanceSave();
+  assert.deepEqual(waitingSave, { shift: 'pause', pause: 400 });
+  waiting.unit.march();
+  waiting.unit.restoreStance(waitingSave);
+  assert.equal(waiting.unit.phase, 'pause');
+  assert.equal(waiting.unit.pauseLeft, 400);
+  assert.equal(waiting.velocity.x, 0);
+
+  const old = cyclingHowitzer('out');
+  old.unit.march();
+  old.unit.restoreStance({});
+  assert.equal(old.unit.phase, 'in');
+  assert.ok(old.velocity.x < 0);
+});
+
+test('после загрузки САУ остаётся на сохранённом месте, как тяжёлый танк', () => {
+  const x = Howitzer.holdX;
+  const y = Howitzer.lanes[1];
+  const ctx = howitzerSave(x, y);
+
+  const spawned = EnemyFactory.create(0, { ...ctx, wave: 50 });
+  assert.equal(spawned.x, Howitzer.offscreenX);
+
+  const restored = EnemyFactory.restore('howitzer', ctx, 400, 1);
+  assert.equal(restored.x, x);
+  assert.equal(restored.y, y);
+  assert.equal(restored.hp, 400);
+
+  const debug = DebugEnemyFactory.restore('howitzer', howitzerSave(x, y), 350, 1);
+  assert.equal(debug.x, x);
+  assert.equal(debug.y, y);
+  assert.equal(debug.hp, 350);
 });

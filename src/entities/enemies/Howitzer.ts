@@ -1,6 +1,7 @@
 // САУ впервые выходит на 50-й волне. С 60-й одна машина может стоять рядом с любыми другими боссами.
 // Цельный спрайт, ствол уже поднят и не крутится. Цикл: выезд на рубеж справа, выстрел сразу по дуге,
 // пауза 1 с, отход за правый край и новый въезд на другой высоте.
+// Снимок пишет паузу и отход: после загрузки машина продолжает тот же ход, а не разворачивается вперёд.
 // Гусеница оставляет две колеи на текущей высоте. После отхода за край они гаснут.
 // При гибели колеи держатся, пока виден остов, и гаснут уже после него.
 // Ход пока на одном кадре. При гибели остаётся сгоревший остов, на проломах горят очаги и идёт дым.
@@ -19,6 +20,7 @@ import { ensureTrackRut, trackRutFadeMs, trackRutKey } from '@/gfx/trackRut';
 import { wreckBurnAt, wreckFociAt, type WreckBurn } from '@/gfx/wreckBurn';
 import { playArtilleryShot } from '@/sounds/BoomSounds';
 import { syncHowitzerEngine } from '@/sounds/HowitzerSounds';
+import type { EnemySave } from '@/types/EnemySave';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { HowitzerShell } from '../projectiles/HowitzerShell';
 import { EnemyUnit } from './EnemyUnit';
@@ -273,6 +275,31 @@ export class Howitzer extends EnemyUnit {
   override march(): void {
     this.phase = 'in';
     this.syncPace();
+  }
+
+  stanceSave(): Pick<EnemySave, 'shift' | 'pause'> {
+    if (this.phase === 'in') {
+      return {};
+    }
+    if (this.phase === 'pause') {
+      return { shift: 'pause', pause: Math.max(0, Math.round(this.pauseLeft)) };
+    }
+    return { shift: 'out' };
+  }
+
+  restoreStance(saved: Pick<EnemySave, 'shift' | 'pause'>): void {
+    // Старая запись без фазы: march уже ведёт вперёд, как до появления поля.
+    if (saved.shift === 'pause') {
+      this.phase = 'pause';
+      this.pauseLeft = saved.pause ?? Howitzer.fireDelay;
+      this.body?.stop();
+      this.syncPace();
+      return;
+    }
+    if (saved.shift === 'out') {
+      this.phase = 'out';
+      this.syncPace();
+    }
   }
 
   override syncPace(): void {

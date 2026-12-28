@@ -528,6 +528,17 @@ function parseEnemies(value: unknown): EnemySave[] {
         saved.postY = postY;
       }
     }
+    // Фаза САУ. Старая запись без поля едет вперёд, как раньше.
+    if (kind === 'howitzer') {
+      const shift = howitzerShift(entry.shift);
+      const pause = entry.pause === undefined ? undefined : requiredInt(entry.pause, 0, 10_000);
+      if (shift) {
+        saved.shift = shift;
+      }
+      if (shift === 'pause' && pause !== undefined && pause !== null) {
+        saved.pause = pause;
+      }
+    }
     // Фаза ракетчика. Чужая или битая запись оставляет его сидеть на сохранённой точке.
     if (kind === 'rocket') {
       const shift = rocketShift(entry.shift);
@@ -560,6 +571,10 @@ function parseEnemies(value: unknown): EnemySave[] {
 
 function rocketShift(value: unknown): EnemySave['shift'] | null {
   return value === 'recoil' || value === 'seek' || value === 'move' || value === 'aim' ? value : null;
+}
+
+function howitzerShift(value: unknown): EnemySave['shift'] | null {
+  return value === 'in' || value === 'pause' || value === 'out' ? value : null;
 }
 
 function enemyKind(value: unknown): EnemySaveKind | null {

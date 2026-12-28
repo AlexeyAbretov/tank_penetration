@@ -1204,6 +1204,50 @@ test('старая запись ракетчика без фазы читает�
   assert.equal(again?.postY, 240);
 });
 
+test('старая запись САУ без фазы читается, новая хранит паузу и отход', async () => {
+  const data = new Map();
+  data.set(combatKey, JSON.stringify({
+    ...JSON.parse(oldRun),
+    wave: 50,
+    enemies: [{ kind: 'howitzer', x: 1100, y: 292, hp: 400, pace: 1 }],
+  }));
+  const { GameSceneFactory } = await loadGame(data);
+  const [, , { campaign }] = GameSceneFactory.scenes();
+  const old = campaign.combatSave.load()?.enemies[0];
+  assert.equal(old?.kind, 'howitzer');
+  assert.equal(old?.shift, undefined);
+  assert.equal(old?.pause, undefined);
+
+  data.set(combatKey, JSON.stringify({
+    ...JSON.parse(oldRun),
+    wave: 50,
+    enemies: [{ kind: 'howitzer', x: 1180, y: 292, hp: 350, pace: 1, shift: 'out' }],
+  }));
+  const leaving = campaign.combatSave.load()?.enemies[0];
+  assert.deepEqual(leaving, {
+    kind: 'howitzer', x: 1180, y: 292, hp: 350, pace: 1, shift: 'out',
+  });
+
+  data.set(combatKey, JSON.stringify({
+    ...JSON.parse(oldRun),
+    wave: 50,
+    enemies: [{
+      kind: 'howitzer', x: 1100, y: 292, hp: 350, pace: 1, shift: 'pause', pause: 400,
+    }],
+  }));
+  const waiting = campaign.combatSave.load()?.enemies[0];
+  assert.deepEqual(waiting, {
+    kind: 'howitzer', x: 1100, y: 292, hp: 350, pace: 1, shift: 'pause', pause: 400,
+  });
+  campaign.combatSave.save({
+    ...campaign.combatSave.load(),
+    enemies: [waiting],
+  });
+  const again = campaign.combatSave.load()?.enemies[0];
+  assert.equal(again?.shift, 'pause');
+  assert.equal(again?.pause, 400);
+});
+
 test('старая запись штурмовика без точки читается, новая хранит шаг по высоте', async () => {
   const data = new Map();
   data.set(combatKey, JSON.stringify({

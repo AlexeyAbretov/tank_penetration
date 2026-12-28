@@ -131,7 +131,9 @@ export class DebugEnemyFactory extends EnemyFactory {
     slot = 0,
     dropped = 0,
   ): EnemyUnit {
-    if (this.likeGameWaves()) {
+    // Волны как в игре читают сохранённый ранг.
+    // САУ в отладочном круге тоже встаёт на сохранённый x: spawnUnit снова вынес бы нос за край.
+    if (this.likeGameWaves() || kind === 'howitzer') {
       const unit = super.restore(kind, ctx, hp, pace, slot, dropped);
       unit.attachHealthOverlay(new EnemyHealthOverlay(unit));
       return unit;

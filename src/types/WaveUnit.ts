@@ -18,9 +18,9 @@ export type WaveUnit = Phaser.GameObjects.GameObject & {
   slot: number;
   // Сколько солдат уже вышло из БТР. У остальных видов поля нет или оно ноль.
   routeMark?: number;
-  // Фаза ракетчика или шаг штурмовика для снимка. Прочие виды метод не держат.
+  // Фаза ракетчика, шаг штурмовика или цикл САУ для снимка. Прочие виды метод не держат.
   stanceSave?: () => {
-    shift?: 'recoil' | 'seek' | 'move' | 'aim';
+    shift?: 'recoil' | 'seek' | 'move' | 'aim' | 'in' | 'pause' | 'out';
     wait?: number;
     pause?: number;
     postX?: number;
@@ -28,7 +28,7 @@ export type WaveUnit = Phaser.GameObjects.GameObject & {
     shots?: number;
   };
   restoreStance?: (saved: {
-    shift?: 'recoil' | 'seek' | 'move' | 'aim';
+    shift?: 'recoil' | 'seek' | 'move' | 'aim' | 'in' | 'pause' | 'out';
     wait?: number;
     pause?: number;
     postX?: number;
