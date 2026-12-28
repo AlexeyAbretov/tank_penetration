@@ -3,7 +3,7 @@
 // Гусеница прокручивается на ходу, каждый каток крутится целиком, и остаются две колеи на всю длину ленты, каждую толщиной с неё. После загрузки след дорисовывается от правого края поля: путь туда известен. При гибели колеи гаснут. Ствол отдельный: отдача сдвигает его в башню.
 // Корпус дрожит от мотора и гудит, пока жив. С кормы идёт чёрный дым на юго-восток.
 // Лязг гусениц только на ходу: рубеж и ЭМИ корпус останавливают, и лязг смолкает.
-// При гибели по корпусу проходит серия хлопков штурмовика, живой корпус сменяется сгоревшим остовом того же размера. Дым идёт из пролома башни.
+// При гибели по корпусу проходит серия хлопков штурмовика, живой корпус сменяется сгоревшим остовом того же размера. На проломах горят очаги, над каждым идёт дым.
 
 import Phaser, { type Scene } from 'phaser';
 import { GAME, enemyHasteOf } from '@/gameConfig';
@@ -13,7 +13,7 @@ import { blastAlong } from '@/gfx/blastAlong';
 import { ensureTrackRut, trackRutFadeMs, trackRutKey } from '@/gfx/trackRut';
 import { setTextureFilter } from '@/gfx/textureFilter';
 import { weaponOffset } from '@/gfx/weaponOffset';
-import { wreckSmokeAt } from '@/gfx/wreckSmoke';
+import { wreckBurnAt, wreckFociAt, type WreckBurn } from '@/gfx/wreckBurn';
 import { playArtilleryShot } from '@/sounds/BoomSounds';
 import { syncHeavyTankDrive } from '@/sounds/HeavyTankSounds';
 import type { WorldPoint } from '@/types/WorldPoint';
@@ -65,8 +65,12 @@ export class HeavyTank extends RangedEnemy {
   // Остов на том же холсте, но рисунок крупнее живого корпуса: длина корпуса 202 px против 193.
   // 193/202 сажает остов в ту же длину. Якорь (142, 114) держит гусеницу на той же земле.
   static readonly wreckFit = { originX: 142 / 256, originY: 114 / 128, scale: 193 / 202 };
-  // Пролом крыши башни. Столб дыма стоит здесь, пока остов лежит.
-  static readonly wreckFlame = { x: 148, y: 40 };
+  // Пролом крыши башни, дыра в борту и корма. Очаги стоят здесь, пока остов лежит.
+  static readonly wreckFoci = [
+    { x: 140, y: 28, power: 1.05 },
+    { x: 110, y: 68, power: 0.8 },
+    { x: 200, y: 64, power: 0.85 },
+  ] as const;
   // Тот же срок, что труп пехоты.
   static readonly wreckMs = 5000;
   // Хлопки штурмовика случайно по корпусу. Длинная машина получает больше, чем постройка базы.
@@ -167,6 +171,7 @@ export class HeavyTank extends RangedEnemy {
   private planted = false;
   private cannonCooldown = HeavyTank.fireDelay;
   private engine?: Phaser.GameObjects.Particles.ParticleEmitter;
+  private burn?: WreckBurn;
   // Чужой такт, чтобы дрожь не совпала с танком игрока.
   private engineMs = 1600;
   private readonly rumble = { x: 0, y: 0 };
@@ -357,6 +362,8 @@ export class HeavyTank extends RangedEnemy {
         }
       }
       this.engine?.destroy();
+      this.burn?.destroy();
+      this.burn = undefined;
     });
   }
 
@@ -556,17 +563,16 @@ export class HeavyTank extends RangedEnemy {
     if (!slain) {
       return;
     }
-    // Дым считает уже посаженный остов: иначе масштаб ещё живого корпуса уводит столб.
+    // Очаги считают уже посаженный остов: иначе масштаб ещё живого корпуса уводит пламя.
     if (this.texture.key === HeavyTank.corpseKey) {
       this.seatWreck();
     }
     blastAlong(this.scene, this, HeavyTank.deathBlasts);
-    const at = this.wreckPoint();
-    const smoke = wreckSmokeAt(this.scene, at.x, at.y, this.scaleX);
+    this.burn?.destroy();
+    this.burn = wreckBurnAt(this.scene, this.wreckFociWorld(), this.scaleX, this.depth + 0.3);
     this.scene.time.delayedCall(HeavyTank.wreckMs, () => {
-      if (smoke.scene) {
-        smoke.destroy();
-      }
+      this.burn?.destroy();
+      this.burn = undefined;
     });
   }
 
@@ -576,15 +582,17 @@ export class HeavyTank extends RangedEnemy {
     this.setScale(HeavyTank.placed.scale * fit.scale);
   }
 
-  // Пролом башни в мире. Считает по опоре остова, а не по якорю ещё живого корпуса.
-  private wreckPoint(): { x: number; y: number } {
-    const frame = HeavyTank.frame;
-    const fit = HeavyTank.wreckFit;
-    const flame = HeavyTank.wreckFlame;
-    return {
-      x: this.x + (flame.x - fit.originX * frame.w) * this.scaleX,
-      y: this.y + (flame.y - fit.originY * frame.h) * this.scaleY,
-    };
+  // Очаги в мире. Считает по опоре остова, а не по якорю ещё живого корпуса.
+  private wreckFociWorld(): ReturnType<typeof wreckFociAt> {
+    return wreckFociAt(
+      this.x,
+      this.y,
+      this.scaleX,
+      this.scaleY,
+      HeavyTank.frame,
+      HeavyTank.wreckFit,
+      HeavyTank.wreckFoci,
+    );
   }
 
   protected override pinDepth(): void {

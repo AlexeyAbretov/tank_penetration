@@ -1,14 +1,14 @@
 // Летающая дрономатка. Босс дальней четверти поля: зависает и выпускает залп ударных дронов.
 // Здоровье снимают снаряд танка, пулемёт, рикошет и атомный взрыв. ЭМИ только держит её на месте.
 // Пока корпус жив и винты крутятся, они шумят. Под ЭМИ и после гибели шум молчит.
-// При гибели по корпусу проходит серия хлопков штурмовика. Остов садится на тень уже в размер живого корпуса.
+// При гибели по корпусу проходит серия хлопков штурмовика. Остов садится на тень уже в размер живого корпуса. На проломах горят очаги, над каждым идёт дым.
 
 import Phaser from 'phaser';
 import { GAME } from '@/gameConfig';
 import { bake } from '@/gfx/bake';
 import { blastAlong } from '@/gfx/blastAlong';
 import { setTextureFilter } from '@/gfx/textureFilter';
-import { wreckSmokeAt } from '@/gfx/wreckSmoke';
+import { wreckBurnAt, wreckFociAt, type WreckBurn } from '@/gfx/wreckBurn';
 import { syncDroneRotors } from '@/sounds/DroneCarrierSounds';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { FlyingEnemy, type Strike } from './FlyingEnemy';
@@ -63,6 +63,12 @@ export class DroneCarrier extends FlyingEnemy {
   // Остов крупнее живого корпуса: длина 237 px против 199. 199/237 сажает его в ту же длину.
   // Якорь (125, 78) держит корпус на той же тени.
   static readonly wreckFit = { originX: 125 / 256, originY: 78 / 128, scale: 199 / 237 };
+  // Пролом фюзеляжа, левый винт и корма. Очаги стоят здесь, пока остов лежит.
+  static readonly wreckFoci = [
+    { x: 128, y: 56, power: 1 },
+    { x: 78, y: 40, power: 0.75 },
+    { x: 200, y: 46, power: 0.8 },
+  ] as const;
   // Хлопки штурмовика случайно по корпусу. Длинная машина получает больше, чем постройка базы.
   static readonly deathBlasts = 4;
   static readonly fallMs = 620;
@@ -75,7 +81,7 @@ export class DroneCarrier extends FlyingEnemy {
   coinReward: number;
 
   private shadow?: Phaser.GameObjects.Image;
-  private smoke?: Phaser.GameObjects.Particles.ParticleEmitter;
+  private burn?: WreckBurn;
   private elapsed = 0;
   private nextShot = 0;
   private shotsLeft = 0;
@@ -198,7 +204,8 @@ export class DroneCarrier extends FlyingEnemy {
     }
     this.once('destroy', () => {
       this.shadow?.destroy();
-      this.smoke?.destroy();
+      this.burn?.destroy();
+      this.burn = undefined;
       syncDroneRotors(scene, this.rotorId, false);
     });
   }
@@ -236,7 +243,7 @@ export class DroneCarrier extends FlyingEnemy {
     return null;
   }
 
-  // Корпус долетает до тени и там становится остовом. Дым на рисунке уже есть, столб добавляет движение.
+  // Корпус долетает до тени и там становится остовом. Дым на рисунке уже есть, очаги добавляют движение.
   protected override vanish(): void {
     if (this.hp > 0) {
       super.vanish();
@@ -256,13 +263,18 @@ export class DroneCarrier extends FlyingEnemy {
         this.setTexture(DroneCarrier.corpseKey);
         this.setRotation(0);
         this.seatWreck();
-        this.smoke = wreckSmokeAt(this.scene, this.x, this.y - 18 * this.scaleY, 0.8 * this.scaleX);
-        this.smoke.setDepth(this.depth + 0.4);
+        this.burn?.destroy();
+        this.burn = wreckBurnAt(
+          this.scene,
+          this.wreckFociWorld(),
+          0.8 * this.scaleX,
+          this.depth + 0.4,
+        );
       },
     });
     this.scene.time.delayedCall(DroneCarrier.fallMs + DroneCarrier.wreckMs, () => {
-      this.smoke?.destroy();
-      this.smoke = undefined;
+      this.burn?.destroy();
+      this.burn = undefined;
       if (this.active) {
         this.destroy();
       }
@@ -358,6 +370,18 @@ export class DroneCarrier extends FlyingEnemy {
     const fit = DroneCarrier.wreckFit;
     this.setOrigin(fit.originX, fit.originY);
     this.setScale(DroneCarrier.placed.scale * fit.scale);
+  }
+
+  private wreckFociWorld(): ReturnType<typeof wreckFociAt> {
+    return wreckFociAt(
+      this.x,
+      this.y,
+      this.scaleX,
+      this.scaleY,
+      DroneCarrier.frame,
+      DroneCarrier.wreckFit,
+      DroneCarrier.wreckFoci,
+    );
   }
 
   // Шум, пока этот корпус жив и не под ЭМИ. Остов и падение уже молчат.

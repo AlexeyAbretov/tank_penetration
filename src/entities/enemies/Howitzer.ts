@@ -3,7 +3,7 @@
 // пауза 1 с, отход за правый край и новый въезд на другой высоте.
 // Гусеница оставляет две колеи на текущей высоте. После отхода за край они гаснут.
 // При гибели колеи держатся, пока виден остов, и гаснут уже после него.
-// Ход пока на одном кадре. При гибели остаётся сгоревший остов.
+// Ход пока на одном кадре. При гибели остаётся сгоревший остов, на проломах горят очаги и идёт дым.
 // Пока машина на сцене, мотор гудит тем же клипом, что у тяжёлого танка. За краем поля гул молчит.
 // При выстреле с кормы рубки вылетает гильза.
 
@@ -14,7 +14,7 @@ import { ejectCasing } from '@/gfx/casing';
 import { ensureShellBurst, preloadShellBurst } from '@/gfx/shellBurst';
 import { setTextureFilter } from '@/gfx/textureFilter';
 import { ensureTrackRut, trackRutFadeMs, trackRutKey } from '@/gfx/trackRut';
-import { wreckSmokeAt } from '@/gfx/wreckSmoke';
+import { wreckBurnAt, wreckFociAt, type WreckBurn } from '@/gfx/wreckBurn';
 import { playArtilleryShot } from '@/sounds/BoomSounds';
 import { syncHowitzerEngine } from '@/sounds/HowitzerSounds';
 import type { WorldPoint } from '@/types/WorldPoint';
@@ -112,7 +112,12 @@ export class Howitzer extends EnemyUnit {
   // Верх гусеницы. Подошва — строка origin, 117.
   static readonly rutTop = 96;
   static readonly rutSole = 117;
-  static readonly wreckFlame = { x: 150, y: 48 };
+  // Пролом рубки, дыра в корпусе и корма. Очаги стоят здесь, пока остов лежит.
+  static readonly wreckFoci = [
+    { x: 148, y: 62, power: 1 },
+    { x: 128, y: 80, power: 0.8 },
+    { x: 190, y: 70, power: 0.85 },
+  ] as const;
   static readonly wreckMs = 5000;
   static readonly deathBlasts = 4;
   // Дульный срез и казённик на кадре. Угол ствола задаёт поворот вспышки.
@@ -140,7 +145,7 @@ export class Howitzer extends EnemyUnit {
   private readonly fireTarget: WorldPoint;
   private phase: Phase = 'in';
   private pauseLeft = Howitzer.fireDelay;
-  private smoke?: Phaser.GameObjects.Particles.ParticleEmitter;
+  private burn?: WreckBurn;
   // Колеи текущего проезда. Отход за край гасит их сразу. Гибель держит их до снятия остова.
   private rutPasses: RutPass[] = [];
 
@@ -214,7 +219,8 @@ export class Howitzer extends EnemyUnit {
     this.syncBar();
     this.once('destroy', () => {
       syncHowitzerEngine(scene, false);
-      this.smoke?.destroy();
+      this.burn?.destroy();
+      this.burn = undefined;
       this.releaseRuts();
     });
   }
@@ -360,12 +366,11 @@ export class Howitzer extends EnemyUnit {
       this.seatWreck();
     }
     blastAlong(this.scene, this, Howitzer.deathBlasts);
-    const at = this.wreckPoint();
-    this.smoke = wreckSmokeAt(this.scene, at.x, at.y, this.scaleX);
+    this.burn?.destroy();
+    this.burn = wreckBurnAt(this.scene, this.wreckFociWorld(), this.scaleX, this.depth + 0.3);
     this.scene.time.delayedCall(Howitzer.wreckMs, () => {
-      if (this.smoke?.scene) {
-        this.smoke.destroy();
-      }
+      this.burn?.destroy();
+      this.burn = undefined;
     });
   }
 
@@ -469,14 +474,16 @@ export class Howitzer extends EnemyUnit {
     this.setScale(Howitzer.placed.scale * fit.scale);
   }
 
-  private wreckPoint(): { x: number; y: number } {
-    const frame = Howitzer.frame;
-    const fit = Howitzer.wreckFit;
-    const flame = Howitzer.wreckFlame;
-    return {
-      x: this.x + (flame.x - fit.originX * frame.w) * this.scaleX,
-      y: this.y + (flame.y - fit.originY * frame.h) * this.scaleY,
-    };
+  private wreckFociWorld(): ReturnType<typeof wreckFociAt> {
+    return wreckFociAt(
+      this.x,
+      this.y,
+      this.scaleX,
+      this.scaleY,
+      Howitzer.frame,
+      Howitzer.wreckFit,
+      Howitzer.wreckFoci,
+    );
   }
 
   // Обе колеи на всю длину ленты. Полоса растёт в обе стороны проезда и не стирается на отходе.

@@ -2,7 +2,7 @@
 // Сначала высаживает ракетчиков и штурмовиков, потом стрелков, на рубеже пулемёта бьёт очередью как пикап.
 // Диски колёс крутятся на всём пути. На рубеже пулемёта крутится только ствол.
 // Пока корпус жив, мотор гудит. Рубеж пулемёта и ЭМИ колёса останавливают, гул оставляют.
-// При гибели по корпусу проходит серия хлопков штурмовика и остаётся сгоревший остов того же размера, что живой корпус.
+// При гибели по корпусу проходит серия хлопков штурмовика и остаётся сгоревший остов того же размера, что живой корпус. На проломах горят очаги, над каждым идёт дым.
 
 import Phaser from 'phaser';
 import { enemyHasteOf, GAME } from '@/gameConfig';
@@ -11,7 +11,7 @@ import { bake } from '@/gfx/bake';
 import { blastAlong } from '@/gfx/blastAlong';
 import { setTextureFilter } from '@/gfx/textureFilter';
 import { weaponOffset } from '@/gfx/weaponOffset';
-import { wreckSmokeAt } from '@/gfx/wreckSmoke';
+import { wreckBurnAt, wreckFociAt, type WreckBurn } from '@/gfx/wreckBurn';
 import { syncBtrEngine } from '@/sounds/BtrSounds';
 import type { TroopKind } from '@/types/SpawnContext';
 import type { WorldPoint } from '@/types/WorldPoint';
@@ -73,8 +73,12 @@ export class Btr extends RangedEnemy {
   // Остов крупнее живого корпуса: длина 224 px против 194. 194/224 сажает его в ту же длину.
   // Якорь (133, 57) держит шины на той же земле.
   static readonly wreckFit = { originX: 133 / 256, originY: 57 / 128, scale: 194 / 224 };
-  // Пролом башни на остове. Дым стоит здесь, пока корпус лежит.
-  static readonly wreckFlame = { x: 118, y: 38 };
+  // Пролом башни, дыра в носу и корма. Очаги стоят здесь, пока корпус лежит.
+  static readonly wreckFoci = [
+    { x: 118, y: 38, power: 1 },
+    { x: 86, y: 62, power: 0.8 },
+    { x: 188, y: 52, power: 0.85 },
+  ] as const;
   // Хлопки штурмовика случайно по корпусу. Длинная машина получает больше, чем постройка базы.
   static readonly deathBlasts = 4;
   // Щека башни. Корень на три пикселя внутрь грани: отдача его не выдёргивает.
@@ -168,7 +172,7 @@ export class Btr extends RangedEnemy {
   private gunWait = Btr.openDelay;
   private gunLeft = 0;
   private gunArmed = false;
-  private smoke?: Phaser.GameObjects.Particles.ParticleEmitter;
+  private burn?: WreckBurn;
 
   // Волна шкалы. 60 — первый выход на ней, дальше каждый десяток.
   // Партия передаёт номер на 40 меньше: 100-я считается как 60-я.
@@ -368,7 +372,8 @@ export class Btr extends RangedEnemy {
           wheel.image.destroy();
         }
       }
-      this.smoke?.destroy();
+      this.burn?.destroy();
+      this.burn = undefined;
     });
   }
 
@@ -475,8 +480,8 @@ export class Btr extends RangedEnemy {
       return;
     }
     this.seatWreck();
-    const at = this.wreckPoint();
-    this.smoke = wreckSmokeAt(this.scene, at.x, at.y, this.scaleX);
+    this.burn?.destroy();
+    this.burn = wreckBurnAt(this.scene, this.wreckFociWorld(), this.scaleX, this.depth + 0.3);
   }
 
   protected override onDie(slain: boolean): void {
@@ -779,14 +784,16 @@ export class Btr extends RangedEnemy {
     this.setScale(Btr.scale * fit.scale);
   }
 
-  private wreckPoint(): { x: number; y: number } {
-    const frame = Btr.frame;
-    const fit = Btr.wreckFit;
-    const flame = Btr.wreckFlame;
-    return {
-      x: this.x + (flame.x - fit.originX * frame.w) * this.scaleX,
-      y: this.y + (flame.y - fit.originY * frame.h) * this.scaleY,
-    };
+  private wreckFociWorld(): ReturnType<typeof wreckFociAt> {
+    return wreckFociAt(
+      this.x,
+      this.y,
+      this.scaleX,
+      this.scaleY,
+      Btr.frame,
+      Btr.wreckFit,
+      Btr.wreckFoci,
+    );
   }
 
   // Части повёрнутой пушки в координатах поля. Тест читает ту же фигуру без спрайта.
