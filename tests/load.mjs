@@ -26,7 +26,8 @@ async function serverFor(mode) {
   if (pending) {
     return pending;
   }
-  // Подарочная цена и дебаг читают MODE при загрузке модуля, поэтому режим не смешивают.
+  // Подарочная цена, дебаг и демо читают MODE при загрузке модуля, поэтому режим не смешивают.
+  // Оболочки демо — android-demo и desktop-demo.
   const created = createServer({
     configFile: false,
     envDir: false,

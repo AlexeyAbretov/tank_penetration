@@ -1,7 +1,7 @@
 // Сложность партии. Новая строка списка — новая сложность.
 // «Новая игра» записывает выбор. Нет записи — старая партия идёт как стандарт.
 
-import { giftPrice, isDebugRun } from './gameConfig';
+import { giftPrice, isDebugRun, isDemoRun } from './gameConfig';
 
 export const DIFFICULTIES = [
   { id: 'rookie', price: 0.8, health: 0.75, damage: 0.6, reward: 1 },
@@ -56,10 +56,16 @@ let sandbox = false;
 let picked: StoredId | null = readStored();
 
 export function difficultyChosen(): boolean {
-  return sandbox || picked !== null;
+  return isDemoRun() || sandbox || picked !== null;
 }
 
 export function setDifficulty(id: SaveSlotId): void {
+  // Демо всегда на «Новичке»: чужой слот и песочница сюда не проходят.
+  if (isDemoRun()) {
+    sandbox = false;
+    picked = 'rookie';
+    return;
+  }
   selectSandbox(id === 'sandbox');
   if (id === 'sandbox') return;
   picked = id;
@@ -72,12 +78,12 @@ export function setDifficulty(id: SaveSlotId): void {
 
 // Слот кампании без записи песочницы. Нет ключа — стандарт, выбор ещё не сделан.
 export function storedCampaignSlot(): SaveSlotId {
-  return picked ?? 'normal';
+  return isDemoRun() ? 'rookie' : picked ?? 'normal';
 }
 
 // Песочница не перезаписывает сложность основной кампании.
 export function selectSandbox(active: boolean): void {
-  sandbox = active;
+  sandbox = isDemoRun() ? false : active;
 }
 
 export function isSandbox(): boolean {
@@ -86,6 +92,9 @@ export function isSandbox(): boolean {
 
 // Текущая строка сложности. Песочница не читает ключ кампании.
 export function activeDifficulty(): StoredId {
+  if (isDemoRun()) {
+    return 'rookie';
+  }
   return sandbox ? 'sandbox' : picked ?? 'normal';
 }
 
@@ -113,6 +122,9 @@ export function difficultyReward(amount: number): number {
 }
 
 function current(): Difficulty {
+  if (isDemoRun()) {
+    return byId.get('rookie')!;
+  }
   return byId.get(sandbox ? 'sandbox' : picked ?? 'normal')!;
 }
 
@@ -121,6 +133,10 @@ function storageKey(): string {
 }
 
 function readStored(): StoredId | null {
+  // Демо сложность не хранит: ступень задаёт профиль, ключ из хранилища не читается.
+  if (isDemoRun()) {
+    return 'rookie';
+  }
   try {
     const raw = localStorage.getItem(storageKey());
     if (raw !== null && raw !== 'sandbox' && byId.has(raw as StoredId)) {

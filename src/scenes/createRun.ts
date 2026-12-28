@@ -30,12 +30,14 @@ import type { WaveManager } from '@/systems/waves/WaveManager';
 import type { CombatCallbacks } from '@/systems/combat/CombatCallbacks';
 import type { CombatPort } from '@/systems/combat/CombatPort';
 import { DefeatReportPanel } from '@/ui/DefeatReportPanel';
+import { DemoEndPanel } from '@/ui/DemoEndPanel';
 import { DifficultyPanel } from '@/ui/difficulty/DifficultyPanel';
 import type { GameHud } from '@/ui/hud/GameHud';
 import type { SettingsPanel } from '@/ui/settings/SettingsPanel';
 import type { ShopPanel } from '@/ui/shops/ShopPanel';
 import { SpecializationChoicePanel } from '@/ui/SpecializationChoicePanel';
 import type { CommandActions, RunCommands } from './RunCommands';
+import type { RunRules } from './runRules';
 import { RunSnapshot } from './RunSnapshot';
 import { RunStats } from './RunStats';
 import { RunWallet } from './RunWallet';
@@ -71,6 +73,7 @@ export type GameProfile = {
     laserOwned: boolean;
     salvoOwned: boolean;
   };
+  rules: RunRules;
 };
 
 type RunActions = CommandActions & {
@@ -86,6 +89,14 @@ type RunActions = CommandActions & {
   pressReport(): void;
   dismissReport(): void;
   applyReportLanguage(): void;
+};
+
+export type RunEndScreen = {
+  hide(): void;
+  isOpen(): boolean;
+  layout(): void;
+  applyLanguage(view?: unknown): void;
+  show(view: unknown, live?: boolean): void;
 };
 
 export type GameRun = ReturnType<typeof createRun>;
@@ -107,13 +118,15 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const enemies = scene.physics.add.group();
 
   const hud = new Hud(scene, GAME, Player.baseHp());
-  hud.bindFieldStages(createFieldStages(scene, isSandbox()));
+  hud.bindFieldStages(createFieldStages(scene, isSandbox() || !profile.rules.fieldStages));
   const difficulty = new DifficultyPanel(scene, GAME);
   const choice = new SpecializationChoicePanel(scene, GAME);
-  const report = new DefeatReportPanel(scene, {
-    press: () => actions.pressReport(),
-    dismiss: () => actions.dismissReport(),
-  }, GAME);
+  const report = profile.rules.endScreen === 'demo'
+    ? new DemoEndPanel(scene, { press: () => actions.pressReport() }, GAME)
+    : new DefeatReportPanel(scene, {
+      press: () => actions.pressReport(),
+      dismiss: () => actions.dismissReport(),
+    }, GAME);
   progressShop.bind(scene, actions.continueAfterDefeat, actions.askDifficulty, () => commands.syncAutoFire());
   hud.setHaste?.(1);
 
@@ -239,7 +252,8 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
 
   return {
     hud, player, combat, projectiles, shop, settings, difficulty, clock, music, fx,
-    commands, snapshot, wallet, cycleHaste, specializations, choice, stats, report,
+    commands, snapshot, wallet, cycleHaste, specializations, choice, stats,
+    report: report as RunEndScreen,
   };
 }
 

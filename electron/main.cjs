@@ -2,11 +2,18 @@
 // Страница — dist рядом с этим файлом. В упакованном exe те же пути внутри архива.
 
 const { app, BrowserWindow, Menu } = require('electron');
+const fs = require('node:fs');
 const path = require('node:path');
 
+// Метка кладётся сборкой desktop-demo. Полная игра её не пишет.
+const demo = fs.existsSync(path.join(__dirname, '..', 'dist', 'shell-demo'));
+const title = demo ? 'Tank Penetration Demo' : 'Tank Penetration';
+const profile = demo ? 'electron-demo' : 'electron';
+
 // Профиль отдельно от браузера и от окна WebView. Ключи localStorage те же, каталог другой.
-app.setName('Tank Penetration');
-app.setPath('userData', path.join(app.getPath('appData'), 'Tank Penetration', 'electron'));
+// Демо держит свой каталог, чтобы не делить громкость и язык с полной игрой.
+app.setName(title);
+app.setPath('userData', path.join(app.getPath('appData'), 'Tank Penetration', profile));
 Menu.setApplicationMenu(null);
 
 function createWindow() {
@@ -19,7 +26,7 @@ function createWindow() {
     useContentSize: true,
     backgroundColor: '#090505',
     autoHideMenuBar: true,
-    title: 'Tank Penetration',
+    title,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,

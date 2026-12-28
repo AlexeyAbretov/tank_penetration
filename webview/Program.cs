@@ -26,7 +26,13 @@ internal sealed class GameForm : Form
 
     public GameForm()
     {
+#if DEMO
+        Text = "Tank Penetration Demo";
+        var profileName = "webview-demo";
+#else
         Text = "Tank Penetration";
+        var profileName = "webview";
+#endif
         BackColor = Color.FromArgb(0x09, 0x05, 0x05);
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(1280, 720);
@@ -35,7 +41,7 @@ internal sealed class GameForm : Form
         var profile = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Tank Penetration",
-            "webview");
+            profileName);
         Directory.CreateDirectory(profile);
         web.CreationProperties = new CoreWebView2CreationProperties
         {

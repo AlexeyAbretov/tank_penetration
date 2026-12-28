@@ -24,6 +24,18 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Демо ставится рядом с полной игрой: другой applicationId и своё имя на иконке.
+    flavorDimensions "edition"
+    productFlavors {
+        full {
+            dimension "edition"
+            applicationId "com.tankpenetration.game"
+        }
+        demo {
+            dimension "edition"
+            applicationId "com.tankpenetration.game.demo"
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false

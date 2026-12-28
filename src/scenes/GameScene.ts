@@ -74,7 +74,9 @@ export class GameScene extends Phaser.Scene {
     this.run.hud.onBuildCard(() => this.syncMode());
     this.run.hud.onCombatInfo(() => this.syncMode());
     this.run.hud.onDifficultyDiff(() => this.syncMode());
-    this.run.hud.onStats(() => this.toggleLiveStats());
+    if (this.profile.rules.liveStats) {
+      this.run.hud.onStats(() => this.toggleLiveStats());
+    }
     this.continueRun(this.profile.campaign.combatSave.load());
     // Пока партия на экране, перезагрузка вкладки вернёт этот слот, а не меню.
     this.profile.campaign.holdRun();
@@ -350,6 +352,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private presentSpecializationChoice(): boolean {
+    if (!this.profile.rules.specializations) {
+      return false;
+    }
     const wave = this.profile.waves.wave;
     let offer = this.run.specializations.pending();
     // Уже взятый или пропущенный выбор этой волны после перезагрузки снова не открывается.
@@ -527,9 +532,13 @@ export class GameScene extends Phaser.Scene {
     this.run.choice.hide();
     this.run.snapshot.stop();
     const progress = this.profile.campaign.progressSave.load();
-    const report = this.assembleReport(victory, this.forfeit, progress);
     this.profile.progressShop.bank(this.run.wallet.score, victory);
-    this.profile.progressShop.storeReport(report);
+    if (this.profile.rules.endScreen === 'demo') {
+      this.profile.progressShop.openEndScreen();
+    } else {
+      const report = this.assembleReport(victory, this.forfeit, progress);
+      this.profile.progressShop.storeReport(report);
+    }
     this.profile.campaign.combatSave.clear();
   }
 
@@ -559,6 +568,10 @@ export class GameScene extends Phaser.Scene {
     if (this.run.difficulty.isOpen()) {
       return;
     }
+    if (!this.profile.rules.pickDifficulty && this.profile.rules.lockSlot) {
+      this.beginChosenRun(this.profile.rules.lockSlot);
+      return;
+    }
     this.run.difficulty.open((id) => this.beginChosenRun(id), () => this.run.difficulty.hide(), this.difficultyPlay());
   }
 
@@ -584,11 +597,27 @@ export class GameScene extends Phaser.Scene {
 
   // После паузы поражения сначала отчёт. Старый прогресс без отчёта сразу открывает магазин.
   private openAfterDefeat(): void {
+    if (this.profile.rules.endScreen === 'demo') {
+      if (this.profile.progressShop.isEndScreenOpen()) {
+        this.openDemoEnd();
+        return;
+      }
+      this.openDefeatShop();
+      return;
+    }
     if (this.profile.progressShop.isReportOpen()) {
       this.openDefeatReport();
       return;
     }
     this.openDefeatShop();
+  }
+
+  private openDemoEnd(): void {
+    this.cancelShopAutoBuy();
+    this.defeatReport = true;
+    this.defeatShop = false;
+    this.prepareDefeatScreen();
+    this.run.report.show(this.profile.progressShop.isVictory());
   }
 
   private openDefeatReport(): void {
@@ -651,6 +680,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private toggleLiveStats(): void {
+    if (!this.profile.rules.liveStats) {
+      return;
+    }
     if (this.liveStats) {
       this.closeLiveStats();
       return;
@@ -663,7 +695,9 @@ export class GameScene extends Phaser.Scene {
     this.run.hud.closeCombatInfo?.();
     this.run.hud.closeDifficultyDiff?.();
     this.liveStats = true;
-    this.run.report.show(defeatReportView(this.assembleReport(false, false, this.profile.campaign.progressSave.load()), true));
+    this.run.report.show(
+      defeatReportView(this.assembleReport(false, false, this.profile.campaign.progressSave.load()), true),
+    );
     this.syncMode();
   }
 
@@ -678,6 +712,10 @@ export class GameScene extends Phaser.Scene {
 
   private applyReportLanguage(): void {
     if (!this.run.report.isOpen()) {
+      return;
+    }
+    if (this.profile.rules.endScreen === 'demo') {
+      this.run.report.applyLanguage();
       return;
     }
     if (this.liveStats) {
@@ -738,6 +776,10 @@ export class GameScene extends Phaser.Scene {
       this.syncTankLook();
       // Первая партия ещё без выбора. Волна ждёт строку, стирать пока нечего.
       if (!difficultyChosen()) {
+        if (!this.profile.rules.pickDifficulty && this.profile.rules.lockSlot) {
+          this.beginChosenRun(this.profile.rules.lockSlot);
+          return;
+        }
         this.run.difficulty.open((id) => this.beginChosenRun(id), undefined, this.difficultyPlay());
         return;
       }

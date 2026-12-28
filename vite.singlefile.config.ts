@@ -4,7 +4,8 @@
 // npm run build:html:gift — тот же файл, но Vite ставит mode gift, и покупки в обоих магазинах стоят 1.
 // Он называется tank-penetration-gift.html.
 // npm run build:html:debug — дебаг-партия без адреса ?debug, файл tank-penetration-debug.html.
-// Релиз на GitHub прикрепляет все три файла.
+// npm run build:html:demo — демоверсия без адреса ?demo, файл tank-penetration-demo.html.
+// Релиз на GitHub прикрепляет все четыре файла.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -293,11 +294,14 @@ function nameReleaseHtml(fileName: string, debug: boolean): Plugin {
 export default defineConfig(({ mode }) => {
   const gift = mode === 'gift';
   const debug = mode === 'debug';
+  const demo = mode === 'demo';
   const fileName = debug
     ? 'tank-penetration-debug.html'
     : gift
       ? 'tank-penetration-gift.html'
-      : 'tank-penetration.html';
+      : demo
+        ? 'tank-penetration-demo.html'
+        : 'tank-penetration.html';
 
   return {
     // Картинки и музыку читает плагин выше. Копировать public/ рядом с HTML не нужно:
@@ -307,8 +311,8 @@ export default defineConfig(({ mode }) => {
     resolve,
     build: {
       outDir: 'release',
-      // Обычная сборка чистит release/. Подарочная и дебаг оставляют соседние файлы на месте.
-      emptyOutDir: !gift && !debug,
+      // Обычная сборка чистит release/. Подарочная, дебаг и демо оставляют соседние файлы на месте.
+      emptyOutDir: !gift && !debug && !demo,
       target: 'es2022',
     },
     plugins: [

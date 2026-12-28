@@ -2,6 +2,7 @@
 
 import Phaser from 'phaser';
 import type { Campaign } from '@/saves/campaignResume';
+import type { SaveSlotId } from '@/difficulty';
 import { FocusPause } from '@/controllers/FocusPause';
 import { GAME } from '@/gameConfig';
 import { onLanguage, t } from '@/locale';
@@ -26,8 +27,10 @@ export class MainMenuScene extends Phaser.Scene {
   private pauseKey?: Phaser.Input.Keyboard.Key;
   private title!: Phaser.GameObjects.Text;
   private newGameLabel!: Phaser.GameObjects.Text;
+  private continueLabel?: Phaser.GameObjects.Text;
   private settingsLabel!: Phaser.GameObjects.Text;
   private newGameRoot!: Phaser.GameObjects.Container;
+  private continueRoot?: Phaser.GameObjects.Container;
   private settingsRoot!: Phaser.GameObjects.Container;
   private backdrop!: Phaser.GameObjects.Image;
   private versionText!: Phaser.GameObjects.Text;
@@ -36,6 +39,7 @@ export class MainMenuScene extends Phaser.Scene {
     private readonly campaign: Campaign,
     private readonly musicGain: MusicVolume,
     private readonly effectsGain: EffectsVolume,
+    private readonly lockSlot: SaveSlotId | null = null,
   ) {
     super(MENU_SCENE);
   }
@@ -61,6 +65,12 @@ export class MainMenuScene extends Phaser.Scene {
     const newGameBtn = this.makeButton(0, 0, () => this.askNewGame());
     this.newGameRoot = newGameBtn.root;
     this.newGameLabel = newGameBtn.label;
+
+    if (this.lockSlot) {
+      const continueBtn = this.makeButton(0, 0, () => this.continueLocked());
+      this.continueRoot = continueBtn.root;
+      this.continueLabel = continueBtn.label;
+    }
 
     const settingsBtn = this.makeButton(0, 0, () => this.openSettings());
     this.settingsRoot = settingsBtn.root;
@@ -127,9 +137,25 @@ export class MainMenuScene extends Phaser.Scene {
     this.title.setPosition(cx, cy - 184);
     this.versionText.setPosition(cx, cy + 240);
     let y = cy - 66;
-    for (const root of [this.newGameRoot, this.settingsRoot]) {
+    const roots = this.continueRoot
+      ? [this.newGameRoot, this.continueRoot, this.settingsRoot]
+      : [this.newGameRoot, this.settingsRoot];
+    for (const root of roots) {
       root.setPosition(cx, y);
       y += BUTTON_STEP;
+    }
+    if (this.continueRoot && this.lockSlot) {
+      const ready = this.campaign.canResumeCampaign(this.lockSlot);
+      this.continueRoot.setAlpha(ready ? 1 : 0.45);
+      if (ready) {
+        this.continueRoot.setInteractive({
+          hitArea: new Phaser.Geom.Rectangle(-BUTTON_W / 2, -BUTTON_H / 2, BUTTON_W, BUTTON_H),
+          hitAreaCallback: Phaser.Geom.Rectangle.Contains,
+          useHandCursor: true,
+        });
+      } else {
+        this.continueRoot.disableInteractive();
+      }
     }
   }
 
@@ -171,6 +197,7 @@ export class MainMenuScene extends Phaser.Scene {
     const copy = t().menu;
     this.title.setText(copy.title);
     this.newGameLabel.setText(copy.newGame);
+    this.continueLabel?.setText(t().difficulty.resume);
     this.settingsLabel.setText(copy.settings);
     this.difficulty.applyLanguage();
     this.settings.applyLanguage();
@@ -205,8 +232,21 @@ export class MainMenuScene extends Phaser.Scene {
     this.scene.start(GAME_SCENE);
   }
 
+  private continueLocked(): void {
+    if (!this.lockSlot || this.settingsOpen || !this.campaign.canResumeCampaign(this.lockSlot)) {
+      return;
+    }
+    this.campaign.resume(this.lockSlot);
+    this.enterRun();
+  }
+
   private askNewGame(): void {
     if (this.settingsOpen || this.difficulty.isOpen()) {
+      return;
+    }
+    if (this.lockSlot) {
+      this.campaign.startNewCampaign(this.lockSlot);
+      this.enterRun();
       return;
     }
     this.difficulty.open(

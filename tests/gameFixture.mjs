@@ -8,7 +8,7 @@ import { combatBonuses } from '@/systems/combat/combatBonuses';
 import { emptyRunStats } from '@/saves/runStatsSave';
 
 export { GameSceneFactory, combatBonuses, RunWallet, SpecializationBuild };
-export { difficultyHealth, difficultyDamage, difficultyPrice, difficultyReward, setDifficulty } from '@/difficulty';
+export { difficultyHealth, difficultyDamage, difficultyPrice, difficultyReward, setDifficulty, activeDifficulty, isSandbox, selectSandbox } from '@/difficulty';
 export { GAME } from '@/gameConfig';
 export { GroundDamage, readGround } from '@/systems/combat/GroundDamage';
 export { createGroundMarks } from '@/gfx/groundMarks';

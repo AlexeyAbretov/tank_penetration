@@ -114,6 +114,8 @@ export class GameHud {
   private pauseRequest?: () => void;
   private settingsRequest?: () => void;
   private statsRequest?: () => void;
+  private statsHidden = false;
+  private difficultyHidden = false;
 
   protected readonly statusY = 28;
   // Ряд плашек у полоски HP.
@@ -668,6 +670,18 @@ export class GameHud {
     this.statsRequest = request;
   }
 
+  // Демо прячет иконку: наследник зовёт это после конструктора базы.
+  protected hideLiveStatsIcon(): void {
+    this.statsHidden = true;
+    this.statsPlate.setVisible(false).disableInteractive();
+    this.statsFace.setVisible(false);
+  }
+
+  protected hideDifficultyBadge(): void {
+    this.difficultyHidden = true;
+    this.difficultyText.setVisible(false).disableInteractive();
+  }
+
   setPaused(paused: boolean): void {
     this.pauseScreen.setPaused(paused);
     if (paused) {
@@ -692,10 +706,10 @@ export class GameHud {
       || this.specializationCard.coversPointer(pointer)
       || this.combatInfoCard.coversPointer(pointer)
       || this.difficultyDiffCard.coversPointer()
-      || covers(this.difficultyText, pointer)
+      || (!this.difficultyHidden && covers(this.difficultyText, pointer))
       || this.specializationRow.covers(pointer)
       || covers(this.infoPlate, pointer)
-      || covers(this.statsPlate, pointer)
+      || (!this.statsHidden && covers(this.statsPlate, pointer))
       || this.plates.some(plate => covers(plate, pointer))
       || this.abilityRow.coversPointer(pointer);
   }

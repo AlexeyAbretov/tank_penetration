@@ -108,6 +108,14 @@ export const en: Locale = {
     },
   },
 
+  demo: {
+    over: 'DEMO OVER',
+    complete: 'DEMO COMPLETE',
+    body:
+      'This is a demo. The run goes to wave 50 on Rookie.\n\n'
+      + 'The full game has difficulty choice, shot specializations, field sketches after bosses, the run report, and waves after 50.',
+  },
+
   defeat: {
     victory: 'VICTORY',
     title: 'BASE DESTROYED',

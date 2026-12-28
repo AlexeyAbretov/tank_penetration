@@ -143,8 +143,22 @@ export class ProgressShopController {
     return this.progress.awaitingShop;
   }
 
+  isVictory(): boolean {
+    return this.progress.victory;
+  }
+
   isReportOpen(): boolean {
     return this.progress.awaitingShop && this.progress.reportOpen && this.progress.defeatReport !== null;
+  }
+
+  // Демо держит тот же флаг, что отчёт: перезагрузка снова открывает экран конца, а не магазин.
+  isEndScreenOpen(): boolean {
+    return this.progress.awaitingShop && this.progress.reportOpen;
+  }
+
+  openEndScreen(): void {
+    this.progress.reportOpen = true;
+    this.campaign.progressSave.save(this.progress);
   }
 
   defeatReport(): DefeatReport | null {

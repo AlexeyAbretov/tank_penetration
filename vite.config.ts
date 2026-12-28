@@ -2,7 +2,7 @@
 // и собирает готовые файлы командой npm run build.
 // Манифест и service worker живут только здесь. Однофайловая сборка их не подключает:
 // страницу с диска браузер как приложение не ставит.
-// Сборки --mode android и --mode desktop их тоже не пишут:
+// Сборки --mode android, desktop, android-demo и desktop-demo их тоже не пишут:
 // файлы уже внутри APK или окна Windows, второй кэш не нужен.
 
 // defineConfig даёт подсказки TypeScript по полям конфига.
@@ -30,8 +30,20 @@ function appleTouchIcon(): Plugin {
 // export default — эту функцию Vite читает как главный конфиг.
 // mode android — команда npm run build:android, её забирает оболочка APK.
 // mode desktop — команды build:electron и build:webview, их забирают окна Windows.
+// android-demo и desktop-demo — те же оболочки с демо-партией.
+// Метка shell-demo говорит окну, что внутри демо: заголовок и профиль сохранений свои.
+function shellDemoMark(): Plugin {
+  return {
+    name: 'shell-demo-mark',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'shell-demo', source: 'demo\n' });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
-  const shell = mode === 'android' || mode === 'desktop';
+  const demoShell = mode === 'android-demo' || mode === 'desktop-demo';
+  const shell = mode === 'android' || mode === 'desktop' || demoShell;
   return {
     // Относительные пути к скриптам и картинкам.
     // GitHub Pages кладёт игру в подкаталог репозитория, не в корень сайта.
@@ -39,7 +51,9 @@ export default defineConfig(({ mode }) => {
     base: './',
     resolve,
     plugins: shell
-      ? []
+      ? demoShell
+        ? [shellDemoMark()]
+        : []
       : [
     appleTouchIcon(),
     // Регистрация worker вставляется в страницу при сборке. В dev её нет:

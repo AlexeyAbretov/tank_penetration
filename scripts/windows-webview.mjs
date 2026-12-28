@@ -1,5 +1,6 @@
 // Публикует окно WebView2 и кладёт exe в release.
 // Имя файла — tank-penetration-webview- и version из package.json.
+// Флаг --demo ждёт метку dist/shell-demo и кладёт tank-penetration-webview-demo-<version>.exe.
 // На машине сборки нужен .NET SDK 8. Рантайм .NET вшивается в exe.
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
@@ -9,10 +10,17 @@ import { writeWindowsIcon } from './windows-icon.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+const demo = process.argv.includes('--demo');
 
 const index = path.join(root, 'dist', 'index.html');
 if (!existsSync(index)) {
   console.error('Нет dist/index.html. Сначала нужна сборка desktop.');
+  process.exit(1);
+}
+
+const mark = path.join(root, 'dist', 'shell-demo');
+if (demo !== existsSync(mark)) {
+  console.error(demo ? 'Нет dist/shell-demo. Сначала нужна сборка desktop-demo.' : 'В dist лежит демо. Сначала нужна сборка desktop.');
   process.exit(1);
 }
 
@@ -39,6 +47,7 @@ const publishArgs = [
   '-p:DebugSymbols=false',
   '-p:IncludeSourceRevisionInInformationalVersion=false',
   `-p:Version=${version}`,
+  ...(demo ? ['-p:Demo=true'] : []),
   '-o', outDir,
 ];
 
@@ -94,6 +103,9 @@ if (!existsSync(built)) {
 
 const releaseDir = path.join(root, 'release');
 mkdirSync(releaseDir, { recursive: true });
-const out = path.join(releaseDir, `tank-penetration-webview-${version}.exe`);
+const out = path.join(
+  releaseDir,
+  demo ? `tank-penetration-webview-demo-${version}.exe` : `tank-penetration-webview-${version}.exe`,
+);
 copyFileSync(built, out);
 console.log(out);

@@ -1,8 +1,9 @@
 // Старые ключи без ступени переезжают в слот выбранной сложности.
 // Песочница уже лежала отдельно, её ключи не трогаем.
 
-import { isDebugRun } from '@/gameConfig';
+import { isDebugRun, isDemoRun } from '@/gameConfig';
 import { storedCampaignSlot, type SaveSlotId } from '@/difficulty';
+import { wipeForeignDemoSaves } from './demoSlots';
 
 const COMBAT_KEY = 'tank-penetration-combat:v1';
 const PROGRESS_KEY = 'tank-penetration-progress:v1';
@@ -10,6 +11,12 @@ const DEBUG_COMBAT_KEY = 'tank-penetration-combat:debug';
 const DEBUG_PROGRESS_KEY = 'tank-penetration-progress:debug';
 
 export function migrateLegacyCampaignSaves(): void {
+  // Демо читает свои ключи и чужие записи кампании не переносит.
+  // Слоты кроме «Новичка» стираются: иначе подмена сессии открыла бы другую ступень.
+  if (isDemoRun()) {
+    wipeForeignDemoSaves();
+    return;
+  }
   const debug = isDebugRun();
   const slot = storedCampaignSlot();
   moveKey(debug ? DEBUG_COMBAT_KEY : COMBAT_KEY, slot);

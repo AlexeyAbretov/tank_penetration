@@ -35,8 +35,27 @@ export const ENEMY_HASTE = {
 export function isDebugRun(): boolean {
   return (
     import.meta.env.MODE === 'debug' ||
-    (import.meta.env.DEV && new URLSearchParams(window.location.search).has('debug'))
+    (import.meta.env.DEV && hasSearchFlag('debug'))
   );
+}
+
+// Демо-партия: на сервере разработки адрес с ?demo, сборка build:html:demo без адреса.
+// Оболочки APK и окон Windows берут режимы android-demo и desktop-demo.
+// Дебаг сильнее: если открыты оба флага, остаётся проверка, а не демо.
+export function isDemoRun(): boolean {
+  const mode = import.meta.env.MODE;
+  return (
+    !isDebugRun() &&
+    (mode === 'demo' ||
+      mode === 'android-demo' ||
+      mode === 'desktop-demo' ||
+      (import.meta.env.DEV && hasSearchFlag('demo')))
+  );
+}
+
+// На сервере разработки флаг читается из адреса. Без окна, как в автотесте, флага нет.
+function hasSearchFlag(name: string): boolean {
+  return typeof window !== 'undefined' && new URLSearchParams(window.location.search).has(name);
 }
 
 // «+» у знака монет в дебаг-витрине волны. Слушает DebugShopController.

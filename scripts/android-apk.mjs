@@ -1,5 +1,6 @@
 // Собирает отладочный APK и кладёт его в release.
 // Имя файла — tank-penetration- и version из package.json.
+// Флаг --demo собирает вкус demo: файл tank-penetration-demo-<version>.apk.
 // Capacitor компилирует Java 21: JDK 17 для этой команды не годится.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -8,6 +9,14 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+const demo = process.argv.includes('--demo');
+const flavor = demo ? 'demo' : 'full';
+const gradleTask = demo ? 'assembleDemoDebug' : 'assembleFullDebug';
+const mark = path.join(root, 'dist', 'shell-demo');
+if (demo !== existsSync(mark)) {
+  console.error(demo ? 'Нет dist/shell-demo. Сначала нужна сборка android-demo.' : 'В dist лежит демо. Сначала нужна сборка android.');
+  process.exit(1);
+}
 
 // Старший номер из `java -version`. У Java 8 в строке 1.8, дальше — сразу 17, 21, 25.
 function javaMajor(home) {
@@ -75,20 +84,30 @@ const gradleEnv = {
 };
 // cmd.exe /c, а не shell:true: иначе Node предупреждает, что аргументы склеиваются.
 if (process.platform === 'win32') {
-  execFileSync('cmd.exe', ['/d', '/s', '/c', 'gradlew.bat assembleDebug'], {
+  execFileSync('cmd.exe', ['/d', '/s', '/c', `gradlew.bat ${gradleTask}`], {
     cwd: androidDir,
     stdio: 'inherit',
     env: gradleEnv,
   });
 } else {
-  execFileSync(path.join(androidDir, 'gradlew'), ['assembleDebug'], {
+  execFileSync(path.join(androidDir, 'gradlew'), [gradleTask], {
     cwd: androidDir,
     stdio: 'inherit',
     env: gradleEnv,
   });
 }
 
-const built = path.join(root, 'android', 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk');
+const built = path.join(
+  root,
+  'android',
+  'app',
+  'build',
+  'outputs',
+  'apk',
+  flavor,
+  'debug',
+  `app-${flavor}-debug.apk`,
+);
 if (!existsSync(built)) {
   console.error(`Gradle не положил ${built}`);
   process.exit(1);
@@ -96,6 +115,6 @@ if (!existsSync(built)) {
 
 const outDir = path.join(root, 'release');
 mkdirSync(outDir, { recursive: true });
-const out = path.join(outDir, `tank-penetration-${version}.apk`);
+const out = path.join(outDir, demo ? `tank-penetration-demo-${version}.apk` : `tank-penetration-${version}.apk`);
 copyFileSync(built, out);
 console.log(out);

@@ -12,6 +12,10 @@
     <Product>Tank Penetration</Product>
     <AssemblyTitle>Tank Penetration</AssemblyTitle>
     <Description>Волновая оборона</Description>
+    <!-- scripts/windows-webview.mjs передаёт Demo=true для демо-exe. -->
+    <DefineConstants Condition="'$(Demo)' == 'true'">$(DefineConstants);DEMO</DefineConstants>
+    <Product Condition="'$(Demo)' == 'true'">Tank Penetration Demo</Product>
+    <AssemblyTitle Condition="'$(Demo)' == 'true'">Tank Penetration Demo</AssemblyTitle>
     <ApplicationIcon Condition="Exists('icon.ico')">icon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
