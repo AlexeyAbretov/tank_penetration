@@ -5,12 +5,14 @@
 // При гибели колеи держатся, пока виден остов, и гаснут уже после него.
 // Ход пока на одном кадре. При гибели остаётся сгоревший остов, на проломах горят очаги и идёт дым.
 // Пока машина на сцене, мотор гудит тем же клипом, что у тяжёлого танка. За краем поля гул молчит.
+// С кормы идёт серый выхлоп на юго-восток, пока машина на сцене. За краем поля и после гибели его нет.
 // При выстреле с кормы рубки вылетает гильза.
 
 import Phaser, { type Scene } from 'phaser';
 import { enemyHasteOf, GAME } from '@/gameConfig';
 import { blastAlong } from '@/gfx/blastAlong';
 import { ejectCasing } from '@/gfx/casing';
+import { exhaustAt } from '@/gfx/engine';
 import { ensureShellBurst, preloadShellBurst } from '@/gfx/shellBurst';
 import { setTextureFilter } from '@/gfx/textureFilter';
 import { ensureTrackRut, trackRutFadeMs, trackRutKey } from '@/gfx/trackRut';
@@ -125,6 +127,8 @@ export class Howitzer extends EnemyUnit {
   static readonly breech = { x: 120, y: 58 };
   // Корма рубки на кадре. Гильза выходит отсюда, не из ствола.
   static readonly casingPort = { x: 200, y: 64 };
+  // Корма над гусеницей. Машина смотрит влево, поэтому выхлоп отсюда уходит вправо и вниз.
+  static readonly exhaustPort = { x: 205, y: 89 };
   // Крупнее гильзы танка игрока: болванка толще, дуга ленивее.
   static readonly shellCasing = { scale: 2, heft: 3 };
   static readonly hitParts = [
@@ -146,6 +150,8 @@ export class Howitzer extends EnemyUnit {
   private phase: Phase = 'in';
   private pauseLeft = Howitzer.fireDelay;
   private burn?: WreckBurn;
+  private engine?: Phaser.GameObjects.Particles.ParticleEmitter;
+  private readonly exhaustPoint = { x: 0, y: 0 };
   // Колеи текущего проезда. Отход за край гасит их сразу. Гибель держит их до снятия остова.
   private rutPasses: RutPass[] = [];
 
@@ -219,6 +225,7 @@ export class Howitzer extends EnemyUnit {
     this.syncBar();
     this.once('destroy', () => {
       syncHowitzerEngine(scene, false);
+      this.stopExhaust();
       this.burn?.destroy();
       this.burn = undefined;
       this.releaseRuts();
@@ -232,6 +239,7 @@ export class Howitzer extends EnemyUnit {
       this.layRuts();
     }
     this.voice();
+    this.poseExhaust();
   }
 
   // Колея, ушедшая за новый край, сжимается вместе с полем.
@@ -356,6 +364,7 @@ export class Howitzer extends EnemyUnit {
   }
 
   protected override onDie(slain: boolean): void {
+    this.stopExhaust();
     if (slain) {
       this.holdRutsForWreck();
     }
@@ -408,6 +417,34 @@ export class Howitzer extends EnemyUnit {
   // Мотор гудит, пока машина на сцене. За краем поля и на остове его нет.
   private voice(): void {
     syncHowitzerEngine(this.scene, this.onStage());
+  }
+
+  // Выхлоп едет с кормой, пока картинка на сцене. За краем и на остове его нет.
+  private poseExhaust(): void {
+    if (!this.onStage()) {
+      this.stopExhaust();
+      return;
+    }
+    const fit = Howitzer.placed;
+    const port = Howitzer.exhaustPort;
+    this.exhaustPoint.x = this.x + (port.x - fit.originX * Howitzer.frame.w) * this.scaleX;
+    this.exhaustPoint.y = this.y + (port.y - fit.originY * Howitzer.frame.h) * this.scaleY;
+    if (!this.engine) {
+      this.engine = exhaustAt(
+        this.scene,
+        this.exhaustPoint.x,
+        this.exhaustPoint.y,
+        1.15 * this.scaleX,
+        'southeast',
+      );
+      return;
+    }
+    this.engine.setPosition(this.exhaustPoint.x, this.exhaustPoint.y);
+  }
+
+  private stopExhaust(): void {
+    this.engine?.destroy();
+    this.engine = undefined;
   }
 
   // Картинка пересекает поле. Пустой край за правой границей ещё не сцена:

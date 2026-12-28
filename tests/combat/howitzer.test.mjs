@@ -400,7 +400,7 @@ function rutScene() {
   };
 }
 
-function howitzerSole() {
+function howitzerFrame() {
   const buf = readFileSync('public/assets/enemies/howitzer/howitzer.png');
   const width = buf.readUInt32BE(16);
   const height = buf.readUInt32BE(20);
@@ -439,6 +439,11 @@ function howitzerSole() {
     data.set(row, y * stride);
     prev = row;
   }
+  return { width, height, data };
+}
+
+function howitzerSole() {
+  const { width, data } = howitzerFrame();
   const y = Howitzer.rutSole;
   let left = width;
   let right = -1;
@@ -540,6 +545,104 @@ test('мотор САУ слышен только пока картинка на
 
   const wreck = stagedHowitzer(Howitzer.holdX, { outOfCombat: true });
   assert.equal(wreck.onStage(), false);
+});
+
+function exhaustScene() {
+  const keys = new Set();
+  const emitters = [];
+  return {
+    textures: { exists: (key) => keys.has(key) },
+    add: {
+      graphics() {
+        return {
+          fillStyle() {},
+          fillCircle() {},
+          generateTexture(key) {
+            keys.add(key);
+          },
+          destroy() {},
+        };
+      },
+      particles(x, y, key, config) {
+        const emitter = {
+          active: true,
+          x,
+          y,
+          key,
+          config,
+          setDepth() {
+            return emitter;
+          },
+          setPosition(nx, ny) {
+            emitter.x = nx;
+            emitter.y = ny;
+          },
+          destroy() {
+            emitter.active = false;
+          },
+        };
+        emitters.push(emitter);
+        return emitter;
+      },
+    },
+    emitters,
+  };
+}
+
+test('выхлоп САУ идёт с кормы, пока машина на сцене', () => {
+  const scene = exhaustScene();
+  const unit = stagedHowitzer(Howitzer.holdX, {
+    scene,
+    engine: undefined,
+    exhaustPoint: { x: 0, y: 0 },
+  });
+  unit.poseExhaust();
+  assert.equal(scene.emitters.length, 1);
+  const fit = Howitzer.placed;
+  assert.equal(
+    scene.emitters[0].x,
+    Howitzer.holdX + (Howitzer.exhaustPort.x - fit.originX * Howitzer.frame.w) * fit.scale,
+  );
+  assert.equal(
+    scene.emitters[0].y,
+    Howitzer.lanes[1] + (Howitzer.exhaustPort.y - fit.originY * Howitzer.frame.h) * fit.scale,
+  );
+  assert.equal(scene.emitters[0].config.angle.min, 20);
+  assert.equal(scene.emitters[0].config.angle.max, 70);
+  assert.deepEqual(scene.emitters[0].config.color, [0xe6e2da, 0xb4aea6, 0x7c766e]);
+  assert.equal(scene.emitters[0].config.alpha.start, 0.72);
+
+  unit.x = Howitzer.holdX - 12;
+  unit.poseExhaust();
+  assert.equal(scene.emitters.length, 1);
+  assert.equal(
+    scene.emitters[0].x,
+    Howitzer.holdX - 12 + (Howitzer.exhaustPort.x - fit.originX * Howitzer.frame.w) * fit.scale,
+  );
+
+  unit.x = Howitzer.offscreenX;
+  unit.poseExhaust();
+  assert.equal(scene.emitters[0].active, false);
+
+  const wreck = stagedHowitzer(Howitzer.holdX, {
+    scene,
+    outOfCombat: true,
+    engine: undefined,
+    exhaustPoint: { x: 0, y: 0 },
+  });
+  wreck.poseExhaust();
+  assert.equal(scene.emitters.length, 1);
+});
+
+test('точка выхлопа САУ лежит на корме кадра', () => {
+  const { width, height, data } = howitzerFrame();
+  assert.equal(width, Howitzer.frame.w);
+  assert.equal(height, Howitzer.frame.h);
+  assert.equal(Howitzer.exhaustPort.x, 205);
+  assert.equal(Howitzer.exhaustPort.y, 89);
+  const i = (Howitzer.exhaustPort.y * width + Howitzer.exhaustPort.x) * 4;
+  assert.ok(data[i + 3] > 32);
+  assert.equal(data[i] > 180 && data[i + 1] < 80 && data[i + 2] < 80, false);
 });
 
 test('выстрел САУ выпускает гильзу с кормы рубки', () => {
