@@ -11,7 +11,7 @@ import { inflateSync } from 'node:zlib';
 import EventEmitter from 'eventemitter3';
 import { load } from '../load.mjs';
 
-const { Howitzer, HowitzerShell, ProjectileSystem, Tank, GAME } = await load('./tests/gameFixture.mjs');
+const { Howitzer, HowitzerShell, ProjectileSystem, ShellCombat, Tank, GAME } = await load('./tests/gameFixture.mjs');
 const { EnemyFactory } = await load('./src/entities/enemies/EnemyFactory.ts');
 const { DebugEnemyFactory } = await load('./src/entities/enemies/DebugEnemyFactory.ts');
 
@@ -265,6 +265,126 @@ function doomedShell() {
   });
   return { shell, boomed: () => boomAsked };
 }
+
+function airTarget(t, x = 420, y = 180, hp = 50) {
+  const { shell } = doomedShell();
+  Object.assign(shell, { x, y, hp, setTint() {} });
+  shell.scene.time = { delayedCall() {} };
+  const hurt = t.mock.method(shell, 'hurt');
+  return {
+    shell,
+    check(...hits) {
+      assert.deepEqual(hurt.mock.calls.map(call => call.arguments[0]), hits);
+      assert.equal(shell.hp, Math.max(0, hp - hits.reduce((sum, damage) => sum + damage, 0)));
+    },
+  };
+}
+
+function intercept(targets, owned = []) {
+  const shells = [];
+  const combat = Object.assign(Object.create(ShellCombat.prototype), {
+    shells: { getChildren: () => shells },
+    shellFlights: new Map(),
+    cassetteShards: [],
+    enemies: { getChildren: () => [] },
+    enemyShots: { getChildren: () => targets.map(target => target.shell) },
+    callbacks: {},
+    effects: { impacts: { play() {} } },
+    specializations: { owned: () => owned },
+    shellDamage: () => 10,
+    blastRadius: () => 20,
+    playBlast() {},
+    sprayPierceExit() {},
+  });
+  function fire({ pierceLeft = 0, crit = false, split = false } = {}) {
+    const shell = {
+      x: 390, y: 180, active: true, rotation: 0,
+      body: { prevFrame: { x: 0, y: 0 }, position: { x: 30, y: 0 } },
+      destroy() { this.active = false; },
+    };
+    shells.push(shell);
+    combat.shellFlights.set(shell, { passed: [], pierceLeft, crit, split });
+    combat.tick(16);
+    shell.x += 30;
+    return shell;
+  }
+  return { combat, fire };
+}
+
+test('бронебойный прошивает снаряд САУ один раз и взрывается на следующей цели', t => {
+  const first = airTarget(t);
+  const next = airTarget(t, 450);
+  const { combat, fire } = intercept([first, next], [{ id: 'armorPiercing', rank: 1 }]);
+  const shell = fire({ pierceLeft: 1 });
+  first.check(10);
+  next.check();
+  assert.ok(shell.active);
+  combat.tick(16);
+  first.check(10);
+  next.check(10);
+  assert.equal(shell.active, false);
+});
+
+test('прямой удар исключает снаряд САУ только из своего взрыва', t => {
+  const target = airTarget(t);
+  const neighbor = airTarget(t, 404, 199);
+  const { fire } = intercept([target, neighbor]);
+  fire();
+  target.check(10);
+  neighbor.check(10);
+  fire();
+  target.check(10, 10);
+});
+
+test('осколок кассеты бьёт снаряд САУ и соседа в радиусе одной долей урона', t => {
+  const target = airTarget(t);
+  const neighbor = airTarget(t, 425);
+  const { combat } = intercept([target, neighbor], [{ id: 'cassette', rank: 1 }]);
+  combat.cassetteShards.push({
+    sprite: { x: 390, y: 180, active: true, setPosition() {}, destroy() {} },
+    angle: 0, leftPx: 90, speed: 1000, radius: 6, crit: false, ignore: null,
+  });
+  combat.tick(16);
+  target.check(3);
+  neighbor.check(3);
+});
+
+test('при распаде кассеты осколки проходят сквозь уцелевший снаряд САУ', t => {
+  const target = airTarget(t);
+  const { combat, fire } = intercept([target], [{ id: 'cassette', rank: 1 }]);
+  combat.purchases = combat.bonuses = { flightLevel: 0 };
+  combat.paintShell = () => {};
+  combat.scene = { add: {
+    image: (x, y) => ({
+      x, y, active: true, setRotation() {}, destroy() {},
+      setPosition(nx, ny) { this.x = nx; this.y = ny; },
+    }),
+  } };
+  fire({ split: true });
+  target.check(8);
+  assert.equal(combat.cassetteShards.length, 3);
+  combat.tick(1000);
+  target.check(8);
+  assert.equal(combat.cassetteShards.length, 0);
+});
+
+test('повторный вход в снаряд САУ сохраняет вторую прошивку', t => {
+  const target = airTarget(t);
+  const { combat, fire } = intercept([target], [{ id: 'armorPiercing', rank: 2 }]);
+  const shell = fire({ pierceLeft: 2 });
+  combat.tick(16);
+  assert.ok(combat.pierces(shell));
+  target.check(10);
+});
+
+test('крит уничтожает снаряд САУ первым ударом и задевает соседа', t => {
+  const target = airTarget(t, 420, 180, 25);
+  const neighbor = airTarget(t, 404, 199);
+  intercept([target, neighbor], [{ id: 'crit', rank: 5 }]).fire({ crit: true });
+  target.check(33);
+  assert.equal(target.shell.active, false);
+  neighbor.check(33);
+});
 
 test('сбитый снаряд САУ рвётся на ещё живой сцене', () => {
   const wall = doomedShell();
