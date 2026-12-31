@@ -1,10 +1,10 @@
 // САУ впервые выходит на 50-й волне. С 60-й одна машина может стоять рядом с любыми другими боссами.
-// Цельный спрайт, ствол уже поднят и не крутится. Цикл: выезд на рубеж справа, выстрел сразу по дуге,
+// Поднятый ствол откатывается без поворота. Цикл: выезд на рубеж справа, выстрел сразу по дуге,
 // пауза 1 с, отход за правый край и новый въезд на другой высоте.
 // Снимок пишет паузу и отход: после загрузки машина продолжает тот же ход, а не разворачивается вперёд.
 // Гусеница оставляет две колеи на текущей высоте. После отхода за край они гаснут.
 // При гибели колеи держатся, пока виден остов, и гаснут уже после него.
-// Ход пока на одном кадре. При гибели остаётся сгоревший остов, на проломах горят очаги и идёт дым.
+// Катки вращаются по пройденному пути. При гибели остаётся сгоревший остов, на проломах горят очаги и идёт дым.
 // Пока машина на сцене, мотор гудит тем же клипом, что у тяжёлого танка. За краем поля гул молчит.
 // С кормы идёт серый выхлоп на юго-восток, пока машина на сцене. За краем поля и после гибели его нет.
 // При выстреле с кормы рубки вылетает гильза.
@@ -16,6 +16,7 @@ import { ejectCasing } from '@/gfx/casing';
 import { exhaustAt } from '@/gfx/engine';
 import { ensureShellBurst, preloadShellBurst } from '@/gfx/shellBurst';
 import { setTextureFilter } from '@/gfx/textureFilter';
+import { createRollers, ensureRollers, poseRollers, type Axle, type Roller } from '@/gfx/trackRollers';
 import { ensureTrackRut, trackRutFadeMs, trackRutKey } from '@/gfx/trackRut';
 import { wreckBurnAt, wreckFociAt, type WreckBurn } from '@/gfx/wreckBurn';
 import { playArtilleryShot } from '@/sounds/BoomSounds';
@@ -83,6 +84,7 @@ export class Howitzer extends EnemyUnit {
   }
 
   static readonly textureKey = 'howitzer';
+  static readonly recoilKey = 'howitzer-recoil';
   static readonly corpseKey = 'howitzer-wreck';
   static readonly flashKey = 'howitzer-shot';
   static readonly imagePath = 'assets/enemies/howitzer/howitzer.png';
@@ -113,6 +115,17 @@ export class Howitzer extends EnemyUnit {
   // Контакт гусеницы с землёй. Перед ленты выше подошвы, колея начинается с точки касания.
   // На строке 117 непрозрачный ход идёт с 79 по 188.
   static readonly trackBand = { x: 79, y: 94, w: 110, h: 13 };
+  static readonly trackKey = 'howitzer-track';
+  // Шаг звеньев в пикселях исходника. Один кадр сдвигает ленту на пиксель.
+  static readonly trackPitch = 6;
+  // Крайние катки приподняты над шестью опорными.
+  static readonly axles: readonly Axle[] = [72, 88, 105, 122, 139, 157, 175, 198].map((cx, i) => ({
+    key: `howitzer-roller-${i}`,
+    cx,
+    cy: i === 0 || i === 7 ? 102 : 107,
+    radius: i === 0 || i === 7 ? 6 : 7,
+    // mark: '#a49970',
+  }));
   // Верх гусеницы. Подошва — строка origin, 117.
   static readonly rutTop = 96;
   static readonly rutSole = 117;
@@ -176,6 +189,10 @@ export class Howitzer extends EnemyUnit {
   private readonly exhaustPoint = { x: 0, y: 0 };
   // Колеи текущего проезда. Отход за край гасит их сразу. Гибель держит их до снятия остова.
   private rutPasses: RutPass[] = [];
+  private readonly rollers: Roller[];
+  private readonly track?: Phaser.GameObjects.Image;
+  private driveX: number;
+  private trackTravel = 0;
 
   static preload(scene: Scene): void {
     scene.load.image(this.textureKey, this.imagePath);
@@ -195,6 +212,9 @@ export class Howitzer extends EnemyUnit {
       }
       setTextureFilter(scene.textures.get(key), Phaser.Textures.FilterMode.NEAREST);
     }
+    ensureRollers(scene, this.textureKey, this.axles);
+    this.ensureTrack(scene);
+    this.ensureRecoil(scene);
     ensureShellBurst(scene);
     if (scene.anims.exists('howitzer-hold')) {
       scene.anims.remove('howitzer-hold');
@@ -218,6 +238,85 @@ export class Howitzer extends EnemyUnit {
         repeat: 0,
       });
     }
+  }
+
+  // Контур проходит по середине ленты на спрайте. Снизу звенья идут к корме, сверху к носу.
+  private static ensureTrack(scene: Scene): void {
+    if (scene.textures.exists(this.trackKey) || !scene.textures.exists(this.textureKey)) {
+      return;
+    }
+    const { w, h } = this.frame;
+    const sheet = scene.textures.createCanvas(this.trackKey, w * this.trackPitch, h);
+    if (!sheet) {
+      return;
+    }
+    const ctx = sheet.context;
+    ctx.lineWidth = 2;
+    for (let frame = 0; frame < this.trackPitch; frame++) {
+      ctx.beginPath();
+      ctx.moveTo(81, 116);
+      ctx.lineTo(188, 116);
+      ctx.lineTo(202, 110);
+      ctx.lineTo(206.5, 106);
+      ctx.lineTo(206.5, 99);
+      ctx.lineTo(202, 95);
+      ctx.lineTo(69, 95);
+      ctx.lineTo(65, 99);
+      ctx.lineTo(65, 105);
+      ctx.lineTo(68, 109);
+      ctx.closePath();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#161614';
+      ctx.stroke();
+      ctx.setLineDash([this.trackPitch - 1, 1]);
+      ctx.lineDashOffset = -frame;
+      ctx.strokeStyle = '#444341';
+      ctx.stroke();
+      ctx.setLineDash([1, this.trackPitch - 1]);
+      ctx.strokeStyle = '#77766e';
+      ctx.stroke();
+      sheet.add(frame, 0, frame * w, 0, w, h);
+      ctx.translate(w, 0);
+    }
+    sheet.refresh();
+    setTextureFilter(sheet, Phaser.Textures.FilterMode.NEAREST);
+  }
+
+  // До x=96 над капотом видна только труба. На каждые два пикселя вправо
+  // она уходит на один вниз, скрываясь за неподвижной частью орудия.
+  private static ensureRecoil(scene: Scene): void {
+    const key = this.recoilKey;
+    if (scene.textures.exists(key) || !scene.textures.exists(this.textureKey)) {
+      return;
+    }
+    const { w, h } = this.frame;
+    const steps = 7;
+    const sheet = scene.textures.createCanvas(key, w * steps, h);
+    if (!sheet) {
+      return;
+    }
+    const source = scene.textures.get(this.textureKey).getSourceImage() as CanvasImageSource;
+    const ctx = sheet.context;
+    const joint = 96;
+    for (let dy = 1; dy <= steps; dy++) {
+      const x = (dy - 1) * w;
+      const dx = dy * 2;
+      ctx.drawImage(source, x, 0);
+      ctx.clearRect(x, 0, joint, 60);
+      ctx.drawImage(source, 0, 0, joint - dx, 60, x + dx, dy, joint - dx, 60);
+      sheet.add(dy, 0, x, 0, w, h);
+    }
+    sheet.refresh();
+    setTextureFilter(sheet, Phaser.Textures.FilterMode.NEAREST);
+    // Быстрый откат, короткая остановка и более медленный накат.
+    scene.anims.create({
+      key,
+      frames: [
+        ...[3, 6, 7, 7, 6, 5, 4, 3, 2, 1, 1].map(frame => ({ key, frame })),
+        { key: this.textureKey },
+      ],
+      frameRate: 25,
+    });
   }
 
   constructor(
@@ -245,13 +344,53 @@ export class Howitzer extends EnemyUnit {
     body.setOffset(fit.bodyX, fit.bodyY);
     this.hpBarWidth = Math.round(78 * fit.scale);
     this.syncBar();
+    this.driveX = x;
+    if (scene.textures.exists(Howitzer.trackKey)) {
+      this.track = scene.add.image(x, y, Howitzer.trackKey, 0);
+      this.track.setOrigin(fit.originX, fit.originY);
+      this.track.setScale(fit.scale);
+    }
+    this.rollers = createRollers(scene, x, y, Howitzer.axles);
+    this.poseDrive(0);
+    scene.events.on(Phaser.Scenes.Events.POST_UPDATE, this.syncDrive, this);
     this.once('destroy', () => {
+      scene.events.off(Phaser.Scenes.Events.POST_UPDATE, this.syncDrive, this);
+      this.track?.destroy();
+      for (const roller of this.rollers) {
+        roller.image.destroy();
+      }
       syncHowitzerEngine(scene, false);
       this.stopExhaust();
       this.burn?.destroy();
       this.burn = undefined;
       this.releaseRuts();
     });
+  }
+
+  // После шага Arcade корпус уже на новом месте. На обратном пути знак шага меняется.
+  private syncDrive(): void {
+    const step = (this.driveX - this.x) / this.scaleX;
+    this.driveX = this.x;
+    this.poseDrive(step);
+  }
+
+  private poseDrive(step: number): void {
+    poseRollers(this, this.rollers, step);
+    const track = this.track;
+    if (!track?.active) {
+      return;
+    }
+    track.setVisible(!this.outOfCombat);
+    if (this.outOfCombat) {
+      return;
+    }
+    const pitch = Howitzer.trackPitch;
+    this.trackTravel = (this.trackTravel + step) % pitch;
+    track.setFrame((Math.round(this.trackTravel) + pitch) % pitch);
+    track.setPosition(this.x, this.y);
+    track.setDepth(this.depth + 0.2);
+    track.setAlpha(this.alpha);
+    track.setTint(this.tintTopLeft);
   }
 
   override preUpdate(time: number, delta: number): void {
@@ -360,6 +499,9 @@ export class Howitzer extends EnemyUnit {
       this.anims.stop();
       this.setTexture(Howitzer.textureKey);
       this.shoot();
+      if (this.scene.anims.exists(Howitzer.recoilKey)) {
+        this.play(Howitzer.recoilKey);
+      }
       this.bossPhase = 'attack';
       this.phase = 'pause';
       this.pauseLeft = Howitzer.fireDelay;

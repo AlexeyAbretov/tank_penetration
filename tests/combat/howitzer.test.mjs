@@ -162,6 +162,7 @@ function holdingHowitzer(x) {
       stop() {},
     },
     anims: { stop() {} },
+    play(key) { this.animation = key; },
     setTexture() {},
     held() {
       return false;
@@ -170,6 +171,7 @@ function holdingHowitzer(x) {
       shots += 1;
     },
   });
+  unit.scene.anims = { exists: key => key === Howitzer.recoilKey };
   return { unit, shots: () => shots };
 }
 
@@ -177,11 +179,13 @@ test('САУ на рубеже стреляет сразу и откатывае
   const beforeHold = holdingHowitzer(Howitzer.holdX + 1);
   beforeHold.unit.act(16);
   assert.equal(beforeHold.shots(), 0);
+  assert.equal(beforeHold.unit.animation, undefined);
   assert.equal(beforeHold.unit.phase, 'in');
 
   const atHold = holdingHowitzer(Howitzer.holdX);
   atHold.unit.act(16);
   assert.equal(atHold.shots(), 1);
+  assert.equal(atHold.unit.animation, Howitzer.recoilKey);
   assert.equal(atHold.unit.phase, 'pause');
 
   atHold.unit.act(Howitzer.fireDelay - 1);
@@ -189,6 +193,39 @@ test('САУ на рубеже стреляет сразу и откатывае
   atHold.unit.act(1);
   assert.equal(atHold.unit.phase, 'out');
   assert.equal(atHold.shots(), 1);
+});
+
+test('ствол САУ откатывается вдоль трубы и возвращается до отхода корпуса', () => {
+  const offsets = new Map();
+  let animation;
+  let offset;
+  const sheet = {
+    context: {
+      clearRect() {},
+      drawImage(_, ...args) {
+        if (args.length === 8) offset = args.slice(4, 6);
+      },
+    },
+    add(frame, _, x) { offsets.set(frame, [offset[0] - x, offset[1]]); },
+    refresh() {},
+    setFilter() {},
+  };
+  Howitzer.ensureRecoil({
+    textures: {
+      exists: key => key === Howitzer.textureKey,
+      get: () => ({ getSourceImage: howitzerFrame }),
+      createCanvas: () => sheet,
+    },
+    anims: { create(config) { animation = config; } },
+  });
+  const { frames, frameRate } = animation;
+  assert.equal(animation.key, Howitzer.recoilKey);
+  assert.equal(frames.at(-1).key, Howitzer.textureKey);
+  const travel = frames.slice(0, -1).map(({ frame }) => offsets.get(frame));
+  assert.deepEqual(travel[2], [14, 7]);
+  assert.ok(travel.every(([x, y]) => x === 2 * y));
+  assert.ok(travel.at(-1)[0] < travel[0][0]);
+  assert.ok(frames.length * 1000 / frameRate < Howitzer.fireDelay);
 });
 
 test('САУ отходит, пока нос не уйдёт за правый край', () => {
@@ -720,11 +757,68 @@ function howitzerScene() {
   };
   return {
     add: { existing() {}, rectangle: bar, text: bar },
+    textures: { exists: () => false },
+    events: new EventEmitter(),
+    registry: new Map(),
     physics: { add: { existing() {} } },
     time: { delayedCall() {} },
     tweens: { add() {} },
   };
 }
+
+test('гусеница и катки САУ движутся вместе, стоят при выстреле и крутятся обратно на отходе', () => {
+  const scene = howitzerScene();
+  const wheels = [];
+  let track;
+  scene.textures.exists = () => true;
+  scene.add.image = (x, y, key) => {
+    const wheel = {
+      active: true, rotation: 0,
+      setFrame(frame) { this.frame = frame; },
+      setPosition(x, y) { Object.assign(this, { x, y }); },
+      setVisible(visible) { this.visible = visible; },
+      setScale() {}, setDepth() {}, setOrigin() {}, setAlpha() {}, clearTint() {}, setTint() {},
+      destroy() { this.active = false; },
+    };
+    if (key === 'howitzer-track') track = wheel;
+    else wheels.push(wheel);
+    return wheel;
+  };
+  const unit = new Howitzer(scene, Howitzer.holdX + 9.45, 292, 500, {}, Tank.aimPoint());
+  unit.scaleX = unit.scaleY = Howitzer.placed.scale;
+  unit.displayOriginX = 132;
+  unit.displayOriginY = 117;
+  unit.tintTopLeft = 0xffffff;
+  const update = () => scene.events.emit('postupdate');
+  update();
+  assert.equal(wheels.length, 8);
+  assert.equal(track.frame, 0);
+  const start = wheels.map(w => w.x);
+  assert.equal(start[1], unit.x - 44 * Howitzer.placed.scale);
+  unit.x = Howitzer.holdX;
+  update();
+  const angles = wheels.map(w => w.rotation);
+  assert.equal(track.frame, 1);
+  assert.equal(track.x, unit.x);
+  assert.ok(angles.every(angle => angle < 0));
+  assert.ok(Math.abs(angles[1] + 1) < 1e-9);
+  update();
+  assert.deepEqual(wheels.map(w => w.rotation), angles);
+  assert.equal(track.frame, 1);
+  unit.x += 9.45;
+  update();
+  assert.deepEqual(wheels.map(w => w.x), start);
+  assert.equal(track.frame, 0);
+  assert.ok(wheels.every(w => Math.abs(w.rotation) < 1e-9));
+  unit.outOfCombat = true;
+  update();
+  assert.ok(wheels.every(w => !w.visible));
+  assert.equal(track.visible, false);
+  unit.emit('destroy');
+  assert.equal(scene.events.listenerCount('postupdate'), 0);
+  assert.ok(wheels.every(w => !w.active));
+  assert.equal(track.active, false);
+});
 
 function howitzerSave(x, y) {
   return {

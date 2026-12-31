@@ -10,6 +10,7 @@ import { GAME, enemyHasteOf } from '@/gameConfig';
 import { ejectCasing } from '@/gfx/casing';
 import { exhaustAt, idleShift } from '@/gfx/engine';
 import { blastAlong } from '@/gfx/blastAlong';
+import { createRollers, ensureRollers, poseRollers, type Axle, type Roller } from '@/gfx/trackRollers';
 import { ensureTrackRut, trackRutFadeMs, trackRutKey } from '@/gfx/trackRut';
 import { setTextureFilter } from '@/gfx/textureFilter';
 import { weaponOffset } from '@/gfx/weaponOffset';
@@ -19,10 +20,6 @@ import { syncHeavyTankDrive } from '@/sounds/HeavyTankSounds';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { HeavyShell } from '../projectiles/HeavyShell';
 import { RangedEnemy } from './RangedEnemy';
-
-type Axle = { key: string; cx: number; cy: number; radius: number };
-
-type Roller = { image: Phaser.GameObjects.Image; cx: number; cy: number; radius: number };
 
 export class HeavyTank extends RangedEnemy {
   override bossPhase: 'approach' | 'attack' = 'approach';
@@ -164,7 +161,7 @@ export class HeavyTank extends RangedEnemy {
   private readonly shellDamage: number;
   private readonly gun: Phaser.GameObjects.Image;
   private readonly track: Phaser.GameObjects.TileSprite;
-  private readonly rollers: Roller[] = [];
+  private readonly rollers: Roller[];
   private readonly recoil = { x: 0 };
   private aim = 0;
   // false, пока корпус ещё едет к середине поля.
@@ -222,7 +219,7 @@ export class HeavyTank extends RangedEnemy {
       setTextureFilter(scene.textures.get(key), filter);
     }
     this.ensureTrack(scene);
-    this.ensureRollers(scene);
+    ensureRollers(scene, this.textureKey, this.axles);
     if (scene.anims.exists('heavy-tank-hold')) {
       scene.anims.remove('heavy-tank-hold');
     }
@@ -251,51 +248,6 @@ export class HeavyTank extends RangedEnemy {
     ctx.drawImage(source, band.x, band.y, band.w, band.h, 0, 0, band.w, band.h);
     ctx.drawImage(source, band.x, band.y, band.w, band.h, band.w, 0, band.w, band.h);
     canvas.refresh();
-  }
-
-  // Круг катка с исходного кадра. Лента под ним остаётся на корпусе и едет отдельно.
-  private static ensureRollers(scene: Scene): void {
-    if (
-      this.axles.every((axle) => scene.textures.exists(axle.key)) ||
-      !scene.textures.exists(this.textureKey)
-    ) {
-      return;
-    }
-    const source = scene.textures.get(this.textureKey).getSourceImage() as CanvasImageSource;
-    for (const axle of this.axles) {
-      if (scene.textures.exists(axle.key)) {
-        continue;
-      }
-      const size = axle.radius * 2;
-      const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        return;
-      }
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(axle.radius, axle.radius, axle.radius, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.drawImage(
-        source,
-        axle.cx - axle.radius,
-        axle.cy - axle.radius,
-        size,
-        size,
-        0,
-        0,
-        size,
-        size,
-      );
-      ctx.restore();
-      const added = scene.textures.addCanvas(axle.key, canvas);
-      if (!added) {
-        return;
-      }
-      setTextureFilter(added, Phaser.Textures.FilterMode.NEAREST);
-    }
   }
 
   constructor(
@@ -337,17 +289,10 @@ export class HeavyTank extends RangedEnemy {
       HeavyTank.trackKey,
     );
     this.track.setOrigin(0, 0);
-    for (const axle of HeavyTank.axles) {
-      if (!scene.textures.exists(axle.key)) {
-        continue;
-      }
-      const image = scene.add.image(x, y, axle.key);
-      image.setOrigin(0.5, 0.5);
-      this.rollers.push({ image, cx: axle.cx, cy: axle.cy, radius: axle.radius });
-    }
+    this.rollers = createRollers(scene, x, y, HeavyTank.axles);
     this.poseGun();
     this.poseTrack(0);
-    this.poseRollers(0);
+    poseRollers(this, this.rollers, 0);
     const rumble = () => this.applyRumble();
     scene.events.on(Phaser.Scenes.Events.POST_UPDATE, rumble);
     this.once('destroy', () => {
@@ -471,7 +416,7 @@ export class HeavyTank extends RangedEnemy {
       this.nextRumble.y = 0;
       this.poseGun();
       this.poseTrack(0);
-      this.poseRollers(0);
+      poseRollers(this, this.rollers, 0);
       this.voice();
       return;
     }
@@ -482,7 +427,7 @@ export class HeavyTank extends RangedEnemy {
     // Лента и катки крутятся в пикселях кадра. Деление на масштаб оставляет ту же скорость на поле.
     const step = rolling ? (HeavyTank.trackRoll * delta * haste) / 1000 / this.scaleX : 0;
     this.poseTrack(step);
-    this.poseRollers(step);
+    poseRollers(this, this.rollers, step);
     // Стоящий после загрузки тоже кладёт колею: он уже проехал путь от правого края.
     if (!this.outOfCombat) {
       this.layRut();
@@ -775,38 +720,6 @@ export class HeavyTank extends RangedEnemy {
     this.track.setScale(this.scaleX, this.scaleY);
     this.track.tilePositionX -= step;
     this.track.setAlpha(this.alpha);
-  }
-
-  // Низ катка идёт к корме, как лента. Круг выше ленты, поэтому крутится весь диск, и крайние тоже.
-  private poseRollers(step: number): void {
-    const fit = HeavyTank.placed;
-    const frame = HeavyTank.frame;
-    const tinted = this.tintTopLeft !== 0xffffff;
-    for (const roller of this.rollers) {
-      const image = roller.image;
-      if (!image.active) {
-        continue;
-      }
-      image.setVisible(!this.outOfCombat);
-      if (this.outOfCombat) {
-        continue;
-      }
-      image.setPosition(
-        this.x + (roller.cx - fit.originX * frame.w) * this.scaleX,
-        this.y + (roller.cy - fit.originY * frame.h) * this.scaleY,
-      );
-      image.setScale(this.scaleX, this.scaleY);
-      image.setDepth(this.depth + 0.35);
-      image.setAlpha(this.alpha);
-      if (tinted) {
-        image.setTint(this.tintTopLeft);
-      } else {
-        image.clearTint();
-      }
-      if (step !== 0) {
-        image.rotation -= step / roller.radius;
-      }
-    }
   }
 
   // След хода гаснет в момент гибели. Дальше полосы живут своим твином и к корпусу уже не привязаны.
