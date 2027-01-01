@@ -11,7 +11,7 @@ import { inflateSync } from 'node:zlib';
 import EventEmitter from 'eventemitter3';
 import { load } from '../load.mjs';
 
-const { Howitzer, HowitzerShell, ProjectileSystem, ShellCombat, Tank, GAME } = await load('./tests/gameFixture.mjs');
+const { Howitzer, HowitzerShell, ProjectileSystem, ShellCombat, StrikeDrone, Tank, GAME } = await load('./tests/gameFixture.mjs');
 const { EnemyFactory } = await load('./src/entities/enemies/EnemyFactory.ts');
 const { DebugEnemyFactory } = await load('./src/entities/enemies/DebugEnemyFactory.ts');
 
@@ -310,6 +310,23 @@ function intercept(targets, owned = []) {
   }
   return { combat, fire };
 }
+
+test('при старте внутри дрона и снаряда САУ первым получает удар первый в группе', t => {
+  t.mock.method(StrikeDrone, 'burstAt', () => {});
+  for (const droneFirst of [true, false]) {
+    const target = airTarget(t, 390);
+    const drone = Object.assign(Object.create(StrikeDrone.prototype), {
+      x: 391, y: 180, active: true,
+      destroy() { this.active = false; },
+    });
+    const shots = [{ shell: drone }, target];
+    const { combat, fire } = intercept(droneFirst ? shots : shots.reverse());
+    combat.blastRadius = () => 0;
+    fire();
+    assert.equal(drone.active, !droneFirst);
+    target.check(...(droneFirst ? [] : [10]));
+  }
+});
 
 test('бронебойный прошивает снаряд САУ один раз и взрывается на следующей цели', t => {
   const first = airTarget(t);

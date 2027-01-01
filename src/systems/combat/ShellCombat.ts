@@ -46,9 +46,8 @@ import type { CombatCallbacks } from './CombatCallbacks';
 import type { CombatBonuses } from './combatBonuses';
 import { IncendiaryPatches } from './IncendiaryPatches';
 import { resolveShellHits, shellExit, type ShellHitbox } from './resolveShellHits';
+import { shellTargets, type ShellTarget } from './shellTargets';
 import { blastReaches, projectileStep, unitHitbox } from './unitHit';
-
-type ShellTarget = EnemyUnit | HowitzerShell;
 
 // pierceLeft — сколько целей на пути ещё получат урон без взрыва, снаряд полетит дальше.
 // passed — кого этот снаряд уже прошил. Повторно его не бьём и осколками того же разрыва не задеваем.
@@ -327,21 +326,7 @@ export class ShellCombat {
       }
       const flight = this.shellFlights.get(shell);
       const step = projectileStep(shell);
-      // Предыдущий снаряд мог сдвинуть или уничтожить цель. При равном входе юниты идут раньше дронов.
-      const hitboxes: ShellHitbox<EnemyUnit | StrikeDrone | HowitzerShell>[] = [];
-      for (const unit of units) {
-        if (unit.active && !unit.outOfCombat && !flight?.passed.includes(unit)) {
-          hitboxes.push(unitHitbox(unit));
-        }
-      }
-      for (const shot of shots) {
-        if (shot instanceof StrikeDrone && shot.active) {
-          hitboxes.push({ target: shot, x: shot.x, y: shot.y, radius: StrikeDrone.reach });
-        }
-        if (shot instanceof HowitzerShell && shot.active && !flight?.passed.includes(shot)) {
-          hitboxes.push({ target: shot, x: shot.x, y: shot.y, radius: HowitzerShell.reach });
-        }
-      }
+      const hitboxes = shellTargets(units, shots, (target) => flight?.passed.includes(target) ?? false);
 
       for (const { target, along } of resolveShellHits(step, hitboxes)) {
         if (flight && flight.pierceLeft > 0) {
@@ -787,20 +772,7 @@ export class ShellCombat {
       shard.sprite.setPosition(x1, y1);
       shard.leftPx -= stepPx;
 
-      const hitboxes: ShellHitbox<EnemyUnit | StrikeDrone | HowitzerShell>[] = [];
-      for (const unit of units) {
-        if (unit.active && !unit.outOfCombat && unit !== shard.ignore) {
-          hitboxes.push(unitHitbox(unit));
-        }
-      }
-      for (const shot of shots) {
-        if (shot instanceof StrikeDrone && shot.active) {
-          hitboxes.push({ target: shot, x: shot.x, y: shot.y, radius: StrikeDrone.reach });
-        }
-        if (shot instanceof HowitzerShell && shot.active && shot !== shard.ignore) {
-          hitboxes.push({ target: shot, x: shot.x, y: shot.y, radius: HowitzerShell.reach });
-        }
-      }
+      const hitboxes = shellTargets(units, shots, (target) => target === shard.ignore);
       const hit = resolveShellHits({ x0, y0, x1, y1 }, hitboxes)[0];
       if (hit) {
         const hx = x0 + (x1 - x0) * hit.along;
