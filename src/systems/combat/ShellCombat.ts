@@ -27,13 +27,10 @@ import {
   incendiaryPatchRadius,
   incendiaryTickDamage,
   rankStats,
-  specializationDamage,
 } from '@/specializations/specializationRules';
 import {
-  fragmentHitRaw,
   pierceLeftForShot,
   rollChance,
-  shellHitRaw,
   shotBlastRadius,
   shotReloadMs,
   shotShellDamage,
@@ -46,6 +43,7 @@ import type { CombatCallbacks } from './CombatCallbacks';
 import type { CombatBonuses } from './combatBonuses';
 import { IncendiaryPatches } from './IncendiaryPatches';
 import { resolveShellHits, shellExit, type ShellHitbox } from './resolveShellHits';
+import { shellHitDamage, type ShellHitKind } from './shellDamage';
 import { shellTargets, type ShellTarget } from './shellTargets';
 import { blastReaches, projectileStep, unitHitbox } from './unitHit';
 
@@ -224,7 +222,7 @@ export class ShellCombat {
         this.callbacks.onFieldImpact?.({ kind: 'blast', x, y, radius: blastRadius });
       }
       this.markTouched(flight);
-      this.shellHit(direct, true, crit, fire);
+      this.shellHit(direct, 'direct', crit, fire);
     }
 
     if (blastRadius > 0) {
@@ -233,7 +231,7 @@ export class ShellCombat {
           return;
         }
         if (blastReaches(unit, x, y, blastRadius)) {
-          this.shellHit(unit, false, crit, fire);
+          this.shellHit(unit, 'blast', crit, fire);
         }
       });
       this.blastDrones(x, y, blastRadius);
@@ -259,12 +257,8 @@ export class ShellCombat {
     }
   }
 
-  private howitzerDamage(kind: 'direct' | 'pierce' | 'blast' | 'fragment', crit: boolean): number {
-    const hit = { vehicle: true, boss: true, crit };
-    const raw = kind === 'fragment'
-      ? fragmentHitRaw(this.shellDamage(), this.shot(), hit)
-      : shellHitRaw(this.shellDamage(), this.shot(), { ...hit, direct: kind === 'direct' });
-    return specializationDamage(raw);
+  private howitzerDamage(kind: ShellHitKind, crit: boolean): number {
+    return shellHitDamage(this.shellDamage(), this.shot(), 'howitzerShell', kind, crit);
   }
 
   private blastHowitzerShells(
@@ -301,7 +295,7 @@ export class ShellCombat {
 
   // Урон снаряда и отталкивание из магазинов. Сдвиг до удара: добитый тоже уезжает,
   // и труп, таяние или обломки остаются уже справа. Дошедшего до базы не толкаем.
-  private shellHit(unit: EnemyUnit, direct: boolean, crit: boolean, fire: boolean): void {
+  private shellHit(unit: EnemyUnit, kind: 'direct' | 'blast', crit: boolean, fire: boolean): void {
     if (!unit.active || unit.outOfCombat) {
       return;
     }
@@ -309,7 +303,7 @@ export class ShellCombat {
     if (push > 0) {
       unit.knockBack(push);
     }
-    this.hurtShell(unit, direct, crit, fire);
+    this.hurtShell(unit, kind, crit, fire);
   }
 
   private tickShells(): void {
@@ -347,7 +341,7 @@ export class ShellCombat {
             // Тело читаем до удара: гибель выключает физику, а кровь всё равно нужна на корпусе.
             const sprayBox = this.pierceSprayBox(target);
             const vehicle = target.mechanical();
-            this.hurtShell(target, false, flight.crit, flight.fire);
+            this.hurtShell(target, 'pierce', flight.crit, flight.fire);
             this.sprayPierceExit(step, sprayBox, vehicle, shell.rotation);
           }
           continue;
@@ -536,14 +530,8 @@ export class ShellCombat {
   }
 
   // Прошивка, прямое попадание и осколки берут один крит полёта. Нулевой удар не рисует.
-  private hurtShell(unit: EnemyUnit, direct: boolean, crit: boolean, fire: boolean): void {
-    const raw = shellHitRaw(this.shellDamage(), this.shot(), {
-      direct,
-      vehicle: unit.mechanical(),
-      boss: unit.bossPhase !== undefined,
-      crit,
-    });
-    const damage = specializationDamage(raw);
+  private hurtShell(unit: EnemyUnit, kind: 'direct' | 'pierce' | 'blast', crit: boolean, fire: boolean): void {
+    const damage = shellHitDamage(this.shellDamage(), this.shot(), unit, kind, crit);
     if (damage <= 0) {
       return;
     }
@@ -804,14 +792,14 @@ export class ShellCombat {
   ): void {
     this.playBlast(x, y, shard.crit, shard.radius);
     if (direct && !(direct instanceof HowitzerShell)) {
-      this.shardHit(direct, true, shard.crit);
+      this.shardHit(direct, shard.crit);
     }
     (this.enemies.getChildren() as EnemyUnit[]).forEach((unit) => {
       if (unit === direct || unit === shard.ignore || !unit.active || unit.outOfCombat) {
         return;
       }
       if (blastReaches(unit, x, y, shard.radius)) {
-        this.shardHit(unit, false, shard.crit);
+        this.shardHit(unit, shard.crit);
       }
     });
     this.blastDrones(x, y, shard.radius);
@@ -821,7 +809,7 @@ export class ShellCombat {
   }
 
   // Осколок не пробивает: прямое касание и свой маленький радиус бьют одной долей урона.
-  private shardHit(unit: EnemyUnit, _direct: boolean, crit: boolean): void {
+  private shardHit(unit: EnemyUnit, crit: boolean): void {
     if (!unit.active || unit.outOfCombat) {
       return;
     }
@@ -829,12 +817,7 @@ export class ShellCombat {
     if (push > 0) {
       unit.knockBack(push);
     }
-    const raw = fragmentHitRaw(this.shellDamage(), this.shot(), {
-      vehicle: unit.mechanical(),
-      boss: unit.bossPhase !== undefined,
-      crit,
-    });
-    const damage = specializationDamage(raw);
+    const damage = shellHitDamage(this.shellDamage(), this.shot(), unit, 'fragment', crit);
     this.hurt(unit, damage, false, undefined, 'shell', crit, 'tank');
   }
 

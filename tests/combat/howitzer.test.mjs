@@ -353,6 +353,15 @@ test('прямой удар исключает снаряд САУ только 
   target.check(10, 10);
 });
 
+test('фугас снижает урон только по снаряду САУ в точке прямого удара', t => {
+  const target = airTarget(t);
+  const neighbor = airTarget(t, 404, 199);
+  const { fire } = intercept([target, neighbor], [{ id: 'he', rank: 1 }]);
+  fire();
+  target.check(8);
+  neighbor.check(10);
+});
+
 test('осколок кассеты бьёт снаряд САУ и соседа в радиусе одной долей урона', t => {
   const target = airTarget(t);
   const neighbor = airTarget(t, 425);
