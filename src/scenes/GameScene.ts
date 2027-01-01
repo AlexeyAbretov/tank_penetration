@@ -752,6 +752,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    this.profile.waves.prepareResume(saved);
     if (saved.wave > this.profile.campaign.waveLimit) {
       this.run.shop.syncTankStats();
       this.syncTankLook();

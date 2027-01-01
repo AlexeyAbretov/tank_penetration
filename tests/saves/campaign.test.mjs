@@ -766,8 +766,8 @@ test('атомный удар, урон базе, зачистка и автоз
   assert.deepEqual(snapshot.enemies, []);
 });
 
-async function waveResultBattle(data, slot = 'normal') {
-  const { prepareCombat, prepareSnapshot } = await loadGame(data);
+async function waveResultBattle(data, slot = 'normal', debug = false) {
+  const { prepareCombat, prepareSnapshot } = await loadGame(data, debug);
   const { RunStats } = await load('./src/scenes/RunStats.ts');
   return () => {
     const game = prepareCombat([], JSON.parse(oldRun).shop);
@@ -794,6 +794,75 @@ async function waveResultBattle(data, slot = 'normal') {
     prepareSnapshot(game, {});
     return game;
   };
+}
+
+test('баннер дебага читает новую настройку, старая запись боя фиксирует её до сброса', async () => {
+  const data = new Map();
+  const start = await waveResultBattle(data, 'normal', true);
+  const game = start();
+  const { waves, campaign } = game.profile;
+  const factory = waves.enemyWaves;
+  waves.wave = 6;
+  waves.beginNextWave();
+  game.run.snapshot.write();
+  const banner = campaign.combatSave.load();
+  assert.equal(banner.waveLikeGame, undefined);
+  factory.toggleGameWaves();
+  const next = start();
+  next.continueRun(next.profile.campaign.combatSave.load());
+  assert.equal(next.profile.waves.remainingToSpawn, factory.count(7));
+  factory.toggleGameWaves();
+  assert.equal(factory.likeGameWaves(), false);
+
+  campaign.combatSave.save({ ...banner, spawned: 1 });
+  const legacy = start();
+  legacy.continueRun(legacy.profile.campaign.combatSave.load());
+  factory.toggleGameWaves();
+  legacy.run.snapshot.write();
+  assert.equal(campaign.combatSave.load().waveLikeGame, false);
+  const restored = start();
+  restored.continueRun(restored.profile.campaign.combatSave.load());
+  assert.equal(factory.likeGameWaves(), false);
+  restored.profile.waves.reset();
+  assert.equal(factory.likeGameWaves(), true);
+});
+
+for (const [wave, likeGame] of [[7, false], [7, true], [20, true]]) {
+  test(`дебаг после смены режима сохраняет очередь волны ${wave}, игровые волны — ${likeGame}`, async () => {
+    const data = new Map();
+    const start = await waveResultBattle(data, 'sandbox', true);
+    const game = start();
+    const { waves } = game.profile;
+    const factory = waves.enemyWaves;
+    if (likeGame) factory.toggleGameWaves();
+    const timers = [];
+    game.time.delayedCall = (_, fn) => timers.push(fn);
+    const tail = [];
+    waves.spawnEnemy = slot => tail.push([slot, factory.kindAt(wave, slot), factory.rewardAt(wave, slot)]);
+    waves.wave = wave - 1;
+    waves.beginNextWave();
+    timers.shift()(); // Баннер
+    timers.shift()(); // Первый враг уже вышел и погиб.
+    tail.length = 0;
+    factory.toggleGameWaves();
+    game.run.snapshot.write();
+    timers.forEach(fn => fn());
+
+    const next = start();
+    const resumed = next.profile.waves;
+    const actual = [];
+    const queued = [];
+    next.time.delayedCall = (_, fn) => queued.push(fn);
+    resumed.spawnEnemy = slot => actual.push([slot, factory.kindAt(resumed.wave, slot), factory.rewardAt(resumed.wave, slot)]);
+    next.continueRun(next.profile.campaign.combatSave.load());
+    assert.equal(resumed.wave, wave);
+    assert.equal(resumed.capture().spawned, 1);
+    queued.forEach(fn => fn());
+    assert.deepEqual(actual, tail);
+    assert.equal(factory.likeGameWaves(), likeGame);
+    resumed.beginNextWave();
+    assert.equal(factory.likeGameWaves(), !likeGame);
+  });
 }
 
 for (const [wave, result] of [[4, 'магазин'], [10, 'выбор'], [50, 'победа']]) {

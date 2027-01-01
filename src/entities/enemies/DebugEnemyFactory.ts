@@ -21,8 +21,7 @@ export class DebugEnemyFactory extends EnemyFactory {
   static readonly regularMax = REGULAR_MAX;
   private static regularCount = /* @__PURE__ */ readRegularCount();
   // Пока волна выходит, тип очереди не меняется: иначе хвост уже другой волны.
-  private static planLocked = false;
-  private static lockedLikeGame = false;
+  private static lockedLikeGame?: boolean;
 
   static regularCountOf(): number {
     return this.regularCount;
@@ -46,16 +45,15 @@ export class DebugEnemyFactory extends EnemyFactory {
   }
 
   static likeGameWaves(): boolean {
-    return this.planLocked ? this.lockedLikeGame : DebugGameWaves.isEnabled;
+    return this.lockedLikeGame ?? DebugGameWaves.isEnabled;
   }
 
-  static lockWavePlan(): void {
-    this.lockedLikeGame = DebugGameWaves.isEnabled;
-    this.planLocked = true;
+  static lockWavePlan(likeGame = this.likeGameWaves()): void {
+    this.lockedLikeGame = likeGame;
   }
 
   static unlockWavePlan(): void {
-    this.planLocked = false;
+    this.lockedLikeGame = undefined;
   }
 
   // Пауза между выходами не сжимается: следующий круг такой же, как первый.

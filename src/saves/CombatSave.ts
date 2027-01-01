@@ -137,6 +137,8 @@ export type SavedRun = {
   ground?: number[];
   landmarks?: LandmarkState;
   wave: number;
+  // Только в дебаге после начала выхода. Без поля действует настройка волн.
+  waveLikeGame?: boolean;
   phase: WavePhase;
   spawned: number;
   enemies: EnemySave[];
@@ -185,7 +187,8 @@ export class CombatSave {
       return null;
     }
     try {
-      const parsed = parseRun(JSON.parse(raw), this.hpMax(), this.maxHaste);
+      const value: unknown = JSON.parse(raw);
+      const parsed = isRecord(value) ? this.parseRun(value) : null;
       if (!parsed) {
         this.clear();
         return null;
@@ -195,6 +198,10 @@ export class CombatSave {
       this.clear();
       return null;
     }
+  }
+
+  protected parseRun(value: Record<string, unknown>): SavedRun | null {
+    return parseRun(value, this.hpMax(), this.maxHaste);
   }
 
   save(data: SavedRun): void {
@@ -230,9 +237,9 @@ export class CombatSave {
   }
 }
 
-function parseRun(value: unknown, hpMax: number, maxHaste: number): SavedRun | null {
+function parseRun(value: Record<string, unknown>, hpMax: number, maxHaste: number): SavedRun | null {
   // version отсекает старый формат. Поле из будущего файла тоже не подойдёт: игра его не понимает.
-  if (!isRecord(value) || value.version !== 1) {
+  if (value.version !== 1) {
     return null;
   }
   const score = requiredNumber(value.score, 0, 1_000_000);

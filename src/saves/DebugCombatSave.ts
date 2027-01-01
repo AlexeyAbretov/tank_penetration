@@ -13,6 +13,14 @@ const DEBUG_KEY = 'tank-penetration-combat:debug';
 export class DebugCombatSave extends CombatSave {
   protected override readonly maxHaste = ENEMY_HASTE.max;
 
+  protected override parseRun(value: Record<string, unknown>): SavedRun | null {
+    const saved = super.parseRun(value);
+    if (saved && typeof value.waveLikeGame === 'boolean') {
+      saved.waveLikeGame = value.waveLikeGame;
+    }
+    return saved;
+  }
+
   // При продолжении старой дебаг-партии тестовые покупки доступны с первого кадра.
   override load(): SavedRun | null {
     const saved = super.load();

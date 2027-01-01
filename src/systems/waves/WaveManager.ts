@@ -3,6 +3,7 @@
 // Сам менеджер врагов не двигает: он только ставит их на поле и следит, жив ли ещё кто-то.
 
 import Phaser from 'phaser';
+import type { SavedRun } from '@/saves/CombatSave';
 import type { EnemySave, WavePhase } from '@/types/EnemySave';
 import type { EnemyWaves } from '@/types/EnemyWaves';
 import type { TroopKind } from '@/types/SpawnContext';
@@ -92,6 +93,9 @@ export class WaveManager<Waves extends EnemyWaves = EnemyWaves> {
   // Перед списком выходов. Дебаг-наследник здесь подхватывает новое число из поля настроек.
   // Обычная партия длину посреди баннера не меняет, поэтому метод пустой.
   protected onRelease(_startIndex: number): void {}
+
+  // От плана сохранённой волны может зависеть предел песочницы.
+  prepareResume(_saved: SavedRun): void {}
 
   // Снимок для CombatSave. null — волна ещё не началась.
   // В магазине список врагов пустой: они уже уничтожены, а номер волны сохраняется как есть.

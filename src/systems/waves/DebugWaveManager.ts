@@ -11,10 +11,15 @@
 
 import Phaser from 'phaser';
 import { DEBUG_RESTART_WAVE_EVENT, DEBUG_SKIP_WAVE_EVENT } from '@/gameConfig';
+import type { SavedRun } from '@/saves/CombatSave';
 import type { DebugEnemyWaves } from '@/types/EnemyWaves';
 import type { EnemySave } from '@/types/EnemySave';
 import type { WaveUnit } from '@/types/WaveUnit';
 import { WaveManager } from './WaveManager';
+
+function hasWavePlan(saved: Pick<SavedRun, 'phase' | 'spawned' | 'enemies'>): boolean {
+  return saved.phase === 'shop' || saved.spawned > 0 || saved.enemies.length > 0;
+}
 
 export class DebugWaveManager extends WaveManager<DebugEnemyWaves> {
   private skipKey?: Phaser.Input.Keyboard.Key;
@@ -215,6 +220,12 @@ export class DebugWaveManager extends WaveManager<DebugEnemyWaves> {
     super.beginNextWave();
   }
 
+  override prepareResume(saved: SavedRun): void {
+    if (saved.waveLikeGame !== undefined && hasWavePlan(saved)) {
+      this.enemyWaves.lockWavePlan(saved.waveLikeGame);
+    }
+  }
+
   // Магазин держит номер только что закрытой волны: выбор специализации смотрит, был ли это босс.
   override resumeShop(wave: number): void {
     this.enemyWaves.lockWavePlan();
@@ -225,23 +236,20 @@ export class DebugWaveManager extends WaveManager<DebugEnemyWaves> {
   override resumeCombat(wave: number, spawned: number, enemies: EnemySave[]): void {
     this.extra = 0;
     this.announced = spawned === 0 && enemies.length === 0;
+    if (this.announced) this.enemyWaves.unlockWavePlan();
+    else this.enemyWaves.lockWavePlan();
     super.resumeCombat(wave, spawned, enemies);
-    if (this.announced) {
-      this.locked = 0;
-      this.enemyWaves.unlockWavePlan();
-      return;
-    }
-    this.enemyWaves.lockWavePlan();
     // Уже стоящие и ещё не вышедшие держат потолок. Поле настроек после загрузки его не сужает.
-    this.locked = Math.min(
-      this.enemyWaves.regularMax,
-      this.remainingToSpawn + enemies.length,
-    );
+    this.locked = this.announced ? 0 : Math.min(this.enemyWaves.regularMax, this.remainingToSpawn + enemies.length);
   }
 
-  override capture(): ReturnType<WaveManager['capture']> {
+  override capture() {
     this.pullCount();
-    return super.capture();
+    const saved = super.capture();
+    if (!saved || !hasWavePlan(saved)) {
+      return saved;
+    }
+    return { ...saved, waveLikeGame: this.enemyWaves.likeGameWaves() };
   }
 
   // Перед первым выходом фиксируем размер очереди с учётом изменений на баннере.
