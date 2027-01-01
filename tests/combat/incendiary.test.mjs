@@ -107,7 +107,6 @@ function makeCombat({ owned = [{ id: 'incendiary', rank: 1 }], damage = 10, rand
     },
     shellFlights: new Map(),
     pendingSecondShotMs: 0,
-    cassetteShards: [],
     enemies: { getChildren: () => soldiers },
     enemyShots: { getChildren: () => drones },
     callbacks: { onFieldImpact() {}, markGround() {} },
@@ -131,6 +130,7 @@ function makeCombat({ owned = [{ id: 'incendiary', rank: 1 }], damage = 10, rand
       }
     },
   });
+  combat.cassette = combat.createCassette();
   const previous = Math.random;
   Math.random = random;
   return {
@@ -443,10 +443,10 @@ test('осколок кассеты землю не поджигает', () => {
     battle.fly(battle.shells[0], 240);
     battle.combat.tick(16, false, false);
     assert.equal(battle.combat.incendiaryPatches.snapshot().length, 1);
-    for (let i = 0; i < 40 && battle.combat.cassetteShards.length > 0; i++) {
+    for (let i = 0; i < 40 && battle.combat.cassette.shards.length > 0; i++) {
       battle.combat.tick(16, false, false);
     }
-    assert.equal(battle.combat.cassetteShards.length, 0);
+    assert.equal(battle.combat.cassette.shards.length, 0);
     assert.equal(battle.combat.incendiaryPatches.snapshot().length, 1);
   } finally {
     battle.restore();

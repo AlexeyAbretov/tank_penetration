@@ -96,6 +96,7 @@ function fire({
       }
     },
   });
+  combat.cassette = combat.createCassette();
   if (blastRadius === undefined) {
     delete combat.blastRadius;
   }

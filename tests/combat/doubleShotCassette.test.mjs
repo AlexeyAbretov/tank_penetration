@@ -5,7 +5,7 @@ import { load } from '../load.mjs';
 
 globalThis.window = { location: { search: '' } };
 
-const { ShellCombat, EnemyUnit, Physics, SpecializationBuild, Tank } = await load('./tests/gameFixture.mjs');
+const { ShellCombat, EnemyUnit, Phaser, Physics, SpecializationBuild, Tank } = await load('./tests/gameFixture.mjs');
 const { shotReloadMs } = await load('./src/specializations/specializationShot.ts');
 
 function grant(build, owned) {
@@ -84,7 +84,6 @@ function makeCombat({ owned = [], random = () => 0.99, damage = 10 } = {}) {
     shellFlights: new Map(),
     pendingSecondShotMs: 0,
     incendiaryPatches: { clear() {}, tick: () => [] },
-    cassetteShards: [],
     enemies: { getChildren: () => soldiers },
     enemyShots: { getChildren: () => [] },
     callbacks: {
@@ -114,6 +113,7 @@ function makeCombat({ owned = [], random = () => 0.99, damage = 10 } = {}) {
       }
     },
   });
+  combat.cassette = combat.createCassette();
   const previous = Math.random;
   Math.random = random;
   return {
@@ -269,12 +269,12 @@ test('кассета после разрыва выпускает осколки
     fly(battle.shells[0], 240);
     battle.combat.tick(16, false, false);
     assert.equal(battle.grounds.length, 1);
-    assert.equal(battle.combat.cassetteShards.length, 3);
-    const before = battle.combat.cassetteShards.length;
-    for (let i = 0; i < 40 && battle.combat.cassetteShards.length > 0; i++) {
+    assert.equal(battle.combat.cassette.shards.length, 3);
+    const before = battle.combat.cassette.shards.length;
+    for (let i = 0; i < 40 && battle.combat.cassette.shards.length > 0; i++) {
       battle.combat.tick(16, false, false);
     }
-    assert.equal(battle.combat.cassetteShards.length, 0);
+    assert.equal(battle.combat.cassette.shards.length, 0);
     assert.equal(battle.grounds.length, 1);
     assert.ok(battle.hits.some(([name]) => name === 'передний'));
     assert.ok(before === 3);
@@ -283,26 +283,61 @@ test('кассета после разрыва выпускает осколки
   }
 });
 
-test('осколки кассеты выходят из длинного корпуса и бьют цель за ним', () => {
+test('сужение поля сдвигает осколки за краем, очистка уничтожает весь веер', t => {
+  const battle = makeCombat({ owned: [{ id: 'cassette', rank: 1 }], random: () => 0 });
+  t.after(battle.restore);
+  battle.addSoldier(200);
+  const { combat } = battle;
+  combat.shoot();
+  fly(battle.shells[0], 240);
+  combat.tick(16);
+  const sprites = combat.cassette.shards.map(shard => shard.sprite);
+  assert.equal(sprites.length, 3);
+  const x = sprites[0].x;
+  assert.ok(x > 154);
+  combat.pullPast(0.5, 150);
+  assert.equal(sprites[0].x, x / 2);
+  combat.clear();
+  assert.equal(combat.cassette.shards.length, 0);
+  assert.ok(sprites.every(sprite => !sprite.active));
+});
+
+test('осколки кассеты выходят из длинного корпуса и бьют цель за ним', t => {
+  const rolls = t.mock.fn(() => 0);
+  const distances = t.mock.method(Phaser.Math, 'FloatBetween');
   const battle = makeCombat({
     owned: [{ id: 'cassette', rank: 1 }],
-    random: () => 0,
+    random: rolls,
     damage: 10,
   });
   // Корпус 188 px, как у тяжёлого танка. Полёт осколка 90–130 px с ближней грани его не покидает.
   battle.addHull(180, 368, 'корпус');
   battle.addSoldier(430, 'сзади');
+  const events = [];
+  battle.combat.callbacks.stats = {
+    noteTankShot() { events.push('shot'); },
+    noteTankHit() { events.push('hit'); },
+    noteCassetteSplit() { events.push('split'); },
+  };
+  battle.combat.callbacks.onKill = (coins, score) => events.push([coins, score]);
+  Object.assign(battle.soldiers[1], {
+    coinReward: 2, scoreReward: 5,
+    hit(amount) { battle.hits.push([this.name, amount]); return true; },
+    kill() { this.outOfCombat = true; },
+  });
   try {
     battle.combat.shoot();
     fly(battle.shells[0], 240);
     battle.combat.tick(16, false, false);
-    assert.equal(battle.combat.cassetteShards.length, 3);
-    for (let i = 0; i < 40 && battle.combat.cassetteShards.length > 0; i++) {
+    assert.equal(battle.combat.cassette.shards.length, 3);
+    for (let i = 0; i < 40 && battle.combat.cassette.shards.length > 0; i++) {
       battle.combat.tick(16, false, false);
     }
-    assert.equal(battle.combat.cassetteShards.length, 0);
-    assert.ok(battle.hits.some(([name]) => name === 'корпус'));
-    assert.ok(battle.hits.some(([name]) => name === 'сзади'));
+    assert.equal(battle.combat.cassette.shards.length, 0);
+    assert.deepEqual(battle.hits, [['корпус', 8], ['сзади', 3]]);
+    assert.deepEqual(events, ['shot', 'hit', 'split', [2, 5]]);
+    assert.equal(rolls.mock.callCount(), 1);
+    assert.equal(distances.mock.callCount(), 3);
   } finally {
     battle.restore();
   }
@@ -343,7 +378,7 @@ test('без шанса распада кассета осколков не вы
     battle.combat.shoot();
     fly(battle.shells[0], 240);
     battle.combat.tick(16, false, false);
-    assert.equal(battle.combat.cassetteShards.length, 0);
+    assert.equal(battle.combat.cassette.shards.length, 0);
     assert.deepEqual(battle.hits, [['цель', 8]]);
   } finally {
     battle.restore();
@@ -360,7 +395,7 @@ test('шанс распада на первом ранге 10%, на пятом 
     rank1.combat.shoot();
     fly(rank1.shells[0], 240);
     rank1.combat.tick(16, false, false);
-    assert.equal(rank1.combat.cassetteShards.length, 3);
+    assert.equal(rank1.combat.cassette.shards.length, 3);
   } finally {
     rank1.restore();
   }
@@ -374,7 +409,7 @@ test('шанс распада на первом ранге 10%, на пятом 
     rank1Miss.combat.shoot();
     fly(rank1Miss.shells[0], 240);
     rank1Miss.combat.tick(16, false, false);
-    assert.equal(rank1Miss.combat.cassetteShards.length, 0);
+    assert.equal(rank1Miss.combat.cassette.shards.length, 0);
   } finally {
     rank1Miss.restore();
   }
@@ -388,7 +423,7 @@ test('шанс распада на первом ранге 10%, на пятом 
     rank5.combat.shoot();
     fly(rank5.shells[0], 240);
     rank5.combat.tick(16, false, false);
-    assert.equal(rank5.combat.cassetteShards.length, 5);
+    assert.equal(rank5.combat.cassette.shards.length, 5);
   } finally {
     rank5.restore();
   }
@@ -402,7 +437,7 @@ test('шанс распада на первом ранге 10%, на пятом 
     rank5Miss.combat.shoot();
     fly(rank5Miss.shells[0], 240);
     rank5Miss.combat.tick(16, false, false);
-    assert.equal(rank5Miss.combat.cassetteShards.length, 0);
+    assert.equal(rank5Miss.combat.cassette.shards.length, 0);
   } finally {
     rank5Miss.restore();
   }

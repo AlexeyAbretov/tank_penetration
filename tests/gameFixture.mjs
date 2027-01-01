@@ -56,7 +56,7 @@ export { wreckSmokeAt } from '@/gfx/wreckSmoke';
 export { GuidedRocket } from '@/entities/projectiles/GuidedRocket';
 export { HowitzerShell } from '@/entities/projectiles/HowitzerShell';
 export { StrikeDrone } from '@/entities/projectiles/StrikeDrone';
-export { GameObjects, Physics } from './phaserStub.mjs';
+export { default as Phaser, GameObjects, Physics } from './phaserStub.mjs';
 export { EmpFlash } from '@/abilities/emp/EmpFlash';
 
 // Настоящий конструктор боя связывает клавиши, способности и обработчик импульса.

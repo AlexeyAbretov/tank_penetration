@@ -50,6 +50,7 @@ function fire({ steps, units = [], target, pierce = false, blastRadius = 0, mark
       }
     },
   });
+  combat.cassette = combat.createCassette();
   for (const to of steps) {
     const { x, y, body } = shell;
     const end = typeof to === 'number' ? { x: to, y: 0 } : to;

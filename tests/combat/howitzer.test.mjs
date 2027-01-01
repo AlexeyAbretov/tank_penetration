@@ -285,7 +285,6 @@ function intercept(targets, owned = []) {
   const combat = Object.assign(Object.create(ShellCombat.prototype), {
     shells: { getChildren: () => shells },
     shellFlights: new Map(),
-    cassetteShards: [],
     enemies: { getChildren: () => [] },
     enemyShots: { getChildren: () => targets.map(target => target.shell) },
     callbacks: {},
@@ -296,6 +295,14 @@ function intercept(targets, owned = []) {
     playBlast() {},
     sprayPierceExit() {},
   });
+  combat.paintShell = () => {};
+  combat.scene = { add: {
+    image: (x, y) => ({
+      x, y, active: true, setRotation() {}, destroy() {},
+      setPosition(nx, ny) { this.x = nx; this.y = ny; },
+    }),
+  } };
+  combat.cassette = combat.createCassette();
   function fire({ pierceLeft = 0, crit = false, split = false } = {}) {
     const shell = {
       x: 390, y: 180, active: true, rotation: 0,
@@ -366,7 +373,7 @@ test('осколок кассеты бьёт снаряд САУ и соседа
   const target = airTarget(t);
   const neighbor = airTarget(t, 425);
   const { combat } = intercept([target, neighbor], [{ id: 'cassette', rank: 1 }]);
-  combat.cassetteShards.push({
+  combat.cassette.shards.push({
     sprite: { x: 390, y: 180, active: true, setPosition() {}, destroy() {} },
     angle: 0, leftPx: 90, speed: 1000, radius: 6, crit: false, ignore: null,
   });
@@ -379,19 +386,12 @@ test('при распаде кассеты осколки проходят ск�
   const target = airTarget(t);
   const { combat, fire } = intercept([target], [{ id: 'cassette', rank: 1 }]);
   combat.purchases = combat.bonuses = { flightLevel: 0 };
-  combat.paintShell = () => {};
-  combat.scene = { add: {
-    image: (x, y) => ({
-      x, y, active: true, setRotation() {}, destroy() {},
-      setPosition(nx, ny) { this.x = nx; this.y = ny; },
-    }),
-  } };
   fire({ split: true });
   target.check(8);
-  assert.equal(combat.cassetteShards.length, 3);
+  assert.equal(combat.cassette.shards.length, 3);
   combat.tick(1000);
   target.check(8);
-  assert.equal(combat.cassetteShards.length, 0);
+  assert.equal(combat.cassette.shards.length, 0);
 });
 
 test('повторный вход в снаряд САУ сохраняет вторую прошивку', t => {

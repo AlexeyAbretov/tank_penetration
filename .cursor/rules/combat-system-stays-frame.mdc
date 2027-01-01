@@ -7,7 +7,7 @@ alwaysApply: true
 
 `CombatSystem` выполняет `CombatPort`, задаёт порядок шага, наносит урон и награду, держит проволоку и контакт с базой.
 
-Полёт и попадания оружия живут у своего класса в `src/systems/combat`: `ShellCombat`, `MachineGunCombat`, `LaserCombat`, `FlameCombat`, `SalvoCombat`, `RicochetHits`. Выбор целей способностей — `AbilityAim`.
+Полёт и попадания оружия живут у своего класса в `src/systems/combat`: `ShellCombat`, `CassetteCombat`, `MachineGunCombat`, `LaserCombat`, `FlameCombat`, `SalvoCombat`, `RicochetHits`. Выбор целей способностей — `AbilityAim`.
 
 Новое оружие получает свой класс. `CombatSystem` создаёт его, вызывает шаг на своём месте кадра и передаёт урон. Общий класс «оружие» не вводят: закон 19.
 

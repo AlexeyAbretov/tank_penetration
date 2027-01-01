@@ -1,6 +1,6 @@
-// Полёт снаряда танка: выстрел, второй снаряд двойного выстрела, прошивка, разрыв, кассета и пятно зажигательного.
+// Полёт снаряда танка: выстрел, второй снаряд двойного выстрела, прошивка и разрыв.
 // Урон и награду начисляет бой: этот класс только ведёт снаряд и сообщает удар.
-// Выстрел, прямое попадание, промах, распад кассеты и сбитый дрон он пишет в CombatStats.
+// Выстрел, прямое попадание, промах и сбитый дрон он пишет в CombatStats.
 
 import Phaser from 'phaser';
 import { EnemyUnit, type Strike } from '@/entities/enemies/EnemyUnit';
@@ -20,10 +20,7 @@ import type { BattleEffects } from '@/sounds/BattleEffects';
 import type { WavePurchases } from '@/shops/wave/WavePurchases';
 import type { SpecializationBuild } from '@/specializations/specializationBuild';
 import {
-  CASSETTE_FLIGHT_MAX_PX,
-  CASSETTE_FLIGHT_MIN_PX,
   DOUBLE_SHOT_GAP_MS,
-  cassetteFanAngles,
   incendiaryPatchRadius,
   incendiaryTickDamage,
   rankStats,
@@ -41,6 +38,7 @@ import {
 import type { WorldPoint } from '@/types/WorldPoint';
 import type { CombatCallbacks } from './CombatCallbacks';
 import type { CombatBonuses } from './combatBonuses';
+import { CassetteCombat } from './CassetteCombat';
 import { IncendiaryPatches } from './IncendiaryPatches';
 import { resolveShellHits, shellExit, type ShellHitbox } from './resolveShellHits';
 import { shellHitDamage, type ShellHitKind } from './shellDamage';
@@ -65,17 +63,6 @@ type ShellFlight = {
   second: boolean;
 };
 
-// Осколок кассеты проходит первую цель, летит свой короткий путь за ней, рвётся своим радиусом и больше не распадается.
-type CassetteShard = {
-  sprite: Phaser.GameObjects.Image;
-  angle: number;
-  leftPx: number;
-  speed: number;
-  radius: number;
-  crit: boolean;
-  ignore: ShellTarget | null;
-};
-
 export type ShellHurt = (
   unit: EnemyUnit,
   damage: number,
@@ -95,7 +82,7 @@ export class ShellCombat {
   // Второй снаряд ждёт 0,08 с после первого. Магазин это ожидание снимает.
   private pendingSecondShotMs = 0;
   private secondShotQueuedThisFrame = false;
-  readonly cassetteShards: CassetteShard[] = [];
+  private readonly cassette: CassetteCombat;
   readonly incendiaryPatches: IncendiaryPatches;
 
   constructor(
@@ -115,7 +102,23 @@ export class ShellCombat {
     this.bloodSpray = createBloodSpray(scene);
     this.pierceSparks = createPierceSparks(scene);
     this.shells = scene.physics.add.group();
+    this.cassette = this.createCassette();
     this.incendiaryPatches = new IncendiaryPatches(scene);
+  }
+
+  private createCassette(): CassetteCombat {
+    return new CassetteCombat(this.scene, this.enemies, this.enemyShots, this.callbacks, {
+      paint: (sprite, crit, he) => this.paintShell(sprite, 0.55, crit, false, he, false, true),
+      playBlast: (x, y, crit, radius) => this.playBlast(x, y, crit, radius),
+      hit: (unit, crit) => this.shellHit(unit, 'fragment', crit, false),
+      downDrone: drone => this.downDrone(drone, false),
+      howitzerDamage: crit => this.howitzerDamage('fragment', crit),
+      blastShots: (x, y, radius, crit, direct, ignore) => {
+        this.blastDrones(x, y, radius);
+        this.blastHowitzerShells(x, y, radius, crit, 'fragment', direct, ignore ? [ignore] : []);
+      },
+      onBlast: this.onBlast,
+    });
   }
 
   shoot(): void {
@@ -136,7 +139,7 @@ export class ShellCombat {
   tick(delta: number): void {
     this.tickPendingSecondShot(delta);
     this.tickShells();
-    this.tickCassetteShards(delta);
+    this.cassette.tick(delta);
     this.tickIncendiary(delta);
   }
 
@@ -144,7 +147,7 @@ export class ShellCombat {
     this.shells.clear(true, true);
     this.shellFlights.clear();
     this.dropPending();
-    this.clearCassetteShards();
+    this.cassette.clear();
     this.incendiaryPatches.clear();
   }
 
@@ -156,11 +159,7 @@ export class ShellCombat {
   // Снаряд и осколок за новым краем остаются на той же доле ширины.
   pullPast(scale: number, edge: number): void {
     this.scalePastEdge(this.shells, scale, edge);
-    for (const shard of this.cassetteShards) {
-      if (shard.sprite.active && shard.sprite.x > edge) {
-        shard.sprite.x *= scale;
-      }
-    }
+    this.cassette.pullPast(scale, edge);
   }
 
   blastRadius(): number {
@@ -238,7 +237,10 @@ export class ShellCombat {
       this.blastHowitzerShells(x, y, blastRadius, crit, 'blast', direct, passed);
     }
 
-    this.splitCassette(x, y, angle, crit, split, direct);
+    if (split) {
+      const speed = Tank.shellSpeedFor(this.purchases.flightLevel, this.bonuses.flightLevel);
+      this.cassette.split(x, y, angle, crit, this.shot(), speed, this.heShell(), direct);
+    }
     // Огонь остаётся только после удачного броска и наземного разрыва. Осколок кассеты землю не поджигает.
     this.leaveIncendiary(x, y, fire && ground && !(direct instanceof FlyingEnemy));
     this.onBlast?.(x, y, blastRadius);
@@ -295,7 +297,7 @@ export class ShellCombat {
 
   // Урон снаряда и отталкивание из магазинов. Сдвиг до удара: добитый тоже уезжает,
   // и труп, таяние или обломки остаются уже справа. Дошедшего до базы не толкаем.
-  private shellHit(unit: EnemyUnit, kind: 'direct' | 'blast', crit: boolean, fire: boolean): void {
+  private shellHit(unit: EnemyUnit, kind: 'direct' | 'blast' | 'fragment', crit: boolean, fire: boolean): void {
     if (!unit.active || unit.outOfCombat) {
       return;
     }
@@ -529,10 +531,10 @@ export class ShellCombat {
     return specializationShot(this.ownedSpecializations());
   }
 
-  // Прошивка, прямое попадание и осколки берут один крит полёта. Нулевой удар не рисует.
-  private hurtShell(unit: EnemyUnit, kind: 'direct' | 'pierce' | 'blast', crit: boolean, fire: boolean): void {
+  // Прошивка, прямое попадание и осколки берут один крит полёта. У основного снаряда пропускаем нулевой удар.
+  private hurtShell(unit: EnemyUnit, kind: ShellHitKind, crit: boolean, fire: boolean): void {
     const damage = shellHitDamage(this.shellDamage(), this.shot(), unit, kind, crit);
-    if (damage <= 0) {
+    if (kind !== 'fragment' && damage <= 0) {
       return;
     }
     this.hurt(unit, damage, false, undefined, 'shell', crit, 'tank');
@@ -686,154 +688,5 @@ export class ShellCombat {
     }
     flight.touched = true;
     this.callbacks.stats?.noteTankHit();
-  }
-
-  // Распад только у основного разрыва. Осколок снова не делится и землю кампании не метит.
-  private splitCassette(
-    x: number,
-    y: number,
-    angle: number,
-    crit: boolean,
-    split: boolean,
-    direct?: ShellTarget,
-  ): void {
-    const shot = this.shot();
-    if (shot.fragmentCount <= 0 || !split) {
-      return;
-    }
-    this.callbacks.stats?.noteCassetteSplit();
-    const speed = Tank.shellSpeedFor(this.purchases.flightLevel, this.bonuses.flightLevel);
-    const he = this.heShell();
-    for (const fan of cassetteFanAngles(shot.fragmentCount, angle)) {
-      // Осколок не пробивает: латунную картинку бронебойного он не берёт.
-      const sprite = this.scene.add.image(x, y, Tank.shellSprite(this.scene, crit, false, he, false, true).key);
-      this.paintShell(sprite, 0.55, crit, false, he, false, true);
-      sprite.setRotation(fan);
-      this.cassetteShards.push({
-        sprite,
-        angle: fan,
-        // Сначала выход из первой цели: иначе на длинном корпусе осколок рвётся внутри неё.
-        leftPx: this.cassetteClearPx(x, y, fan, direct)
-          + Phaser.Math.FloatBetween(CASSETTE_FLIGHT_MIN_PX, CASSETTE_FLIGHT_MAX_PX),
-        speed,
-        radius: shot.fragmentRadius,
-        crit,
-        ignore: direct ?? null,
-      });
-    }
-  }
-
-  // Первая цель уже получила основной разрыв. Осколок проходит её фигуру, свой короткий путь считает за ней.
-  private cassetteClearPx(x: number, y: number, angle: number, direct?: ShellTarget): number {
-    if (!direct) {
-      return 0;
-    }
-    const exit = shellExit<ShellTarget>(
-      { x0: x, y0: y, x1: x + Math.cos(angle), y1: y + Math.sin(angle) },
-      direct instanceof HowitzerShell
-        ? { target: direct, x: direct.x, y: direct.y, radius: HowitzerShell.reach }
-        : unitHitbox(direct),
-      angle,
-    );
-    if (!exit) {
-      return 0;
-    }
-    return Math.hypot(exit.x - x, exit.y - y);
-  }
-
-  private tickCassetteShards(delta: number): void {
-    if (!this.cassetteShards?.length) {
-      return;
-    }
-    const units = this.enemies.getChildren() as EnemyUnit[];
-    const shots = this.enemyShots.getChildren();
-    for (const shard of [...this.cassetteShards]) {
-      if (!shard.sprite.active) {
-        this.removeCassetteShard(shard);
-        continue;
-      }
-      const stepPx = Math.min(shard.leftPx, shard.speed * (delta / 1000));
-      const x0 = shard.sprite.x;
-      const y0 = shard.sprite.y;
-      const x1 = x0 + Math.cos(shard.angle) * stepPx;
-      const y1 = y0 + Math.sin(shard.angle) * stepPx;
-      shard.sprite.setPosition(x1, y1);
-      shard.leftPx -= stepPx;
-
-      const hitboxes = shellTargets(units, shots, (target) => target === shard.ignore);
-      const hit = resolveShellHits({ x0, y0, x1, y1 }, hitboxes)[0];
-      if (hit) {
-        const hx = x0 + (x1 - x0) * hit.along;
-        const hy = y0 + (y1 - y0) * hit.along;
-        if (hit.target instanceof StrikeDrone) {
-          this.downDrone(hit.target, false);
-          this.detonateCassetteShard(shard, hit.target.x, hit.target.y);
-        } else if (hit.target instanceof HowitzerShell) {
-          const { x, y } = hit.target;
-          hit.target.hurt(this.howitzerDamage('fragment', shard.crit));
-          this.detonateCassetteShard(shard, x, y, hit.target);
-        } else {
-          this.detonateCassetteShard(shard, hx, hy, hit.target);
-        }
-        continue;
-      }
-
-      if (shard.leftPx <= 0 || x1 > GAME.width + 40 || x1 < 0 || y1 < 0 || y1 > GAME.bannerY) {
-        this.detonateCassetteShard(shard, x1, y1);
-      }
-    }
-  }
-
-  private detonateCassetteShard(
-    shard: CassetteShard,
-    x: number,
-    y: number,
-    direct?: ShellTarget,
-  ): void {
-    this.playBlast(x, y, shard.crit, shard.radius);
-    if (direct && !(direct instanceof HowitzerShell)) {
-      this.shardHit(direct, shard.crit);
-    }
-    (this.enemies.getChildren() as EnemyUnit[]).forEach((unit) => {
-      if (unit === direct || unit === shard.ignore || !unit.active || unit.outOfCombat) {
-        return;
-      }
-      if (blastReaches(unit, x, y, shard.radius)) {
-        this.shardHit(unit, shard.crit);
-      }
-    });
-    this.blastDrones(x, y, shard.radius);
-    this.blastHowitzerShells(x, y, shard.radius, shard.crit, 'fragment', direct, shard.ignore ? [shard.ignore] : []);
-    this.onBlast?.(x, y, shard.radius);
-    this.removeCassetteShard(shard);
-  }
-
-  // Осколок не пробивает: прямое касание и свой маленький радиус бьют одной долей урона.
-  private shardHit(unit: EnemyUnit, crit: boolean): void {
-    if (!unit.active || unit.outOfCombat) {
-      return;
-    }
-    const push = this.shellKnockback();
-    if (push > 0) {
-      unit.knockBack(push);
-    }
-    const damage = shellHitDamage(this.shellDamage(), this.shot(), unit, 'fragment', crit);
-    this.hurt(unit, damage, false, undefined, 'shell', crit, 'tank');
-  }
-
-  private removeCassetteShard(shard: CassetteShard): void {
-    const index = this.cassetteShards.indexOf(shard);
-    if (index >= 0) {
-      this.cassetteShards.splice(index, 1);
-    }
-    if (shard.sprite.active) {
-      shard.sprite.destroy();
-    }
-  }
-
-  private clearCassetteShards(): void {
-    for (const shard of [...this.cassetteShards]) {
-      this.removeCassetteShard(shard);
-    }
   }
 }
