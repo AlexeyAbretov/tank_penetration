@@ -97,6 +97,7 @@ export class ShellCombat {
   private readonly shellFlights = new Map<Phaser.Physics.Arcade.Image, ShellFlight>();
   // Второй снаряд ждёт 0,08 с после первого. Магазин это ожидание снимает.
   private pendingSecondShotMs = 0;
+  private secondShotQueuedThisFrame = false;
   readonly cassetteShards: CassetteShard[] = [];
   readonly incendiaryPatches: IncendiaryPatches;
 
@@ -152,6 +153,7 @@ export class ShellCombat {
 
   dropPending(): void {
     this.pendingSecondShotMs = 0;
+    this.secondShotQueuedThisFrame = false;
   }
 
   // Снаряд и осколок за новым краем остаются на той же доле ширины.
@@ -683,9 +685,15 @@ export class ShellCombat {
       return;
     }
     this.pendingSecondShotMs = DOUBLE_SHOT_GAP_MS;
+    this.secondShotQueuedThisFrame = true;
   }
 
   private tickPendingSecondShot(delta: number): void {
+    // В кадре нажатия delta прошла до первого выстрела.
+    if (this.secondShotQueuedThisFrame) {
+      this.secondShotQueuedThisFrame = false;
+      return;
+    }
     if (!(this.pendingSecondShotMs > 0)) {
       return;
     }

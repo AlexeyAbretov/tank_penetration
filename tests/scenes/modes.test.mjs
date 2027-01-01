@@ -201,6 +201,19 @@ test('в магазине перезарядка всех способносте
   for (const id of ABILITY_IDS) assert.equal(abilities.status(id).remainingMs, 0, id);
 });
 
+test('пауза и кадр её снятия не передают время в бой', () => {
+  const { game, check } = battle();
+  game.run.combat.tick = () => assert.fail('На паузе отсчёт до второго снаряда должен стоять');
+  game.run.commands.pausePressed = () => true;
+  game.updateFrame(16);
+  check({ frozen: true, silent: true });
+  game.run.commands.pausePressed = () => false;
+  game.updateFrame(1000);
+  game.run.commands.pausePressed = () => true;
+  game.updateFrame(100);
+  check({ fighting: true });
+});
+
 test('обычная пауза сменяет тихую без промежуточного запуска физики и звука', () => {
   const { game, world, check } = battle('?debug');
   const paused = { frozen: true, silent: true };

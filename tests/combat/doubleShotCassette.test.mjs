@@ -83,6 +83,7 @@ function makeCombat({ owned = [], random = () => 0.99, damage = 10 } = {}) {
     },
     shellFlights: new Map(),
     pendingSecondShotMs: 0,
+    incendiaryPatches: { clear() {}, tick: () => [] },
     cassetteShards: [],
     enemies: { getChildren: () => soldiers },
     enemyShots: { getChildren: () => [] },
@@ -117,6 +118,11 @@ function makeCombat({ owned = [], random = () => 0.99, damage = 10 } = {}) {
   Math.random = random;
   return {
     combat, shells, shots, hits, casings, grounds, soldiers, build,
+    // CombatSystem.tick обрабатывает ввод до шага оружия в том же кадре.
+    fireFrame(delta) {
+      combat.shoot();
+      combat.tick(delta);
+    },
     addSoldier(x, name = 'цель') {
       soldiers.push(Object.assign(Object.create(EnemyUnit.prototype), {
         name, x, y: 402, displayHeight: 100, hitRadius: 46,
@@ -142,20 +148,46 @@ function fly(shell, to) {
   body.position = { x: to - 27, y: y - 11 };
 }
 
-test('второй снаряд выходит через 0,08 с, гильза одна, перезарядка одна', () => {
+test('второй снаряд выходит на пятом шаге по 16 мс после выстрела', (t) => {
+  const battle = makeCombat({ owned: [{ id: 'doubleShot', rank: 1 }], random: () => 0 });
+  t.after(battle.restore);
+  battle.fireFrame(16);
+  assert.equal(battle.shells.length, 1);
+  for (let step = 1; step <= 5; step++) {
+    battle.combat.tick(16);
+    assert.equal(battle.shells.length, step === 5 ? 2 : 1, `шаг ${step}`);
+  }
+});
+
+test('очистка поля отменяет второй снаряд даже за 1 мс до выстрела', (t) => {
+  const battle = makeCombat({ owned: [{ id: 'doubleShot', rank: 1 }], random: () => 0 });
+  t.after(battle.restore);
+  battle.fireFrame(16);
+  battle.combat.tick(79);
+  battle.combat.clear();
+  battle.combat.tick(100);
+  assert.equal(battle.shells.length, 1);
+});
+
+test('после длинного кадра дубль ждёт 79 + 1 мс боя и выходит из текущего дула', () => {
   const battle = makeCombat({
     owned: [{ id: 'doubleShot', rank: 1 }],
     random: () => 0,
   });
   try {
-    battle.combat.shoot();
+    battle.fireFrame(120);
     assert.equal(battle.shells.length, 1);
     assert.equal(battle.casings.length, 1);
     assert.deepEqual(battle.shots, [1800]);
-    battle.combat.tick(79, false, false);
-    assert.equal(battle.shells.filter((shell) => shell.active).length, 1);
-    battle.combat.tick(1, false, false);
-    assert.equal(battle.shells.filter((shell) => shell.active).length, 2);
+    battle.combat.tick(79);
+    battle.combat.tick(0);
+    assert.equal(battle.shells.length, 1);
+    battle.combat.tank.currentMuzzle = () => ({ x: 95, y: 380, angle: 0.4 });
+    battle.combat.tick(1);
+    assert.equal(battle.shells.length, 2);
+    const second = battle.shells[1];
+    assert.deepEqual([second.x, second.y], [95, 380]);
+    assert.ok(Math.abs(second.rotation - 0.4) <= 4 * Math.PI / 180 + 1e-10);
     assert.equal(battle.casings.length, 1);
     assert.equal(battle.shots.length, 1);
   } finally {
@@ -171,8 +203,8 @@ test('без шанса второго снаряда выстрел остаё�
   });
   battle.addSoldier(200);
   try {
-    battle.combat.shoot();
-    battle.combat.tick(80, false, false);
+    battle.fireFrame(16);
+    battle.combat.tick(80);
     assert.equal(battle.shells.filter((shell) => shell.active).length, 1);
     fly(battle.shells[0], 240);
     battle.combat.tick(16, false, false);
@@ -191,8 +223,8 @@ test('шанс второго снаряда растёт с рангом, шт�
     random: () => 0.5,
   });
   try {
-    rank1.combat.shoot();
-    rank1.combat.tick(80, false, false);
+    rank1.fireFrame(16);
+    rank1.combat.tick(80);
     assert.equal(rank1.shells.filter((shell) => shell.active).length, 1);
   } finally {
     rank1.restore();
@@ -203,8 +235,8 @@ test('шанс второго снаряда растёт с рангом, шт�
     random: () => 0.5,
   });
   try {
-    rank5.combat.shoot();
-    rank5.combat.tick(80, false, false);
+    rank5.fireFrame(16);
+    rank5.combat.tick(80);
     assert.equal(rank5.shells.filter((shell) => shell.active).length, 2);
   } finally {
     rank5.restore();
@@ -215,8 +247,8 @@ test('шанс второго снаряда растёт с рангом, шт�
     random: () => 0.70,
   });
   try {
-    rank5Miss.combat.shoot();
-    rank5Miss.combat.tick(80, false, false);
+    rank5Miss.fireFrame(16);
+    rank5Miss.combat.tick(80);
     assert.equal(rank5Miss.shells.filter((shell) => shell.active).length, 1);
   } finally {
     rank5Miss.restore();
