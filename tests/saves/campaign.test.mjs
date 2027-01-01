@@ -766,6 +766,100 @@ test('атомный удар, урон базе, зачистка и автоз
   assert.deepEqual(snapshot.enemies, []);
 });
 
+async function waveResultBattle(data, slot = 'normal') {
+  const { prepareCombat, prepareSnapshot } = await loadGame(data);
+  const { RunStats } = await load('./src/scenes/RunStats.ts');
+  return () => {
+    const game = prepareCombat([], JSON.parse(oldRun).shop);
+    const { run, profile } = game;
+    profile.campaign.resume(slot);
+    profile.waves.onWaveCleared = () => game.onWaveCleared();
+    game.settingsOpen = false;
+    run.stats = new RunStats();
+    run.player.restoreHealth = hp => { run.player.health = hp; };
+    Object.assign(run.shop, {
+      restore() {}, syncTankStats() {}, dismiss() {},
+      open() { this.shopOpen = true; },
+    });
+    Object.assign(run.combat, {
+      setFlameCooldown() {}, restoreMines() {}, restoreFlameWall() {},
+      nuclearCloudLeft: () => 3000, bomberBlastLeft: () => 4000,
+    });
+    run.combat.abilities.setCooldown = () => {};
+    run.choice.open = () => { run.choice.isOpen = () => true; };
+    run.clock = { setMode() {} };
+    run.hud.hideKeys = () => {};
+    run.music = { stop() {} };
+    run.fx = { stop() {} };
+    prepareSnapshot(game, {});
+    return game;
+  };
+}
+
+for (const [wave, result] of [[4, 'магазин'], [10, 'выбор'], [50, 'победа']]) {
+  test(`зачистка до и после таймера эффектов — ${result}`, async () => {
+    const data = new Map();
+    const slot = wave === 50 ? 'sandbox' : 'normal';
+    const key = slotCombat(slot);
+    const create = await waveResultBattle(data, slot);
+    const game = create();
+    const { waves } = game.profile;
+    waves.wave = wave;
+    waves.remainingToSpawn = 0;
+    game.run.stats.restore({ clearedWaves: wave - 1 });
+    const timers = [];
+    game.time.delayedCall = (ms, fn) => timers.push({ ms, fn });
+    waves.tick();
+    waves.tick();
+    game.run.snapshot.endFrame();
+    const before = data.get(key);
+    assert.equal(JSON.parse(before).phase, 'shop');
+    assert.deepEqual(timers.map(timer => timer.ms), [4000]);
+    assert.ok(!game.run.shop.shopOpen && !game.run.choice.isOpen() && !game.defeatReport);
+    timers[0].fn();
+
+    function check(scene) {
+      assert.equal(scene.run.stats.capture().clearedWaves, wave);
+      assert.equal(Boolean(scene.run.shop.shopOpen), wave === 4);
+      assert.equal(scene.run.choice.isOpen(), wave === 10);
+      assert.equal(Boolean(scene.defeatReport), wave === 50);
+    }
+    check(game);
+    if (wave === 50) {
+      // Победа заменяет снимок партии отчётом в прогрессе.
+      assert.equal(data.has(key), false);
+      assert.equal(create().profile.progressShop.defeatReport().clearedWaves, wave);
+      data.delete(slotProgress(slot));
+    }
+    for (const raw of wave === 50 ? [before] : [before, data.get(key)]) {
+      data.set(key, raw);
+      const next = create();
+      next.continueRun(next.profile.campaign.combatSave.load());
+      check(next);
+      if (wave === 50) {
+        assert.equal(create().profile.progressShop.defeatReport().victory, true);
+      } else {
+        next.run.snapshot.write();
+        const again = create();
+        again.continueRun(again.profile.campaign.combatSave.load());
+        check(again);
+      }
+    }
+  });
+}
+
+test('загрузка старого магазина без статистики не добавляет зачистку', async () => {
+  const data = new Map([[combatKey, JSON.stringify({ ...JSON.parse(oldRun), phase: 'shop' })]]);
+  const create = await waveResultBattle(data);
+  for (let i = 0; i < 2; i++) {
+    const game = create();
+    game.continueRun(game.profile.campaign.combatSave.load());
+    assert.equal(game.run.shop.shopOpen, true);
+    assert.equal(game.run.stats.capture().clearedWaves, 0);
+    game.run.snapshot.write();
+  }
+});
+
 test('ноль здоровья исключает цель из снимка и из старой записи v1 без spawned', async () => {
   const { game, units, data } = await battle(1);
   units[0].hp = 0;

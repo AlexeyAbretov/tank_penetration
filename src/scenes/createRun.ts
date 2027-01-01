@@ -78,7 +78,7 @@ type RunActions = CommandActions & {
   closeSettings(): void;
   openDefeatShop(): void;
   continueAfterDefeat(): void;
-  openWaveShop(): void;
+  onWaveCleared(): void;
   nextWave(): void;
   onBaseHit(amount: number): boolean;
   applyChoiceLanguage(): void;
@@ -155,7 +155,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const commands = new Commands({ scene, hud, combat, progress: progressShop, actions });
   waves.bind(
     scene, enemies, enemyShots, Tank.aimPoint(), () => player.isGameOver || progressShop.isAwaitingShop(),
-    actions.openWaveShop, requestSave,
+    actions.onWaveCleared, requestSave,
     (wave, banner) => {
       hud.setWave(wave);
       if (banner) {

@@ -50,7 +50,7 @@ export class GameScene extends Phaser.Scene {
       mainMenu: () => this.goToMainMenu(),
       openDefeatShop: () => this.openAfterDefeat(),
       continueAfterDefeat: () => this.continueAfterDefeat(),
-      openWaveShop: () => this.openWaveShop(),
+      onWaveCleared: () => this.onWaveCleared(),
       applyChoiceLanguage: () => this.applyChoiceLanguage(),
       closeReportToShop: () => this.closeReportToShop(),
       pressReport: () => this.pressReport(),
@@ -320,9 +320,9 @@ export class GameScene extends Phaser.Scene {
     this.run.snapshot.write();
   }
 
-  // Конец волны. Панель выходит, когда последний разрыв доиграл.
-  // Гриб и вспышка бомбы, если они ещё стоят дольше разрыва, держат её до своего конца.
-  private openWaveShop(): void {
+  private onWaveCleared(): void {
+    // Уже в конце этого кадра снимок получит фазу shop. Только окно ждёт конца эффектов.
+    this.run.stats.noteWaveCleared();
     this.waveShopTimer?.remove(false);
     const wait = Math.max(boom.goneMs, this.run.combat.nuclearCloudLeft(), this.run.combat.bomberBlastLeft());
     this.waveShopTimer = this.time.delayedCall(wait, () => {
@@ -330,7 +330,6 @@ export class GameScene extends Phaser.Scene {
       if (this.run.player.isGameOver || this.defeatShop || this.defeatReport || this.run.shop.shopOpen || this.run.choice.isOpen()) {
         return;
       }
-      this.run.stats.noteWaveCleared();
       this.run.snapshot.write();
       this.showWaveResult();
     });
