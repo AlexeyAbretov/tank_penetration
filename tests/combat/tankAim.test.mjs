@@ -27,6 +27,47 @@ test('угол башни остаётся в пределах примерно 
   close(Tank.turnAim(Tank.aimMax, Tank.aimMin, 1000, 240), Tank.aimMin);
 });
 
+for (const [angle, x, y, recoilX, recoilY] of [
+  [-0.85, 152.1787787126, 268.7085436900, 146.8989135455, 274.7187869311],
+  [0.85, 162.6967043846, 470.0516922676, 157.4168392175, 464.0414490265],
+]) {
+  test(`двойной ствол при угле ${angle} рад — попадание, выстрел и откат`, () => {
+    const pivot = () => ({ rotation: 0, setRotation(value) { this.rotation = value; } });
+    let recoil;
+    const tank = Object.assign(Object.create(Tank.prototype), {
+      x: 76, y: 360, engineMs: 30, cooldown: 0,
+      aim: pivot(), barrel: pivot(),
+      gun: { x: 46, y: -7, setPosition(x, y) { this.x = x; this.y = y; } },
+      gunKey: 'tank-double-shot-barrel', lookIds: ['doubleShot'],
+      lookSprites: new Map(), turretHits: [],
+      scene: { tweens: { killTweensOf() {}, add(config) { recoil = config; } } },
+      dropShellCasing() {},
+    });
+    tank.aimAt(90, angle < 0 ? 0 : 700, 1000, 60);
+    close(tank.aimAngle, angle);
+    close(tank.barrel.rotation, angle);
+    assert.deepEqual(tank.shake, { x: 1, y: 0 });
+    // Из-за тряски граница справа проходит между этими соседними пикселями.
+    assert.equal(tank.containsPoint(x + 4, y), true);
+    assert.equal(tank.containsPoint(x + 5, y), false);
+    const shot = tank.tryFire(0, 0);
+    close(shot.angle, angle);
+    close(shot.x, x);
+    close(shot.y, y);
+    assert.equal(recoil.targets, tank.gun);
+    assert.equal(recoil.x, 38);
+    assert.equal(recoil.duration, 40);
+    assert.equal(recoil.yoyo, true);
+    recoil.targets.x = recoil.x;
+    assert.equal(tank.containsPoint(x + 1, y), false);
+    assert.equal(tank.containsPoint(recoilX + 1, recoilY), true);
+    const second = tank.currentMuzzle();
+    close(second.angle, angle);
+    close(second.x, recoilX);
+    close(second.y, recoilY);
+  });
+}
+
 test('пустой уровень поворота не даёт башне пустой угол', () => {
   assert.equal(Tank.aimSpeedFor(undefined, undefined), 5);
   assert.equal(Tank.aimSpeedFor(Number.NaN, 0), 5);

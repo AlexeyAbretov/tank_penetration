@@ -9,20 +9,7 @@ import {
   SHELL_FRAME,
   SHELL_SLUG_FRAME,
   SHELL_PAINT,
-  TANK_GUN_FRAME,
-  TANK_CRIT_FRAME,
-  TANK_CRIT_BARREL_FRAME,
-  TANK_DOUBLE_SHOT_FRAME,
-  TANK_CASSETTE_BARREL_FRAME,
-  TANK_HE_BARREL_FRAME,
-  TANK_AP_BARREL_FRAME,
-  TANK_INCENDIARY_BARREL_FRAME,
-  TANK_INCENDIARY_CANS_FRAME,
-  TANK_INCENDIARY_STRIPE_FRAME,
-  TANK_HE_MARK_FRAME,
-  TANK_AP_MARK_FRAME,
   MUZZLE_FRAME,
-  TANK_HULL_FRAME,
   TANK_TURRET_FRAME,
   TANK_WRECK_FRAME,
   type ShellPaint,
@@ -34,15 +21,15 @@ import { bake } from '@/gfx/bake';
 import { flamePuffKey } from '@/gfx/flamePuff';
 import { setTextureFilter } from '@/gfx/textureFilter';
 import { smokePuffKey } from '@/gfx/smokePuff';
-import { GAME } from '@/gameConfig';
 import type { SpecializationId } from '@/specializations/specializationIds';
+import * as geometry from './tankGeometry';
+import type { PartBox } from './tankGeometry';
 import { sameTankLook } from './tankLook';
 
-// Прямоугольник части в координатах её родителя, до поворота башни.
-export type PartBox = { x: number; y: number; w: number; h: number };
+export type { PartBox } from './tankGeometry';
 
 export class Tank extends GameObjects.Container {
-  static readonly spawn = { x: 76, y: 360 };
+  static readonly spawn = geometry.spawn;
   // Башня без покупок. Мышь и автонаведение берут одну скорость.
   static readonly aimSpeedDeg = 5;
   // Магазин волны прибавляет 1°/с и добивает до 60.
@@ -51,9 +38,8 @@ export class Tank extends GameObjects.Container {
   // Магазин очков прибавляет 1°/с и сам останавливается на 25.
   static readonly aimSpeedProgressStep = 1;
   static readonly maxProgressAimSpeedDeg = 25;
-  // Не смотрит назад и не в пол: угол зажат примерно от −49° до +49°.
-  static readonly aimMin = -0.85;
-  static readonly aimMax = 0.85;
+  static readonly aimMin = geometry.aimMin;
+  static readonly aimMax = geometry.aimMax;
   static readonly baseFireDelay = 1000;
   static readonly minFireDelay = 200;
   // Прогресс-магазин снимает перезарядку только до 0.50 с.
@@ -123,7 +109,7 @@ export class Tank extends GameObjects.Container {
 
   // Пиксели в секунду за тот же отрезок, что shellCrossPx, за время flightMsFor.
   static shellSpeedFor(level: number, progressLevel: number): number {
-    return (Tank.shellCrossPx() * 1000) / Tank.flightMsFor(level, progressLevel);
+    return (geometry.shellCrossPx() * 1000) / Tank.flightMsFor(level, progressLevel);
   }
   // Радиус взрыва снаряда без покупок. Уровень магазина и прогресса прибавляет blastRadiusPerLevel.
   static readonly baseBlastRadius = 10;
@@ -196,92 +182,9 @@ export class Tank extends GameObjects.Container {
     return { x: Tank.spawn.x + 24, y: Tank.spawn.y };
   }
 
-  // Сборка корпуса и башни. Просмотр спрайтов берёт те же числа, что и конструктор.
-  static readonly layout = {
-    hullX: 8,
-    hullY: 34,
-    turretX: -7,
-    turretY: 14,
-    // Днище башни в её кадре. Вокруг этой точки крутится вся башня.
-    turretOriginX: 48 / TANK_TURRET_FRAME.w,
-    turretOriginY: 30 / TANK_TURRET_FRAME.h,
-    // Корень ствола, где труба выходит из лба башни.
-    gunX: 39,
-    gunY: 7,
-    gunOriginX: 1 / TANK_GUN_FRAME.w,
-    gunOriginY: 6 / TANK_GUN_FRAME.h,
-    // Середина днища башни. Вокруг неё крутится вся башня, поэтому низ не сходит с крыши.
-    seatX: -7,
-    seatY: 14,
-    muzzleLength: 54,
-  };
-  // Целеуказатель крита. Ближе к дулу: пулемёт кончается раньше и деталь его не закрывает.
-  // rise поднимает низ на верх трубы. Луч в главы баланса не входит.
-  // beam: 'field' тянет луч до края поля боя, число — фиксированная длина в пикселях.
-  static readonly critLook = {
-    along: 10,
-    rise: 5,
-    // На стволе крита целеуказатель садится на тонкую трубу после метки CRIT.
-    barrelAlong: 54,
-    barrelRise: 8,
-    // На двойном стволе картинка выше базовой трубы: целеуказатель поднимается вместе с ней.
-    doubleShotAlong: 10,
-    doubleShotRise: 10,
-    originX: 1 / TANK_CRIT_FRAME.w,
-    originY: 7 / TANK_CRIT_FRAME.h,
-    beam: 'field' as 'field' | number,
-    beamH: 5,
-    lensY: 4,
-  };
-  // Ствол крита встаёт на место базовой трубы. originY держит середину трубы на оси прицела.
-  static readonly critBarrelLook = {
-    originX: 1 / TANK_CRIT_BARREL_FRAME.w,
-    originY: 14 / TANK_CRIT_BARREL_FRAME.h,
-  };
-  // Двойной ствол встаёт на место базовой трубы. originY поднимает картинку: ось прицела проходит по нижней трубе.
-  static readonly doubleShotLook = {
-    originX: 1 / TANK_DOUBLE_SHOT_FRAME.w,
-    originY: 9 / TANK_DOUBLE_SHOT_FRAME.h,
-  };
-  // Ствол кассеты встаёт на место базовой трубы. originY держит середину трубы на оси прицела.
-  static readonly cassetteLook = {
-    originX: 1 / TANK_CASSETTE_BARREL_FRAME.w,
-    originY: 8 / TANK_CASSETTE_BARREL_FRAME.h,
-  };
-  // Ствол фугаса встаёт на место базовой трубы. originY держит середину трубы на оси прицела.
-  static readonly heBarrelLook = {
-    originX: 1 / TANK_HE_BARREL_FRAME.w,
-    originY: 12 / TANK_HE_BARREL_FRAME.h,
-  };
-  // Ствол бронебойного встаёт на место базовой трубы. originY держит середину трубы на оси прицела.
-  static readonly apBarrelLook = {
-    originX: 1 / TANK_AP_BARREL_FRAME.w,
-    originY: 9 / TANK_AP_BARREL_FRAME.h,
-  };
-  // Ствол зажигательного встаёт на место базовой трубы. originY держит середину трубы на оси прицела.
-  static readonly incendiaryBarrelLook = {
-    originX: 1 / TANK_INCENDIARY_BARREL_FRAME.w,
-    originY: 9 / TANK_INCENDIARY_BARREL_FRAME.h,
-  };
-  // Канистры и полоса на корпусе, в пикселях его кадра. Выхлоп на (18, 8) они не закрывают.
-  static readonly incendiaryLook = {
-    hullX: 3,
-    hullY: 13,
-    originX: 0,
-    originY: 0,
-    stripeHullX: 32,
-    stripeHullY: 16,
-    stripeOriginX: 0,
-    stripeOriginY: 0,
-  };
-  // Маркировка фугаса и бронебойного на борту башни, в пикселях её кадра.
-  // Вместе они не встречаются: обе садятся на одну пластину.
-  static readonly shellMarkLook = {
-    turretX: 16,
-    turretY: 13,
-    originX: 0,
-    originY: 0,
-  };
+  static readonly layout = geometry.layout;
+  static readonly critLook = geometry.critLook;
+  static readonly doubleShotLook = geometry.doubleShotLook;
   static readonly critBeamKey = 'tank-crit-beam';
   // Крыша кормы башни, в пикселях кадра. Дуло справа, корма слева от оси.
   static readonly shellPort = { x: 16, y: 9 };
@@ -300,241 +203,32 @@ export class Tank extends GameObjects.Container {
   // Кадр 123×40. Четверть оставляет на поле высоту 10: чуть толще трубы ствола.
   static readonly shellSlugScale = 10 / SHELL_SLUG_FRAME.h;
 
-  // Картинка с origin занимает прямоугольник (x, y, w, h) в системе своего родителя.
-  private static boxAround(
-    x: number,
-    y: number,
-    originX: number,
-    originY: number,
-    frame: { w: number; h: number },
-  ): PartBox {
-    return {
-      x: x - originX * frame.w,
-      y: y - originY * frame.h,
-      w: frame.w,
-      h: frame.h,
-    };
-  }
-
-  // Корпус в координатах танка. Тряску сюда не кладём: её вычитает containsPoint.
-  static hullBox(): PartBox {
-    const layout = Tank.layout;
-    return Tank.boxAround(layout.hullX, layout.hullY, 0.5, 0.5, TANK_HULL_FRAME);
-  }
-
-  // Башня в координатах контейнера прицеливания, ещё без поворота.
-  static turretBox(): PartBox {
-    const layout = Tank.layout;
-    return Tank.boxAround(
-      layout.turretX - layout.seatX,
-      layout.turretY - layout.seatY,
-      layout.turretOriginX,
-      layout.turretOriginY,
-      TANK_TURRET_FRAME,
-    );
-  }
-
-  // Ствол в координатах контейнера прицеливания. imageX/imageY — где сейчас стоит картинка,
-  // вместе с откатом.
-  static gunBox(imageX: number, imageY: number): PartBox {
-    const layout = Tank.layout;
-    return Tank.boxAround(imageX, imageY, layout.gunOriginX, layout.gunOriginY, TANK_GUN_FRAME);
-  }
-
-  // Целеуказатель едет со стволом, в том числе на откате. Луч в этот прямоугольник не входит.
-  static critDesignatorBox(
-    gunX: number,
-    gunY: number,
-    along = Tank.critLook.along,
-    rise = Tank.critLook.rise,
-  ): PartBox {
-    const look = Tank.critLook;
-    return Tank.boxAround(
-      gunX + along,
-      gunY - rise,
-      look.originX,
-      look.originY,
-      TANK_CRIT_FRAME,
-    );
-  }
-
-  // Двойной ствол в координатах прицела. Дуло садится на правый край этой картинки.
-  static doubleShotGunBox(imageX: number, imageY: number): PartBox {
-    const look = Tank.doubleShotLook;
-    return Tank.boxAround(imageX, imageY, look.originX, look.originY, TANK_DOUBLE_SHOT_FRAME);
-  }
-
-  // Ствол кассеты в координатах прицела. Дуло садится на правый край этой картинки.
-  static cassetteGunBox(imageX: number, imageY: number): PartBox {
-    const look = Tank.cassetteLook;
-    return Tank.boxAround(imageX, imageY, look.originX, look.originY, TANK_CASSETTE_BARREL_FRAME);
-  }
-
-  // Ствол фугаса в координатах прицела. Дуло садится на правый край этой картинки.
-  static heGunBox(imageX: number, imageY: number): PartBox {
-    const look = Tank.heBarrelLook;
-    return Tank.boxAround(imageX, imageY, look.originX, look.originY, TANK_HE_BARREL_FRAME);
-  }
-
-  // Ствол бронебойного в координатах прицела. Дуло садится на правый край этой картинки.
-  static apGunBox(imageX: number, imageY: number): PartBox {
-    const look = Tank.apBarrelLook;
-    return Tank.boxAround(imageX, imageY, look.originX, look.originY, TANK_AP_BARREL_FRAME);
-  }
-
-  // Ствол зажигательного в координатах прицела. Дуло садится на правый край этой картинки.
-  static incendiaryGunBox(imageX: number, imageY: number): PartBox {
-    const look = Tank.incendiaryBarrelLook;
-    return Tank.boxAround(imageX, imageY, look.originX, look.originY, TANK_INCENDIARY_BARREL_FRAME);
-  }
-
-  // Ствол крита в координатах прицела. Дуло садится на правый край этой картинки.
-  static critGunBox(imageX: number, imageY: number): PartBox {
-    const look = Tank.critBarrelLook;
-    return Tank.boxAround(imageX, imageY, look.originX, look.originY, TANK_CRIT_BARREL_FRAME);
-  }
-
-  // Пиксель кадра корпуса в координатах танка, без тряски.
-  static hullPixel(px: number, py: number): { x: number; y: number } {
-    return {
-      x: Tank.layout.hullX + (px - TANK_HULL_FRAME.w / 2),
-      y: Tank.layout.hullY + (py - TANK_HULL_FRAME.h / 2),
-    };
-  }
-
-  // Крепление канистр в координатах танка. С башней они не крутятся.
-  static incendiaryCanAt(): { x: number; y: number } {
-    const look = Tank.incendiaryLook;
-    return Tank.hullPixel(look.hullX, look.hullY);
-  }
-
-  // Канистры в координатах танка. Тряску сюда не кладём: её вычитает containsPoint.
-  static incendiaryCanBox(): PartBox {
-    const at = Tank.incendiaryCanAt();
-    const look = Tank.incendiaryLook;
-    return Tank.boxAround(at.x, at.y, look.originX, look.originY, TANK_INCENDIARY_CANS_FRAME);
-  }
-
-  // Полоса на борту корпуса, в его координатах. С башней не крутится.
-  static incendiaryStripeAt(): { x: number; y: number } {
-    const look = Tank.incendiaryLook;
-    return Tank.hullPixel(look.stripeHullX, look.stripeHullY);
-  }
-
-  static incendiaryStripeBox(): PartBox {
-    const at = Tank.incendiaryStripeAt();
-    const look = Tank.incendiaryLook;
-    return Tank.boxAround(at.x, at.y, look.stripeOriginX, look.stripeOriginY, TANK_INCENDIARY_STRIPE_FRAME);
-  }
-
-  // Пиксель кадра башни в координатах контейнера прицеливания, ещё без поворота.
-  static turretPixel(px: number, py: number): { x: number; y: number } {
-    const layout = Tank.layout;
-    return {
-      x: layout.turretX - layout.seatX + (px - layout.turretOriginX * TANK_TURRET_FRAME.w),
-      y: layout.turretY - layout.seatY + (py - layout.turretOriginY * TANK_TURRET_FRAME.h),
-    };
-  }
-
-  // Маркировка на борту башни. Крутится вместе с ней.
-  static shellMarkAt(): { x: number; y: number } {
-    const look = Tank.shellMarkLook;
-    return Tank.turretPixel(look.turretX, look.turretY);
-  }
-
-  static heMarkBox(): PartBox {
-    const at = Tank.shellMarkAt();
-    const look = Tank.shellMarkLook;
-    return Tank.boxAround(at.x, at.y, look.originX, look.originY, TANK_HE_MARK_FRAME);
-  }
-
-  static apMarkBox(): PartBox {
-    const at = Tank.shellMarkAt();
-    const look = Tank.shellMarkLook;
-    return Tank.boxAround(at.x, at.y, look.originX, look.originY, TANK_AP_MARK_FRAME);
-  }
-
-  // Деталь вышла за текущий прямоугольник корпуса или ствола.
-  static sticksOut(inner: PartBox, outer: PartBox): boolean {
-    return inner.x < outer.x
-      || inner.y < outer.y
-      || inner.x + inner.w > outer.x + outer.w
-      || inner.y + inner.h > outer.y + outer.h;
-  }
-
-  // Дуло сидит у правого края нарисованной трубы с той же щелью, что у базового ствола.
-  static muzzleAlong(box: PartBox, gunX: number): number {
-    const base = Tank.gunBox(gunX, 0);
-    const inset = base.x + base.w - gunX - Tank.layout.muzzleLength;
-    return box.x + box.w - gunX - inset;
-  }
-
-  // Линза на правом краю целеуказателя. Отсюда луч идёт вдоль ствола.
-  static critBeamAt(
-    gunX: number,
-    gunY: number,
-    along = Tank.critLook.along,
-    rise = Tank.critLook.rise,
-  ): { x: number; y: number } {
-    const box = Tank.critDesignatorBox(gunX, gunY, along, rise);
-    return { x: box.x + box.w - 1, y: box.y + Tank.critLook.lensY };
-  }
-
-  // Длина запечённой текстуры. Для поля берём диагональ: иначе луч не достанет дальний угол.
-  static critBeamBakePx(): number {
-    const beam = Tank.critLook.beam;
-    if (typeof beam === 'number' && beam > 0) {
-      return Math.max(1, Math.round(beam));
-    }
-    return Math.max(1, Math.ceil(Math.hypot(GAME.width, GAME.bannerY)));
-  }
-
-  static inBox(x: number, y: number, box: PartBox): boolean {
-    return x > box.x && x < box.x + box.w && y > box.y && y < box.y + box.h;
-  }
-
-  // Точка танка → точка в контейнере прицеливания, обратный поворот башни.
-  static intoAim(x: number, y: number, angle: number): { x: number; y: number } {
-    const seat = Tank.layout;
-    const dx = x - seat.seatX;
-    const dy = y - seat.seatY;
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    return {
-      x: dx * cos + dy * sin,
-      y: -dx * sin + dy * cos,
-    };
-  }
+  static readonly hullBox = geometry.hullBox;
+  static readonly turretBox = geometry.turretBox;
+  static readonly gunBox = geometry.gunBox;
+  static readonly critDesignatorBox = geometry.critDesignatorBox;
+  static readonly doubleShotGunBox = geometry.doubleShotGunBox;
+  static readonly cassetteGunBox = geometry.cassetteGunBox;
+  static readonly heGunBox = geometry.heGunBox;
+  static readonly apGunBox = geometry.apGunBox;
+  static readonly incendiaryGunBox = geometry.incendiaryGunBox;
+  static readonly critGunBox = geometry.critGunBox;
+  static readonly incendiaryCanBox = geometry.incendiaryCanBox;
+  static readonly incendiaryStripeBox = geometry.incendiaryStripeBox;
+  static readonly heMarkBox = geometry.heMarkBox;
+  static readonly apMarkBox = geometry.apMarkBox;
+  static readonly sticksOut = geometry.sticksOut;
+  static readonly muzzleAlong = geometry.muzzleAlong;
+  static readonly critBeamAt = geometry.critBeamAt;
+  static readonly critBeamBakePx = geometry.critBeamBakePx;
+  static readonly inBox = geometry.inBox;
+  static readonly intoAim = geometry.intoAim;
 
   // Откат ствола назад по его картинке, в пикселях. Башня при выстреле не сдвигается.
   static readonly recoilSlide = { kick: 8, ms: 40 };
 
-  // Точка в системе танка: localX/localY заданы от сиденья башни, angle её поворот.
-  static mounted(angle: number, localX: number, localY: number): { x: number; y: number } {
-    const seat = Tank.layout;
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    return {
-      x: seat.seatX + localX * cos - localY * sin,
-      y: seat.seatY + localX * sin + localY * cos,
-    };
-  }
-
-  // Конец ствола в системе танка, без учёта отката.
-  static muzzleAt(angle: number): { x: number; y: number } {
-    const layout = Tank.layout;
-    return Tank.mounted(
-      angle,
-      layout.gunX - layout.seatX + layout.muzzleLength,
-      layout.gunY - layout.seatY,
-    );
-  }
-
-  // Дуло при ровном стволе до правого края нарисованного поля.
-  // Широкое окно холст растягивает, а скорость снаряда от этого не растёт.
-  static shellCrossPx(): number {
-    return 1280 - (Tank.spawn.x + Tank.muzzleAt(0).x);
-  }
+  static readonly mounted = geometry.mounted;
+  static readonly muzzleAt = geometry.muzzleAt;
   // Круглая вспышка у дула раздувается и гаснет.
   static readonly muzzleFlash = { scale: 1.6, ms: 90 };
 
@@ -626,7 +320,8 @@ export class Tank extends GameObjects.Container {
     this.barrel = scene.add.container(layout.seatX, layout.seatY);
     this.turret = scene.add.image(layout.turretX - layout.seatX, layout.turretY - layout.seatY, 'tank-turret');
     this.turret.setOrigin(layout.turretOriginX, layout.turretOriginY);
-    this.gun = scene.add.image(layout.gunX - layout.seatX, layout.gunY - layout.seatY, 'tank-gun');
+    const rest = geometry.gunRest();
+    this.gun = scene.add.image(rest.x, rest.y, 'tank-gun');
     this.gun.setOrigin(layout.gunOriginX, layout.gunOriginY);
     this.aim.add(this.turret);
     // Ствол отдельно: маска перекрывает лоб башни и не уходит под огнемёт на крыше.
@@ -926,10 +621,10 @@ export class Tank extends GameObjects.Container {
     if (!this.scene.textures.exists(key)) {
       return [];
     }
-    const look = Tank.shellMarkLook;
+    const look = geometry.shellMarkLook;
     const sprite = this.scene.add.image(0, 0, key);
     sprite.setOrigin(look.originX, look.originY);
-    const at = Tank.shellMarkAt();
+    const at = geometry.shellMarkAt();
     sprite.setPosition(at.x, at.y);
     this.aim.add(sprite);
     return [sprite];
@@ -938,7 +633,7 @@ export class Tank extends GameObjects.Container {
   // Канистры и полоса на корпусе. Нет файла — эта часть на поле не появляется.
   private mountIncendiaryLook(): Phaser.GameObjects.Image[] {
     const sprites: Phaser.GameObjects.Image[] = [];
-    const look = Tank.incendiaryLook;
+    const look = geometry.incendiaryLook;
     const afterHull = this.getIndex(this.hull) + 1;
     if (this.scene.textures.exists('tank-incendiary-cans')) {
       const cans = this.scene.add.image(0, 0, 'tank-incendiary-cans');
@@ -997,17 +692,8 @@ export class Tank extends GameObjects.Container {
     return this.lookIds.includes('crit') && this.gunKey === 'tank-crit-barrel';
   }
 
-  // На стволе крита целеуказатель стоит дальше по трубе и выше, иначе он закрывает метку CRIT.
-  // На двойном стволе картинка выше: целеуказатель и луч поднимаются вместе с ней.
   private critMount(): { along: number; rise: number } {
-    const look = Tank.critLook;
-    if (this.showsDoubleShotGun()) {
-      return { along: look.doubleShotAlong, rise: look.doubleShotRise };
-    }
-    if (this.showsCritGun()) {
-      return { along: look.barrelAlong, rise: look.barrelRise };
-    }
-    return { along: look.along, rise: look.rise };
+    return geometry.critMount(this.showsDoubleShotGun(), this.showsCritGun());
   }
 
   // Пока картинки вложения нет, остаётся базовый ствол. Снятие слота возвращает текущую трубу сборки.
@@ -1057,23 +743,23 @@ export class Tank extends GameObjects.Container {
       return;
     }
     if (this.gunKey === 'tank-cassette-barrel') {
-      this.gun.setOrigin(Tank.cassetteLook.originX, Tank.cassetteLook.originY);
+      this.gun.setOrigin(geometry.cassetteLook.originX, geometry.cassetteLook.originY);
       return;
     }
     if (this.gunKey === 'tank-he-barrel') {
-      this.gun.setOrigin(Tank.heBarrelLook.originX, Tank.heBarrelLook.originY);
+      this.gun.setOrigin(geometry.heBarrelLook.originX, geometry.heBarrelLook.originY);
       return;
     }
     if (this.gunKey === 'tank-ap-barrel') {
-      this.gun.setOrigin(Tank.apBarrelLook.originX, Tank.apBarrelLook.originY);
+      this.gun.setOrigin(geometry.apBarrelLook.originX, geometry.apBarrelLook.originY);
       return;
     }
     if (this.gunKey === 'tank-incendiary-barrel') {
-      this.gun.setOrigin(Tank.incendiaryBarrelLook.originX, Tank.incendiaryBarrelLook.originY);
+      this.gun.setOrigin(geometry.incendiaryBarrelLook.originX, geometry.incendiaryBarrelLook.originY);
       return;
     }
     if (this.gunKey === 'tank-crit-barrel') {
-      this.gun.setOrigin(Tank.critBarrelLook.originX, Tank.critBarrelLook.originY);
+      this.gun.setOrigin(geometry.critBarrelLook.originX, geometry.critBarrelLook.originY);
       return;
     }
     this.gun.setOrigin(Tank.layout.gunOriginX, Tank.layout.gunOriginY);
@@ -1133,12 +819,12 @@ export class Tank extends GameObjects.Container {
     const shift = this.shake;
     const cans = incendiary.find((sprite) => sprite.texture.key === 'tank-incendiary-cans');
     if (cans) {
-      const at = Tank.incendiaryCanAt();
+      const at = geometry.incendiaryCanAt();
       cans.setPosition(at.x + shift.x, at.y + shift.y);
     }
     const stripe = incendiary.find((sprite) => sprite.texture.key === 'tank-incendiary-stripe');
     if (stripe) {
-      const at = Tank.incendiaryStripeAt();
+      const at = geometry.incendiaryStripeAt();
       stripe.setPosition(at.x + shift.x, at.y + shift.y);
     }
   }
@@ -1198,31 +884,7 @@ export class Tank extends GameObjects.Container {
 
   // Наводит башню и ствол на точку, обычно на курсор. Угол за кадр ограничен скоростью поворота.
   aimAt(x: number, y: number, deltaMs: number, speedDeg: number): void {
-    const layout = Tank.layout;
-    // Ствол не проходит через сиденье: он выше днища на gunY - seatY.
-    // Угол считается так, чтобы линия ствола, а не ось, смотрела в цель.
-    const along = layout.gunX - layout.seatX;
-    const above = layout.gunY - layout.seatY;
-    const vx = x - (this.x + layout.seatX);
-    const vy = y - (this.y + layout.seatY);
-    const rise = -above;
-    const reach = Math.hypot(vx, vy);
-    let angle = Math.atan2(vy, vx);
-    if (reach > rise) {
-      const phi = Math.atan2(-vy, vx);
-      const base = Math.asin(rise / reach);
-      const forward = (turn: number) => {
-        const c = Math.cos(turn);
-        const s = Math.sin(turn);
-        const rx = along * c - above * s;
-        const ry = along * s + above * c;
-        return (vx - rx) * c + (vy - ry) * s;
-      };
-      const straight = base - phi;
-      const other = Math.PI - base - phi;
-      angle = forward(straight) >= forward(other) ? straight : other;
-    }
-    const desired = Phaser.Math.Clamp(angle, Tank.aimMin, Tank.aimMax);
+    const desired = geometry.desiredAim(this, x, y);
     this.aim.setRotation(Tank.turnAim(this.aim.rotation, desired, deltaMs, speedDeg));
     this.barrel.setRotation(this.aim.rotation);
   }
@@ -1256,11 +918,9 @@ export class Tank extends GameObjects.Container {
     }
     // Сразу занимаем кулдаун, чтобы зажатая кнопка мыши не выпускала снаряд каждый кадр.
     this.cooldown = delayMs;
-    const shot = this.getMuzzle();
+    const shot = this.currentMuzzle();
     // Откат в координатах башни: минус X — назад вдоль ствола, угол башни уже учтён.
-    const layout = Tank.layout;
-    const restX = layout.gunX - layout.seatX;
-    const restY = layout.gunY - layout.seatY;
+    const { x: restX, y: restY } = geometry.gunRest();
     this.scene.tweens.killTweensOf(this.gun);
     this.gun.setPosition(restX, restY);
     this.scene.tweens.add({
@@ -1315,18 +975,7 @@ export class Tank extends GameObjects.Container {
 
   // Второй снаряд двойного выстрела выходит из дула текущей трубы, без новой гильзы и отката.
   currentMuzzle(): { x: number; y: number; angle: number } {
-    return this.getMuzzle();
-  }
-
-  // Мировые координаты конца той трубы, которая сейчас нарисована.
-  private getMuzzle(): { x: number; y: number; angle: number } {
-    const angle = this.aim.rotation;
-    const point = Tank.mounted(angle, this.gun.x + this.shownMuzzleLength, this.gun.y);
-    return {
-      x: this.x + point.x,
-      y: this.y + point.y,
-      angle,
-    };
+    return geometry.shotAt(this, this.aim.rotation, this.gun, this.shownMuzzleLength);
   }
 
   // Свечение печётся здесь. Болванка уже лежит файлом. Корпус, башня, ствол и обломки — ближайший пиксель, чтобы поворот не мылил.
@@ -1457,15 +1106,7 @@ export class Tank extends GameObjects.Container {
 
   
 
-  // Решётка моторного отсека на корме крыши, в координатах контейнера танка.
-  static exhaustAnchor(): { x: number; y: number } {
-    const deckX = 18;
-    const deckY = 8;
-    return {
-      x: Tank.layout.hullX + (deckX - TANK_HULL_FRAME.w / 2),
-      y: Tank.layout.hullY + (deckY - TANK_HULL_FRAME.h / 2),
-    };
-  }
+  static readonly exhaustAnchor = geometry.exhaustAnchor;
 
   // Редкий серый выхлоп. Тоньше и ниже столба над обломками.
   static engineAt(
