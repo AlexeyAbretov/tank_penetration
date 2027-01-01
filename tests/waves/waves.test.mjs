@@ -1,5 +1,6 @@
 // Состав, порядок выхода и награды волны без сцены и спрайтов.
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import test from 'node:test';
 import { load } from '../load.mjs';
 
@@ -7,6 +8,45 @@ const { planWave, SANDBOX_LAST_WAVE, meatAssaultHp } = await load('./src/systems
 const { boss, wave: waveCopy } = (await load('./src/locale/index.ts')).t();
 const { EnemyFactory } = await load('./src/entities/enemies/EnemyFactory.ts');
 const { DebugEnemyFactory } = await load('./src/entities/enemies/DebugEnemyFactory.ts');
+const { DebugWaveManager } = await load('./src/systems/waves/DebugWaveManager.ts');
+
+test('дебаг-менеджер фиксирует и освобождает план у переданной фабрики', () => {
+  const calls = [];
+  const timers = [];
+  const waves = new DebugWaveManager({
+    timing: { announceMs: 100 },
+    regularMax: 3,
+    count: () => 2,
+    isBossWave: () => false,
+    specialTitle: () => null,
+    spawnGap: () => 10,
+    lockWavePlan: () => calls.push('lock'),
+    unlockWavePlan: () => calls.push('unlock'),
+  }, { width: 1280 });
+  const scene = {
+    input: {},
+    events: new EventEmitter(),
+    time: { delayedCall: (_, callback) => timers.push(callback) },
+  };
+  const noop = () => {};
+  waves.bind(scene, {}, {}, {}, () => false, noop, noop, noop, noop);
+  assert.deepEqual(calls.splice(0), ['unlock']);
+
+  waves.beginNextWave();
+  assert.deepEqual(calls.splice(0), ['unlock']);
+  timers.shift()(); // Баннер снят, очередь назначена.
+  assert.deepEqual(calls.splice(0), ['lock']);
+
+  waves.reset();
+  waves.resumeCombat(2, 0, []);
+  assert.deepEqual(calls.splice(0), ['unlock', 'unlock']);
+  waves.reset();
+  waves.resumeCombat(2, 1, []);
+  assert.deepEqual(calls.splice(0), ['unlock', 'lock']);
+  waves.reset();
+  waves.resumeShop(2);
+  assert.deepEqual(calls, ['unlock', 'lock']);
+});
 
 // Проверяем оба направления между кодом записи и классом, не вызывая конструктор Phaser.
 function queue(Factory, wave) {

@@ -10,7 +10,6 @@
 // Другая клавиша или другой момент пропуска меняются здесь.
 
 import Phaser from 'phaser';
-import { DebugEnemyFactory } from '@/entities/enemies/DebugEnemyFactory';
 import { DEBUG_RESTART_WAVE_EVENT, DEBUG_SKIP_WAVE_EVENT } from '@/gameConfig';
 import type { DebugEnemyWaves } from '@/types/EnemyWaves';
 import type { EnemySave } from '@/types/EnemySave';
@@ -204,7 +203,7 @@ export class DebugWaveManager extends WaveManager<DebugEnemyWaves> {
     this.announced = false;
     this.locked = 0;
     this.extra = 0;
-    DebugEnemyFactory.unlockWavePlan();
+    this.enemyWaves.unlockWavePlan();
     super.reset();
   }
 
@@ -212,13 +211,13 @@ export class DebugWaveManager extends WaveManager<DebugEnemyWaves> {
     this.announced = true;
     this.locked = 0;
     this.extra = 0;
-    DebugEnemyFactory.unlockWavePlan();
+    this.enemyWaves.unlockWavePlan();
     super.beginNextWave();
   }
 
   // Магазин держит номер только что закрытой волны: выбор специализации смотрит, был ли это босс.
   override resumeShop(wave: number): void {
-    DebugEnemyFactory.lockWavePlan();
+    this.enemyWaves.lockWavePlan();
     super.resumeShop(wave);
   }
 
@@ -229,10 +228,10 @@ export class DebugWaveManager extends WaveManager<DebugEnemyWaves> {
     super.resumeCombat(wave, spawned, enemies);
     if (this.announced) {
       this.locked = 0;
-      DebugEnemyFactory.unlockWavePlan();
+      this.enemyWaves.unlockWavePlan();
       return;
     }
-    DebugEnemyFactory.lockWavePlan();
+    this.enemyWaves.lockWavePlan();
     // Уже стоящие и ещё не вышедшие держат потолок. Поле настроек после загрузки его не сужает.
     this.locked = Math.min(
       this.enemyWaves.regularMax,
@@ -250,7 +249,7 @@ export class DebugWaveManager extends WaveManager<DebugEnemyWaves> {
     if (startIndex === 0) {
       this.pullCount();
       this.locked = this.remainingToSpawn;
-      DebugEnemyFactory.lockWavePlan();
+      this.enemyWaves.lockWavePlan();
     }
     this.announced = false;
   }
