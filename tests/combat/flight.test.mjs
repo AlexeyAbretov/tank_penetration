@@ -4,7 +4,8 @@ import test from 'node:test';
 import EventEmitter from 'eventemitter3';
 import { load } from '../load.mjs';
 
-const { GAME, LaserCombat, RicochetHits, EnemyShot, Rocket, GuidedRocket, StrikeDrone, EnemyUnit, Helicopter, DroneCarrier } =
+const { GAME, LaserCombat, RicochetHits, EnemyShot, Rocket, GuidedRocket, StrikeDrone, EnemyUnit, Helicopter, DroneCarrier,
+  HeavyShell, HowitzerShell, ProjectileSystem, Tank } =
   await load('./tests/gameFixture.mjs');
 
 // Заглушка Between выбирает левый верхний угол зоны полёта.
@@ -67,8 +68,8 @@ function flight(Type, damage = 1) {
     registry: new Map([['combat', true]]),
     physics: { world: { isPaused: false }, add: { existing() {} } },
     events: new EventEmitter(),
-    textures: { exists: () => true },
-    add: { existing() {}, particles: () => ({ setDepth() {} }) },
+    textures: { exists: () => true, get: () => ({ setFilter() {} }) },
+    add: { existing() {}, particles: () => ({ setDepth() {}, setEmitterAngle() {}, emitParticleAt() {} }) },
   };
   const shot = Type === EnemyShot
     ? new EnemyShot(scene, 800, 300, damage)
@@ -86,7 +87,53 @@ function flight(Type, damage = 1) {
   return { shot, scene, step, laser, ricochet };
 }
 
-for (const Type of [EnemyShot, Rocket]) {
+for (const Type of [EnemyShot, Rocket, GuidedRocket, StrikeDrone, HeavyShell, HowitzerShell]) {
+  test(`${Type.name} отскакивает от грани входа независимо от поворота картинки`, t => {
+    // Середина случайного диапазона даёт внешнюю нормаль грани.
+    t.mock.method(Math, 'random', () => 0.5);
+    const box = Tank.hullBox();
+    const tank = {
+      x: 150, y: 300, shake: { x: 0, y: 0 },
+      containsPoint(x, y) { return Tank.inBox(x - this.x, y - this.y, box); },
+    };
+    const arc = Type === HowitzerShell;
+    const x = tank.x + box.x + (arc ? box.w / 2 : box.w - 1);
+    const y = tank.y + box.y + (arc ? 1 : box.h / 2);
+    for (const turn of [0, Math.PI]) {
+      const { scene, shot, step } = flight(Type, 7);
+      if (arc) {
+        shot.launchArc({ x: x + 340, y }, { x, y });
+        assert.ok(shot.body.velocity.y < 0);
+        step(1000);
+        assert.ok(shot.body.velocity.y > 0);
+      } else {
+        shot.launch(Math.PI, 300);
+      }
+      shot.setPosition(x, y);
+      const incoming = shot.body.velocity;
+      scene.registry.set('enemyHaste', 2);
+      shot.syncPace();
+      assert.ok(Math.abs(shot.body.velocity.x - 2 * incoming.x) < 1e-8);
+      assert.ok(Math.abs(shot.body.velocity.y - 2 * incoming.y) < 1e-8);
+      shot.setRotation(shot.rotation + turn);
+      Object.assign(shot.body, { position: { x, y }, prevFrame: { x: x + 1, y } });
+      const absorbed = [];
+      const system = new ProjectileSystem(scene, tank, { getChildren: () => [shot] }, 100,
+        () => assert.fail('Урон по базе'), { bulletHit: { play() {} } }, () => null, () => {},
+        { noteAbsorb: damage => absorbed.push(damage), noteRicochet() {} });
+      system.tick();
+      const speed = 2 * Math.hypot(incoming.x, incoming.y);
+      assert.ok(Math.abs(shot.body.velocity.x - (arc ? 0 : speed)) < 1e-8);
+      assert.ok(Math.abs(shot.body.velocity.y - (arc ? -speed : 0)) < 1e-8);
+      assert.equal(tank.containsPoint(shot.x, shot.y), false);
+      assert.deepEqual(shot.body.prevFrame, shot.body.position);
+      shot.setPosition(x, y);
+      system.tick();
+      assert.deepEqual(absorbed, [7]);
+      assert.equal(shot.damage, 7);
+    }
+  });
+
   test(`${Type.name} после рикошета наносит свой урон солдату, вертолёту и дрономатке по одному разу`, t => {
     t.mock.method(Rocket, 'burstAt', () => {});
     const { ricochet, shot } = flight(Type, 7);

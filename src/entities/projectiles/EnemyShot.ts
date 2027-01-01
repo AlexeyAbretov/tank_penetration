@@ -13,6 +13,8 @@ export class EnemyShot extends Physics.Arcade.Image {
   readonly damage: number;
   // Скорость без темпа. launch запоминает её, syncPace умножает на текущий множитель.
   private flightSpeed = 0;
+  // Курс в радианах. Нос исходной картинки может смотреть в любую сторону.
+  protected heading = 0;
   // Броня уже отвела этот выстрел. Повторное касание танка урона не наносит.
   private bounced = false;
   // Узкий хитбокс по форме пули. Попадание в танк сцена проверяет отдельно, по координате.
@@ -59,7 +61,7 @@ export class EnemyShot extends Physics.Arcade.Image {
   // Новый курс без хлопка выстрела: патрон уже в полёте.
   bounce(angle: number): void {
     this.bounced = true;
-    this.setRotation(angle);
+    this.heading = angle;
     // Поверх корпуса: иначе рикошет не виден, пока картинка ещё на силуэте.
     this.setDepth(26);
     this.syncPace();
@@ -69,8 +71,7 @@ export class EnemyShot extends Physics.Arcade.Image {
   // Возвращает this, чтобы при желании писать цепочкой: new EnemyShot(...).launch(...).
   launch(angle: number, speed: number): this {
     this.flightSpeed = speed;
-    // Картинка поворачивается носом по направлению полёта.
-    this.setRotation(angle);
+    this.heading = angle;
     this.syncPace();
     this.reportShot();
     return this;
@@ -90,10 +91,15 @@ export class EnemyShot extends Physics.Arcade.Image {
     const angle = this.flightAngle();
     // cos даёт долю скорости по X, sin — по Y. Угол 0 — строго вправо, Math.PI — строго влево.
     this.setVelocity(Math.cos(angle) * this.flightSpeed * haste, Math.sin(angle) * this.flightSpeed * haste);
+    this.face();
   }
 
-  // Куда летит картинка. У пули это её поворот. Дрон подменяет: нос смотрит по курсу, а корпус не переворачивается.
-  protected flightAngle(): number {
-    return this.rotation;
+  // Броня определяет грань входа по направлению движения.
+  flightAngle(): number {
+    return this.heading;
+  }
+
+  protected face(): void {
+    this.setRotation(this.heading);
   }
 }

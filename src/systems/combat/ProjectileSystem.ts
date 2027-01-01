@@ -79,7 +79,7 @@ export class ProjectileSystem {
       const damage = shot.damage;
       const x = shot.x;
       const y = shot.y;
-      const travel = shot.rotation;
+      const travel = shot.flightAngle();
       const isRocket = shot instanceof Rocket;
       const isDrone = shot instanceof StrikeDrone;
       const isHowitzer = shot instanceof HowitzerShell;

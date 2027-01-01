@@ -44,8 +44,8 @@ export class GuidedRocket extends Rocket {
     }
     const maxTurn = GuidedRocket.turnRate * (delta / 1000);
     const desired = this.desiredAngle();
-    const step = Phaser.Math.Clamp(Phaser.Math.Angle.Wrap(desired - this.rotation), -maxTurn, maxTurn);
-    this.setRotation(this.keepInside(this.rotation + step));
+    const step = Phaser.Math.Clamp(Phaser.Math.Angle.Wrap(desired - this.heading), -maxTurn, maxTurn);
+    this.heading = this.keepInside(this.heading + step);
     this.syncPace();
   }
 

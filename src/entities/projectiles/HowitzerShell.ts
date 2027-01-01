@@ -166,13 +166,17 @@ export class HowitzerShell extends EnemyShot {
     shellBurstAt(scene, x, y);
   }
 
+  override flightAngle(): number {
+    return Math.atan2(this.flightVy, this.flightVx);
+  }
+
   override syncPace(): void {
     if (!this.active) {
       return;
     }
     const haste = enemyHasteOf(this.scene.registry);
     this.setVelocity(this.flightVx * haste, this.flightVy * haste);
-    this.setRotation(Phaser.Math.Angle.Wrap(Math.atan2(this.flightVy, this.flightVx) - Math.PI));
+    this.setRotation(Phaser.Math.Angle.Wrap(this.flightAngle() - Math.PI));
   }
 
   preUpdate(_time: number, delta: number): void {

@@ -24,6 +24,7 @@ export { ArtilleryAbility } from '@/abilities/artillery/ArtilleryAbility';
 export { BarbedWire } from '@/entities/BarbedWire';
 export { BomberStrike } from '@/abilities/bomber/BomberStrike';
 export { EnemyShot } from '@/entities/projectiles/EnemyShot';
+export { HeavyShell } from '@/entities/projectiles/HeavyShell';
 export { EnemyUnit } from '@/entities/enemies/EnemyUnit';
 export { Btr } from '@/entities/enemies/Btr';
 export { HeavyTank } from '@/entities/enemies/HeavyTank';

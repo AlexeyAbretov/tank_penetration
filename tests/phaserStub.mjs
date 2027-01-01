@@ -10,6 +10,7 @@ class ArcadeImage extends EventEmitter {
   setDepth() {}
   setScale() {}
   setFlipX() {}
+  setPosition(x, y) { Object.assign(this, { x, y }); return this; }
   setRotation(angle) { this.rotation = angle; }
   setVelocity(x, y) { this.body.velocity = { x, y }; }
   setFrame(frame) { this.frame.name = String(frame); }

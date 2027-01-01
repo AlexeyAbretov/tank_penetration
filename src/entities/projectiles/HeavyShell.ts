@@ -42,10 +42,8 @@ export class HeavyShell extends EnemyShot {
   }
 
   // Картинка уже смотрит влево. Угол полёта 0 — вправо, поэтому от него отнимается разворот.
-  override launch(angle: number, speed: number): this {
-    const shot = super.launch(angle, speed);
-    this.setRotation(Phaser.Math.Angle.Wrap(angle - Math.PI));
-    return shot;
+  protected override face(): void {
+    this.setRotation(Phaser.Math.Angle.Wrap(this.heading - Math.PI));
   }
 
   // Хлопок пули здесь лишний: пушку озвучивает сам танк.

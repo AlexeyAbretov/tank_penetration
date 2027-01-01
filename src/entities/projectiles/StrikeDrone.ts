@@ -29,8 +29,6 @@ export class StrikeDrone extends AirShot {
   private bornY = 0;
   private exitRun = 0;
   private spinAcc = 0;
-  // Куда летит дрон. Поворот спрайта — только тангаж: винты остаются сверху.
-  private heading = 0;
 
   static preload(scene: Phaser.Scene): void {
     scene.load.spritesheet(StrikeDrone.textureKey, StrikeDrone.imagePath, {
@@ -82,22 +80,13 @@ export class StrikeDrone extends AirShot {
     this.launch(aim, StrikeDrone.speed);
   }
 
-  override launch(angle: number, speed: number): this {
-    this.heading = angle;
-    const launched = super.launch(angle, speed);
-    this.face();
-    return launched;
-  }
-
-  // Рикошет меняет курс. Картинка снова ложится винтами вверх, нос по новому углу.
   override bounce(angle: number): void {
-    this.heading = angle;
+    this.exiting = false;
     super.bounce(angle);
-    this.face();
   }
 
   // На вылете скорость строго вверх или вниз. Нос при этом держит heading на танк.
-  protected override flightAngle(): number {
+  override flightAngle(): number {
     if (this.exiting) {
       return this.exitDy < 0 ? -Math.PI / 2 : Math.PI / 2;
     }
@@ -128,12 +117,11 @@ export class StrikeDrone extends AirShot {
       const step = Phaser.Math.Clamp(Phaser.Math.Angle.Wrap(desired - this.heading), -maxTurn, maxTurn);
       this.heading = this.keepInside(this.heading + step);
     }
-    this.face();
     this.syncPace();
   }
 
   // Лист нарисован носом вправо и винтами вверх. Влево смотрим зеркалом, не переворотом на 180°.
-  private face(): void {
+  protected override face(): void {
     const left = Math.cos(this.heading) < 0;
     this.setFlipX(left);
     const tilt = left ? Phaser.Math.Angle.Wrap(this.heading - Math.PI) : this.heading;
