@@ -10,6 +10,7 @@ export type CombatCallbacks = {
   markGround?: (kind: 'shell' | 'fire', x: number, y: number, radius?: number) => void;
   onKill: (coinReward: number, scoreReward: number) => void;
   baseHealthRatio: () => number;
-  onBaseHit: (amount: number) => void;
+  // true — база погибла, следующие касания в этом кадре не учитываются.
+  onBaseHit: (amount: number) => boolean;
   stats?: CombatStats;
 };

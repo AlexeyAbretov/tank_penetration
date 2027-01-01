@@ -1,4 +1,4 @@
-// Пауза магазина очков после взрыва базы без запуска Phaser.
+// Завершение партии и пауза после взрыва базы без запуска Phaser.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import EventEmitter from 'eventemitter3';
@@ -6,6 +6,7 @@ import { load } from '../load.mjs';
 
 const { PlayerController } = await load('./src/controllers/PlayerController.ts');
 const { tankBoom } = await load('./src/gfx/tankBoom.ts');
+const { RunStats } = await load('./src/scenes/RunStats.ts');
 
 function sprite() {
   const node = {
@@ -107,6 +108,49 @@ function fallenBase() {
   );
   return { player, timers, opened, events };
 }
+
+test('смертельное касание первого штурмовика завершает партию один раз за кадр', async t => {
+  globalThis.window = { location: { search: '' } };
+  t.after(() => { delete globalThis.window; });
+  const { prepareCombat, AssaultInfantry } = await load('./tests/gameFixture.mjs');
+  const { player } = fallenBase();
+  const units = [player.health, 7].map(amount => Object.assign(Object.create(AssaultInfantry.prototype), {
+    active: true, reachesBase: true, outOfCombat: false, x: 0,
+    touchDamage: () => amount,
+    kill() { this.outOfCombat = true; },
+  }));
+  const previousRun = { wave: 2, fightMs: 400, kills: 3, score: 5 };
+  const game = prepareCombat(units, {}, { score: 10, previousRun, recordWave: 2, bestScore: 5 });
+  game.profile.waves.wave = 3;
+  const { run } = game;
+  run.player = player;
+  run.wallet.score = 8;
+  run.stats = new RunStats();
+  const { combat } = run;
+  combat.tank = { containsPoint: () => true };
+  combat.wall = { up: () => false };
+  combat.effects.assaultExplosion = { play() {} };
+  combat.callbacks.stats = run.stats;
+  combat.callbacks.onBaseHit = amount => game.onBaseHit(amount);
+  const assemble = t.mock.method(game, 'assembleReport');
+  const finish = t.mock.method(game, 'finishRun');
+  combat.checkBaseReach();
+  game.onBaseHit(7);
+  assert.equal(finish.mock.callCount(), 1);
+  game.finishRun();
+  assert.equal(assemble.mock.callCount(), 1);
+  assert.equal(units[0].outOfCombat, true);
+  assert.equal(units[1].outOfCombat, false);
+  assert.equal(run.stats.capture().kills, 1);
+  const progress = game.profile.campaign.progressSave.load();
+  assert.equal(progress.score, 18);
+  const report = progress.defeatReport;
+  assert.deepEqual(report.lastHit, { source: 'assault', amount: units[0].touchDamage() });
+  assert.equal(report.baseHits.assault.hits, 1);
+  assert.deepEqual(report.previous, previousRun);
+  assert.equal(report.beatWaveRecord, true);
+  assert.equal(report.beatScoreRecord, true);
+});
 
 test('после гибели магазин очков ждёт конец взрыва и паузу', () => {
   const { player, timers, opened } = fallenBase();

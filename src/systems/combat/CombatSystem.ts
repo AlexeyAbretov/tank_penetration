@@ -627,15 +627,17 @@ export class CombatSystem implements CombatPort {
   }
 
   private checkBaseReach(): void {
-    this.enemies.getChildren().forEach((obj) => {
+    for (const obj of this.enemies.getChildren()) {
       const unit = obj as EnemyUnit;
       if (!unit.active || unit.outOfCombat || !unit.reachesBase) {
-        return;
+        continue;
       }
       if (this.meetsTank(unit) || unit.x <= EnemyUnit.baseReachX) {
-        this.hitBase(unit);
+        if (this.hitBase(unit)) {
+          return;
+        }
       }
-    });
+    }
   }
 
   // Нос спрайта смотрит к танку. Взрыв в момент, когда он входит в хитбокс,
@@ -685,10 +687,7 @@ export class CombatSystem implements CombatPort {
     this.callbacks.stats?.noteDamage(source, dealt, killed, EnemyFactory.kindOf(unit));
   }
 
-  private hitBase(unit: EnemyUnit): void {
-    if (!unit.reachesBase) {
-      return;
-    }
+  private hitBase(unit: EnemyUnit): boolean {
     if (unit instanceof AssaultInfantry) {
       this.effects.assaultExplosion.play();
     }
@@ -697,11 +696,11 @@ export class CombatSystem implements CombatPort {
     this.callbacks.stats?.noteKill(EnemyFactory.kindOf(unit));
     // Завеса забирает удар целиком: солдат всё равно сгорает о броню, здоровье базы стоит.
     if (this.wall.up()) {
-      return;
+      return false;
     }
     const amount = unit.touchDamage();
     this.callbacks.stats?.noteBaseHit('assault', amount);
-    this.callbacks.onBaseHit(amount);
+    return this.callbacks.onBaseHit(amount);
   }
 
   private shellDamage(): number {

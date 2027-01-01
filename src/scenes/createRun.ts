@@ -80,7 +80,7 @@ type RunActions = CommandActions & {
   continueAfterDefeat(): void;
   openWaveShop(): void;
   nextWave(): void;
-  onBaseHit(amount: number): void;
+  onBaseHit(amount: number): boolean;
   applyChoiceLanguage(): void;
   closeReportToShop(): void;
   pressReport(): void;

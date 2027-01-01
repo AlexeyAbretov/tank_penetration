@@ -513,16 +513,24 @@ export class GameScene extends Phaser.Scene {
     this.run.player.forfeit();
   }
 
-  private onBaseHit(amount: number): void {
+  private onBaseHit(amount: number): boolean {
+    if (this.run.player.isGameOver) {
+      return true;
+    }
     this.run.player.damage(amount);
     if (this.run.player.isGameOver) {
       this.finishRun();
-      return;
+      return true;
     }
     this.run.snapshot.request();
+    return false;
   }
 
   private finishRun(victory = false): void {
+    // После записи отчёта previousRun и рекорды уже относятся к завершённой партии.
+    if (this.profile.progressShop.isAwaitingShop()) {
+      return;
+    }
     this.closeLiveStats();
     this.run.choice.hide();
     this.run.snapshot.stop();
