@@ -8,7 +8,15 @@ Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
   value: { getItem: () => null, setItem() {}, removeItem() {} },
 });
-const { GameSceneFactory, Tank, abilityCombat, combatBonuses } = await load('./tests/gameFixture.mjs');
+const {
+  GameSceneFactory,
+  aimSpeedFor,
+  knockbackPxFor,
+  abilityCombat,
+  combatBonuses,
+} = await load('./tests/gameFixture.mjs');
+const { waveUpgrade } = await load('./src/shops/wave/waveOffers.ts');
+const { progressUpgrade, defeatLevels } = await load('./src/shops/progress/progressOffers.ts');
 
 class Panel {
   show(view) { this.view = view; }
@@ -54,6 +62,45 @@ test('покупка волны сразу меняет бой, сброс пр�
   assert.equal(combat.abilities.status('mines').durationMs, 56000);
 });
 
+test('магазин очков показывает старт партии, магазин волны и HUD учитывают оба уровня танка', () => {
+  const { shop, combat, progress, bonuses } = battle({
+    damage: 4, blast: 5, speed: 49, flight: 13, aimSpeed: 19, knockback: 50, absorb: 30,
+  });
+  const purchases = shop.purchases;
+  Object.assign(purchases, {
+    damageLevel: 2, blastLevel: 3, fireRateLevel: 14, flightLevel: 2, aimSpeedLevel: 4, knockbackLevel: 16,
+  });
+  let info;
+  shop.hud.setCombatInfo = value => { info = value; };
+  shop.syncTankStats();
+  const levels = defeatLevels(purchases);
+  for (const [key, waveKey, stat, start, current, next] of [
+    ['damage', 'damageLevel', 'damage', 5, 7, 8],
+    ['blast', 'blastLevel', 'blastRadius', 20, 26, 28],
+    ['speed', 'fireRateLevel', 'fireDelayMs', 510, 230, 200],
+    ['flight', 'flightLevel', 'flightMs', 700, 500, 400],
+    ['aimSpeed', 'aimSpeedLevel', 'aimSpeed', 24, 28, 29],
+    ['knockback', 'knockbackLevel', 'knockback', 50, 98, 100],
+  ]) {
+    assert.equal(progressUpgrade(key, progress, levels).current, start, key);
+    const offer = waveUpgrade(waveKey, purchases, bonuses, 1e9);
+    assert.deepEqual([offer.current, offer.next, info[stat]], [current, next, current], key);
+    assert.equal(offer.maxed, key === 'knockback', key);
+  }
+  assert.equal(progressUpgrade('absorb', progress, levels).maxed, true);
+  assert.equal(info.absorb, 30);
+  assert.equal(shop.aimSpeed(), info.aimSpeed);
+  assert.equal(combat.shell.shellDamage(), info.damage);
+  assert.equal(combat.shell.blastRadius(), info.blastRadius);
+  assert.equal(combat.shell.shellKnockback(), info.knockback);
+  const delays = [];
+  combat.shell.tank.tryFire = (_, __, delay) => { delays.push(delay); };
+  combat.shell.shoot();
+  purchases.fireRateLevel++;
+  combat.shell.shoot();
+  assert.deepEqual(delays, [230, 200]);
+});
+
 test('загрузка ограничивает покупки остатком до общего потолка с учётом прогресса', () => {
   const { shop, combat, bonuses } = battle({
     speed: 50, flight: 14, mgSpeed: 250, mgFlight: 14, knockback: 10, nuclearCooldown: 20,
@@ -64,7 +111,7 @@ test('загрузка ограничивает покупки остатком 
   });
   const { fireRate, flight, mgFireRate, mgFlight, knockback, aimSpeed, nuclearCooldown } = shop.capture();
   assert.deepEqual([fireRate, flight, mgFireRate, mgFlight, knockback, aimSpeed, nuclearCooldown], [15, 2, 15, 2, 30, 55, 40]);
-  assert.equal(Tank.knockbackPxFor(knockback, bonuses.knockback), 100);
+  assert.equal(knockbackPxFor(knockback, bonuses.knockback), 100);
   assert.equal(combat.abilities.status('nuclear').durationMs, 120000);
 });
 
@@ -101,5 +148,5 @@ test('снимок без уровня поворота оставляет ба�
   const bonuses = combatBonuses(progress);
   assert.equal(bonuses.aimSpeedLevel, 0);
   shop.restore({ ...shop.capture(), aimSpeed: undefined });
-  assert.equal(shop.aimSpeed(), Tank.aimSpeedFor(0, 0));
+  assert.equal(shop.aimSpeed(), aimSpeedFor(0, 0));
 });

@@ -1,5 +1,5 @@
 // Память поля за партию. Высота постоянна, поэтому номера ячеек идут по столбцам.
-import { Tank } from '@/entities/tank/Tank';
+import { baseBlastRadius } from '@/entities/tank/tankUpgrades';
 import { GAME } from '@/gameConfig';
 
 export const cellSize = 8;
@@ -14,8 +14,8 @@ export const shellRadius = { x: 32, y: 14 };
 const fireRadius = { x: 25, y: 34 };
 
 // Пятно грунта повторяет текущий радиус взрыва. Без радиуса остаётся стартовый след.
-export function shellCraterSize(radius = Tank.baseBlastRadius): { x: number; y: number } {
-  const reach = radius > 0 ? radius : Tank.baseBlastRadius;
+export function shellCraterSize(radius = baseBlastRadius): { x: number; y: number } {
+  const reach = radius > 0 ? radius : baseBlastRadius;
   return { x: reach, y: reach * (shellRadius.y / shellRadius.x) };
 }
 type Paint = (x: number, y: number, dirt: number, ash: number, wear: number) => void;

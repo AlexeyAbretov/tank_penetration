@@ -5,7 +5,7 @@ import { LaserDefense } from '@/entities/LaserDefense';
 import { MachineGun } from '@/entities/MachineGun';
 import { Mines } from '@/abilities/mines/Mines';
 import { RocketSalvo } from '@/entities/RocketSalvo';
-import { Tank } from '@/entities/tank/Tank';
+import { absorbChanceFor } from '@/entities/tank/tankUpgrades';
 import type { SavedProgress } from '@/saves/ProgressSave';
 
 export type CombatBonuses = ReturnType<typeof combatBonuses>;
@@ -17,7 +17,7 @@ export function combatBonuses(progress: Readonly<SavedProgress>) {
     damage: progress.damage,
     blast: progress.blast,
     knockback: progress.knockback,
-    absorbChance: Tank.absorbChanceFor(progress.absorb),
+    absorbChance: absorbChanceFor(progress.absorb),
     speedLevel: progress.speed,
     flightLevel: progress.flight,
     // Старый снимок прогресса мог остаться без поля: башня тогда идёт с базовой скоростью.

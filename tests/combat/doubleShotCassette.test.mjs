@@ -5,7 +5,14 @@ import { load } from '../load.mjs';
 
 globalThis.window = { location: { search: '' } };
 
-const { ShellCombat, EnemyUnit, Phaser, Physics, SpecializationBuild, Tank } = await load('./tests/gameFixture.mjs');
+const {
+  ShellCombat,
+  EnemyUnit,
+  Phaser,
+  Physics,
+  SpecializationBuild,
+  fireDelayFor,
+} = await load('./tests/gameFixture.mjs');
 const { shotReloadMs } = await load('./src/specializations/specializationShot.ts');
 
 function grant(build, owned) {
@@ -215,8 +222,8 @@ test('без шанса второго снаряда выстрел остаё�
 });
 
 test('шанс второго снаряда растёт с рангом, штраф перезарядки остаётся', () => {
-  assert.equal(shotReloadMs(Tank.fireDelayFor(0, 0), [{ id: 'doubleShot', rank: 1 }]), 1800);
-  assert.equal(shotReloadMs(Tank.fireDelayFor(0, 0), [{ id: 'doubleShot', rank: 5 }]), 1800);
+  assert.equal(shotReloadMs(fireDelayFor(0, 0), [{ id: 'doubleShot', rank: 1 }]), 1800);
+  assert.equal(shotReloadMs(fireDelayFor(0, 0), [{ id: 'doubleShot', rank: 5 }]), 1800);
 
   const rank1 = makeCombat({
     owned: [{ id: 'doubleShot', rank: 1 }],

@@ -224,7 +224,7 @@ test('автопокупка чередует три улучшения танк
   wallet.coins = 3;
   Object.assign(wave.purchases, {
     fireRateLevel: 3,
-    aimSpeedLevel: fixture.Tank.maxShopAimSpeedLevel(0),
+    aimSpeedLevel: fixture.maxShopAimSpeedLevel(0),
     blastLevel: 3,
   });
   wave.spendTankThenGun();
@@ -261,7 +261,7 @@ test('автопокупка из урона, перезарядки и пово
 test('автопокупка берёт поворот раньше взрыва, если тройка уже недоступна', () => {
   const { wave, wallet, changes } = shops({ coins: 3 });
   wave.purchases.damageLevel = 10;
-  wave.purchases.fireRateLevel = fixture.Tank.maxFireRateLevel(0);
+  wave.purchases.fireRateLevel = fixture.maxFireRateLevel(0);
   wave.spendTankThenGun();
   assert.equal(changes.length, 1);
   assert.equal(changes[0].aimSpeed, 1);
@@ -272,8 +272,8 @@ test('автопокупка берёт поворот раньше взрыва
 test('автопокупка переходит ко взрыву, когда урон, перезарядка и поворот уже нельзя купить', () => {
   const { wave, wallet } = shops({ coins: 3 });
   wave.purchases.damageLevel = 10;
-  wave.purchases.fireRateLevel = fixture.Tank.maxFireRateLevel(0);
-  wave.purchases.aimSpeedLevel = fixture.Tank.maxShopAimSpeedLevel(0);
+  wave.purchases.fireRateLevel = fixture.maxFireRateLevel(0);
+  wave.purchases.aimSpeedLevel = fixture.maxShopAimSpeedLevel(0);
   wave.spendTankThenGun();
   assert.equal(wave.purchases.blastLevel, 1);
   assert.equal(wallet.coins, 0);

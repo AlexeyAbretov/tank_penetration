@@ -1,0 +1,9 @@
+---
+description: Именованные импорты и реэкспорты
+globs: "**/*.{ts,js,mts,mjs,cts,cjs,tsx,jsx}"
+alwaysApply: false
+---
+
+# Импорт по имени
+
+Закон 21 из `docs/constitution.md`. Перечисляй нужные имена в фигурных скобках. Не используй `import * as` и `export * as`, в том числе для типов. При конфликте имён задай псевдоним отдельному импорту, например `import { layout as tankLayout } from './tankGeometry'`.

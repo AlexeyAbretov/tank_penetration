@@ -4,7 +4,12 @@ import test from 'node:test';
 import { load } from '../load.mjs';
 import { fieldScene } from '../tankScene.mjs';
 
-const { Tank } = await load('./tests/gameFixture.mjs');
+const {
+  Tank,
+  aimSpeedFor,
+  maxProgressAimSpeedLevel,
+  maxShopAimSpeedLevel,
+} = await load('./tests/gameFixture.mjs');
 
 const deg = (value) => (value * Math.PI) / 180;
 const close = (actual, expected) => {
@@ -12,7 +17,7 @@ const close = (actual, expected) => {
 };
 
 test('башня без покупок крутится на 5° за секунду и не перескакивает цель', () => {
-  assert.equal(Tank.aimSpeedFor(0, 0), 5);
+  assert.equal(aimSpeedFor(0, 0), 5);
   close(Tank.turnAim(0, deg(5), 1000, 5), deg(5));
   close(Tank.turnAim(0, deg(8), 1000, 5), deg(5));
   close(Tank.turnAim(deg(8), 0, 1000, 5), deg(3));
@@ -65,26 +70,26 @@ for (const [angle, x, y, recoilX, recoilY] of [
 }
 
 test('пустой уровень поворота не даёт башне пустой угол', () => {
-  assert.equal(Tank.aimSpeedFor(undefined, undefined), 5);
-  assert.equal(Tank.aimSpeedFor(Number.NaN, 0), 5);
+  assert.equal(aimSpeedFor(undefined, undefined), 5);
+  assert.equal(aimSpeedFor(Number.NaN, 0), 5);
   close(Tank.turnAim(0, deg(8), 1000, Number.NaN), deg(5));
   close(Tank.turnAim(Number.NaN, deg(8), 1000, 5), deg(5));
 });
 
 test('очки поднимают поворот до 25°/с, волна добивает до 60°/с', () => {
-  assert.equal(Tank.maxProgressAimSpeedLevel, 20);
-  assert.equal(Tank.aimSpeedFor(0, 1), 6);
-  assert.equal(Tank.aimSpeedFor(0, 19), 24);
-  assert.equal(Tank.aimSpeedFor(0, 20), 25);
-  assert.equal(Tank.aimSpeedFor(0, 21), 25);
-  assert.equal(Tank.maxShopAimSpeedLevel(0), 55);
-  assert.equal(Tank.aimSpeedFor(1, 0), 6);
-  assert.equal(Tank.aimSpeedFor(54, 0), 59);
-  assert.equal(Tank.aimSpeedFor(55, 0), 60);
-  assert.equal(Tank.aimSpeedFor(56, 0), 60);
-  assert.equal(Tank.maxShopAimSpeedLevel(20), 35);
-  assert.equal(Tank.aimSpeedFor(34, 20), 59);
-  assert.equal(Tank.aimSpeedFor(35, 20), 60);
+  assert.equal(maxProgressAimSpeedLevel, 20);
+  assert.equal(aimSpeedFor(0, 1), 6);
+  assert.equal(aimSpeedFor(0, 19), 24);
+  assert.equal(aimSpeedFor(0, 20), 25);
+  assert.equal(aimSpeedFor(0, 21), 25);
+  assert.equal(maxShopAimSpeedLevel(0), 55);
+  assert.equal(aimSpeedFor(1, 0), 6);
+  assert.equal(aimSpeedFor(54, 0), 59);
+  assert.equal(aimSpeedFor(55, 0), 60);
+  assert.equal(aimSpeedFor(56, 0), 60);
+  assert.equal(maxShopAimSpeedLevel(20), 35);
+  assert.equal(aimSpeedFor(34, 20), 59);
+  assert.equal(aimSpeedFor(35, 20), 60);
 });
 
 test('луч крита идёт вдоль ствола и в хитбокс не входит', () => {

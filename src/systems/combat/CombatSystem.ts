@@ -663,7 +663,7 @@ export class CombatSystem implements CombatPort {
   // от них солдат ложится целиком.
   private hurtEnemy(
     unit: EnemyUnit,
-    damage = this.shellDamage(),
+    damage: number,
     wire = false,
     blastAt?: WorldPoint,
     strike: Strike = 'other',
@@ -701,10 +701,6 @@ export class CombatSystem implements CombatPort {
     const amount = unit.touchDamage();
     this.callbacks.stats?.noteBaseHit('assault', amount);
     return this.callbacks.onBaseHit(amount);
-  }
-
-  private shellDamage(): number {
-    return EnemyUnit.shellDamage + this.purchases.damageLevel + this.bonuses.damage;
   }
 
   // База ракеты плюс покупки партии и постоянный урон из магазина очков.

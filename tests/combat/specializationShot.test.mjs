@@ -5,7 +5,15 @@ import { load } from '../load.mjs';
 
 globalThis.window = { location: { search: '' } };
 
-const { ShellCombat, EnemyUnit, Physics, StrikeDrone, SpecializationBuild, Tank } = await load('./tests/gameFixture.mjs');
+const {
+  ShellCombat,
+  EnemyUnit,
+  Physics,
+  StrikeDrone,
+  SpecializationBuild,
+  Tank,
+  fireDelayFor,
+} = await load('./tests/gameFixture.mjs');
 const {
   pierceLeftForShot,
   shellHitRaw,
@@ -464,8 +472,8 @@ test('бронебойный пятого ранга даёт технике л�
 });
 
 test('перезарядка крита на старте становится 1,10 с', () => {
-  assert.equal(Tank.fireDelayFor(0, 0), 1000);
-  assert.equal(shotReloadMs(Tank.fireDelayFor(0, 0), [{ id: 'crit', rank: 1 }]), 1100);
+  assert.equal(fireDelayFor(0, 0), 1000);
+  assert.equal(shotReloadMs(fireDelayFor(0, 0), [{ id: 'crit', rank: 1 }]), 1100);
 });
 
 test('перезарядка двойного выстрела и кассеты на рангах 1 и 5 одна', () => {

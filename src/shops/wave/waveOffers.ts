@@ -16,7 +16,19 @@ import { MachineGun } from '@/entities/MachineGun';
 import { Mines } from '@/abilities/mines/Mines';
 import { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
 import { RocketSalvo } from '@/entities/RocketSalvo';
-import { Tank } from '@/entities/tank/Tank';
+import {
+  aimSpeedFor,
+  blastRadiusFor,
+  fireDelayFor,
+  flightMsFor,
+  knockbackPxFor,
+  maxFireRateLevel,
+  maxShopAimSpeedLevel,
+  maxShopBlastLevel,
+  maxShopFlightLevel,
+  maxShopKnockbackLevel,
+  shellDamageFor,
+} from '@/entities/tank/tankUpgrades';
 import type { CombatBonuses } from '@/systems/combat/combatBonuses';
 import { WavePurchases } from './WavePurchases';
 import { levelOffer, onceOffer, type LevelOffer } from '../offer';
@@ -49,17 +61,17 @@ export function waveUpgrade(
 
   switch (key) {
     case 'damageLevel':
-      return upgrade(3, n => EnemyUnit.shellDamage + bonus.damage + n);
+      return upgrade(3, n => shellDamageFor(EnemyUnit.shellDamage, n, bonus.damage));
     case 'blastLevel':
-      return upgrade(3, n => Tank.blastRadiusFor(n + bonus.blast), Tank.maxShopBlastLevel(bonus.blast));
+      return upgrade(3, n => blastRadiusFor(n, bonus.blast), maxShopBlastLevel(bonus.blast));
     case 'fireRateLevel':
-      return upgrade(3, n => Tank.fireDelayFor(n, bonus.speedLevel), Tank.maxFireRateLevel(bonus.speedLevel));
+      return upgrade(3, n => fireDelayFor(n, bonus.speedLevel), maxFireRateLevel(bonus.speedLevel));
     case 'aimSpeedLevel':
-      return upgrade(3, n => Tank.aimSpeedFor(n, bonus.aimSpeedLevel), Tank.maxShopAimSpeedLevel(bonus.aimSpeedLevel));
+      return upgrade(3, n => aimSpeedFor(n, bonus.aimSpeedLevel), maxShopAimSpeedLevel(bonus.aimSpeedLevel));
     case 'flightLevel':
-      return upgrade(300, n => Tank.flightMsFor(n, bonus.flightLevel), Tank.maxShopFlightLevel(bonus.flightLevel));
+      return upgrade(300, n => flightMsFor(n, bonus.flightLevel), maxShopFlightLevel(bonus.flightLevel));
     case 'knockbackLevel':
-      return upgrade(100, n => Tank.knockbackPxFor(n, bonus.knockback), Tank.maxShopKnockbackLevel(bonus.knockback));
+      return upgrade(100, n => knockbackPxFor(n, bonus.knockback), maxShopKnockbackLevel(bonus.knockback));
     case 'mgDamageLevel':
       return damage(shop.machineGunOwned, MachineGun.shop.damage + bonus.mgDamage);
     case 'mgFireRateLevel':

@@ -16,7 +16,21 @@ import { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
 import { pushRules } from '@/abilities/push/pushRules';
 import { napalmRules } from '@/abilities/napalm/napalmRules';
 import { RocketSalvo } from '@/entities/RocketSalvo';
-import { Tank } from '@/entities/tank/Tank';
+import {
+  absorbChanceFor,
+  aimSpeedFor,
+  blastRadiusFor,
+  fireDelayFor,
+  flightMsFor,
+  knockbackPxFor,
+  maxAbsorbChance,
+  maxProgressAimSpeedLevel,
+  maxProgressBlastLevel,
+  maxProgressFlightLevel,
+  maxProgressKnockbackLevel,
+  maxProgressSpeedLevel,
+  shellDamageFor,
+} from '@/entities/tank/tankUpgrades';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
 import { GAME } from '@/gameConfig';
 import type { SavedProgress } from '@/saves/ProgressSave';
@@ -90,19 +104,19 @@ export function progressUpgrade(
     case 'points':
       return upgrade(500, n => n);
     case 'damage':
-      return upgrade(500, n => EnemyUnit.shellDamage + n);
+      return upgrade(500, n => shellDamageFor(EnemyUnit.shellDamage, 0, n));
     case 'blast':
-      return upgrade(500, Tank.blastRadiusFor, Tank.maxProgressBlastLevel);
+      return upgrade(500, n => blastRadiusFor(0, n), maxProgressBlastLevel);
     case 'speed':
-      return upgrade(500, n => Tank.fireDelayFor(0, n), Tank.maxProgressSpeedLevel);
+      return upgrade(500, n => fireDelayFor(0, n), maxProgressSpeedLevel);
     case 'aimSpeed':
-      return upgrade(500, n => Tank.aimSpeedFor(0, n), Tank.maxProgressAimSpeedLevel);
+      return upgrade(500, n => aimSpeedFor(0, n), maxProgressAimSpeedLevel);
     case 'flight':
-      return upgrade(500, n => Tank.flightMsFor(0, n), Tank.maxProgressFlightLevel);
+      return upgrade(500, n => flightMsFor(0, n), maxProgressFlightLevel);
     case 'knockback':
-      return upgrade(300, n => Tank.knockbackPxFor(0, n), Tank.maxProgressKnockbackLevel);
+      return upgrade(300, n => knockbackPxFor(0, n), maxProgressKnockbackLevel);
     case 'absorb':
-      return upgrade(1000, Tank.absorbChanceFor, Tank.maxAbsorbChance);
+      return upgrade(1000, absorbChanceFor, maxAbsorbChance);
     case 'hp':
       return upgrade(1000, n => TankBaseHp.hpForLevel(n), TankBaseHp.maxLevel);
     case 'bullets':

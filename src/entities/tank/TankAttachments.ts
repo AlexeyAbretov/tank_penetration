@@ -2,18 +2,50 @@
 import type Phaser from 'phaser';
 import { paintQuiet } from '@/gfx/looks';
 import type { SpecializationId } from '@/specializations/specializationIds';
-import * as geometry from './tankGeometry';
-import type { PartBox } from './tankGeometry';
+import {
+  apBarrelLook,
+  apGunBox,
+  apMarkBox,
+  cassetteGunBox,
+  cassetteLook,
+  critBarrelLook,
+  critBeamAt,
+  critBeamBakePx,
+  critDesignatorBox,
+  critGunBox,
+  critLook,
+  critMount,
+  doubleShotGunBox,
+  doubleShotLook,
+  gunBox,
+  heBarrelLook,
+  heGunBox,
+  heMarkBox,
+  hullBox,
+  incendiaryBarrelLook,
+  incendiaryCanAt,
+  incendiaryCanBox,
+  incendiaryGunBox,
+  incendiaryLook,
+  incendiaryStripeAt,
+  incendiaryStripeBox,
+  layout,
+  shellMarkAt,
+  shellMarkLook,
+  sticksOut,
+  turretBox,
+  type PartBox,
+} from './tankGeometry';
 import { critBeamKey, ensureCritBeam } from './tankTextures';
 
 // Первая доступная труба задаёт и картинку, и границы попадания, и положение дула.
 const barrels = [
-  { id: 'doubleShot', key: 'tank-double-shot-barrel', look: geometry.doubleShotLook, box: geometry.doubleShotGunBox },
-  { id: 'cassette', key: 'tank-cassette-barrel', look: geometry.cassetteLook, box: geometry.cassetteGunBox },
-  { id: 'he', key: 'tank-he-barrel', look: geometry.heBarrelLook, box: geometry.heGunBox },
-  { id: 'armorPiercing', key: 'tank-ap-barrel', look: geometry.apBarrelLook, box: geometry.apGunBox },
-  { id: 'incendiary', key: 'tank-incendiary-barrel', look: geometry.incendiaryBarrelLook, box: geometry.incendiaryGunBox },
-  { id: 'crit', key: 'tank-crit-barrel', look: geometry.critBarrelLook, box: geometry.critGunBox },
+  { id: 'doubleShot', key: 'tank-double-shot-barrel', look: doubleShotLook, box: doubleShotGunBox },
+  { id: 'cassette', key: 'tank-cassette-barrel', look: cassetteLook, box: cassetteGunBox },
+  { id: 'he', key: 'tank-he-barrel', look: heBarrelLook, box: heGunBox },
+  { id: 'armorPiercing', key: 'tank-ap-barrel', look: apBarrelLook, box: apGunBox },
+  { id: 'incendiary', key: 'tank-incendiary-barrel', look: incendiaryBarrelLook, box: incendiaryGunBox },
+  { id: 'crit', key: 'tank-crit-barrel', look: critBarrelLook, box: critGunBox },
 ] as const;
 
 export class TankAttachments {
@@ -24,7 +56,7 @@ export class TankAttachments {
   // Луч крита. Цель не выбирает и пули не ловит.
   private critBeam?: Phaser.GameObjects.Image;
   // Длина видимого луча. Бой передаёт готовое число до передней грани первой фигуры.
-  private critReach = geometry.critBeamBakePx();
+  private critReach = critBeamBakePx();
   // Серый тинт выключенной стрельбы. Новая навеска красится тем же, что корпус.
   private quiet = false;
 
@@ -41,7 +73,7 @@ export class TankAttachments {
   }
 
   get shownGunBox(): PartBox {
-    const box = this.shown?.box ?? geometry.gunBox;
+    const box = this.shown?.box ?? gunBox;
     return box(this.gun.x, this.gun.y);
   }
 
@@ -50,8 +82,8 @@ export class TankAttachments {
     if (!this.lookSprites.has('incendiary')) {
       return [];
     }
-    const hull = geometry.hullBox();
-    return [geometry.incendiaryCanBox(), geometry.incendiaryStripeBox()].filter((box) => geometry.sticksOut(box, hull));
+    const hull = hullBox();
+    return [incendiaryCanBox(), incendiaryStripeBox()].filter((box) => sticksOut(box, hull));
   }
 
   // Дополнительные прямоугольники башни. Пуля в такую деталь тоже попадает в танк.
@@ -60,18 +92,18 @@ export class TankAttachments {
     const extra: PartBox[] = [];
     if (this.lookSprites.has('crit')) {
       const mount = this.critMount();
-      extra.push(geometry.critDesignatorBox(this.gun.x, this.gun.y, mount.along, mount.rise));
+      extra.push(critDesignatorBox(this.gun.x, this.gun.y, mount.along, mount.rise));
     }
-    const turret = geometry.turretBox();
+    const turret = turretBox();
     if (this.lookSprites.has('he')) {
-      const mark = geometry.heMarkBox();
-      if (geometry.sticksOut(mark, turret)) {
+      const mark = heMarkBox();
+      if (sticksOut(mark, turret)) {
         extra.push(mark);
       }
     }
     if (this.lookSprites.has('armorPiercing')) {
-      const mark = geometry.apMarkBox();
-      if (geometry.sticksOut(mark, turret)) {
+      const mark = apMarkBox();
+      if (sticksOut(mark, turret)) {
         extra.push(mark);
       }
     }
@@ -83,7 +115,7 @@ export class TankAttachments {
       return null;
     }
     const mount = this.critMount();
-    return geometry.critBeamAt(this.gun.x, this.gun.y, mount.along, mount.rise);
+    return critBeamAt(this.gun.x, this.gun.y, mount.along, mount.rise);
   }
 
   // Бой уже посчитал, где луч встречает первую фигуру или край поля. Танк врагов не ищет.
@@ -161,10 +193,10 @@ export class TankAttachments {
     if (!this.scene.textures.exists(key)) {
       return [];
     }
-    const look = geometry.shellMarkLook;
+    const look = shellMarkLook;
     const sprite = this.scene.add.image(0, 0, key);
     sprite.setOrigin(look.originX, look.originY);
-    const at = geometry.shellMarkAt();
+    const at = shellMarkAt();
     sprite.setPosition(at.x, at.y);
     this.aim.add(sprite);
     return [sprite];
@@ -173,7 +205,7 @@ export class TankAttachments {
   // Канистры и полоса на корпусе. Нет файла — эта часть на поле не появляется.
   private mountIncendiaryLook(): Phaser.GameObjects.Image[] {
     const sprites: Phaser.GameObjects.Image[] = [];
-    const look = geometry.incendiaryLook;
+    const look = incendiaryLook;
     const afterHull = this.root.getIndex(this.hull) + 1;
     if (this.scene.textures.exists('tank-incendiary-cans')) {
       const cans = this.scene.add.image(0, 0, 'tank-incendiary-cans');
@@ -194,7 +226,7 @@ export class TankAttachments {
     if (!this.scene.textures.exists('tank-crit-designator')) {
       return [];
     }
-    const look = geometry.critLook;
+    const look = critLook;
     const sprite = this.scene.add.image(0, 0, 'tank-crit-designator');
     sprite.setOrigin(look.originX, look.originY);
     this.barrel.add(sprite);
@@ -203,7 +235,7 @@ export class TankAttachments {
   }
 
   private critMount(): { along: number; rise: number } {
-    return geometry.critMount(this.shown?.id === 'doubleShot', this.shown?.id === 'crit');
+    return critMount(this.shown?.id === 'doubleShot', this.shown?.id === 'crit');
   }
 
   private syncGunLook(ids: readonly SpecializationId[]): void {
@@ -221,7 +253,7 @@ export class TankAttachments {
       this.gun.setSizeToFrame?.();
     }
     const look = this.shown?.look;
-    this.gun.setOrigin(look?.originX ?? geometry.layout.gunOriginX, look?.originY ?? geometry.layout.gunOriginY);
+    this.gun.setOrigin(look?.originX ?? layout.gunOriginX, look?.originY ?? layout.gunOriginY);
   }
 
   // Луч сидит на слое ствола: крутится с башней и едет с тряской.
@@ -243,8 +275,8 @@ export class TankAttachments {
     if (!beam) {
       return;
     }
-    const look = geometry.critLook;
-    const full = geometry.critBeamBakePx();
+    const look = critLook;
+    const full = critBeamBakePx();
     const reach = Number.isFinite(this.critReach)
       ? Math.min(full, Math.max(0, this.critReach))
       : full;
@@ -266,7 +298,7 @@ export class TankAttachments {
     }
     if (this.critBeam) {
       const mount = this.critMount();
-      const from = geometry.critBeamAt(gunX, gunY, mount.along, mount.rise);
+      const from = critBeamAt(gunX, gunY, mount.along, mount.rise);
       this.critBeam.setPosition(from.x, from.y);
       // На паузе серый танк луч гасит: зелёная линия иначе спорила бы с тинтом.
       this.critBeam.setVisible(!this.quiet);
@@ -278,12 +310,12 @@ export class TankAttachments {
     const shift = this.root.shake;
     const cans = incendiary.find((sprite) => sprite.texture.key === 'tank-incendiary-cans');
     if (cans) {
-      const at = geometry.incendiaryCanAt();
+      const at = incendiaryCanAt();
       cans.setPosition(at.x + shift.x, at.y + shift.y);
     }
     const stripe = incendiary.find((sprite) => sprite.texture.key === 'tank-incendiary-stripe');
     if (stripe) {
-      const at = geometry.incendiaryStripeAt();
+      const at = incendiaryStripeAt();
       stripe.setPosition(at.x + shift.x, at.y + shift.y);
     }
   }
@@ -291,7 +323,7 @@ export class TankAttachments {
   private clearCritBeam(): void {
     this.critBeam?.destroy();
     this.critBeam = undefined;
-    this.critReach = geometry.critBeamBakePx();
+    this.critReach = critBeamBakePx();
   }
 
   destroy(): void {

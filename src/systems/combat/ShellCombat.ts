@@ -8,6 +8,13 @@ import { FlyingEnemy } from '@/entities/enemies/FlyingEnemy';
 import { HowitzerShell } from '@/entities/projectiles/HowitzerShell';
 import { StrikeDrone } from '@/entities/projectiles/StrikeDrone';
 import { Tank } from '@/entities/tank/Tank';
+import {
+  blastRadiusFor,
+  fireDelayFor,
+  knockbackPxFor,
+  shellDamageFor,
+  shellSpeedFor,
+} from '@/entities/tank/tankUpgrades';
 import { GAME } from '@/gameConfig';
 import { createShellBlast } from '@/gfx/particles';
 import {
@@ -123,7 +130,7 @@ export class ShellCombat {
 
   shoot(): void {
     const delay = shotReloadMs(
-      Tank.fireDelayFor(this.purchases.fireRateLevel, this.bonuses.speedLevel),
+      fireDelayFor(this.purchases.fireRateLevel, this.bonuses.speedLevel),
       this.ownedSpecializations(),
     );
     const shot = this.tank.tryFire(this.purchases.fireRateLevel, this.bonuses.speedLevel, delay);
@@ -164,7 +171,7 @@ export class ShellCombat {
 
   blastRadius(): number {
     return shotBlastRadius(
-      Tank.blastRadiusFor(this.purchases.blastLevel + this.bonuses.blast),
+      blastRadiusFor(this.purchases.blastLevel, this.bonuses.blast),
       this.ownedSpecializations(),
     );
   }
@@ -238,7 +245,7 @@ export class ShellCombat {
     }
 
     if (split) {
-      const speed = Tank.shellSpeedFor(this.purchases.flightLevel, this.bonuses.flightLevel);
+      const speed = shellSpeedFor(this.purchases.flightLevel, this.bonuses.flightLevel);
       this.cassette.split(x, y, angle, crit, this.shot(), speed, this.heShell(), direct);
     }
     // Огонь остаётся только после удачного броска и наземного разрыва. Осколок кассеты землю не поджигает.
@@ -520,7 +527,7 @@ export class ShellCombat {
   }
 
   private shellDamage(): number {
-    return EnemyUnit.shellDamage + this.purchases.damageLevel + this.bonuses.damage;
+    return shellDamageFor(EnemyUnit.shellDamage, this.purchases.damageLevel, this.bonuses.damage);
   }
 
   private ownedSpecializations() {
@@ -544,7 +551,7 @@ export class ShellCombat {
   }
 
   private shellKnockback(): number {
-    return Tank.knockbackPxFor(this.purchases.knockbackLevel, this.bonuses.knockback);
+    return knockbackPxFor(this.purchases.knockbackLevel, this.bonuses.knockback);
   }
 
   // Один бросок крита на весь полёт снаряда.
@@ -638,7 +645,7 @@ export class ShellCombat {
     });
     this.paintShell(shell, 1, crit, fire, he, ap, split);
     shell.setRotation(angle);
-    const speed = Tank.shellSpeedFor(this.purchases.flightLevel, this.bonuses.flightLevel);
+    const speed = shellSpeedFor(this.purchases.flightLevel, this.bonuses.flightLevel);
     shell.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
     const body = shell.body as Phaser.Physics.Arcade.Body;
     body.setAllowGravity(false);

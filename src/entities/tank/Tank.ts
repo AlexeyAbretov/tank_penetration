@@ -17,8 +17,42 @@ import { tankBoomAt } from '@/gfx/tankBoom';
 import { flamePuffKey } from '@/gfx/flamePuff';
 import { smokePuffKey } from '@/gfx/smokePuff';
 import type { SpecializationId } from '@/specializations/specializationIds';
-import * as geometry from './tankGeometry';
-import type { PartBox } from './tankGeometry';
+import { aimSpeedDeg, baseBlastRadius, fireDelayFor } from './tankUpgrades';
+import {
+  aimMax,
+  aimMin,
+  apGunBox,
+  apMarkBox,
+  cassetteGunBox,
+  critBeamAt,
+  critBeamBakePx,
+  critDesignatorBox,
+  critGunBox,
+  critLook,
+  desiredAim,
+  doubleShotGunBox,
+  doubleShotLook,
+  exhaustAnchor,
+  gunBox,
+  gunRest,
+  heGunBox,
+  heMarkBox,
+  hullBox,
+  inBox,
+  incendiaryCanBox,
+  incendiaryGunBox,
+  incendiaryStripeBox,
+  intoAim,
+  layout,
+  mounted,
+  muzzleAlong,
+  muzzleAt,
+  shotAt,
+  spawn,
+  sticksOut,
+  turretBox,
+  type PartBox,
+} from './tankGeometry';
 import { sameTankLook } from './tankLook';
 import { TankAttachments } from './TankAttachments';
 import { ensureTextures, preload } from './tankTextures';
@@ -26,106 +60,12 @@ import { ensureTextures, preload } from './tankTextures';
 export type { PartBox } from './tankGeometry';
 
 export class Tank extends GameObjects.Container {
-  static readonly spawn = geometry.spawn;
-  // Башня без покупок. Мышь и автонаведение берут одну скорость.
-  static readonly aimSpeedDeg = 5;
-  // Магазин волны прибавляет 1°/с и добивает до 60.
-  static readonly aimSpeedShopStep = 1;
-  static readonly maxAimSpeedDeg = 60;
-  // Магазин очков прибавляет 1°/с и сам останавливается на 25.
-  static readonly aimSpeedProgressStep = 1;
-  static readonly maxProgressAimSpeedDeg = 25;
-  static readonly aimMin = geometry.aimMin;
-  static readonly aimMax = geometry.aimMax;
-  static readonly baseFireDelay = 1000;
-  static readonly minFireDelay = 200;
-  // Прогресс-магазин снимает перезарядку только до 0.50 с.
-  static readonly minProgressFireDelay = 500;
-  static readonly fireRateStep = 20;
-  // Постоянная скорость из магазина между проигрышами: −0.01 с за уровень.
-  static readonly progressSpeedStepMs = 10;
+  static readonly spawn = spawn;
+  static readonly aimMin = aimMin;
+  static readonly aimMax = aimMax;
 
-  static get maxProgressSpeedLevel(): number {
-    return (Tank.baseFireDelay - Tank.minProgressFireDelay) / Tank.progressSpeedStepMs;
-  }
-
-  // Прогресс не уводит перезарядку ниже 0.50 с, даже если в сохранении уровень выше нового потолка.
-  private static progressCutMs(progressSpeed: number): number {
-    const cut = Math.max(0, Math.round(progressSpeed)) * Tank.progressSpeedStepMs;
-    return Math.min(cut, Tank.baseFireDelay - Tank.minProgressFireDelay);
-  }
-
-  // Магазин между волнами добивает остаток до 0.20 с. Прогресс сам останавливается на 0.50 с.
-  static maxFireRateLevel(progressLevel: number): number {
-    const room = Tank.baseFireDelay - Tank.progressCutMs(progressLevel) - Tank.minFireDelay;
-    return Math.max(0, Math.floor(room / Tank.fireRateStep));
-  }
-
-  static fireDelayFor(level: number, progressSpeed: number): number {
-    const progressCut = Tank.progressCutMs(progressSpeed);
-    const maxShop = Tank.maxFireRateLevel(progressSpeed);
-    const capped = Math.min(Math.max(0, Math.round(level)), maxShop);
-    // Шаг партии 0,02 с, шаг прогресса 0,01 с. На потолке остаток короче шага
-    // всё равно добирается до 0,20 с, иначе кнопка пишет «максимум» на 0,21 с.
-    if (maxShop > 0 && capped >= maxShop) {
-      return Tank.minFireDelay;
-    }
-    return Math.max(Tank.minFireDelay, Tank.baseFireDelay - capped * Tank.fireRateStep - progressCut);
-  }
-  // Полёт до правого края поля 1280 при ровном стволе. Без покупок это 2 с.
-  static readonly baseFlightMs = 2000;
-  // Магазин партии добивает полёт до 0,40 с. Прогресс сам останавливается на 0,60 с.
-  static readonly minFlightMs = 400;
-  static readonly minProgressFlightMs = 600;
-  // Оба магазина снимают по 0,10 с за уровень.
-  static readonly flightStepMs = 100;
-
-  static get maxProgressFlightLevel(): number {
-    return (Tank.baseFlightMs - Tank.minProgressFlightMs) / Tank.flightStepMs;
-  }
-
-  // Прогресс не уводит полёт ниже 0,60 с, даже если в сохранении уровень выше нового потолка.
-  private static progressFlightCutMs(progressLevel: number): number {
-    const cut = Math.max(0, Math.round(progressLevel)) * Tank.flightStepMs;
-    return Math.min(cut, Tank.baseFlightMs - Tank.minProgressFlightMs);
-  }
-
-  // Магазин между волнами добивает остаток до 0,40 с. Прогресс сам останавливается на 0,60 с.
-  static maxShopFlightLevel(progressLevel: number): number {
-    const room =
-      Tank.baseFlightMs - Tank.progressFlightCutMs(progressLevel) - Tank.minFlightMs;
-    return Math.max(0, Math.floor(room / Tank.flightStepMs));
-  }
-
-  static flightMsFor(level: number, progressLevel: number): number {
-    const progressCut = Tank.progressFlightCutMs(progressLevel);
-    const maxShop = Tank.maxShopFlightLevel(progressLevel);
-    const capped = Math.min(Math.max(0, Math.round(level)), maxShop);
-    return Math.max(Tank.minFlightMs, Tank.baseFlightMs - capped * Tank.flightStepMs - progressCut);
-  }
-
-  // Пиксели в секунду за тот же отрезок, что shellCrossPx, за время flightMsFor.
-  static shellSpeedFor(level: number, progressLevel: number): number {
-    return (geometry.shellCrossPx() * 1000) / Tank.flightMsFor(level, progressLevel);
-  }
-  // Радиус взрыва снаряда без покупок. Уровень магазина и прогресса прибавляет blastRadiusPerLevel.
-  static readonly baseBlastRadius = 10;
-  static readonly blastRadiusPerLevel = 2;
-  // Сумма уровней магазина и прогресса не выше 27: радиус тогда 64. Прогресс сам не выше 16.
-  static readonly maxBlastLevel = 27;
-  static readonly maxProgressBlastLevel = 16;
   // Вспышка того же диаметра, что круг урона. Текстура muzzle — квадрат 48.
   static readonly blastFlashGrow = 2.2;
-
-  // Магазин между волнами добивает остаток до общего потолка.
-  static maxShopBlastLevel(progressLevel: number): number {
-    return Math.max(0, Tank.maxBlastLevel - progressLevel);
-  }
-
-  static blastRadiusFor(level: number): number {
-    const capped = Math.min(Math.max(0, Math.round(level)), Tank.maxBlastLevel);
-    return Tank.baseBlastRadius + capped * Tank.blastRadiusPerLevel;
-  }
 
   // Красный хлопок крита. Обычный разрыв оставляет белую вспышку muzzle.
   static readonly critBlastTint = 0xff2418;
@@ -143,35 +83,7 @@ export class Tank extends GameObjects.Container {
     if (radius <= 0) {
       return 1;
     }
-    return radius / Tank.baseBlastRadius;
-  }
-
-  // Снаряд без покупок врагов не толкает. Магазин волны даёт +3 px за уровень, прогресс — +1.
-  // Сумма не выше 100. Прогресс сам не выше 50.
-  static readonly shopKnockbackPerLevel = 3;
-  static readonly progressKnockbackPerLevel = 1;
-  static readonly maxKnockbackPx = 100;
-  static readonly maxProgressKnockbackLevel = 50;
-
-  // Магазин между волнами добивает остаток до общего потолка шагами по 3 px.
-  static maxShopKnockbackLevel(progressLevel: number): number {
-    const room = Tank.maxKnockbackPx - progressLevel * Tank.progressKnockbackPerLevel;
-    return Math.max(0, Math.floor(room / Tank.shopKnockbackPerLevel));
-  }
-
-  static knockbackPxFor(shopLevel: number, progressLevel: number): number {
-    const shop = Math.max(0, Math.round(shopLevel)) * Tank.shopKnockbackPerLevel;
-    const progress = Math.max(0, Math.round(progressLevel)) * Tank.progressKnockbackPerLevel;
-    return Math.min(Tank.maxKnockbackPx, shop + progress);
-  }
-
-  // Шанс поглотить чужой патрон или снаряд, в процентах. 0 — каждый наносит урон.
-  // Один уровень — один процент, выше 30 прогресс не ставит.
-  // Очередь не делит один бросок: шанс кидают на каждый выстрел отдельно.
-  static readonly maxAbsorbChance = 30;
-
-  static absorbChanceFor(level: number): number {
-    return Math.min(Tank.maxAbsorbChance, Math.max(0, Math.round(level)));
+    return radius / baseBlastRadius;
   }
 
   // Точка прицеливания врагов: чуть правее носа танка.
@@ -179,9 +91,9 @@ export class Tank extends GameObjects.Container {
     return { x: Tank.spawn.x + 24, y: Tank.spawn.y };
   }
 
-  static readonly layout = geometry.layout;
-  static readonly critLook = geometry.critLook;
-  static readonly doubleShotLook = geometry.doubleShotLook;
+  static readonly layout = layout;
+  static readonly critLook = critLook;
+  static readonly doubleShotLook = doubleShotLook;
   // Крыша кормы башни, в пикселях кадра. Дуло справа, корма слева от оси.
   static readonly shellPort = { x: 16, y: 9 };
   // Гильза снаряда. Кадр 8×4 при масштабе 2 и множителе читаемости 1,5 даёт 24×12.
@@ -199,32 +111,32 @@ export class Tank extends GameObjects.Container {
   // Кадр 123×40. Четверть оставляет на поле высоту 10: чуть толще трубы ствола.
   static readonly shellSlugScale = 10 / SHELL_SLUG_FRAME.h;
 
-  static readonly hullBox = geometry.hullBox;
-  static readonly turretBox = geometry.turretBox;
-  static readonly gunBox = geometry.gunBox;
-  static readonly critDesignatorBox = geometry.critDesignatorBox;
-  static readonly doubleShotGunBox = geometry.doubleShotGunBox;
-  static readonly cassetteGunBox = geometry.cassetteGunBox;
-  static readonly heGunBox = geometry.heGunBox;
-  static readonly apGunBox = geometry.apGunBox;
-  static readonly incendiaryGunBox = geometry.incendiaryGunBox;
-  static readonly critGunBox = geometry.critGunBox;
-  static readonly incendiaryCanBox = geometry.incendiaryCanBox;
-  static readonly incendiaryStripeBox = geometry.incendiaryStripeBox;
-  static readonly heMarkBox = geometry.heMarkBox;
-  static readonly apMarkBox = geometry.apMarkBox;
-  static readonly sticksOut = geometry.sticksOut;
-  static readonly muzzleAlong = geometry.muzzleAlong;
-  static readonly critBeamAt = geometry.critBeamAt;
-  static readonly critBeamBakePx = geometry.critBeamBakePx;
-  static readonly inBox = geometry.inBox;
-  static readonly intoAim = geometry.intoAim;
+  static readonly hullBox = hullBox;
+  static readonly turretBox = turretBox;
+  static readonly gunBox = gunBox;
+  static readonly critDesignatorBox = critDesignatorBox;
+  static readonly doubleShotGunBox = doubleShotGunBox;
+  static readonly cassetteGunBox = cassetteGunBox;
+  static readonly heGunBox = heGunBox;
+  static readonly apGunBox = apGunBox;
+  static readonly incendiaryGunBox = incendiaryGunBox;
+  static readonly critGunBox = critGunBox;
+  static readonly incendiaryCanBox = incendiaryCanBox;
+  static readonly incendiaryStripeBox = incendiaryStripeBox;
+  static readonly heMarkBox = heMarkBox;
+  static readonly apMarkBox = apMarkBox;
+  static readonly sticksOut = sticksOut;
+  static readonly muzzleAlong = muzzleAlong;
+  static readonly critBeamAt = critBeamAt;
+  static readonly critBeamBakePx = critBeamBakePx;
+  static readonly inBox = inBox;
+  static readonly intoAim = intoAim;
 
   // Откат ствола назад по его картинке, в пикселях. Башня при выстреле не сдвигается.
   static readonly recoilSlide = { kick: 8, ms: 40 };
 
-  static readonly mounted = geometry.mounted;
-  static readonly muzzleAt = geometry.muzzleAt;
+  static readonly mounted = mounted;
+  static readonly muzzleAt = muzzleAt;
   // Круглая вспышка у дула раздувается и гаснет.
   static readonly muzzleFlash = { scale: 1.6, ms: 90 };
 
@@ -276,7 +188,7 @@ export class Tank extends GameObjects.Container {
     this.barrel = scene.add.container(layout.seatX, layout.seatY);
     this.turret = scene.add.image(layout.turretX - layout.seatX, layout.turretY - layout.seatY, 'tank-turret');
     this.turret.setOrigin(layout.turretOriginX, layout.turretOriginY);
-    const rest = geometry.gunRest();
+    const rest = gunRest();
     this.gun = scene.add.image(rest.x, rest.y, 'tank-gun');
     this.gun.setOrigin(layout.gunOriginX, layout.gunOriginY);
     this.aim.add(this.turret);
@@ -463,37 +375,10 @@ export class Tank extends GameObjects.Container {
     return this.lookIds;
   }
 
-  static get maxProgressAimSpeedLevel(): number {
-    return (Tank.maxProgressAimSpeedDeg - Tank.aimSpeedDeg) / Tank.aimSpeedProgressStep;
-  }
-
-  // Прогресс не поднимает поворот выше 25°/с, даже если в сохранении уровень больше.
-  private static progressAimAdd(progressLevel: number): number {
-    const level = Number.isFinite(progressLevel) ? progressLevel : 0;
-    const add = Math.max(0, Math.round(level)) * Tank.aimSpeedProgressStep;
-    return Math.min(add, Tank.maxProgressAimSpeedDeg - Tank.aimSpeedDeg);
-  }
-
-  // Магазин волны добивает остаток до 60°/с. Прогресс сам останавливается на 25°/с.
-  static maxShopAimSpeedLevel(progressLevel: number): number {
-    const room = Tank.maxAimSpeedDeg - Tank.aimSpeedDeg - Tank.progressAimAdd(progressLevel);
-    return Math.max(0, Math.ceil(room / Tank.aimSpeedShopStep));
-  }
-
-  static aimSpeedFor(shopLevel: number, progressLevel: number): number {
-    const progressAdd = Tank.progressAimAdd(progressLevel);
-    const maxShop = Tank.maxShopAimSpeedLevel(progressLevel);
-    const shop = Number.isFinite(shopLevel) ? shopLevel : 0;
-    const capped = Math.min(Math.max(0, Math.round(shop)), maxShop);
-    const room = Tank.maxAimSpeedDeg - Tank.aimSpeedDeg - progressAdd;
-    const shopAdd = maxShop > 0 && capped >= maxShop ? room : capped * Tank.aimSpeedShopStep;
-    return Tank.aimSpeedDeg + progressAdd + shopAdd;
-  }
-
   // За кадр башня доворачивается к цели не быстрее купленной скорости.
   // NaN в угле прячет башню и уводит дуло: снаряд тогда тоже не виден.
   static turnAim(current: number, desired: number, deltaMs: number, speedDeg: number): number {
-    const speed = Number.isFinite(speedDeg) ? speedDeg : Tank.aimSpeedDeg;
+    const speed = Number.isFinite(speedDeg) ? speedDeg : aimSpeedDeg;
     const from = Number.isFinite(current) ? current : 0;
     const step = (Math.max(0, speed) * Math.PI / 180) * (Math.max(0, deltaMs) / 1000);
     const next = from + Phaser.Math.Clamp(desired - from, -step, step);
@@ -502,7 +387,7 @@ export class Tank extends GameObjects.Container {
 
   // Наводит башню и ствол на точку, обычно на курсор. Угол за кадр ограничен скоростью поворота.
   aimAt(x: number, y: number, deltaMs: number, speedDeg: number): void {
-    const desired = geometry.desiredAim(this, x, y);
+    const desired = desiredAim(this, x, y);
     this.aim.setRotation(Tank.turnAim(this.aim.rotation, desired, deltaMs, speedDeg));
     this.barrel.setRotation(this.aim.rotation);
   }
@@ -529,7 +414,7 @@ export class Tank extends GameObjects.Container {
   tryFire(
     fireRateLevel: number,
     progressSpeed: number,
-    delayMs = Tank.fireDelayFor(fireRateLevel, progressSpeed),
+    delayMs = fireDelayFor(fireRateLevel, progressSpeed),
   ): { x: number; y: number; angle: number } | null {
     if (this.cooldown > 0) {
       return null;
@@ -538,7 +423,7 @@ export class Tank extends GameObjects.Container {
     this.cooldown = delayMs;
     const shot = this.currentMuzzle();
     // Откат в координатах башни: минус X — назад вдоль ствола, угол башни уже учтён.
-    const { x: restX, y: restY } = geometry.gunRest();
+    const { x: restX, y: restY } = gunRest();
     this.scene.tweens.killTweensOf(this.gun);
     this.gun.setPosition(restX, restY);
     this.scene.tweens.add({
@@ -592,7 +477,7 @@ export class Tank extends GameObjects.Container {
 
   // Второй снаряд двойного выстрела выходит из дула текущей трубы, без новой гильзы и отката.
   currentMuzzle(): { x: number; y: number; angle: number } {
-    return geometry.shotAt(this, this.aim.rotation, this.gun, this.shownMuzzleLength);
+    return shotAt(this, this.aim.rotation, this.gun, this.shownMuzzleLength);
   }
 
   // Нет файла — остаётся свечение. Огонь, крит, распад, фугас и удачное пробитие берут свою болванку, если она уже загружена.
@@ -629,7 +514,7 @@ export class Tank extends GameObjects.Container {
     return { key: 'shell', scale: 1, glow: true };
   }
 
-  static readonly exhaustAnchor = geometry.exhaustAnchor;
+  static readonly exhaustAnchor = exhaustAnchor;
 
   // Редкий серый выхлоп. Тоньше и ниже столба над обломками.
   static engineAt(

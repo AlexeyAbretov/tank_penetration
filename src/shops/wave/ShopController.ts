@@ -13,7 +13,20 @@ import { Mines } from '@/abilities/mines/Mines';
 import { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
 import { pushRules } from '@/abilities/push/pushRules';
 import { napalmRules } from '@/abilities/napalm/napalmRules';
-import { Tank } from '@/entities/tank/Tank';
+import type { Tank } from '@/entities/tank/Tank';
+import {
+  aimSpeedFor,
+  blastRadiusFor,
+  fireDelayFor,
+  flightMsFor,
+  knockbackPxFor,
+  maxFireRateLevel,
+  maxShopAimSpeedLevel,
+  maxShopBlastLevel,
+  maxShopFlightLevel,
+  maxShopKnockbackLevel,
+  shellDamageFor,
+} from '@/entities/tank/tankUpgrades';
 import { GAME } from '@/gameConfig';
 import type { ShopSave } from '@/saves/CombatSave';
 import type { SpecializationBuild } from '@/specializations/specializationBuild';
@@ -120,13 +133,13 @@ export class ShopController {
   // Покупки уже оплачены в прошлой сессии: монеты не списываем, вещи сразу ставим на поле.
   restore(saved: ShopSave): void {
     const { purchases, bonuses } = this;
-    purchases.blastLevel = Math.min(saved.blast, Tank.maxShopBlastLevel(bonuses.blast));
+    purchases.blastLevel = Math.min(saved.blast, maxShopBlastLevel(bonuses.blast));
     purchases.damageLevel = saved.damage;
-    purchases.fireRateLevel = Math.min(saved.fireRate, Tank.maxFireRateLevel(bonuses.speedLevel));
-    purchases.flightLevel = Math.min(saved.flight, Tank.maxShopFlightLevel(bonuses.flightLevel));
-    purchases.knockbackLevel = Math.min(saved.knockback, Tank.maxShopKnockbackLevel(bonuses.knockback));
+    purchases.fireRateLevel = Math.min(saved.fireRate, maxFireRateLevel(bonuses.speedLevel));
+    purchases.flightLevel = Math.min(saved.flight, maxShopFlightLevel(bonuses.flightLevel));
+    purchases.knockbackLevel = Math.min(saved.knockback, maxShopKnockbackLevel(bonuses.knockback));
     const aimSpeed = Number.isFinite(saved.aimSpeed) ? saved.aimSpeed : 0;
-    purchases.aimSpeedLevel = Math.min(aimSpeed, Tank.maxShopAimSpeedLevel(bonuses.aimSpeedLevel));
+    purchases.aimSpeedLevel = Math.min(aimSpeed, maxShopAimSpeedLevel(bonuses.aimSpeedLevel));
     purchases.artilleryOwned = saved.artillery;
     purchases.artilleryCooldownLevel = Math.min(saved.artilleryCooldown, artilleryRules.maxShopCooldownLevel());
     purchases.ionOwned = saved.ion;
@@ -290,7 +303,7 @@ export class ShopController {
 
   // Текущая скорость башни: покупки партии и постоянный уровень.
   aimSpeed(): number {
-    return Tank.aimSpeedFor(this.purchases.aimSpeedLevel, this.bonuses.aimSpeedLevel);
+    return aimSpeedFor(this.purchases.aimSpeedLevel, this.bonuses.aimSpeedLevel);
   }
 
   // Над полем остаётся урон. Остальные текущие числа танк, пулемёт и ресурсы отдают окну характеристик.
@@ -301,7 +314,7 @@ export class ShopController {
     const blastRadius = shotBlastRadius(base.blastRadius, owned);
     const pierceChance = shotPierceChance(owned);
     const fireDelayMs = shotReloadMs(base.fireDelayMs, owned);
-    const flightMs = Tank.flightMsFor(this.purchases.flightLevel, this.bonuses.flightLevel);
+    const flightMs = flightMsFor(this.purchases.flightLevel, this.bonuses.flightLevel);
     this.hud.setTankStats(
       damage,
       blastRadius,
@@ -317,8 +330,8 @@ export class ShopController {
       pierceChance,
       fireDelayMs,
       flightMs,
-      aimSpeed: Tank.aimSpeedFor(this.purchases.aimSpeedLevel, this.bonuses.aimSpeedLevel),
-      knockback: Tank.knockbackPxFor(this.purchases.knockbackLevel, this.bonuses.knockback),
+      aimSpeed: this.aimSpeed(),
+      knockback: knockbackPxFor(this.purchases.knockbackLevel, this.bonuses.knockback),
       absorb: this.bonuses.absorbChance,
       gunOwned: this.purchases.machineGunOwned,
       gunDamage: MachineGun.shop.damage + this.bonuses.mgDamage + this.purchases.mgDamageLevel,
@@ -340,10 +353,10 @@ export class ShopController {
 
   private shotBase(): TankShotBase {
     return {
-      damage: EnemyUnit.shellDamage + this.purchases.damageLevel + this.bonuses.damage,
-      blastRadius: Tank.blastRadiusFor(this.purchases.blastLevel + this.bonuses.blast),
+      damage: shellDamageFor(EnemyUnit.shellDamage, this.purchases.damageLevel, this.bonuses.damage),
+      blastRadius: blastRadiusFor(this.purchases.blastLevel, this.bonuses.blast),
       pierceChance: shotPierceChance(this.specializations?.owned() ?? []),
-      fireDelayMs: Tank.fireDelayFor(this.purchases.fireRateLevel, this.bonuses.speedLevel),
+      fireDelayMs: fireDelayFor(this.purchases.fireRateLevel, this.bonuses.speedLevel),
     };
   }
 

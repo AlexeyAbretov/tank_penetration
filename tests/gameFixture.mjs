@@ -49,6 +49,17 @@ export { ProjectileSystem } from '@/systems/combat/ProjectileSystem';
 export { Rocket } from '@/entities/projectiles/Rocket';
 export { RocketInfantry } from '@/entities/enemies/RocketInfantry';
 export { AssaultInfantry } from '@/entities/enemies/AssaultInfantry';
+export {
+  aimSpeedFor,
+  blastRadiusFor,
+  fireDelayFor,
+  knockbackPxFor,
+  maxFireRateLevel,
+  maxProgressAimSpeedLevel,
+  maxProgressBlastLevel,
+  maxShopAimSpeedLevel,
+  maxShopBlastLevel,
+} from '@/entities/tank/tankUpgrades';
 export { Tank } from '@/entities/tank/Tank';
 export { exhaustAt, trailAt } from '@/gfx/engine';
 export { BurnEffect } from '@/gfx/flame';

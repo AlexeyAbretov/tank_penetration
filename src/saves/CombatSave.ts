@@ -16,7 +16,13 @@ import { IonCannon } from '@/abilities/ion/IonCannon';
 import { MachineGun } from '@/entities/MachineGun';
 import { Mines } from '@/abilities/mines/Mines';
 import { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
-import { Tank } from '@/entities/tank/Tank';
+import {
+  maxBlastLevel,
+  maxFireRateLevel,
+  maxShopAimSpeedLevel,
+  maxShopFlightLevel,
+  maxShopKnockbackLevel,
+} from '@/entities/tank/tankUpgrades';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
 import { GAME } from '@/gameConfig';
 import { maxBaseCasings } from '@/gfx/baseDecor';
@@ -329,15 +335,15 @@ function parseShop(value: unknown): ShopSave | null {
   }
   // Здесь проверяем общий потолок. При восстановлении магазин учтёт бонусы этой партии.
   // Старая запись могла хранить уровни выше потолка: лишнее срезаем.
-  const blast = requiredInt(value.blast, 0, Tank.maxBlastLevel);
+  const blast = requiredInt(value.blast, 0, maxBlastLevel);
   const damage = requiredInt(value.damage, 0, 500);
-  const fireRate = requiredInt(value.fireRate, 0, Tank.maxFireRateLevel(0));
+  const fireRate = requiredInt(value.fireRate, 0, maxFireRateLevel(0));
   // Старые сохранения не писали полёт: снаряд шёл базовые 2 с.
-  const flight = requiredInt(value.flight, 0, Tank.maxShopFlightLevel(0)) ?? 0;
+  const flight = requiredInt(value.flight, 0, maxShopFlightLevel(0)) ?? 0;
   // Старые сохранения не писали отталкивание: снаряд врагов не толкал.
-  const knockback = requiredInt(value.knockback, 0, Tank.maxShopKnockbackLevel(0)) ?? 0;
+  const knockback = requiredInt(value.knockback, 0, maxShopKnockbackLevel(0)) ?? 0;
   // Старые сохранения не писали поворот башни: ствол шёл с базовой скоростью.
-  const aimSpeed = requiredInt(value.aimSpeed, 0, Tank.maxShopAimSpeedLevel(0)) ?? 0;
+  const aimSpeed = requiredInt(value.aimSpeed, 0, maxShopAimSpeedLevel(0)) ?? 0;
   // Старые записи пробивания читаются и больше не действуют: шанс даёт только бронебойный.
   const wire = flag(value.wire);
   const machineGun = flag(value.machineGun);

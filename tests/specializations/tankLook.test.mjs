@@ -4,6 +4,7 @@ import test from 'node:test';
 import { load } from '../load.mjs';
 import { fieldScene } from '../tankScene.mjs';
 
+const tankUpgrades = await load('./src/entities/tank/tankUpgrades.ts');
 const { Tank } = await load('./src/entities/tank/Tank.ts');
 const { tankLookIds, sameTankLook } = await load('./src/entities/tank/tankLook.ts');
 const { SpecializationBuild } = await load('./src/specializations/specializationBuild.ts');
@@ -51,7 +52,7 @@ test('приоритет стволов не зависит от порядка 
   const tank = new Tank(scene, 76, 360);
   const gun = [...scene.images].find(image => image.texture.key === 'tank-gun');
   const base = tank.currentMuzzle();
-  const speed = Tank.shellSpeedFor(0, 0);
+  const speed = tankUpgrades.shellSpeedFor(0, 0);
   for (const [id, key, lower] of [
     ['crit', 'crit', []],
     ['incendiary', 'incendiary', ['crit']],
@@ -71,7 +72,7 @@ test('приоритет стволов не зависит от порядка 
         assert.deepEqual(tank.currentMuzzle(), muzzle);
         assert.equal(gun.texture.key, 'tank-' + key + '-barrel');
       }
-      assert.equal(Tank.shellSpeedFor(0, 0), speed);
+      assert.equal(tankUpgrades.shellSpeedFor(0, 0), speed);
       tank.setLook([other]);
       assert.deepEqual(tank.currentMuzzle(), previous);
     }

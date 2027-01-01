@@ -14,7 +14,14 @@ import { NuclearStrike } from '@/abilities/nuclear/NuclearStrike';
 import { pushRules } from '@/abilities/push/pushRules';
 import { napalmRules } from '@/abilities/napalm/napalmRules';
 import { RocketSalvo } from '@/entities/RocketSalvo';
-import { Tank } from '@/entities/tank/Tank';
+import {
+  maxAbsorbChance,
+  maxProgressAimSpeedLevel,
+  maxProgressBlastLevel,
+  maxProgressFlightLevel,
+  maxProgressKnockbackLevel,
+  maxProgressSpeedLevel,
+} from '@/entities/tank/tankUpgrades';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
 import { requiredInt, requiredNumber } from './requiredInt';
 import {
@@ -331,19 +338,19 @@ function parseProgress(value: unknown): SavedProgress | null {
     points: requiredInt(value.points, 0, LEVEL_MAX) ?? 0,
     damage: requiredInt(value.damage, 0, LEVEL_MAX) ?? 0,
     // Старый прогресс взрыва мог быть выше потолка: лишнее срезаем.
-    blast: requiredInt(value.blast, 0, Tank.maxProgressBlastLevel) ?? 0,
+    blast: requiredInt(value.blast, 0, maxProgressBlastLevel) ?? 0,
     // Старые сохранения не писали отталкивание: снаряд врагов не толкал.
-    knockback: requiredInt(value.knockback, 0, Tank.maxProgressKnockbackLevel) ?? 0,
+    knockback: requiredInt(value.knockback, 0, maxProgressKnockbackLevel) ?? 0,
     // Старые записи пробивания читаются и больше не действуют: шанс даёт только бронебойный.
     // Старые сохранения не писали поглощение: каждый патрон бил по броне.
-    absorb: requiredInt(value.absorb, 0, Tank.maxAbsorbChance) ?? 0,
+    absorb: requiredInt(value.absorb, 0, maxAbsorbChance) ?? 0,
     // Старые сохранения не писали здоровье: запас оставался базовым.
     hp: requiredInt(value.hp, 0, TankBaseHp.maxLevel) ?? 0,
-    speed: requiredInt(value.speed, 0, Tank.maxProgressSpeedLevel) ?? 0,
+    speed: requiredInt(value.speed, 0, maxProgressSpeedLevel) ?? 0,
     // Старые сохранения не писали полёт: снаряд шёл базовые 2 с.
-    flight: requiredInt(value.flight, 0, Tank.maxProgressFlightLevel) ?? 0,
+    flight: requiredInt(value.flight, 0, maxProgressFlightLevel) ?? 0,
     // Старые сохранения не писали поворот башни: ствол шёл с базовой скоростью.
-    aimSpeed: requiredInt(value.aimSpeed, 0, Tank.maxProgressAimSpeedLevel) ?? 0,
+    aimSpeed: requiredInt(value.aimSpeed, 0, maxProgressAimSpeedLevel) ?? 0,
     bullets: requiredInt(value.bullets, 0, MachineGun.maxBulletLevel) ?? 0,
     mgDamage: requiredInt(value.mgDamage, 0, MG_DAMAGE_LEVEL_MAX) ?? 0,
     // Старые сохранения не писали перезарядку и полёт пулемёта: пауза 3 с, полёт 2 с.
