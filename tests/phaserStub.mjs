@@ -64,6 +64,8 @@ export const GameObjects = {
       this.list.push(...kids);
       return this;
     }
+    getIndex(child) { return this.list.indexOf(child); }
+    addAt(child, index) { this.list.splice(index, 0, child); return this; }
     bringToTop(child) {
       const index = this.list.indexOf(child);
       if (index >= 0) {

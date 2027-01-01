@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from '../load.mjs';
+import { fieldScene } from '../tankScene.mjs';
 
 const { Tank } = await load('./tests/gameFixture.mjs');
 
@@ -32,17 +33,11 @@ for (const [angle, x, y, recoilX, recoilY] of [
   [0.85, 162.6967043846, 470.0516922676, 157.4168392175, 464.0414490265],
 ]) {
   test(`двойной ствол при угле ${angle} рад — попадание, выстрел и откат`, () => {
-    const pivot = () => ({ rotation: 0, setRotation(value) { this.rotation = value; } });
-    let recoil;
-    const tank = Object.assign(Object.create(Tank.prototype), {
-      x: 76, y: 360, engineMs: 30, cooldown: 0,
-      aim: pivot(), barrel: pivot(),
-      gun: { x: 46, y: -7, setPosition(x, y) { this.x = x; this.y = y; } },
-      gunKey: 'tank-double-shot-barrel', lookIds: ['doubleShot'],
-      lookSprites: new Map(), turretHits: [],
-      scene: { tweens: { killTweensOf() {}, add(config) { recoil = config; } } },
-      dropShellCasing() {},
-    });
+    const scene = fieldScene();
+    const tank = new Tank(scene, 76, 360);
+    tank.setLook(['doubleShot']);
+    scene.events.emit('preupdate', 0, 30);
+    tank.dropShellCasing = () => {};
     tank.aimAt(90, angle < 0 ? 0 : 700, 1000, 60);
     close(tank.aimAngle, angle);
     close(tank.barrel.rotation, angle);
@@ -54,6 +49,7 @@ for (const [angle, x, y, recoilX, recoilY] of [
     close(shot.angle, angle);
     close(shot.x, x);
     close(shot.y, y);
+    const { recoil } = scene.tweens;
     assert.equal(recoil.targets, tank.gun);
     assert.equal(recoil.x, 38);
     assert.equal(recoil.duration, 40);
