@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from '../load.mjs';
 
+const { RunStats } = await load('./src/scenes/RunStats.ts');
+
 const combatKey = 'tank-penetration-combat:v1:normal';
 const difficultyKey = 'tank-penetration-difficulty:v1';
 
@@ -75,14 +77,7 @@ function choiceBattle(fixture, { wave = 10, boss = true } = {}) {
     },
     difficulty: { isOpen: () => false },
     settings: { setOpen() {} },
-    stats: {
-      markOwned() {},
-      addFightMs() {},
-      noteWaveCleared() {},
-      buildReport(input) {
-        return fixture.stubDefeatReport(input);
-      },
-    },
+    stats: new RunStats(),
     report: { show() {}, hide() {}, isOpen: () => false },
   };
   fixture.prepareChoice(game, game.run.choicePanel);
@@ -256,6 +251,35 @@ function debugChoiceFrame(fixture, { awaitingClear = false, wave = 3 } = {}) {
   }
   return battle;
 }
+
+test('сброс до первого кадра снимает навеску, но сохраняет историю выбора', async () => {
+  const battle = choiceBattle(await loadGame(true));
+  const { run, profile } = battle.game;
+  const saves = [];
+  run.snapshot.write = () => saves.push(run.stats.capture());
+  run.specializations.openChoice({ kind: 'pick', ids: ['crit', 'cassette'] });
+  battle.game.showWaveResult();
+  battle.pick('crit');
+  run.choice.reset();
+  run.result.finish('forfeit');
+  const report = profile.progressShop.defeatReport();
+  assert.deepEqual(report.build, []);
+  assert.equal(report.hadCrit, true);
+  assert.equal(report.hadCassette, false);
+  assert.deepEqual(saves.map(s => s.hadCrit), [true, true]);
+});
+
+test('боевые кадры без смены сборки не читают слоты для статистики', async t => {
+  const battle = debugChoiceFrame(await loadGame(true));
+  const { game } = battle;
+  game.updateFrame(16);
+  battle.decline();
+  game.run.shop.aimSpeed = () => 1;
+  const owned = t.mock.method(game.run.specializations, 'owned');
+  for (let i = 0; i < 60; i++) game.updateFrame(16);
+  assert.equal(game.run.stats.capture().fightMs, 960);
+  assert.equal(owned.mock.callCount(), 0);
+});
 
 test('клавиша O в дебаге открывает выбор и посреди волны', async () => {
   const fixture = await loadGame(true);

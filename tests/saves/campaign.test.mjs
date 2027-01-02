@@ -794,6 +794,21 @@ async function waveResultBattle(data, slot = 'normal', debug = false) {
   };
 }
 
+test('восстановление дополняет историю покупок текущими слотами и пулемётом до первого кадра', async () => {
+  const create = await waveResultBattle(new Map());
+  const { run } = create();
+  const saved = JSON.parse(oldRun);
+  saved.shop.machineGun = true;
+  saved.specializations = [{ id: 'armorPiercing', rank: 1 }, { id: 'doubleShot', rank: 2 }];
+  saved.stats = { hadIncendiary: true };
+  run.snapshot.restore(saved);
+  const stats = run.stats.capture();
+  assert.equal(stats.hadIncendiary, true);
+  assert.equal(stats.hadPierce, true);
+  assert.equal(stats.hadDouble, true);
+  assert.equal(stats.mgOwned, true);
+});
+
 test('после повторного входа только новая панель может открыть магазин очков', async t => {
   const create = await waveResultBattle(new Map());
   const game = create();
@@ -1319,7 +1334,6 @@ test('песочница сохраняется отдельно, на 50-й в�
     hud: { hideKeys() {}, closeBuildCard() {} }, music: { stop() {} }, fx: { stop() {} },
     clock: { setMode() {} }, player: { isGameOver: false, health: 100 },
     stats: {
-      markOwned() {},
       buildReport(input) {
         return stubDefeatReport(input);
       },

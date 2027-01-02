@@ -173,6 +173,7 @@ export function prepareChoice(game, panel = {
       cancelShopTimers: () => game.cancelShopTimers(),
       openShopAfterChoice: () => game.openShopAfterChoice(),
     },
+    id => run.stats.noteSpecialization(id),
   );
 }
 
@@ -244,7 +245,6 @@ export function prepareCombat(units, shop, progress = {}) {
 // Заглушка сцены после гибели: счётчики, окно отчёта и покупки, которых нет у короткого прогона.
 export function stubFinishRun(run) {
   run.stats ??= {
-    markOwned() {},
     addFightMs() {},
     noteWaveCleared() {},
     buildReport(input) {

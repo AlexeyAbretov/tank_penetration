@@ -3,6 +3,7 @@
 
 import type { AbilityId } from '@/abilities/abilityIds';
 import { emptyRunStats, readRunStats } from '@/saves/runStatsSave';
+import type { SpecializationId } from '@/specializations/specializationIds';
 import type { CombatStats, AirTarget } from '@/systems/combat/CombatStats';
 import type { EnemySaveKind } from '@/types/EnemySave';
 import type {
@@ -46,20 +47,19 @@ export class RunStats implements CombatStats {
     this.data.clearedWaves += 1;
   }
 
-  markOwned(flags: {
-    incendiary: boolean;
-    crit: boolean;
-    pierce: boolean;
-    doubleShot: boolean;
-    cassette: boolean;
-    machineGun: boolean;
-  }): void {
-    this.data.hadIncendiary = this.data.hadIncendiary || flags.incendiary;
-    this.data.hadCrit = this.data.hadCrit || flags.crit;
-    this.data.hadPierce = this.data.hadPierce || flags.pierce;
-    this.data.hadDouble = this.data.hadDouble || flags.doubleShot;
-    this.data.hadCassette = this.data.hadCassette || flags.cassette;
-    this.data.mgOwned = this.data.mgOwned || flags.machineGun;
+  // Сброс слотов меняет сборку, но не историю партии.
+  noteSpecialization(id: SpecializationId): void {
+    switch (id) {
+      case 'incendiary': this.data.hadIncendiary = true; break;
+      case 'crit': this.data.hadCrit = true; break;
+      case 'armorPiercing': this.data.hadPierce = true; break;
+      case 'doubleShot': this.data.hadDouble = true; break;
+      case 'cassette': this.data.hadCassette = true; break;
+    }
+  }
+
+  noteMachineGun(): void {
+    this.data.mgOwned = true;
   }
 
   noteDamage(source: DamageSource, dealt: number, killed: boolean, kind: EnemySaveKind | null): void {

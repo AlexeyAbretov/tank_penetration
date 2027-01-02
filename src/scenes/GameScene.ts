@@ -175,7 +175,6 @@ export class GameScene extends Phaser.Scene {
     waves.tick();
     snapshot.advance(delta);
     this.run.stats.addFightMs(delta);
-    this.run.result.markOwned();
   }
 
   private attachPauses(): void {

@@ -10,6 +10,7 @@ Object.defineProperty(globalThis, 'localStorage', {
   value: { getItem: () => null, setItem() {}, removeItem() {} },
 });
 const fixture = await load('./tests/gameFixture.mjs');
+const { RunStats } = await load('./src/scenes/RunStats.ts');
 const { waveUpgrade, waveLevelStep } = await load('./src/shops/wave/waveOffers.ts');
 const { progressUpgrade, progressLevelStep, defeatLevels } = await load('./src/shops/progress/progressOffers.ts');
 const { titleMinutes, titleSeconds } = await load('./src/ui/shops/levelLabel.ts');
@@ -56,7 +57,7 @@ class Panel {
   }
 }
 
-function shops({ difficulty = 'normal', coins = 1000000, levels = {}, module = fixture } = {}) {
+function shops({ difficulty = 'normal', coins = 1000000, levels = {}, module = fixture, stats } = {}) {
   const [, , , game] = module.GameSceneFactory.scenes();
   const { campaign, progressShop: points } = game.profile;
   campaign.startNewCampaign(difficulty);
@@ -85,7 +86,8 @@ function shops({ difficulty = 'normal', coins = 1000000, levels = {}, module = f
   };
   const hud = { setCoins() {}, setTankStats() {} };
   const wave = new game.profile.Shop(scene, hud, tank, wallet, module.combatBonuses(progress),
-    () => {}, () => changes.push({ coins: wallet.coins, ...wave.capture() }), () => {}, Panel);
+    () => {}, () => changes.push({ coins: wallet.coins, ...wave.capture() }), () => {}, Panel,
+    undefined, undefined, () => stats?.noteMachineGun());
   wave.open();
   points.panel = new Panel();
   points.open(wave.purchases);
@@ -205,6 +207,20 @@ test('старая карточка учитывает установку, от�
   assert.deepEqual(loaded.mounts, [loaded.wave.purchases.machineGun]);
   assert.equal(loaded.changes.length, 0);
   assert.equal(loaded.wallet.coins, 1000000);
+});
+
+test('поражение сразу после установки пулемёта учитывает покупку без боевого кадра', () => {
+  const stats = new RunStats();
+  const { wave, wallet } = shops({ stats });
+  const game = fixture.prepareCombat([], {});
+  Object.assign(game.run, { shop: wave, stats });
+  wallet.refuse = true;
+  wave.panel.card('gun').buy();
+  assert.equal(stats.capture().mgOwned, false);
+  wallet.refuse = false;
+  wave.panel.card('gun').buy();
+  game.run.result.finish('defeat');
+  assert.equal(game.profile.progressShop.defeatReport().mgOwned, true);
 });
 
 test('автопокупка чередует три улучшения танка с одним для пулемёта и сохраняет остаток один раз', () => {

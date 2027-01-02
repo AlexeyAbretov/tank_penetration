@@ -139,8 +139,10 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const shop = new Shop(scene, hud, player.tank, wallet, bonuses, actions.nextWave, () => {
     base?.sync();
     save();
-  }, actions.syncMode, ShopView, () => waves.nextShopBrief(), specializations);
-  const choice = new SpecializationChoiceController(choicePanel, specializations, waves, player, shop, save, actions);
+  }, actions.syncMode, ShopView, () => waves.nextShopBrief(), specializations, () => stats.noteMachineGun());
+  const choice = new SpecializationChoiceController(
+    choicePanel, specializations, waves, player, shop, save, actions, id => stats.noteSpecialization(id),
+  );
   const base = createBaseDecor(scene, isSandbox(), profile.fieldLook?.(shop.purchases) ?? shop.purchases);
   const combat = new Combat(scene, player.tank, enemies, shop.purchases, bonuses, enemyShots,
     { onKill: wallet.reward, onBaseHit: actions.onBaseHit, baseHealthRatio: () => player.healthRatio,

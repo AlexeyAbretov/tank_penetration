@@ -26,6 +26,7 @@ export class SpecializationChoiceController {
     private readonly shop: ShopController,
     private readonly save: () => void,
     private readonly actions: ChoiceActions,
+    private readonly onChosen: (id: SpecializationId) => void,
   ) {}
 
   shutdown(): void {
@@ -120,6 +121,7 @@ export class SpecializationChoiceController {
     this.build.markAnswered(this.waves.wave);
     this.hide();
     if (id !== undefined) {
+      this.onChosen(id);
       this.shop.syncTankStats();
     }
     this.syncTankLook();

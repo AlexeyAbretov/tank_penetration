@@ -166,24 +166,9 @@ export class RunResultController {
     this.run.hud.closeDifficultyDiff?.();
   }
 
-  // Учитываем и покупки между последним боевым кадром и открытием отчёта.
-  markOwned() {
-    const build = this.run.specializations.owned();
-    this.run.stats.markOwned({
-      incendiary: build.some(slot => slot.id === 'incendiary'),
-      crit: build.some(slot => slot.id === 'crit'),
-      pierce: build.some(slot => slot.id === 'armorPiercing'),
-      doubleShot: build.some(slot => slot.id === 'doubleShot'),
-      cassette: build.some(slot => slot.id === 'cassette'),
-      machineGun: this.run.shop.purchases.machineGun !== undefined,
-    });
-    return build;
-  }
-
   private assembleReport(outcome?: Outcome) {
     const progress = this.profile.campaign.progressSave.load();
     const { wallet, player, shop, stats } = this.run;
-    const build = this.markOwned();
     return stats.buildReport({
       victory: outcome === 'victory',
       forfeit: outcome === 'forfeit',
@@ -194,7 +179,7 @@ export class RunResultController {
       hp: player.health,
       recordWave: progress.recordWave,
       bestScore: progress.bestScore,
-      build,
+      build: this.run.specializations.owned(),
       ownedAbilities: shop.purchases.ownedAbilities(),
       laserOwned: shop.purchases.laser !== undefined,
       previous: progress.previousRun,

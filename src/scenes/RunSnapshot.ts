@@ -56,7 +56,17 @@ export class RunSnapshot {
     this.state.ground?.restore(saved.ground ?? []);
     this.state.landmarks?.restore(saved.landmarks ?? {});
     combat.restoreFlameWall(saved.flameWall);
-    this.state.stats?.restore(saved.stats);
+    const { stats, specializations } = this.state;
+    if (stats) {
+      stats.restore(saved.stats);
+      // Старый снимок мог быть записан до первого боевого кадра после покупки.
+      for (const slot of specializations.owned()) {
+        stats.noteSpecialization(slot.id);
+      }
+      if (saved.shop.machineGun) {
+        stats.noteMachineGun();
+      }
+    }
     registry.set(ENEMY_HASTE.key, saved.haste);
     hud.setHaste?.(saved.haste);
   }

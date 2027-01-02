@@ -74,6 +74,7 @@ export class ShopController {
     // Состав следующей особой волны. Обычная партия передаёт строку фабрики.
     private readonly nextBrief: () => string | null = () => null,
     private readonly specializations?: SpecializationBuild,
+    private readonly onMachineGunInstalled?: () => void,
   ) {
     this.panel = new Panel(scene, this, GAME);
   }
@@ -294,6 +295,9 @@ export class ShopController {
       return;
     }
     installEquipment(this.scene, this.tank, this.purchases, key);
+    if (key === 'machineGunOwned') {
+      this.onMachineGunInstalled?.();
+    }
     const ability = abilityFromGear(key);
     if (ability) {
       this.purchases.rememberAbility(ability);
