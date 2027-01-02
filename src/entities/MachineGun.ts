@@ -1,17 +1,11 @@
 // Пулемёт перед люком башни: одна вертикальная опора, стреляет вдоль прицела, когда враг уже в кадре.
 
 import Phaser, { GameObjects } from 'phaser';
-import { bake } from '@/gfx/bake';
+import { ensureBulletTexture } from '@/gfx/bullet';
 import { ejectCasing } from '@/gfx/casing';
 import type { GibCut } from '@/gfx/gibs';
 import { wreckHull } from '@/gfx/hullWreck';
-import {
-  BULLET_FRAME,
-  MG_BULLET_PAINT,
-  MG_MOUNT_FRAME,
-  paintQuiet,
-  type BulletPaint,
-} from '@/gfx/looks';
+import { MG_BULLET_PAINT, MG_MOUNT_FRAME, paintQuiet } from '@/gfx/looks';
 import { setTextureFilter } from '@/gfx/textureFilter';
 
 export class MachineGun extends GameObjects.Container {
@@ -182,19 +176,10 @@ export class MachineGun extends GameObjects.Container {
   }
 
   static ensureTextures(scene: Phaser.Scene): void {
-    if (!scene.textures.exists(MachineGun.textureKey)) {
-      bake(scene, MachineGun.textureKey, BULLET_FRAME.w, BULLET_FRAME.h, (g) => this.renderBullet(g));
-    }
+    ensureBulletTexture(scene, MachineGun.textureKey, MG_BULLET_PAINT);
     if (scene.textures.exists(MachineGun.barrelKey)) {
       setTextureFilter(scene.textures.get(MachineGun.barrelKey), Phaser.Textures.FilterMode.NEAREST);
     }
-  }
-
-  static renderBullet(g: Phaser.GameObjects.Graphics, paint: BulletPaint = MG_BULLET_PAINT): void {
-    g.fillStyle(paint.body);
-    g.fillRoundedRect(0, 1, 18, 6, 2);
-    g.fillStyle(paint.tip);
-    g.fillRect(12, 2, 5, 4);
   }
 
   // Гильза из окна на коробке. Бой зовёт на каждую пулю очереди.

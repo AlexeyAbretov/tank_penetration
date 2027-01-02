@@ -2,7 +2,7 @@
 // Очередь ждёт врага в кадре. Урон начисляет бой. Попадания проверяются позже выстрела: между ними идут лазер, огнемёт и РСЗО.
 // Выстрел, попадание по врагу и сбитый дрон пулемёт пишет в CombatStats. Сбитый дрон в попадания не входит.
 
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { MachineGun } from '@/entities/MachineGun';
 import type { EnemyUnit } from '@/entities/enemies/EnemyUnit';
 import { HowitzerShell } from '@/entities/projectiles/HowitzerShell';
@@ -172,7 +172,6 @@ export class MachineGunCombat {
     const bullet = this.scene.physics.add.image(x, y, MachineGun.textureKey);
     this.shots.add(bullet);
     bullet.setDepth(14);
-    bullet.setBlendMode(Phaser.BlendModes.ADD);
     bullet.setRotation(angle);
     const speed = MachineGun.bulletSpeedFor(this.purchases.mgFlightLevel, this.bonuses.mgFlightLevel);
     bullet.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);

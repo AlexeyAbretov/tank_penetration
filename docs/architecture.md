@@ -259,6 +259,8 @@ WebView2: проект `webview/TankPenetration.csproj`, сборка — `scrip
 
 **`looks.ts`** — цвета и размеры кадров. Правило попадания туда не кладут.
 
+**`src/gfx/bullet.ts`** рисует общий силуэт пули. Стрелок, пикап, суперсолдат, БТР и вертолёт через `EnemyShot` получают золотистую пулю, пулемёт танка через `MachineGun` — салатовую.
+
 ## Границы импорта
 
 Именованные экспорты перечисляют явно, например `import { fireDelayFor, shellDamageFor } from '@/entities/tank/tankUpgrades'`. Запрет на `import * as` и `export * as` из закона 21 проверяет `tests/build/namedImports.test.mjs`.

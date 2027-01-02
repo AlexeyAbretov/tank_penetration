@@ -85,12 +85,14 @@ export const MUZZLE_PAINT = {
 
 export type BulletPaint = {
   body: number;
-  tip: number;
+  shadow: number;
+  highlight: number;
 };
 
 export const BULLET_PAINT = {
-  body: 0xffee88,
-  tip: 0xffffff,
+  body: 0xffbc48,
+  shadow: 0xb45821,
+  highlight: 0xfff5b5,
 } satisfies BulletPaint;
 
 // Пулемёт на опоре: ствол вправо, цапфа на оси ствола.
@@ -98,7 +100,8 @@ export const MG_MOUNT_FRAME = { w: 72, h: 25 };
 
 export const MG_BULLET_PAINT = {
   body: 0xc9e86a,
-  tip: 0xf8ffd0,
+  shadow: 0x68853b,
+  highlight: 0xf8ffd0,
 } satisfies BulletPaint;
 
 // Серый тинт выключенной стрельбы: машина на месте, только приглушена.
