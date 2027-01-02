@@ -387,7 +387,7 @@ export class Howitzer extends EnemyUnit {
   }
 
   override hitRect(): { left: number; top: number; right: number; bottom: number } {
-    return Howitzer.unionRects(this.hitRects());
+    return this.unionRects(this.hitRects());
   }
 
   override hitRects(): readonly { left: number; top: number; right: number; bottom: number }[] {
@@ -625,21 +625,5 @@ export class Howitzer extends EnemyUnit {
     const fit = Howitzer.wreckFit;
     this.setOrigin(fit.originX, fit.originY);
     this.setScale(Howitzer.placed.scale * fit.scale);
-  }
-
-  private static unionRects(
-    parts: readonly { left: number; top: number; right: number; bottom: number }[],
-  ): { left: number; top: number; right: number; bottom: number } {
-    let left = Infinity;
-    let top = Infinity;
-    let right = -Infinity;
-    let bottom = -Infinity;
-    for (const part of parts) {
-      left = Math.min(left, part.left);
-      top = Math.min(top, part.top);
-      right = Math.max(right, part.right);
-      bottom = Math.max(bottom, part.bottom);
-    }
-    return { left, top, right, bottom };
   }
 }

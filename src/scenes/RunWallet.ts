@@ -8,7 +8,7 @@ export class RunWallet {
   private coins = 0;
 
   constructor(
-    private readonly hud: Pick<GameHud, 'setScore' | 'setCoins'>,
+    private readonly hud: Pick<GameHud, 'setBalance' | 'setCoins'>,
     private readonly bonuses: Pick<CombatBonuses, 'points' | 'coins'>,
     private readonly onReward: () => void,
     private readonly onGrant: () => void,
@@ -19,12 +19,7 @@ export class RunWallet {
   setBalance(score: number, coins: number): void {
     this.score = score;
     this.coins = coins;
-    this.paintScore();
-    this.hud.setCoins(coins);
-  }
-
-  private paintScore(): void {
-    this.hud.setScore(this.score, this.score + this.bankedScore());
+    this.hud.setBalance(score, score + this.bankedScore(), coins);
   }
 
   readonly reward = (coinReward: number, scoreReward: number): void => {

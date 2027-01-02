@@ -65,7 +65,7 @@ export {
 } from '@/entities/tank/tankUpgrades';
 export { Tank } from '@/entities/tank/Tank';
 export { exhaustAt, trailAt } from '@/gfx/engine';
-export { BurnEffect } from '@/gfx/flame';
+export { BurnEffect } from '@/gfx/BurnEffect';
 export { wreckSmokeAt } from '@/gfx/wreckSmoke';
 export { GuidedRocket } from '@/entities/projectiles/GuidedRocket';
 export { HowitzerShell } from '@/entities/projectiles/HowitzerShell';
@@ -203,7 +203,7 @@ export function prepareCombat(units, shop, progress = {}) {
   const bonuses = combatBonuses(Object.assign(profile.campaign.progressSave.load(), progress));
   const run = game.run = { commands: { forfeitPressed: () => false, pausePressed: () => false } };
   game.registry = new Map();
-  run.hud = { setScore() {}, setCoins() {} };
+  run.hud = { setBalance() {}, setCoins() {} };
   run.shop = { capture: () => shop };
   run.player = {
     health: 100, isGameOver: false,

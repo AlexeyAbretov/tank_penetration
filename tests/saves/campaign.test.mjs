@@ -372,7 +372,7 @@ function abilityBattle({ GameSceneFactory, abilityCombat, combatBonuses, prepare
   game.run = {};
   game.registry = new Map();
   game.run.player = { health: 100, isGameOver: false, restoreHealth(hp) { this.health = hp; } };
-  game.run.hud = { setScore() {}, setCoins() {}, setHaste() {}, setTankStats() {} };
+  game.run.hud = { setBalance() {}, setCoins() {}, setHaste() {}, setTankStats() {} };
   game.profile.waves.capture = () => ({ wave: 4, phase: 'combat', spawned: 0, enemies: [] });
   game.profile.waves.resumeCombat = () => {};
   const bonuses = combatBonuses(game.profile.campaign.progressSave.load());
@@ -1066,7 +1066,7 @@ test('сложность раздельно меняет здоровье, ур�
     assert.equal(difficultyDamage(4), 4 * damage / 100);
     assert.equal(difficultyPrice(3), id === 'sandbox' ? 1 : 3 * price / 100);
     assert.equal(difficultyReward(1), reward / 100);
-    const wallet = new RunWallet({ setCoins() {}, setScore() {} }, { points: 3, coins: 5 }, () => {});
+    const wallet = new RunWallet({ setCoins() {}, setBalance() {} }, { points: 3, coins: 5 }, () => {});
     wallet.reward(100, 200);
     assert.deepEqual([wallet.getCoins(), wallet.score], [reward + 5, reward * 2 + 3]);
     wallet.reward(1, 1);
@@ -1106,7 +1106,7 @@ test('кошелёк передаёт в HUD очки партии и сумму
   const { RunWallet } = await loadGame(new Map());
   const painted = [];
   const wallet = new RunWallet(
-    { setCoins() {}, setScore(run, total) { painted.push([run, total]); } },
+    { setCoins() {}, setBalance(run, total) { painted.push([run, total]); } },
     { points: 0, coins: 0 },
     () => {},
     () => {},

@@ -3,7 +3,8 @@
 import Phaser from 'phaser';
 import type { EnemyUnit } from '@/entities/enemies/EnemyUnit';
 import { GAME } from '@/gameConfig';
-import { BurnEffect, campfire, placeCampfires } from '@/gfx/flame';
+import { BurnEffect } from '@/gfx/BurnEffect';
+import { campfire, placeCampfires } from '@/gfx/flame';
 import { INCENDIARY_TICK_MS } from '@/specializations/specializationRules';
 
 export type IncendiaryPatch = {

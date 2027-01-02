@@ -398,10 +398,9 @@ export class GameHud {
   }
 
   // Слева очки этой партии, справа они же вместе с уже накопленным запасом.
-  setScore(run: number, total: number): void {
+  setBalance(run: number, total: number, coins: number): void {
     this.scoreText.setText(`${shownAmount(run)} / ${shownAmount(total)}`);
-
-    this.layoutStatus();
+    this.setCoins(coins);
   }
 
   setWave(wave: number): void {

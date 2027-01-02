@@ -6,6 +6,7 @@
 // У суперсолдата фигура из частей силуэта: на беге пулемёт не тянет воздух, на стрельбе ствол входит в фигуру.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { expectBounds } from './expectBounds.mjs';
 import { load } from '../load.mjs';
 
 const { GunnerInfantry, RocketInfantry, EnemyUnit } = await load('./tests/gameFixture.mjs');
@@ -113,6 +114,7 @@ test('стрелок на шаге держит габарит шага до п�
 test('стрелок на шаге держит каску, грудь, винтовку и ноги отдельными прямоугольниками', () => {
   const unit = placed(GunnerInfantry, GunnerInfantry.fit, EnemyUnit.placed.scale, 'gunner-0');
   const parts = unit.hitRects();
+  expectBounds(unit, parts);
   assert.equal(parts.length, GunnerInfantry.hitParts.length);
   for (let i = 0; i < parts.length; i += 1) {
     const fit = GunnerInfantry.hitParts[i];
@@ -160,6 +162,7 @@ test('снаряд над винтовкой и под винтовкой шаг
 test('стрелок в стойке держит тело и винтовку отдельными прямоугольниками', () => {
   const unit = placed(GunnerInfantry, GunnerInfantry.aimFit, EnemyUnit.placed.scale, GunnerInfantry.aimKey);
   const parts = unit.hitRects();
+  expectBounds(unit, parts);
   assert.equal(parts.length, GunnerInfantry.aimHitParts.length + GunnerInfantry.rifleHitParts.length);
   for (let i = 0; i < GunnerInfantry.aimHitParts.length; i += 1) {
     const fit = GunnerInfantry.aimHitParts[i];
@@ -283,6 +286,7 @@ test('суперсолдат на беге держит габарит шага 
 test('суперсолдат на беге держит каску, спину, пулемёт с грудью и ноги отдельными прямоугольниками', () => {
   const unit = placed(SuperSoldier, SuperSoldier.fit, SuperSoldier.scale, 'super-0');
   const parts = unit.hitRects();
+  expectBounds(unit, parts);
   assert.equal(parts.length, SuperSoldier.hitParts.length);
   for (let i = 0; i < parts.length; i += 1) {
     const fit = SuperSoldier.hitParts[i];
@@ -330,6 +334,7 @@ test('снаряд над пулемётом и под пулемётом бег
 test('суперсолдат в стойке держит тело и пулемёт отдельными прямоугольниками', () => {
   const unit = placed(SuperSoldier, SuperSoldier.aimFit, SuperSoldier.scale, SuperSoldier.aimKey);
   const parts = unit.hitRects();
+  expectBounds(unit, parts);
   assert.equal(parts.length, SuperSoldier.aimHitParts.length + SuperSoldier.gunHitParts.length);
   for (let i = 0; i < SuperSoldier.aimHitParts.length; i += 1) {
     const fit = SuperSoldier.aimHitParts[i];
@@ -402,4 +407,39 @@ test('старый круг ракетчика ещё доставал точк�
   assert.equal(belowFeet > rect.bottom, true);
   assert.equal(Math.hypot(0, belowFeet - circleY) <= EnemyUnit.shellHitRadius, true);
   assert.equal(hitAlong({ x0: 100, y0: belowFeet, x1: 700, y1: belowFeet }, unit, EnemyUnit.shellHitRadius), null);
+});
+
+test('базовая фигура врага сохраняет круг и одиночный прямоугольник', () => {
+  const unit = Object.create(EnemyUnit.prototype);
+  assert.equal(unit.hitRects(), null);
+  const rect = { left: 1, top: 2, right: 3, bottom: 4 };
+  unit.hitRect = () => rect;
+  assert.deepEqual(unit.hitRects(), [rect]);
+});
+
+test('глубина и здоровье обновляются до проверки оглушения и паузы', () => {
+  for (const [held, paused] of [[true, false], [false, true], [false, false]]) {
+    const calls = [];
+    const unit = Object.assign(Object.create(EnemyUnit.prototype), {
+      anims: {}, scene: { time: { paused }, registry: new Map() },
+      placeDepth() { calls.push('depth'); },
+      syncBar() { calls.push('bar'); },
+      tickHold() { calls.push('hold'); return held; },
+      act() { calls.push('act'); },
+    });
+    unit.preUpdate(0, 16);
+    assert.deepEqual(calls, held || paused ? ['depth', 'bar', 'hold'] : ['depth', 'bar', 'hold', 'act']);
+  }
+});
+
+test('повёрнутый пулемёт суперсолдата входит в габарит и принимает попадание', () => {
+  const unit = placed(SuperSoldier, SuperSoldier.aimFit, SuperSoldier.scale, SuperSoldier.aimKey);
+  unit.aim = 0.25;
+  const parts = unit.hitRects();
+  expectBounds(unit, parts);
+  const muzzle = SuperSoldier.muzzleAt(unit.x, unit.y, unit.scaleX, unit.aim);
+  const x = muzzle.x + 8;
+  const shot = y => hitAlong({ x0: x, y0: y - 2, x1: x, y1: y + 2 }, unit, 46);
+  assert.notEqual(shot(muzzle.y), null);
+  assert.equal(shot(muzzle.y - 18), null);
 });

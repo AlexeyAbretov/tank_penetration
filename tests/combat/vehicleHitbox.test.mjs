@@ -2,9 +2,10 @@
 // перед носом, под винтом, над лбом танка, между колёсами БТР и под стволом САУ, и луч крита обрывался далеко от корпуса.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { expectBounds } from './expectBounds.mjs';
 import { load } from '../load.mjs';
 
-const { PickupTruck, RocketBuggy, Helicopter, HeavyTank, Btr, Howitzer } = await load('./tests/gameFixture.mjs');
+const { GAME, PickupTruck, RocketBuggy, Helicopter, HeavyTank, Btr, Howitzer } = await load('./tests/gameFixture.mjs');
 const { hitAlong, unitHitbox } = await load('./src/systems/combat/unitHit.ts');
 const { resolveShellHits } = await load('./src/systems/combat/resolveShellHits.ts');
 const { critBeamReach } = await load('./src/systems/combat/critBeamReach.ts');
@@ -37,6 +38,7 @@ function covers(parts, point) {
 test('пикап на ходу держит голову стрелка, пулемёт, кабину, кузов и колёса', () => {
   const unit = placed(PickupTruck, PickupTruck.placed, PickupTruck.placed.scale, { texture: { key: 'pickup-0' } });
   const parts = unit.hitRects();
+  expectBounds(unit, parts);
   assert.equal(parts.length, PickupTruck.hitParts.length);
   for (let i = 0; i < parts.length; i += 1) {
     const fit = PickupTruck.hitParts[i];
@@ -87,6 +89,7 @@ test('пикап на рубеже держит тело и пулемёт от�
     recoil: { x: 0, climb: 0 },
   });
   const parts = unit.hitRects();
+  expectBounds(unit, parts);
   assert.equal(parts.length, PickupTruck.aimHitParts.length + PickupTruck.gunHitParts.length);
   const gun = PickupTruck.gunHitRects(unit.x, unit.y, unit.scaleX, 0);
   for (let i = 0; i < gun.length; i += 1) {
@@ -106,6 +109,7 @@ test('пикап на рубеже держит тело и пулемёт от�
 test('багги держит носики ракет, блок, кабину, капот, кузов, днище и колёса', () => {
   const unit = placed(RocketBuggy, RocketBuggy.placed, RocketBuggy.placed.scale);
   const parts = unit.hitRects();
+  expectBounds(unit, parts);
   assert.equal(parts.length, RocketBuggy.hitParts.length);
   for (let i = 0; i < parts.length; i += 1) {
     const fit = RocketBuggy.hitParts[i];
@@ -154,6 +158,7 @@ test('снаряд над капотом багги проходит мимо ф
 test('вертолёт держит винты, хвост, кабину, фюзеляж, салазки и пулемёт', () => {
   const unit = placed(Helicopter, Helicopter.placed, Helicopter.placed.scale, { aim: 0 });
   const parts = unit.hitRects();
+  expectBounds(unit, parts);
   assert.equal(parts.length, Helicopter.hitParts.length + Helicopter.gunHitParts.length);
   for (let i = 0; i < Helicopter.hitParts.length; i += 1) {
     const fit = Helicopter.hitParts[i];
@@ -201,6 +206,7 @@ test('снаряд перед носом вертолёта проходит м�
 test('тяжёлый танк держит башенку, башню, корпус, гусеницу и пушку', () => {
   const unit = placed(HeavyTank, HeavyTank.placed, HeavyTank.placed.scale, { aim: 0, recoil: { x: 0 } });
   const parts = unit.hitRects();
+  expectBounds(unit, parts);
   assert.equal(parts.length, HeavyTank.hitParts.length + HeavyTank.gunHitParts.length);
   for (let i = 0; i < HeavyTank.hitParts.length; i += 1) {
     const fit = HeavyTank.hitParts[i];
@@ -253,6 +259,7 @@ test('снаряд над лбом тяжёлого танка проходит 
 test('БТР держит башенку, крышу, нос, корпус, колёса и пушку', () => {
   const unit = placed(Btr, Btr.hullFit, Btr.scale, { aim: 0, recoil: { x: 0 } });
   const parts = unit.hitRects();
+  expectBounds(unit, parts);
   assert.equal(parts.length, Btr.hitParts.length + Btr.gunHitParts.length);
   for (let i = 0; i < Btr.hitParts.length; i += 1) {
     const fit = Btr.hitParts[i];
@@ -307,6 +314,7 @@ test('снаряд над носом БТР и между колёсами пр�
 test('САУ держит ступени ствола, рубку, скос корпуса и гусеницу', () => {
   const unit = placed(Howitzer, Howitzer.placed, Howitzer.placed.scale);
   const parts = unit.hitRects();
+  expectBounds(unit, parts);
   assert.equal(parts.length, Howitzer.hitParts.length);
   for (let i = 0; i < parts.length; i += 1) {
     const fit = Howitzer.hitParts[i];
@@ -354,4 +362,37 @@ test('снаряд под стволом САУ и над носом корпу�
     .filter((part) => part.top <= casemate.y && part.bottom >= casemate.y)
     .map((part) => part.left));
   assert.ok(Math.abs(100 + reach - nose) < 1e-6);
+});
+
+test('стоящий тяжёлый танк восстанавливает обе колеи до края поля и продолжает их при движении', () => {
+  let sizes = 0;
+  const scene = {
+    textures: { exists: () => true },
+    add: {
+      tileSprite: (x, y, width, height) => ({
+        x, y, width, height,
+        setOrigin() {}, setScale() {}, setDepth() {},
+        setPosition(x, y) { Object.assign(this, { x, y }); },
+        setSize(width, height) { sizes++; Object.assign(this, { width, height }); },
+      }),
+    },
+  };
+  const tank = placed(HeavyTank, HeavyTank.placed, HeavyTank.placed.scale, { scene, rutRibbon: [] });
+  const front = tank.trackFront();
+  tank.layRut();
+  assert.equal(tank.rutRibbon.length, 2);
+  const check = x => {
+    for (const ribbon of tank.rutRibbon) {
+      assert.equal(ribbon.x, x);
+      assert.equal(ribbon.tilePositionX, x);
+      assert.equal(ribbon.width, GAME.width - x);
+    }
+  };
+  check(front);
+  sizes = 0;
+  for (let i = 0; i < 60; i++) tank.layRut();
+  assert.equal(sizes, 0);
+  tank.x -= 12;
+  tank.layRut();
+  check(front - 12);
 });

@@ -5,7 +5,7 @@ import EventEmitter from 'eventemitter3';
 import { load } from '../load.mjs';
 
 globalThis.window = { location: { search: '' } };
-const { GameSceneFactory, ABILITY_IDS, AUTO_APPLY_IDS, setLanguage } = await load('./tests/gameFixture.mjs');
+const { RunWallet, GameSceneFactory, ABILITY_IDS, AUTO_APPLY_IDS, setLanguage } = await load('./tests/gameFixture.mjs');
 const { createFieldStages } = await load('./src/gfx/fieldStages.ts');
 
 // Храним только положение, видимость и подписки. Иконки в игре занимают 64 × 64.
@@ -378,9 +378,9 @@ test('ряд сборки появляется после выбора, карт
 
 test('счёт показывает очки партии и всего через слэш', () => {
   const { hud } = makeHud();
-  hud.setScore(0, 80);
+  hud.setBalance(0, 80, 0);
   assert.equal(hud.scoreText.text, '0 / 80');
-  hud.setScore(120, 450);
+  hud.setBalance(120, 450, 0);
   assert.equal(hud.scoreText.text, '120 / 450');
 });
 
@@ -511,4 +511,28 @@ test('сложность стоит слева от названия и откр
   );
   hud.difficultyText.emit('pointerup');
   assert.equal(hud.difficultyDiffOpen(), false);
+});
+
+test('награда обновляет оба числа и ряд сборки за одну раскладку до уведомления', () => {
+  const { hud, covers } = makeHud();
+  hud.setSpecializations([{ id: 'he', rank: 1 }], {
+    damage: 1, blastRadius: 10, pierceChance: 0, fireDelayMs: 1000,
+  });
+  const events = [];
+  const wallet = new RunWallet(hud, { points: 0, coins: 0 },
+    () => events.push('reward'), () => events.push('grant'), () => 80);
+  wallet.setBalance(99, 9);
+  const layout = hud.layoutStatus.bind(hud);
+  hud.layoutStatus = () => {
+    layout();
+    events.push([hud.scoreText.text, hud.coinsText.text]);
+  };
+  hud.scoreText.width += 40;
+  hud.coinsText.width += 20;
+  wallet.reward(1, 1);
+  assert.deepEqual(events, [['100 / 180', '10'], 'reward']);
+  assert.ok(covers(hud.coinsText.x + hud.coinsText.width + 48, hud.statusY));
+  events.length = 0;
+  wallet.addCoins(5);
+  assert.deepEqual(events, [['100 / 180', '15'], 'grant']);
 });

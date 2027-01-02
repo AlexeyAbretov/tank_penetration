@@ -2,7 +2,8 @@
 import Phaser from 'phaser';
 import type { EnemyUnit } from '@/entities/enemies/EnemyUnit';
 import { GAME } from '@/gameConfig';
-import { BurnEffect, campfire } from '@/gfx/flame';
+import { BurnEffect } from '@/gfx/BurnEffect';
+import { campfire } from '@/gfx/flame';
 import type { WavePurchases } from '@/shops/wave/WavePurchases';
 import type { CombatBonuses } from '@/systems/combat/combatBonuses';
 import { AutoAbility } from '../BattleAbility';

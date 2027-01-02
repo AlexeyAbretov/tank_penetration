@@ -250,7 +250,7 @@ export class GunnerInfantry extends RangedEnemy {
   }
 
   override hitRect(): { left: number; top: number; right: number; bottom: number } {
-    return GunnerInfantry.unionRects(this.hitRects());
+    return this.unionRects(this.hitRects());
   }
 
   override hitRects(): readonly { left: number; top: number; right: number; bottom: number }[] {
@@ -546,22 +546,6 @@ export class GunnerInfantry extends RangedEnemy {
       top = Math.min(top, y);
       right = Math.max(right, x);
       bottom = Math.max(bottom, y);
-    }
-    return { left, top, right, bottom };
-  }
-
-  private static unionRects(
-    parts: readonly { left: number; top: number; right: number; bottom: number }[],
-  ): { left: number; top: number; right: number; bottom: number } {
-    let left = Infinity;
-    let top = Infinity;
-    let right = -Infinity;
-    let bottom = -Infinity;
-    for (const part of parts) {
-      left = Math.min(left, part.left);
-      top = Math.min(top, part.top);
-      right = Math.max(right, part.right);
-      bottom = Math.max(bottom, part.bottom);
     }
     return { left, top, right, bottom };
   }

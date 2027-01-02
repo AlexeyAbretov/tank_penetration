@@ -314,7 +314,7 @@ export class HeavyTank extends RangedEnemy {
 
   // Габарит составной фигуры: ширина для напалма и мин, центр для прицела.
   override hitRect(): { left: number; top: number; right: number; bottom: number } {
-    return HeavyTank.unionRects(this.hitRects());
+    return this.unionRects(this.hitRects());
   }
 
   override hitRects(): readonly { left: number; top: number; right: number; bottom: number }[] {
@@ -758,20 +758,21 @@ export class HeavyTank extends RangedEnemy {
   // Обе колеи на всю длину ленты. Полоса растёт только влево, уже проеханное не разрывается.
   // Правый край фиксируется один раз: на ходу это корма ленты, после загрузки — край поля, если танк уже левее.
   private layRut(): void {
-    HeavyTank.ensureRut(this.scene);
     const front = this.trackFront();
     const span = HeavyTank.trackBand.w * this.scaleX;
     const lanes = this.rutLanes();
     if (this.rutRibbon.length === 0) {
+      HeavyTank.ensureRut(this.scene);
       this.rutRear = Math.max(front + span, this.pathRear());
       this.rutRibbon = lanes.map((y) => this.rutRibbonAt(front, y, span));
     }
     const width = Math.max(span, this.rutRear - front);
     this.rutRibbon.forEach((ribbon, i) => {
-      ribbon.setPosition(front, lanes[i] ?? ribbon.y);
-      ribbon.setSize(width, HeavyTank.trackBand.h);
+      const y = lanes[i] ?? ribbon.y;
+      if (ribbon.x !== front || ribbon.y !== y) ribbon.setPosition(front, y);
+      if (ribbon.width !== width) ribbon.setSize(width, HeavyTank.trackBand.h);
       // Левый край едет с передним краем ленты, рисунок на уже проеханной земле стоит.
-      ribbon.tilePositionX = front;
+      if (ribbon.tilePositionX !== front) ribbon.tilePositionX = front;
     });
   }
 
@@ -876,22 +877,6 @@ export class HeavyTank extends RangedEnemy {
       top = Math.min(top, y);
       right = Math.max(right, x);
       bottom = Math.max(bottom, y);
-    }
-    return { left, top, right, bottom };
-  }
-
-  private static unionRects(
-    parts: readonly { left: number; top: number; right: number; bottom: number }[],
-  ): { left: number; top: number; right: number; bottom: number } {
-    let left = Infinity;
-    let top = Infinity;
-    let right = -Infinity;
-    let bottom = -Infinity;
-    for (const part of parts) {
-      left = Math.min(left, part.left);
-      top = Math.min(top, part.top);
-      right = Math.max(right, part.right);
-      bottom = Math.max(bottom, part.bottom);
     }
     return { left, top, right, bottom };
   }

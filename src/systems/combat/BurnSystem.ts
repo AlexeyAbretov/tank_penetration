@@ -3,7 +3,7 @@
 import Phaser from 'phaser';
 import { FlameTank } from '@/entities/FlameTank';
 import type { EnemyUnit } from '@/entities/enemies/EnemyUnit';
-import { BurnEffect } from '@/gfx/flame';
+import { BurnEffect } from '@/gfx/BurnEffect';
 
 type Burn = {
   unit: EnemyUnit;

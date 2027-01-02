@@ -5,7 +5,7 @@ import EventEmitter from 'eventemitter3';
 import { load } from '../load.mjs';
 
 const { BurnSystem } = await load('./src/systems/combat/BurnSystem.ts');
-const { burnContour } = await load('./src/gfx/flame.ts');
+const { burnContour } = await load('./src/gfx/BurnEffect.ts');
 const { readFileSync } = await import('node:fs');
 const { inflateSync } = await import('node:zlib');
 
