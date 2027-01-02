@@ -132,12 +132,12 @@ test('смертельное касание первого штурмовика 
   combat.effects.assaultExplosion = { play() {} };
   combat.callbacks.stats = run.stats;
   combat.callbacks.onBaseHit = amount => game.onBaseHit(amount);
-  const assemble = t.mock.method(game, 'assembleReport');
-  const finish = t.mock.method(game, 'finishRun');
+  const assemble = t.mock.method(run.stats, 'buildReport');
+  const finish = t.mock.method(run.result, 'finish');
   combat.checkBaseReach();
   game.onBaseHit(7);
   assert.equal(finish.mock.callCount(), 1);
-  game.finishRun();
+  run.result.finish('defeat');
   assert.equal(assemble.mock.callCount(), 1);
   assert.equal(units[0].outOfCombat, true);
   assert.equal(units[1].outOfCombat, false);
@@ -150,6 +150,39 @@ test('смертельное касание первого штурмовика 
   assert.deepEqual(report.previous, previousRun);
   assert.equal(report.beatWaveRecord, true);
   assert.equal(report.beatScoreRecord, true);
+});
+
+test('живая статистика и обновление подписей не записывают результат партии', async t => {
+  globalThis.window = { location: { search: '' } };
+  t.after(() => { delete globalThis.window; });
+  const { prepareCombat } = await load('./tests/gameFixture.mjs');
+  const game = prepareCombat([], {}, { score: 10, bestScore: 3 });
+  const { run } = game;
+  game.settingsOpen = false;
+  run.stats = new RunStats();
+  run.wallet.score = 8;
+  run.specializations.grant('crit');
+  run.hud.hideKeys = () => {};
+  run.clock = { setMode() {} };
+  const views = [];
+  run.report = {
+    show: view => views.push(view), applyLanguage: view => views.push(view),
+    isOpen: () => true, hide() {},
+  };
+  const { progressSave, combatSave } = game.profile.campaign;
+  const before = structuredClone(progressSave.load());
+  const save = t.mock.method(progressSave, 'save');
+  const clear = t.mock.method(combatSave, 'clear');
+  run.result.toggleLiveStats();
+  run.result.applyLanguage();
+  run.result.pressReport();
+  assert.equal(views.length, 2);
+  assert.deepEqual(views[1], views[0]);
+  assert.equal(run.result.liveStats, false);
+  assert.equal(save.mock.callCount(), 0);
+  assert.equal(clear.mock.callCount(), 0);
+  assert.deepEqual(progressSave.load(), before);
+  assert.equal(run.snapshot.enabled, true);
 });
 
 test('после гибели магазин очков ждёт конец взрыва и паузу', () => {

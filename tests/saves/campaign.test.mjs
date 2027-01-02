@@ -794,6 +794,52 @@ async function waveResultBattle(data, slot = 'normal', debug = false) {
   };
 }
 
+test('после повторного входа только новая панель может открыть магазин очков', async t => {
+  const create = await waveResultBattle(new Map());
+  const game = create();
+  const { prepareResult } = await load('./tests/gameFixture.mjs');
+  const { run, profile } = game;
+  const shops = t.mock.method(profile.progressShop, 'open', () => {});
+  const views = [];
+  run.report.show = view => views.push(view);
+  run.report.applyLanguage = view => views.push(view);
+  run.wallet.score = 12;
+  const old = run.result;
+  old.finish('forfeit');
+  assert.equal(profile.progressShop.defeatReport().forfeit, true);
+  assert.equal(views.length, 0);
+  old.shutdown();
+  prepareResult(game);
+  old.openResult();
+  old.toggleLiveStats();
+  assert.equal(views.length, 0);
+  game.continueRun(null);
+  assert.equal(views.length, 1);
+  old.pressReport();
+  old.applyLanguage();
+  assert.equal(profile.progressShop.isReportOpen(), true);
+  assert.equal(shops.mock.callCount(), 0);
+  run.wallet.score = 0;
+  run.result.applyLanguage();
+  assert.deepEqual(views, [views[0], views[0]]);
+  run.result.pressReport();
+  run.result.pressReport();
+  assert.equal(profile.progressShop.isReportOpen(), false);
+  assert.equal(shops.mock.callCount(), 1);
+  assert.equal(profile.progressShop.progress.score, 12);
+});
+
+test('старый прогресс без отчёта сразу возвращает в магазин очков', async t => {
+  const create = await waveResultBattle(new Map([[progressKey, oldProgress]]));
+  const game = create();
+  const shops = t.mock.method(game.profile.progressShop, 'open', () => {});
+  game.run.report.show = () => assert.fail('Нет сохранённого отчёта');
+  game.continueRun(null);
+  assert.equal(shops.mock.callCount(), 1);
+  assert.equal(game.run.snapshot.enabled, false);
+  assert.equal(game.profile.progressShop.progress.score, 1200);
+});
+
 test('баннер дебага читает новую настройку, старая запись боя фиксирует её до сброса', async () => {
   const data = new Map();
   const start = await waveResultBattle(data, 'normal', true);
@@ -882,14 +928,14 @@ for (const [wave, result] of [[4, 'магазин'], [10, 'выбор'], [50, '�
     const before = data.get(key);
     assert.equal(JSON.parse(before).phase, 'shop');
     assert.deepEqual(timers.map(timer => timer.ms), [4000]);
-    assert.ok(!game.run.shop.shopOpen && !game.run.choice.isOpen() && !game.defeatReport);
+    assert.ok(!game.run.shop.shopOpen && !game.run.choice.isOpen() && !game.run.result.finished);
     timers[0].fn();
 
     function check(scene) {
       assert.equal(scene.run.stats.capture().clearedWaves, wave);
       assert.equal(Boolean(scene.run.shop.shopOpen), wave === 4);
       assert.equal(scene.run.choice.isOpen(), wave === 10);
-      assert.equal(Boolean(scene.defeatReport), wave === 50);
+      assert.equal(Boolean(scene.run.result.finished), wave === 50);
     }
     check(game);
     if (wave === 50) {
@@ -1295,8 +1341,8 @@ test('песочница сохраняется отдельно, на 50-й в�
   progressShop.panel = { show(view) { assert.equal(view.victory, true); } };
   game.continueRun({ phase: 'shop', wave: 50 });
   assert.equal(shops, 0);
-  assert.equal(game.defeatReport, true);
-  assert.equal(game.defeatShop, false);
+  assert.equal(game.run.result.finished, true);
+  assert.equal(game.profile.progressShop.isReportOpen(), true);
   assert.equal(game.run.choice.isOpen(), false);
   assert.equal(progressShop.progress.score, 250);
   assert.equal(campaign.combatSave.load(), null);

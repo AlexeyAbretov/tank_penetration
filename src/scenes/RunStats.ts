@@ -1,5 +1,5 @@
 // Учёт одной партии. Бой сообщает события, снимок пишет те же числа,
-// сцена в конце собирает отчёт. Окно эти формулы не считает.
+// RunResultController запрашивает отчёт для просмотра или записи. Окно эти формулы не считает.
 
 import type { AbilityId } from '@/abilities/abilityIds';
 import type { CombatStats, AirTarget } from '@/systems/combat/CombatStats';

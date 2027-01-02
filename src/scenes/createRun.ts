@@ -1,6 +1,7 @@
 // При каждом create() собирает объекты партии и связывает их с общими для кампании службами.
 import Phaser from 'phaser';
 import { BattleClock } from '@/controllers/BattleClock';
+import { RunResultController } from '@/controllers/RunResultController';
 import { SpecializationChoiceController } from '@/controllers/SpecializationChoiceController';
 import { FocusPause } from '@/controllers/FocusPause';
 import type { PauseStack } from '@/controllers/PauseStack';
@@ -77,17 +78,12 @@ export type GameProfile = {
 type RunActions = CommandActions & {
   syncMode(): void;
   closeSettings(): void;
-  openDefeatShop(): void;
   continueAfterDefeat(): void;
   onWaveCleared(): void;
   nextWave(): void;
   onBaseHit(amount: number): boolean;
   cancelShopTimers(): void;
   openShopAfterChoice(): void;
-  closeReportToShop(): void;
-  pressReport(): void;
-  dismissReport(): void;
-  applyReportLanguage(): void;
 };
 
 export type GameRun = ReturnType<typeof createRun>;
@@ -113,8 +109,8 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const difficulty = new DifficultyPanel(scene, GAME);
   const choicePanel = new SpecializationChoicePanel(scene, GAME);
   const report = new DefeatReportPanel(scene, {
-    press: () => actions.pressReport(),
-    dismiss: () => actions.dismissReport(),
+    press: () => result.pressReport(),
+    dismiss: () => result.closeLiveStats(),
   }, GAME);
   progressShop.bind(scene, actions.continueAfterDefeat, actions.askDifficulty, () => commands.syncAutoFire());
   hud.setHaste?.(1);
@@ -129,7 +125,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
       combat.wreckGear();
       base?.ruin();
     },
-  }, actions.openDefeatShop, fx.tankDeath);
+  }, () => result.openResult(), fx.tankDeath);
   player.reset();
 
   // Покупка и досыпка монет пишутся сразу. Награды за всех убитых за кадр попадут в один снимок.
@@ -154,6 +150,10 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
     registry: scene.registry, wallet, player, shop, combat, waves, hud, ground, base, landmarks,
     specializations, stats,
   });
+  const result = new RunResultController({
+    stats, wallet, player, specializations, shop, choice, snapshot, report, hud, music, fx,
+  }, profile, actions);
+  hud.onStats(() => result.toggleLiveStats());
   const settings = createSettings(scene, profile.SettingsView, music, fx, actions.closeSettings);
   const commands = new Commands({ scene, hud, combat, progress: progressShop, actions });
   waves.bind(
@@ -215,7 +215,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
     shop.applyLanguage();
     progressShop.applyLanguage();
     choice.applyLanguage();
-    actions.applyReportLanguage();
+    result.applyLanguage();
   });
   scene.scale.on(Phaser.Scale.Events.RESIZE, layout);
   // Настройки держат кадр боя, а декор должен смениться сразу после скрытия покупок.
@@ -228,6 +228,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
     stopLanguage();
     choice.shutdown();
+    result.shutdown();
     scene.scale.off(Phaser.Scale.Events.RESIZE, layout);
     scene.events.off(Phaser.Scenes.Events.POST_UPDATE, syncDecor);
     window.removeEventListener('pagehide', snapshot.write);
@@ -243,7 +244,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
 
   return {
     hud, player, combat, projectiles, shop, settings, difficulty, clock, music, fx,
-    commands, snapshot, wallet, cycleHaste, specializations, choice, stats, report,
+    commands, snapshot, cycleHaste, choice, stats, result,
   };
 }
 

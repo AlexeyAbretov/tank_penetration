@@ -86,7 +86,6 @@ function choiceBattle(fixture, { wave = 10, boss = true } = {}) {
     report: { show() {}, hide() {}, isOpen: () => false },
   };
   fixture.prepareChoice(game, game.run.choicePanel);
-  game.defeatShop = false;
   game.settingsOpen = false;
   game.holdDepth = 0;
   return {
@@ -186,8 +185,8 @@ test('победа песочницы выбор не открывает, пос
   last.game.showWaveResult();
   assert.equal(last.game.run.choice.isOpen(), false);
   assert.equal(last.shops(), 0);
-  assert.equal(last.game.defeatReport, true);
-  assert.equal(last.game.defeatShop, false);
+  assert.equal(last.game.run.result.finished, true);
+  assert.equal(last.game.profile.progressShop.isReportOpen(), true);
 });
 
 test('в дебаге пропуск босса открывает выбор, обычная волна идёт дальше', async () => {
@@ -220,7 +219,6 @@ function debugChoiceFrame(fixture, { awaitingClear = false, wave = 3 } = {}) {
   const game = battle.game;
   game.profile.waves.awaitingClear = awaitingClear;
   game.profile.pauses = { blocking: false, tick() {} };
-  game.defeatShop = false;
   game.settingsOpen = false;
   let pressed = true;
   game.run.commands = {

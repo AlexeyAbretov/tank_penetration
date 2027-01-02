@@ -1,5 +1,6 @@
 // Снимки боя без Phaser. Оставляем настоящие обработчики урона, волн и сохранений.
 import EventEmitter from 'eventemitter3';
+import { RunResultController } from '@/controllers/RunResultController';
 import { SpecializationChoiceController } from '@/controllers/SpecializationChoiceController';
 import { RunSnapshot } from '@/scenes/RunSnapshot';
 import { RunWallet } from '@/scenes/RunWallet';
@@ -148,12 +149,22 @@ export function soldier(slot) {
   };
 }
 
+export function prepareResult(game) {
+  game.run.result = new RunResultController(game.run, game.profile, {
+    syncMode: () => game.syncMode(),
+    blocksPlay: () => game.blocksPlay(),
+    cancelShopTimers: () => game.cancelShopTimers(),
+    closeSettings: () => game.closeSettings(),
+  });
+}
+
 export function prepareChoice(game, panel = {
   visible: false,
   isOpen() { return this.visible; },
   open() { this.visible = true; },
   hide() { this.visible = false; },
 }) {
+  prepareResult(game);
   const { run } = game;
   run.choice = new SpecializationChoiceController(
     panel, run.specializations, game.profile.waves, run.player, run.shop, () => run.snapshot.write(),

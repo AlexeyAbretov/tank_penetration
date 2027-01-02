@@ -5,7 +5,7 @@ import EventEmitter from 'eventemitter3';
 import { load } from '../load.mjs';
 
 globalThis.window = { location: { search: '' } };
-const { ABILITY_IDS, BattleClock, GameSceneFactory, GameObjects, abilityCombat, EmpFlash, combatBonuses, soldier } =
+const { ABILITY_IDS, BattleClock, prepareResult, stubFinishRun, GameSceneFactory, GameObjects, abilityCombat, EmpFlash, combatBonuses, soldier } =
   await load('./tests/gameFixture.mjs');
 
 function animations() {
@@ -69,6 +69,9 @@ function battle(search = '', keyboard) {
     scene: game, hud: run.hud, combat: run.combat, progress: game.profile.progressShop,
     actions: { forfeit() {}, restartWave() {} },
   });
+  stubFinishRun(run);
+  run.specializations.owned = () => [];
+  prepareResult(game);
   game.attachPauses();
 
   function check({ fighting = false, frozen = false, silent = false } = {}) {
@@ -115,7 +118,7 @@ test('настройки останавливают поле и оставляю
 
 test('живая статистика останавливает часы и Esc закрывает её без паузы', () => {
   const { game, check } = battle();
-  game.liveStats = true;
+  game.run.result.toggleLiveStats();
   game.run.report.hide = () => {
     game.run.report.hidden = true;
   };
@@ -123,7 +126,7 @@ test('живая статистика останавливает часы и Esc
   check({ frozen: true });
   game.run.commands.pausePressed = () => true;
   game.updateFrame(16);
-  assert.equal(game.liveStats, false);
+  assert.equal(game.run.result.liveStats, false);
   assert.equal(game.run.report.hidden, true);
   check({ fighting: true });
 });
@@ -232,7 +235,7 @@ test('поражение из настроек над магазином не в
   game.run.shop.open();
   game.openSettings();
   game.profile.progressShop.open = () => {};
-  game.openDefeatShop();
+  game.run.result.openResult();
   check();
   assert.equal(game.run.shop.shopOpen, false);
   assert.equal(world.resumes, 0);
