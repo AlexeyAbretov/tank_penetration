@@ -314,7 +314,7 @@ export class CombatSystem implements CombatPort {
   // Ударные дроны. Картинка на каждом, разрыв артиллерии один на пачку.
   private burstDrones(): number {
     let burst = 0;
-    for (const obj of [...this.enemyShots.getChildren()]) {
+    for (const obj of this.enemyShots.getChildren()) {
       if (!(obj instanceof StrikeDrone) || !obj.active) {
         continue;
       }
@@ -337,7 +337,7 @@ export class CombatSystem implements CombatPort {
       burst = true;
       airBurstAt(this.scene, point.x, point.y);
     }
-    for (const obj of [...this.enemyShots.getChildren()]) {
+    for (const obj of this.enemyShots.getChildren()) {
       if (!(obj instanceof Rocket) || !obj.active) {
         continue;
       }
@@ -536,7 +536,7 @@ export class CombatSystem implements CombatPort {
         this.callbacks.onKill(unit.coinReward, unit.scoreReward);
       }
     });
-    for (const obj of [...this.enemyShots.getChildren()]) {
+    for (const obj of this.enemyShots.getChildren()) {
       if (obj instanceof StrikeDrone && obj.active) {
         obj.destroy();
         this.callbacks.stats?.noteAirDown('drone');

@@ -255,7 +255,7 @@ export class ShellCombat {
 
   // Осколки сбивают ударный дрон, чей центр в радиусе. Разрыв снаряда уже звучит.
   private blastDrones(x: number, y: number, radius: number): void {
-    for (const obj of [...this.enemyShots.getChildren()]) {
+    for (const obj of this.enemyShots.getChildren()) {
       if (!(obj instanceof StrikeDrone) || !obj.active) {
         continue;
       }
@@ -280,7 +280,7 @@ export class ShellCombat {
     excluded: readonly ShellTarget[],
   ): void {
     const damage = this.howitzerDamage(kind, crit);
-    for (const obj of [...this.enemyShots.getChildren()]) {
+    for (const obj of this.enemyShots.getChildren()) {
       if (!(obj instanceof HowitzerShell) || !obj.active || obj === direct || excluded.includes(obj)) {
         continue;
       }
