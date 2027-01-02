@@ -23,13 +23,9 @@ import {
   maxProgressSpeedLevel,
 } from '@/entities/tank/tankUpgrades';
 import { TankBaseHp } from '@/entities/tank/TankBaseHp';
+import type { DefeatReport, PreviousRunSave } from '@/types/RunReport';
 import { requiredInt, requiredNumber } from './requiredInt';
-import {
-  readDefeatReport,
-  readPreviousRun,
-  type DefeatReport,
-  type PreviousRunSave,
-} from './runStatsSave';
+import { readDefeatReport, readPreviousRun } from './runStatsSave';
 
 const CAMPAIGN_KEY = 'tank-penetration-progress:v1';
 const SCORE_MAX = 100_000_000;

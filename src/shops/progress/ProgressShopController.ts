@@ -5,7 +5,7 @@ import type { AutoApplyId } from '@/abilities/abilityIds';
 import { GAME } from '@/gameConfig';
 import type { Campaign } from '@/saves/campaignResume';
 import type { SavedProgress } from '@/saves/ProgressSave';
-import type { DefeatReport } from '@/saves/runStatsSave';
+import type { DefeatReport } from '@/types/RunReport';
 import { ProgressShopPanel, type ProgressShopDelegate, type ProgressShopView } from '@/ui/shops/ProgressShopPanel';
 import type { WavePurchases } from '../wave/WavePurchases';
 import {

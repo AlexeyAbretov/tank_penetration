@@ -8,7 +8,7 @@ globalThis.window = { location: { search: '' } };
 const { EnemyFactory } = await load('./src/entities/enemies/EnemyFactory.ts');
 const { CombatSystem } = await load('./src/systems/combat/CombatSystem.ts');
 const { RunStats } = await load('./src/scenes/RunStats.ts');
-const { emptyRunStats, readRunStats } = await load('./src/saves/runStatsSave.ts');
+const { emptyRunStats, readDefeatReport, readRunStats } = await load('./src/saves/runStatsSave.ts');
 const { setDifficulty } = await load('./src/difficulty.ts');
 
 class Item extends EventEmitter {
@@ -172,6 +172,24 @@ test('касание штурмовика входит в убийства, ст
   assert.equal(walled.capture().baseHits.assault.hits, 0);
   assert.equal(walled.capture().lastHit, null);
   assert.deepEqual(next.base, []);
+});
+
+test('старый отчёт сохраняет известные источники урона и отбрасывает неизвестные', () => {
+  const report = readDefeatReport({
+    wave: 3,
+    score: 12,
+    damageBySource: { ricochet: 2.5, unknown: 10 },
+    baseHits: { howitzer: { damage: 4.5, hits: 1 }, unknown: { damage: 3, hits: 1 } },
+    lastHit: { source: 'unknown', amount: 3 },
+  });
+  assert.equal(report.damageBySource.ricochet, 2.5);
+  assert.equal(report.damageBySource.tank, 0);
+  assert.equal(report.damageBySource.unknown, undefined);
+  assert.deepEqual(report.baseHits.howitzer, { damage: 4.5, hits: 1 });
+  assert.deepEqual(report.baseHits.drone, { damage: 0, hits: 0 });
+  assert.equal(report.baseHits.unknown, undefined);
+  assert.equal(report.lastHit, null);
+  assert.deepEqual(readDefeatReport(JSON.parse(JSON.stringify(report))), report);
 });
 
 test('старая запись без поля статистики читается как нули', () => {

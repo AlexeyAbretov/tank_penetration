@@ -2,20 +2,19 @@
 // RunResultController запрашивает отчёт для просмотра или записи. Окно эти формулы не считает.
 
 import type { AbilityId } from '@/abilities/abilityIds';
+import { emptyRunStats, readRunStats } from '@/saves/runStatsSave';
 import type { CombatStats, AirTarget } from '@/systems/combat/CombatStats';
 import type { EnemySaveKind } from '@/types/EnemySave';
-import {
-  emptyRunStats,
-  readRunStats,
-  type AbilityStatSave,
-  type BaseHitKind,
-  type DamageSource,
-  type DefeatReport,
-  type LastHitSave,
-  type PreviousRunSave,
-  type RunBuildSlot,
-  type RunStatsSave,
-} from '@/saves/runStatsSave';
+import type {
+  AbilityStatSave,
+  BaseHitKind,
+  DamageSource,
+  DefeatReport,
+  LastHitSave,
+  PreviousRunSave,
+  RunBuildSlot,
+  RunStatsSave,
+} from '@/types/RunReport';
 
 const ABILITY_SOURCE: Partial<Record<DamageSource, AbilityId>> = {
   artillery: 'artillery',

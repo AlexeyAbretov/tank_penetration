@@ -12,7 +12,7 @@ import { GAME } from '@/gameConfig';
 import { shellBurstAt } from '@/gfx/shellBurst';
 import { createArmorSparks, emitArmorSparks } from '@/gfx/sparks';
 import type { BattleEffects } from '@/sounds/BattleEffects';
-import type { BaseHitKind } from '@/saves/runStatsSave';
+import type { BaseHitKind } from '@/types/RunReport';
 import type { CombatStats } from './CombatStats';
 
 export class ProjectileSystem {

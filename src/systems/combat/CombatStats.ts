@@ -2,7 +2,7 @@
 
 import type { AbilityId } from '@/abilities/abilityIds';
 import type { EnemySaveKind } from '@/types/EnemySave';
-import type { BaseHitKind, DamageSource } from '@/saves/runStatsSave';
+import type { BaseHitKind, DamageSource } from '@/types/RunReport';
 
 export type AirTarget = 'rocket' | 'drone';
 

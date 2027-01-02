@@ -15,7 +15,7 @@ const { defeatReportView } = await load('./src/scenes/defeatReportView.ts');
 const { emptyRunStats } = await load('./src/saves/runStatsSave.ts');
 const { ABILITY_IDS } = await load('./src/abilities/abilityIds.ts');
 const { ENEMY_KINDS } = await load('./src/types/EnemySave.ts');
-const { BASE_HIT_KINDS, DAMAGE_SOURCES } = await load('./src/saves/runStatsSave.ts');
+const { BASE_HIT_KINDS, DAMAGE_SOURCES } = await load('./src/types/RunReport.ts');
 const { setLanguage } = await load('./src/locale/index.ts');
 
 function filled(record) {

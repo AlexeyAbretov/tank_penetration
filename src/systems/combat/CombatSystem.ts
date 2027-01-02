@@ -32,7 +32,7 @@ import { craterReach } from '@/gfx/craters';
 import { playBoom } from '@/sounds/BoomSounds';
 import type { BattleEffects } from '@/sounds/BattleEffects';
 import type { WavePurchases } from '@/shops/wave/WavePurchases';
-import type { DamageSource } from '@/saves/runStatsSave';
+import type { DamageSource } from '@/types/RunReport';
 import type { SpecializationBuild } from '@/specializations/specializationBuild';
 import type { WorldPoint } from '@/types/WorldPoint';
 import type { CombatCallbacks } from './CombatCallbacks';

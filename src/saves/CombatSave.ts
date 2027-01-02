@@ -39,8 +39,9 @@ import {
   type EnemySaveKind,
   type WavePhase,
 } from '@/types/EnemySave';
+import type { RunStatsSave } from '@/types/RunReport';
 import { requiredInt, requiredNumber } from './requiredInt';
-import { readRunStats, type RunStatsSave } from './runStatsSave';
+import { readRunStats } from './runStatsSave';
 
 export type { EnemySave, WavePhase } from '@/types/EnemySave';
 

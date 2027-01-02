@@ -7,7 +7,7 @@ import {
   BASE_HIT_KINDS,
   DAMAGE_SOURCES,
   type DefeatReport,
-} from '@/saves/runStatsSave';
+} from '@/types/RunReport';
 import { ENEMY_KINDS } from '@/types/EnemySave';
 import type { SaveSlotId } from '@/difficulty';
 
