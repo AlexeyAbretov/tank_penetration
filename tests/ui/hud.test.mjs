@@ -68,6 +68,22 @@ function makeHud(debug = false, sandbox = false) {
   return { profile, scene, frame, hud, covers, row: hud.abilityRow };
 }
 
+test('«Продолжить» на паузе вызывает команду возобновления и меняет подпись вместе с языком', context => {
+  context.after(() => setLanguage('ru'));
+  const { hud } = makeHud();
+  let resumed = 0;
+  hud.onResume(() => resumed++);
+  hud.setPaused(true);
+  hud.applyLanguage();
+  const button = hud.pauseScreen.pauseOverlay.list.find(node => node.list?.some(item => item.text === 'ПРОДОЛЖИТЬ'));
+  assert.ok(button);
+  button.emit('pointerup');
+  assert.equal(resumed, 1);
+  setLanguage('en');
+  hud.applyLanguage();
+  assert.ok(button.list.some(item => item.text === 'RESUME'));
+});
+
 test('Эскиз меняется после боссов, ручной выбор держится до C и не переживает партию', () => {
   const { hud, scene, frame } = makeHud(true);
   const keyboard = scene.input.keyboard;

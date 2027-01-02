@@ -32,6 +32,7 @@ export const ru = {
     wave: (wave: number): string => `ВОЛНА  ${wave}`,
     pause: 'ПАУЗА',
     resume: 'Esc, чтобы продолжить',
+    resumeButton: 'ПРОДОЛЖИТЬ',
     newGame: 'НОВАЯ ИГРА',
     mainMenu: 'ГЛАВНОЕ МЕНЮ',
     keys: 'КЛАВИШИ',

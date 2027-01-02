@@ -1,4 +1,4 @@
-// Обычная пауза: кнопка, Esc и плашка «ПАУЗА». Продолжает бой Esc и крестик.
+// Обычная пауза: кнопка, Esc и плашка «ПАУЗА». Бой возобновляют «Продолжить», Esc и крестик.
 
 import { FocusPause } from './FocusPause';
 import type { Pause, PauseEnv } from './PauseStack';

@@ -31,6 +31,7 @@ export const en: Locale = {
     wave: (wave) => `WAVE  ${wave}`,
     pause: 'PAUSE',
     resume: 'Esc to continue',
+    resumeButton: 'RESUME',
     newGame: 'NEW GAME',
     mainMenu: 'MAIN MENU',
     keys: 'KEYS',
