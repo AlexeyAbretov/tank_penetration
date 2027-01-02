@@ -29,7 +29,7 @@ import { maxBaseCasings } from '@/gfx/baseDecor';
 import {
   readSpecializationSave,
   type SpecializationSave,
-} from '@/specializations/specializationBuild';
+} from '@/specializations/specializationSave';
 import { readGround } from '@/systems/combat/GroundDamage';
 import { readLandmarks, type LandmarkState } from '@/systems/combat/Landmarks';
 import { MAX_WAVE_SIZE } from '@/systems/waves/planWave';

@@ -1,6 +1,6 @@
 // Результат одной партии и просмотр текущей статистики на той же панели.
 import { isSandbox, storedCampaignSlot } from '@/difficulty';
-import type { Campaign } from '@/saves/campaignResume';
+import type { Campaign } from '@/saves/Campaign';
 import { defeatReportView } from '@/scenes/defeatReportView';
 import type { RunSnapshot } from '@/scenes/RunSnapshot';
 import type { RunStats } from '@/scenes/RunStats';
@@ -9,7 +9,7 @@ import type { ProgressShopController } from '@/shops/progress/ProgressShopContro
 import type { ShopController } from '@/shops/wave/ShopController';
 import type { BattleEffects } from '@/sounds/BattleEffects';
 import type { BattleMusic } from '@/sounds/BattleMusic';
-import type { SpecializationBuild } from '@/specializations/specializationBuild';
+import type { SpecializationBuild } from '@/specializations/SpecializationBuild';
 import type { WaveManager } from '@/systems/waves/WaveManager';
 import type { DefeatReportPanel } from '@/ui/DefeatReportPanel';
 import type { GameHud } from '@/ui/hud/GameHud';

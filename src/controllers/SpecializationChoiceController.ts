@@ -1,7 +1,7 @@
 // Ведёт выбор специализации от показа карточек до возврата в бой или магазин.
 import { tankLookIds } from '@/entities/tank/tankLook';
 import type { ShopController } from '@/shops/wave/ShopController';
-import type { SpecializationBuild } from '@/specializations/specializationBuild';
+import type { SpecializationBuild } from '@/specializations/SpecializationBuild';
 import type { SpecializationId } from '@/specializations/specializationIds';
 import { offerForOwned, type SpecializationOffer } from '@/specializations/specializationRules';
 import type { WaveManager } from '@/systems/waves/WaveManager';

@@ -5,7 +5,7 @@ import { SpecializationChoiceController } from '@/controllers/SpecializationChoi
 import { RunSnapshot } from '@/scenes/RunSnapshot';
 import { RunWallet } from '@/scenes/RunWallet';
 import { GameSceneFactory } from '@/scenes/GameSceneFactory';
-import { SpecializationBuild } from '@/specializations/specializationBuild';
+import { SpecializationBuild } from '@/specializations/SpecializationBuild';
 import { combatBonuses } from '@/systems/combat/combatBonuses';
 import { emptyRunStats } from '@/saves/runStatsSave';
 

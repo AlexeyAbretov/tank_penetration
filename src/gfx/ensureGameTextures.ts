@@ -27,7 +27,7 @@ import { ensureCoinMark } from './coinMark';
 import { ensureScoreMark } from './scoreMark';
 import { ensureCraters } from './craters';
 import { createTextures } from './textures';
-import { Muzzle } from './muzzle';
+import { Muzzle } from './Muzzle';
 
 export function ensureGameTextures(scene: Phaser.Scene): void {
   createTextures(scene);

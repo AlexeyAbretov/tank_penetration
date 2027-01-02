@@ -15,7 +15,7 @@ import { BattleEffects } from '@/sounds/BattleEffects';
 import { BattleMusic } from '@/sounds/BattleMusic';
 import { EffectsVolume } from '@/sounds/EffectsVolume';
 import { MusicVolume } from '@/sounds/MusicVolume';
-import { Campaign, campaignSlots } from '@/saves/campaignResume';
+import { Campaign, campaignSlots } from '@/saves/Campaign';
 import { DebugCombatSave } from '@/saves/DebugCombatSave';
 import { DebugProgressSave } from '@/saves/DebugProgressSave';
 import { CombatSave } from '@/saves/CombatSave';

@@ -5,7 +5,7 @@
 
 import Phaser from 'phaser';
 import { DEBUG_SCORE_EVENT } from '@/gameConfig';
-import type { Campaign } from '@/saves/campaignResume';
+import type { Campaign } from '@/saves/Campaign';
 import { DebugProgressShopPanel } from '@/ui/shops/DebugProgressShopPanel';
 import { ProgressShopController } from './ProgressShopController';
 

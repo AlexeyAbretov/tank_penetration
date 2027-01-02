@@ -1,7 +1,7 @@
 // Главное меню после предзагрузки, если вкладка не вернулась в партию. Новая игра открывает сложность: плашка начинает ступень сначала, кнопка справа продолжает запись.
 
 import Phaser from 'phaser';
-import type { Campaign } from '@/saves/campaignResume';
+import type { Campaign } from '@/saves/Campaign';
 import { FocusPause } from '@/controllers/FocusPause';
 import { GAME } from '@/gameConfig';
 import { onLanguage, t } from '@/locale';

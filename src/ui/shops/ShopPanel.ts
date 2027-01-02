@@ -7,8 +7,8 @@ import { coinMarkKey } from '@/gfx/coinMark';
 import { shownAmount } from '@/gfx/damageFloat';
 import { specializationIconSize } from '@/gfx/specializationIcons';
 import { t } from '@/locale';
-import type { SpecializationIconSlot } from '../specializationIconRow';
-import { SpecializationIconRow } from '../specializationIconRow';
+import type { SpecializationIconSlot } from '../SpecializationIconRow';
+import { SpecializationIconRow } from '../SpecializationIconRow';
 import {
   fieldInk,
   fieldInkStroke,

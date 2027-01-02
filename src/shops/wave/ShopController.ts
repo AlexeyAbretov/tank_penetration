@@ -29,7 +29,7 @@ import {
 } from '@/entities/tank/tankUpgrades';
 import { GAME } from '@/gameConfig';
 import type { ShopSave } from '@/saves/CombatSave';
-import type { SpecializationBuild } from '@/specializations/specializationBuild';
+import type { SpecializationBuild } from '@/specializations/SpecializationBuild';
 import { shotBlastRadius, shotPierceChance, shotReloadMs, shotShellDamage } from '@/specializations/specializationShot';
 import type { TankShotBase } from '@/ui/specializationBuildView';
 import type { CombatBonuses } from '@/systems/combat/combatBonuses';

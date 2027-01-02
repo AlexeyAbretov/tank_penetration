@@ -14,7 +14,7 @@ import { DifficultyDiffCard } from '../DifficultyDiffCard';
 import { difficultyDiffView, difficultyName } from '../difficultyDiff';
 import { combatInfoView, type CombatInfoStats } from '../combatInfoView';
 import { shownDamage, specializationBuildView, type TankShotBase } from '../specializationBuildView';
-import { SpecializationIconRow } from '../specializationIconRow';
+import { SpecializationIconRow } from '../SpecializationIconRow';
 import { AbilityRow } from './AbilityRow';
 import { CombatInfoCard } from './CombatInfoCard';
 import type { HudFrame } from './hudTypes';

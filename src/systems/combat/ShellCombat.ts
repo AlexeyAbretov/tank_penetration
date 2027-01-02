@@ -25,7 +25,7 @@ import {
 } from '@/gfx/pierceExit';
 import type { BattleEffects } from '@/sounds/BattleEffects';
 import type { WavePurchases } from '@/shops/wave/WavePurchases';
-import type { SpecializationBuild } from '@/specializations/specializationBuild';
+import type { SpecializationBuild } from '@/specializations/SpecializationBuild';
 import {
   DOUBLE_SHOT_GAP_MS,
   incendiaryPatchRadius,

@@ -23,7 +23,7 @@ const {
   incendiaryPatchRadius,
   cassetteFanAngles,
 } = await load('./src/specializations/specializationRules.ts');
-const { SpecializationBuild } = await load('./src/specializations/specializationBuild.ts');
+const { SpecializationBuild } = await load('./src/specializations/SpecializationBuild.ts');
 
 function sequence(values) {
   let index = 0;

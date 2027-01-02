@@ -1,3 +1,4 @@
+// Общая текстура круглой вспышки для выстрелов и взрывов.
 import { MUZZLE_FRAME, MUZZLE_PAINT, type MuzzlePaint } from "./looks";
 import { bake } from "./bake";
 

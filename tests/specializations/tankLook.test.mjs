@@ -7,7 +7,7 @@ import { fieldScene } from '../tankScene.mjs';
 const tankUpgrades = await load('./src/entities/tank/tankUpgrades.ts');
 const { Tank } = await load('./src/entities/tank/Tank.ts');
 const { tankLookIds, sameTankLook } = await load('./src/entities/tank/tankLook.ts');
-const { SpecializationBuild } = await load('./src/specializations/specializationBuild.ts');
+const { SpecializationBuild } = await load('./src/specializations/SpecializationBuild.ts');
 
 test('пустая сборка не ставит навесок', () => {
   assert.deepEqual(tankLookIds([]), []);

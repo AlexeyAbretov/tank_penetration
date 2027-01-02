@@ -7,7 +7,7 @@ import { ENEMY_HASTE, enemyHasteOf } from '@/gameConfig';
 import { captureAbilityCooldowns, restoreAbilityCooldowns } from '@/saves/abilityCooldowns';
 import type { CombatSave, SavedRun } from '@/saves/CombatSave';
 import type { WaveManager } from '@/systems/waves/WaveManager';
-import type { SpecializationBuild } from '@/specializations/specializationBuild';
+import type { SpecializationBuild } from '@/specializations/SpecializationBuild';
 import type { CombatPort } from '@/systems/combat/CombatPort';
 import type { Landmarks } from '@/systems/combat/Landmarks';
 import type { GameHud } from '@/ui/hud/GameHud';

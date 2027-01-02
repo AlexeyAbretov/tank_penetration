@@ -4,7 +4,7 @@
 
 import Phaser from 'phaser';
 import { preloadImages } from '@/images/imagePreloader';
-import type { Campaign } from '@/saves/campaignResume';
+import type { Campaign } from '@/saves/Campaign';
 import { preloadSounds } from '@/sounds/soundPreloader';
 import { DefeatReportPanel } from '@/ui/DefeatReportPanel';
 import type { GameHud } from '@/ui/hud/GameHud';
