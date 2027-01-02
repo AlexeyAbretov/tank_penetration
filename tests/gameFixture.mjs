@@ -1,5 +1,6 @@
 // Снимки боя без Phaser. Оставляем настоящие обработчики урона, волн и сохранений.
 import EventEmitter from 'eventemitter3';
+import { SpecializationChoiceController } from '@/controllers/SpecializationChoiceController';
 import { RunSnapshot } from '@/scenes/RunSnapshot';
 import { RunWallet } from '@/scenes/RunWallet';
 import { GameSceneFactory } from '@/scenes/GameSceneFactory';
@@ -147,6 +148,23 @@ export function soldier(slot) {
   };
 }
 
+export function prepareChoice(game, panel = {
+  visible: false,
+  isOpen() { return this.visible; },
+  open() { this.visible = true; },
+  hide() { this.visible = false; },
+}) {
+  const { run } = game;
+  run.choice = new SpecializationChoiceController(
+    panel, run.specializations, game.profile.waves, run.player, run.shop, () => run.snapshot.write(),
+    {
+      syncMode: () => game.syncMode(),
+      cancelShopTimers: () => game.cancelShopTimers(),
+      openShopAfterChoice: () => game.openShopAfterChoice(),
+    },
+  );
+}
+
 // Снимок использует те же объекты, которые меняются при попадании и восстановлении.
 export function prepareSnapshot(game, bonuses) {
   const { campaign, waves } = game.profile;
@@ -162,6 +180,7 @@ export function prepareSnapshot(game, bonuses) {
   run.specializations ??= new SpecializationBuild();
   run.snapshot = new RunSnapshot(campaign.combatSave, { ...run, registry: game.registry, waves });
   run.snapshot.enable();
+  prepareChoice(game);
 }
 
 export function prepareCombat(units, shop, progress = {}) {
@@ -182,7 +201,6 @@ export function prepareCombat(units, shop, progress = {}) {
   };
   // Ранний выход проверяет запись урона от таймера или физики до update.
   run.difficulty = { isOpen: () => false };
-  run.choice = { isOpen: () => false, hide() {}, open() {}, applyLanguage() {} };
   game.settingsOpen = true;
   game.time = { now: 0, delayedCall() {} };
   const enemies = { getChildren: () => units, add: unit => units.push(unit) };

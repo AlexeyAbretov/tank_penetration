@@ -19,7 +19,7 @@ export class WaveManager<Waves extends EnemyWaves = EnemyWaves> {
     return this.enemyWaves.shopBrief(this.wave + 1);
   }
 
-  // Сцена открывает выбор специализации после босса. В дебаге босс бывает раньше десятой волны.
+  // Контроллер предлагает специализацию после босса. В дебаге босс бывает раньше десятой волны.
   isBossWave(wave = this.wave): boolean {
     return wave > 0 && this.enemyWaves.isBossWave(wave);
   }

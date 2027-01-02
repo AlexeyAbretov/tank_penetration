@@ -1,6 +1,7 @@
 // При каждом create() собирает объекты партии и связывает их с общими для кампании службами.
 import Phaser from 'phaser';
 import { BattleClock } from '@/controllers/BattleClock';
+import { SpecializationChoiceController } from '@/controllers/SpecializationChoiceController';
 import { FocusPause } from '@/controllers/FocusPause';
 import type { PauseStack } from '@/controllers/PauseStack';
 import type { PlayerController } from '@/controllers/PlayerController';
@@ -81,7 +82,8 @@ type RunActions = CommandActions & {
   onWaveCleared(): void;
   nextWave(): void;
   onBaseHit(amount: number): boolean;
-  applyChoiceLanguage(): void;
+  cancelShopTimers(): void;
+  openShopAfterChoice(): void;
   closeReportToShop(): void;
   pressReport(): void;
   dismissReport(): void;
@@ -109,7 +111,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   const hud = new Hud(scene, GAME, Player.baseHp());
   hud.bindFieldStages(createFieldStages(scene, isSandbox()));
   const difficulty = new DifficultyPanel(scene, GAME);
-  const choice = new SpecializationChoicePanel(scene, GAME);
+  const choicePanel = new SpecializationChoicePanel(scene, GAME);
   const report = new DefeatReportPanel(scene, {
     press: () => actions.pressReport(),
     dismiss: () => actions.dismissReport(),
@@ -142,6 +144,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
     base?.sync();
     save();
   }, actions.syncMode, ShopView, () => waves.nextShopBrief(), specializations);
+  const choice = new SpecializationChoiceController(choicePanel, specializations, waves, player, shop, save, actions);
   const base = createBaseDecor(scene, isSandbox(), profile.fieldLook?.(shop.purchases) ?? shop.purchases);
   const combat = new Combat(scene, player.tank, enemies, shop.purchases, bonuses, enemyShots,
     { onKill: wallet.reward, onBaseHit: actions.onBaseHit, baseHealthRatio: () => player.healthRatio,
@@ -196,7 +199,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
     field.resize(fieldWidth);
     hud.layout();
     difficulty.layout();
-    choice.layout();
+    choicePanel.layout();
     report.layout();
     settings.layout();
     shop.panel.place();
@@ -211,7 +214,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
     settings.applyLanguage();
     shop.applyLanguage();
     progressShop.applyLanguage();
-    actions.applyChoiceLanguage();
+    choice.applyLanguage();
     actions.applyReportLanguage();
   });
   scene.scale.on(Phaser.Scale.Events.RESIZE, layout);
@@ -224,6 +227,7 @@ export function createRun(scene: Phaser.Scene, profile: GameProfile, actions: Ru
   window.addEventListener('beforeunload', snapshot.write);
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
     stopLanguage();
+    choice.shutdown();
     scene.scale.off(Phaser.Scale.Events.RESIZE, layout);
     scene.events.off(Phaser.Scenes.Events.POST_UPDATE, syncDecor);
     window.removeEventListener('pagehide', snapshot.write);

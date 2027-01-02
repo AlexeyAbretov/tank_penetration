@@ -253,7 +253,7 @@ export function specializationOffer(
   return offerForOwned(owned, random);
 }
 
-// Сцена и дебаг собирают карточки по текущей сборке, без повторной проверки номера волны.
+// Контроллер выбора собирает карточки по текущей сборке, без повторной проверки номера волны.
 export function offerForOwned(
   owned: readonly OwnedSpecialization[],
   random: () => number,

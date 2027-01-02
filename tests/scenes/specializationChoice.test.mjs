@@ -61,7 +61,7 @@ function choiceBattle(fixture, { wave = 10, boss = true } = {}) {
     fx: { stop() {} },
     clock: { setMode() {}, fighting: false },
     specializations: new fixture.SpecializationBuild(),
-    choice: {
+    choicePanel: {
       visible: false,
       isOpen() { return this.visible; },
       open(view, onPick, onDecline) {
@@ -71,7 +71,7 @@ function choiceBattle(fixture, { wave = 10, boss = true } = {}) {
         decline = onDecline;
       },
       hide() { this.visible = false; },
-      applyLanguage() {},
+      applyLanguage(view) { opened.push(view); },
     },
     difficulty: { isOpen: () => false },
     settings: { setOpen() {} },
@@ -85,6 +85,7 @@ function choiceBattle(fixture, { wave = 10, boss = true } = {}) {
     },
     report: { show() {}, hide() {}, isOpen: () => false },
   };
+  fixture.prepareChoice(game, game.run.choicePanel);
   game.defeatShop = false;
   game.settingsOpen = false;
   game.holdDepth = 0;
@@ -150,6 +151,7 @@ test('автопокупка ждёт выбор и не закрывает ок
   assert.deepEqual(battle.game.run.player.tank.look(), [id]);
   assert.equal(battle.game.run.specializations.answeredWave(), 10);
   assert.equal(battle.timers.length, 1);
+  assert.equal(battle.timers[0].ms, 1000);
   battle.timers[0].fn();
   assert.equal(battle.game.run.shop.shopOpen, false);
 });
@@ -396,7 +398,54 @@ test('прокачка не меняет состав навесок, сброс
   });
   assert.deepEqual(battle.game.run.player.tank.look(), ['he', 'crit']);
 
-  battle.game.resetSpecializations();
+  battle.game.run.choice.reset();
   assert.deepEqual(battle.game.run.specializations.owned(), []);
   assert.deepEqual(battle.game.run.player.tank.look(), []);
+});
+
+test('смена языка в бою сохраняет порядок карточек и обработчик выбора', async (context) => {
+  const fixture = await loadGame(true);
+  context.after(() => fixture.setLanguage('ru'));
+  const battle = debugChoiceFrame(fixture);
+  battle.game.updateFrame(16);
+  const ids = battle.opened[0].cards.map(card => card.id);
+  fixture.setLanguage('en');
+  battle.game.run.choice.applyLanguage();
+  assert.notEqual(battle.opened[1].decline, battle.opened[0].decline);
+  assert.deepEqual(battle.opened[1].cards.map(card => card.id), ids);
+  assert.equal(battle.game.run.clock.mode, 'choice');
+  battle.pick(ids[1]);
+  assert.deepEqual(battle.game.run.player.tank.look(), [ids[1]]);
+  assert.equal(battle.game.run.clock.mode, 'combat');
+});
+
+test('после O в магазине автопокупка ждёт новую секунду с момента ответа', async () => {
+  const battle = debugChoiceFrame(await loadGame(true), { awaitingClear: true });
+  battle.game.profile.progressShop.autoShopEnabled = () => true;
+  battle.game.armShopAutoBuy();
+  battle.game.updateFrame(16);
+  assert.equal(battle.timers[0].removed, true);
+  assert.equal(battle.timers.length, 1);
+  battle.decline();
+  assert.equal(battle.timers.length, 2);
+  assert.equal(battle.timers[1].ms, 1000);
+  assert.equal(battle.game.run.shop.shopOpen, true);
+  battle.timers[1].fn();
+  assert.equal(battle.game.run.shop.shopOpen, false);
+});
+
+test('ответы старой панели после остановки партии не открывают магазин', async () => {
+  const fixture = await loadGame();
+  const battle = choiceBattle(fixture);
+  const { game } = battle;
+  game.showWaveResult();
+  game.run.choice.shutdown();
+  fixture.prepareChoice(game);
+  battle.pick(battle.opened[0].cards[0].id);
+  battle.decline();
+  assert.equal(battle.shops(), 0);
+  assert.deepEqual(game.run.specializations.owned(), []);
+  assert.equal(game.run.specializations.answeredWave(), null);
+  game.showWaveResult();
+  assert.equal(game.run.choice.isOpen(), true);
 });
