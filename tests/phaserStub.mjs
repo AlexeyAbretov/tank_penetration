@@ -17,6 +17,7 @@ class ArcadeImage extends EventEmitter {
 }
 
 class ArcadeSprite extends ArcadeImage {
+  preUpdate() {}
   constructor(scene, x, y, key) {
     super(scene, x, y);
     this.texture = { key };

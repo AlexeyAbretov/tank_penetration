@@ -34,6 +34,7 @@ export { GunnerInfantry } from '@/entities/enemies/GunnerInfantry';
 export { Helicopter } from '@/entities/enemies/Helicopter';
 export { PickupTruck } from '@/entities/enemies/pickup/PickupTruck';
 export { RocketBuggy } from '@/entities/enemies/RocketBuggy';
+export { HowitzerSounds } from '@/sounds/HowitzerSounds';
 export { Howitzer } from '@/entities/enemies/Howitzer';
 export { DroneCarrier } from '@/entities/enemies/DroneCarrier';
 export { EnergyWall } from '@/abilities/wall/EnergyWall';

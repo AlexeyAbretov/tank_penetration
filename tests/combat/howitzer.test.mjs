@@ -11,7 +11,7 @@ import { inflateSync } from 'node:zlib';
 import EventEmitter from 'eventemitter3';
 import { load } from '../load.mjs';
 
-const { Howitzer, HowitzerShell, ProjectileSystem, ShellCombat, StrikeDrone, Tank, GAME } = await load('./tests/gameFixture.mjs');
+const { HowitzerSounds, Howitzer, HowitzerShell, ProjectileSystem, ShellCombat, StrikeDrone, Tank, GAME } = await load('./tests/gameFixture.mjs');
 const { EnemyFactory } = await load('./src/entities/enemies/EnemyFactory.ts');
 const { DebugEnemyFactory } = await load('./src/entities/enemies/DebugEnemyFactory.ts');
 
@@ -535,7 +535,7 @@ function rutScene() {
         const ribbon = {
           x,
           y,
-          width,
+          width: Math.floor(width),
           height,
           key,
           alpha: 1,
@@ -578,7 +578,9 @@ function rutScene() {
     },
     time: {
       delayedCall(delay, fire) {
-        holds.push({ delay, fire });
+        const timer = { delay, fire, remove() { this.removed = true; } };
+        holds.push(timer);
+        return timer;
       },
     },
     ribbons,
@@ -643,25 +645,12 @@ function howitzerSole() {
   return { left, right };
 }
 
-function howitzerRuts(scene, x, y) {
-  const unit = Object.assign(Object.create(Howitzer.prototype), {
-    scene,
-    x,
-    y,
-    scaleX: Howitzer.placed.scale,
-    scaleY: Howitzer.placed.scale,
-    active: true,
-    outOfCombat: false,
-    rutPasses: [],
-  });
-  return unit;
-}
-
 test('САУ оставляет две колеи, отход их не стирает, уход за край гасит', () => {
-  const scene = rutScene();
+  const scene = effectsScene();
   const lane = Howitzer.lanes[1];
-  const unit = howitzerRuts(scene, 1000, lane);
-  unit.layRuts();
+  const fx = new HowitzerSounds(scene, { volume: 1, follow: () => () => {} });
+  const unit = runningHowitzer(scene, 1000);
+  unit.preUpdate(0, 16);
   assert.equal(scene.ribbons.length, 2);
   const sole = lane;
   const top = lane + (Howitzer.rutTop - Howitzer.rutSole) * Howitzer.placed.scale;
@@ -674,13 +663,13 @@ test('САУ оставляет две колеи, отход их не стир
   assert.equal(scene.ribbons[0].x + scene.ribbons[0].width, GAME.width);
 
   unit.x = 900;
-  unit.layRuts();
+  unit.preUpdate(16, 16);
   const left = scene.ribbons[0].x;
   const width = scene.ribbons[0].width;
   assert.ok(left < 900);
 
   unit.x = 980;
-  unit.layRuts();
+  unit.preUpdate(32, 16);
   assert.equal(scene.ribbons[0].x, left);
   assert.equal(scene.ribbons[0].width, width);
 
@@ -692,14 +681,24 @@ test('САУ оставляет две колеи, отход их не стир
   };
   unit.body = { reset() {} };
   unit.syncPace = () => {};
-  unit.relocate();
-  assert.equal(unit.rutPasses.length, 0);
+  unit.x = Howitzer.offscreenX;
+  unit.restoreStance({ shift: 'out' });
+  unit.preUpdate(48, 16);
+  assert.equal(scene.emitters[0].active, false);
+  assert.ok(scene.clips[0].destroyed);
+  assert.equal(scene.ribbons.length, 4);
   assert.equal(scene.fades.length, 2);
   assert.equal(scene.fades[0].duration, 500);
   for (const fade of scene.fades) {
     fade.onComplete();
   }
-  assert.equal(scene.ribbons.every((ribbon) => ribbon.active === false), true);
+  assert.ok(scene.ribbons.slice(0, 2).every(ribbon => !ribbon.active));
+  unit.x -= 1;
+  unit.preUpdate(64, 16);
+  assert.ok(scene.clips[1].isPlaying);
+  assert.ok(scene.emitters[1].active);
+  unit.destroy();
+  fx.destroy();
 });
 
 test('колея САУ начинается там, где гусеница касается земли', () => {
@@ -753,6 +752,8 @@ function exhaustScene() {
       particles(x, y, key, config) {
         const emitter = {
           active: true,
+          scene: {},
+          explode() {},
           x,
           y,
           key,
@@ -777,13 +778,9 @@ function exhaustScene() {
 }
 
 test('выхлоп САУ идёт с кормы, пока машина на сцене', () => {
-  const scene = exhaustScene();
-  const unit = stagedHowitzer(Howitzer.holdX, {
-    scene,
-    engine: undefined,
-    exhaustPoint: { x: 0, y: 0 },
-  });
-  unit.poseExhaust();
+  const scene = effectsScene();
+  const unit = runningHowitzer(scene);
+  unit.preUpdate(0, 16);
   assert.equal(scene.emitters.length, 1);
   const fit = Howitzer.placed;
   assert.equal(
@@ -800,7 +797,7 @@ test('выхлоп САУ идёт с кормы, пока машина на с�
   assert.equal(scene.emitters[0].config.alpha.start, 0.72);
 
   unit.x = Howitzer.holdX - 12;
-  unit.poseExhaust();
+  unit.preUpdate(16, 16);
   assert.equal(scene.emitters.length, 1);
   assert.equal(
     scene.emitters[0].x,
@@ -808,16 +805,12 @@ test('выхлоп САУ идёт с кормы, пока машина на с�
   );
 
   unit.x = Howitzer.offscreenX;
-  unit.poseExhaust();
+  unit.preUpdate(16, 16);
   assert.equal(scene.emitters[0].active, false);
 
-  const wreck = stagedHowitzer(Howitzer.holdX, {
-    scene,
-    outOfCombat: true,
-    engine: undefined,
-    exhaustPoint: { x: 0, y: 0 },
-  });
-  wreck.poseExhaust();
+  unit.x = Howitzer.holdX;
+  unit.outOfCombat = true;
+  unit.preUpdate(32, 16);
   assert.equal(scene.emitters.length, 1);
 });
 
@@ -869,16 +862,16 @@ test('выстрел САУ выпускает гильзу с кормы руб
 });
 
 test('при гибели САУ колеи держатся пока виден остов и гаснут после него', () => {
-  const scene = rutScene();
-  const unit = howitzerRuts(scene, 1000, Howitzer.lanes[0]);
-  unit.layRuts();
-  unit.holdRutsForWreck();
-  assert.equal(unit.rutPasses.length, 0);
-  assert.equal(scene.holds.length, 1);
-  assert.equal(scene.holds[0].delay, Howitzer.wreckMs);
-  assert.equal(scene.fades.length, 0);
-  assert.equal(scene.ribbons.every((ribbon) => ribbon.active === true), true);
-  scene.holds[0].fire();
+  const scene = effectsScene();
+  const unit = runningHowitzer(scene);
+  unit.preUpdate(0, 16);
+  unit.hp = 0;
+  unit.kill();
+  unit.destroy();
+  assert.ok(scene.ribbons.every(r => r.active));
+  assert.ok(!scene.fades.some(f => scene.ribbons.includes(f.targets)));
+  scene.fades.length = 0;
+  scene.holds.find(timer => timer.delay === Howitzer.wreckMs).fire();
   assert.equal(scene.fades.length, 2);
   assert.equal(scene.fades[0].duration, 500);
   for (const fade of scene.fades) {
@@ -1046,4 +1039,120 @@ test('после загрузки САУ остаётся на сохранён�
   assert.equal(debug.x, x);
   assert.equal(debug.y, y);
   assert.equal(debug.hp, 350);
+});
+
+function effectsScene() {
+  const scene = howitzerScene();
+  const ruts = rutScene();
+  const smoke = exhaustScene();
+  const shape = () => ({
+    setDepth() { return this; }, setBlendMode() { return this; }, setStrokeStyle() { return this; },
+  });
+  Object.assign(scene.add, ruts.add, smoke.add, { circle: shape, ellipse: shape });
+  Object.assign(scene, {
+    time: ruts.time, tweens: ruts.tweens, ribbons: ruts.ribbons, holds: ruts.holds,
+    fades: ruts.fades, emitters: smoke.emitters, clips: [],
+  });
+  scene.textures.exists = key => !key.startsWith('howitzer');
+  scene.registry.remove = key => scene.registry.delete(key);
+  scene.sound = { add() {
+    const clip = {
+      play() { this.isPlaying = true; },
+      pause() { this.isPaused = true; this.isPlaying = false; },
+      resume() { this.isPaused = false; this.play(); },
+      stop() { this.isPlaying = false; },
+      destroy() { this.destroyed = true; },
+    };
+    scene.clips.push(clip);
+    return clip;
+  } };
+  return scene;
+}
+
+function runningHowitzer(scene, x = Howitzer.holdX) {
+  const unit = new Howitzer(scene, x, 292, 500, {}, Tank.aimPoint());
+  unit.scaleX = unit.scaleY = Howitzer.placed.scale;
+  unit.getBounds = () => ({ x, y: 192, width: 300, height: 100, bottom: 292 });
+  unit.destroy = () => { unit.active = false; unit.emit('destroy'); };
+  unit.restoreStance({ shift: 'pause', pause: 800 });
+  return unit;
+}
+
+test('САУ на паузе сохраняет колеи, выхлоп и тот же клип мотора', t => {
+  const scene = effectsScene();
+  const fx = new HowitzerSounds(scene, { volume: 1, follow: () => () => {} });
+  const unit = runningHowitzer(scene);
+  unit.preUpdate(0, 16);
+  const sizes = scene.ribbons.map(r => t.mock.method(r, 'setSize'));
+  const engine = t.mock.method(fx, 'setEngine');
+  scene.time.paused = true;
+  fx.setPaused(true);
+  for (let i = 1; i <= 60; i++) unit.preUpdate(i * 16, 16);
+  assert.equal(scene.clips[0].isPaused, true);
+  assert.equal(scene.emitters.length, 1);
+  assert.equal(scene.ribbons.length, 2);
+  assert.equal(unit.stanceSave().pause, 784);
+  assert.equal(sizes.reduce((n, f) => n + f.mock.callCount(), 0), 0);
+  assert.equal(engine.mock.callCount(), 0);
+  scene.time.paused = false;
+  fx.setPaused(false);
+  assert.equal(scene.clips[0].isPlaying, true);
+  unit.destroy();
+  assert.ok(scene.clips[0].destroyed);
+  assert.ok(scene.ribbons.every(r => !r.active));
+  assert.equal(scene.emitters[0].active, false);
+  fx.destroy();
+});
+
+test('гибель САУ оставляет колеи до конца горения остова', () => {
+  const scene = effectsScene();
+  const fx = new HowitzerSounds(scene, { volume: 1, follow: () => () => {} });
+  const unit = runningHowitzer(scene);
+  unit.preUpdate(0, 16);
+  unit.hp = 0;
+  unit.kill();
+  assert.ok(scene.clips[0].destroyed);
+  fx.destroy();
+  assert.equal(scene.emitters[0].active, false);
+  const fires = scene.emitters.filter(e => e.key !== 'spark').slice(1);
+  assert.equal(fires.length, 6);
+  assert.ok(fires.every(e => e.active));
+  assert.ok(scene.ribbons.every(r => r.active));
+  for (const timer of scene.holds.filter(h => h.delay === 5000)) timer.fire();
+  assert.ok(fires.every(e => !e.active));
+  const fades = scene.fades.filter(f => scene.ribbons.includes(f.targets));
+  assert.equal(fades.length, 2);
+  for (const fade of fades) fade.onComplete();
+  assert.ok(scene.ribbons.every(r => !r.active));
+});
+
+test('перезапуск САУ снимает мотор, таймер остова и незавершённые твины колей', t => {
+  const scene = effectsScene();
+  const volume = { volume: 1, follow: () => () => {} };
+  const cancel = t.mock.method(scene.tweens, 'killTweensOf');
+  for (const stage of ['drive', 'burn', 'fade']) {
+    const fx = new HowitzerSounds(scene, volume);
+    const unit = runningHowitzer(scene);
+    scene.events.once('shutdown', () => unit.destroy());
+    scene.events.once('shutdown', () => fx.destroy());
+    unit.preUpdate(0, 16);
+    const clip = scene.clips.at(-1);
+    assert.ok(clip.isPlaying);
+    const start = scene.holds.length;
+    if (stage !== 'drive') {
+      unit.hp = 0;
+      unit.kill();
+    }
+    const timer = scene.holds.slice(start).find(h => h.delay === Howitzer.wreckMs);
+    if (stage === 'fade') timer.fire();
+    scene.events.emit('shutdown');
+    if (stage === 'burn') assert.ok(timer.removed);
+    assert.ok(clip.destroyed);
+    assert.equal(scene.registry.has('howitzerSounds'), false);
+    assert.ok(scene.emitters.every(e => e.key === 'spark' || !e.active));
+    assert.ok(scene.ribbons.every(r => !r.active));
+    assert.equal(scene.events.listenerCount('postupdate'), 0);
+    assert.equal(scene.events.listenerCount('shutdown'), 0);
+  }
+  assert.deepEqual(cancel.mock.calls.map(call => call.arguments[0]), scene.ribbons.slice(-2));
 });

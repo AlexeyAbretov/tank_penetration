@@ -13,27 +13,17 @@ import Phaser, { type Scene } from 'phaser';
 import { enemyHasteOf, GAME } from '@/gameConfig';
 import { blastAlong } from '@/gfx/blastAlong';
 import { ejectCasing } from '@/gfx/casing';
-import { exhaustAt } from '@/gfx/engine';
 import { ensureShellBurst, preloadShellBurst } from '@/gfx/shellBurst';
 import { setTextureFilter } from '@/gfx/textureFilter';
 import { createRollers, ensureRollers, poseRollers, type Axle, type Roller } from '@/gfx/trackRollers';
-import { ensureTrackRut, trackRutFadeMs, trackRutKey } from '@/gfx/trackRut';
-import { wreckBurnAt, wreckFociAt, type WreckBurn } from '@/gfx/wreckBurn';
 import { playArtilleryShot } from '@/sounds/BoomSounds';
-import { syncHowitzerEngine } from '@/sounds/HowitzerSounds';
 import type { EnemySave } from '@/types/EnemySave';
 import type { WorldPoint } from '@/types/WorldPoint';
 import { HowitzerShell } from '../projectiles/HowitzerShell';
 import { EnemyUnit } from './EnemyUnit';
+import { HowitzerEffects } from './HowitzerEffects';
 
 type Phase = 'in' | 'pause' | 'out';
-
-type RutPass = {
-  y: number;
-  left: number;
-  right: number;
-  ribbons: Phaser.GameObjects.TileSprite[];
-};
 
 export class Howitzer extends EnemyUnit {
   override bossPhase: 'approach' | 'attack' = 'approach';
@@ -184,11 +174,7 @@ export class Howitzer extends EnemyUnit {
   private readonly fireTarget: WorldPoint;
   private phase: Phase = 'in';
   private pauseLeft = Howitzer.fireDelay;
-  private burn?: WreckBurn;
-  private engine?: Phaser.GameObjects.Particles.ParticleEmitter;
-  private readonly exhaustPoint = { x: 0, y: 0 };
-  // Колеи текущего проезда. Отход за край гасит их сразу. Гибель держит их до снятия остова.
-  private rutPasses: RutPass[] = [];
+  private readonly effects: HowitzerEffects;
   private readonly rollers: Roller[];
   private readonly track?: Phaser.GameObjects.Image;
   private driveX: number;
@@ -331,6 +317,7 @@ export class Howitzer extends EnemyUnit {
     score = Howitzer.scoreReward,
   ) {
     super(scene, x, y, hp, Howitzer.textureKey, 'howitzer-hold', 0xc4a15a);
+    this.effects = new HowitzerEffects(scene, Howitzer);
     this.shots = shots;
     this.fireTarget = fireTarget;
     this.slot = Math.max(0, Math.floor(slot));
@@ -359,11 +346,7 @@ export class Howitzer extends EnemyUnit {
       for (const roller of this.rollers) {
         roller.image.destroy();
       }
-      syncHowitzerEngine(scene, false);
-      this.stopExhaust();
-      this.burn?.destroy();
-      this.burn = undefined;
-      this.releaseRuts();
+      this.effects.detach();
     });
   }
 
@@ -395,26 +378,11 @@ export class Howitzer extends EnemyUnit {
 
   override preUpdate(time: number, delta: number): void {
     super.preUpdate(time, delta);
-    // Живая машина кладёт колею и стоя, и на паузе: после загрузки путь от правого края уже известен.
-    if (this.active && !this.outOfCombat) {
-      this.layRuts();
-    }
-    this.voice();
-    this.poseExhaust();
+    this.effects.update(this, this.onStage());
   }
 
-  // Колея, ушедшая за новый край, сжимается вместе с полем.
   override followWidth(previous: number): void {
-    if (previous > GAME.width) {
-      for (const pass of this.rutPasses) {
-        if (pass.left > GAME.width) {
-          pass.left *= GAME.width / previous;
-        }
-        if (pass.right > GAME.width) {
-          pass.right *= GAME.width / previous;
-        }
-      }
-    }
+    this.effects.followWidth(previous);
     super.followWidth(previous);
   }
 
@@ -553,10 +521,7 @@ export class Howitzer extends EnemyUnit {
   }
 
   protected override onDie(slain: boolean): void {
-    this.stopExhaust();
-    if (slain) {
-      this.holdRutsForWreck();
-    }
+    this.effects.stopEngine();
     if (!slain) {
       return;
     }
@@ -564,12 +529,7 @@ export class Howitzer extends EnemyUnit {
       this.seatWreck();
     }
     blastAlong(this.scene, this, Howitzer.deathBlasts);
-    this.burn?.destroy();
-    this.burn = wreckBurnAt(this.scene, this.wreckFociWorld(), this.scaleX, this.depth + 0.3);
-    this.scene.time.delayedCall(Howitzer.wreckMs, () => {
-      this.burn?.destroy();
-      this.burn = undefined;
-    });
+    this.effects.ignite(this);
   }
 
   private shoot(): void {
@@ -601,39 +561,6 @@ export class Howitzer extends EnemyUnit {
   // Направление ствола: от казённика к дулу. Ноль смотрит вправо.
   private barrelTravel(): number {
     return Math.atan2(Howitzer.muzzle.y - Howitzer.breech.y, Howitzer.muzzle.x - Howitzer.breech.x);
-  }
-
-  // Мотор гудит, пока машина на сцене. За краем поля и на остове его нет.
-  private voice(): void {
-    syncHowitzerEngine(this.scene, this.onStage());
-  }
-
-  // Выхлоп едет с кормой, пока картинка на сцене. За краем и на остове его нет.
-  private poseExhaust(): void {
-    if (!this.onStage()) {
-      this.stopExhaust();
-      return;
-    }
-    const fit = Howitzer.placed;
-    const port = Howitzer.exhaustPort;
-    this.exhaustPoint.x = this.x + (port.x - fit.originX * Howitzer.frame.w) * this.scaleX;
-    this.exhaustPoint.y = this.y + (port.y - fit.originY * Howitzer.frame.h) * this.scaleY;
-    if (!this.engine) {
-      this.engine = exhaustAt(
-        this.scene,
-        this.exhaustPoint.x,
-        this.exhaustPoint.y,
-        1.15 * this.scaleX,
-        'southeast',
-      );
-      return;
-    }
-    this.engine.setPosition(this.exhaustPoint.x, this.exhaustPoint.y);
-  }
-
-  private stopExhaust(): void {
-    this.engine?.destroy();
-    this.engine = undefined;
   }
 
   // Картинка пересекает поле. Пустой край за правой границей ещё не сцена:
@@ -679,7 +606,7 @@ export class Howitzer extends EnemyUnit {
 
   private relocate(): void {
     // Машина уже за краем. След прошлого проезда гаснет до новой высоты.
-    this.fadeRuts();
+    this.effects.fadeRuts();
     const next = Howitzer.lanes.find((lane) => Math.abs(lane - this.y) > 40)
       ?? Howitzer.lanes[0];
     const pick = Howitzer.lanes[Phaser.Math.Between(0, Howitzer.lanes.length - 1)] ?? next;
@@ -698,126 +625,6 @@ export class Howitzer extends EnemyUnit {
     const fit = Howitzer.wreckFit;
     this.setOrigin(fit.originX, fit.originY);
     this.setScale(Howitzer.placed.scale * fit.scale);
-  }
-
-  private wreckFociWorld(): ReturnType<typeof wreckFociAt> {
-    return wreckFociAt(
-      this.x,
-      this.y,
-      this.scaleX,
-      this.scaleY,
-      Howitzer.frame,
-      Howitzer.wreckFit,
-      Howitzer.wreckFoci,
-    );
-  }
-
-  // Обе колеи на всю длину ленты. Полоса растёт в обе стороны проезда и не стирается на отходе.
-  // Когда машина ушла за край, relocate гасит эту пару.
-  private layRuts(): void {
-    ensureTrackRut(this.scene, Howitzer.trackBand.h);
-    const front = this.trackFront();
-    const rear = this.trackRear();
-    const lanes = this.rutLanes();
-    let pass = this.rutPasses.find((item) => Math.abs(item.y - this.y) < 4);
-    if (!pass) {
-      const right = Math.max(rear, GAME.width);
-      pass = {
-        y: this.y,
-        left: front,
-        // После загрузки машина уже на поле. След дорисовывается от правого края.
-        right,
-        ribbons: lanes.map((y) => this.rutRibbonAt(front, y, Math.max(Howitzer.trackBand.w * this.scaleX, right - front))),
-      };
-      this.rutPasses.push(pass);
-    }
-    pass.left = Math.min(pass.left, front);
-    pass.right = Math.max(pass.right, rear);
-    const width = Math.max(Howitzer.trackBand.w * this.scaleX, pass.right - pass.left);
-    pass.ribbons.forEach((ribbon, i) => {
-      ribbon.setPosition(pass.left, lanes[i] ?? ribbon.y);
-      ribbon.setSize(width, Howitzer.trackBand.h);
-      // Левый край едет с пройденным путём, рисунок на земле стоит.
-      ribbon.tilePositionX = pass.left;
-    });
-  }
-
-  private rutLanes(): number[] {
-    return [this.trackRow(Howitzer.rutTop), this.trackRow(Howitzer.rutSole)];
-  }
-
-  private rutRibbonAt(x: number, y: number, width: number): Phaser.GameObjects.TileSprite {
-    const ribbon = this.scene.add.tileSprite(x, y, width, Howitzer.trackBand.h, trackRutKey);
-    ribbon.setOrigin(0, 0.5);
-    ribbon.setScale(1, this.scaleY);
-    ribbon.setDepth(3);
-    return ribbon;
-  }
-
-  // Пока лежит остов, след остаётся на земле. Снятие спрайта эти полосы уже не держит.
-  private holdRutsForWreck(): void {
-    const scene = this.scene;
-    const passes = this.rutPasses;
-    this.rutPasses = [];
-    scene.time.delayedCall(Howitzer.wreckMs, () => {
-      this.fadePasses(scene, passes);
-    });
-  }
-
-  // След хода гаснет после отхода за край. Дальше полосы живут своим твином.
-  private fadeRuts(): void {
-    const passes = this.rutPasses;
-    this.rutPasses = [];
-    this.fadePasses(this.scene, passes);
-  }
-
-  private fadePasses(scene: Phaser.Scene, passes: RutPass[]): void {
-    for (const pass of passes) {
-      for (const ribbon of pass.ribbons) {
-        if (!ribbon.active) {
-          continue;
-        }
-        scene.tweens.add({
-          targets: ribbon,
-          alpha: 0,
-          duration: trackRutFadeMs,
-          onComplete: () => {
-            if (ribbon.scene) {
-              ribbon.destroy();
-            }
-          },
-        });
-      }
-    }
-  }
-
-  // Живая машина при снятии с поля уносит свои колеи. После гибели полосы уже отвязаны и ждут конца остова.
-  private releaseRuts(): void {
-    for (const pass of this.rutPasses) {
-      for (const ribbon of pass.ribbons) {
-        if (!ribbon.active) {
-          continue;
-        }
-        this.scene.tweens.killTweensOf(ribbon);
-        ribbon.destroy();
-      }
-    }
-    this.rutPasses = [];
-  }
-
-  // Левый край ленты: машина смотрит влево, это начало гусеницы.
-  private trackFront(): number {
-    const fit = Howitzer.placed;
-    return this.x + (Howitzer.trackBand.x - fit.originX * Howitzer.frame.w) * this.scaleX;
-  }
-
-  private trackRear(): number {
-    return this.trackFront() + Howitzer.trackBand.w * this.scaleX;
-  }
-
-  private trackRow(textureY: number): number {
-    const fit = Howitzer.placed;
-    return this.y + (textureY - fit.originY * Howitzer.frame.h) * this.scaleY;
   }
 
   private static unionRects(
